@@ -154,7 +154,8 @@ export function isInternalUrl(url: string): boolean {
 }
 
 export function shownUrl(url: string): string {
-  return isInternalUrl(url) ? SHOWN_SCHEME + url.slice(INTERNAL_SCHEME.length) : url;
+  const own = Object.hasOwn(OWN_PAGES, tryParse(url)?.hostname ?? '');
+  return isInternalUrl(url) && !own ? SHOWN_SCHEME + url.slice(INTERNAL_SCHEME.length) : url;
 }
 
 export function isWebUrl(url: string): boolean {
@@ -171,7 +172,8 @@ export function displayHost(url: string): string {
   if (own) return OWN_PAGES[own];
   const parsed = tryParse(url);
   if (!parsed) return url;
-  if (parsed.protocol === `${INTERNAL_SCHEME}:`) return `${SHOWN_SCHEME}://${parsed.hostname}`;
+  if (parsed.protocol === `${INTERNAL_SCHEME}:`)
+    return shownUrl(`${INTERNAL_SCHEME}://${parsed.hostname}`);
   if (parsed.protocol === 'file:')
     return decodeURIComponent(parsed.pathname.split('/').pop() || 'file');
   if (parsed.protocol === 'about:' || parsed.protocol === 'data:')
