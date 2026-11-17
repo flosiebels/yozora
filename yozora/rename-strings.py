@@ -213,6 +213,7 @@ def main():
     sys.path.insert(0, str(source / 'tools' / 'grit'))
     from grit import grd_reader  # pylint: disable=import-outside-toplevel
 
+    headings = set()
     for main_file, parts, translations in SETS:
         grd = source / main_file
         if parts is None:
@@ -243,6 +244,7 @@ def main():
             if old != new and 'Chrom' not in english
         }
 
+        headings |= {english.strip() for _, english in after}
         # Those that say "Google" for the browser: by their old numbers.
         googles = {old for old, english in before if english.strip() in GOOGLE_IS_THE_BROWSER}
 
@@ -265,6 +267,10 @@ def main():
                 files += 1
         print(f'{main_file}: {sentences} sentences renamed, {len(moved)} numbers moved, '
               f'{files} files of translations carried over')
+
+    missing = {text for text in GOOGLE_IS_THE_BROWSER if text.replace('Google', NAME) not in headings}
+    if missing:
+        sys.exit(f'Not found, so not renamed: {sorted(missing)}. Chromium may have reworded it.')
 
 
 if __name__ == '__main__':

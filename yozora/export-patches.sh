@@ -46,7 +46,7 @@ git cat-file -e "HEAD:$pages/shell.html" 2> /dev/null ||
 logos=()
 while IFS= read -r logo; do
   logos+=("$logo")
-done < <(cd "$root/yozora/icon/logos" && find . -type f | sed 's|^\./||' | LC_ALL=C sort)
+done < <(git -C "$root/yozora/icon/logos" ls-files | LC_ALL=C sort)
 git checkout HEAD -- \
   "$pages"/{shell,overlay,scrim,tab}.{html,js,css} "$pages"/page-{readable,reader,pip}.js \
   "$icons/Assets.car" "$icons/app.icns" "${logos[@]}"

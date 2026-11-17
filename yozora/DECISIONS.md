@@ -236,12 +236,6 @@ Yozora's: the app's icon, by itself and with the name beside it. The
 pictures are made by `yozora/icon/logos.sh` and put over Chromium's by the
 build's `icon` stage, since a patch cannot carry a picture.
 
-The browser's own pages are shown as `yozora://settings` and can be typed
-so. Underneath they are `chrome://settings` still, as in other browsers
-built from Chromium: extensions and the pages themselves go by that name.
-A sentence of Chromium's that spells such an address out still says
-`chrome://`, and that address works.
-
 Left as they are, on purpose:
 
 - **What means Google itself**: its account, its services, Google Pay, the

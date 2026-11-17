@@ -246,7 +246,7 @@ stage_icon() {
   while IFS= read -r logo; do
     [[ -f "$src/$logo" ]] || { echo "Chromium has no $logo any more: see yozora/icon/logos.sh." >&2; exit 1; }
     cmp -s "$icon/logos/$logo" "$src/$logo" || cp "$icon/logos/$logo" "$src/$logo"
-  done < <(cd "$icon/logos" && find . -type f | sed 's|^\./||' | LC_ALL=C sort)
+  done < <(git -C "$icon/logos" ls-files | LC_ALL=C sort)
   rm -rf "$made"
 }
 
