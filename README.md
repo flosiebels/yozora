@@ -17,7 +17,7 @@
 
 ## Download
 
-[macOS *(Apple Silicon)](https://github.com/flosiebels/yozora/releases/latest)
+[macOS (Apple Silicon)](https://github.com/flosiebels/yozora/releases/latest)
 
 ## Credits
 
