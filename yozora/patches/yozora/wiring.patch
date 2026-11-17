@@ -46,6 +46,30 @@ index bc8b51c1ac..f036682129 100644
    if (webui_browser::IsWebUIBrowserEnabled()) {
      registry.ForWebUI<WebUIBrowserUI>()
          .Add<webui_browser::mojom::PageHandlerFactory>()
+diff --git a/chrome/browser/chrome_browser_main_mac.mm b/chrome/browser/chrome_browser_main_mac.mm
+index b269f1610a..43aee3cd11 100644
+--- a/chrome/browser/chrome_browser_main_mac.mm
++++ b/chrome/browser/chrome_browser_main_mac.mm
+@@ -32,6 +32,7 @@
+ #include "chrome/browser/mac/metrics.h"
+ #include "chrome/browser/ui/cocoa/main_menu_builder.h"
+ #include "chrome/browser/ui/cocoa/renderer_context_menu/chrome_swizzle_services_menu_updater.h"
++#include "chrome/browser/ui/webui/yozora/yozora_updater.h"
+ #include "chrome/browser/updater/updater.h"
+ #include "chrome/common/channel_info.h"
+ #include "chrome/common/chrome_paths.h"
+@@ -179,6 +180,11 @@ void ChromeBrowserMainPartsMac::PreProfileInit() {
+ void ChromeBrowserMainPartsMac::PostProfileInit(Profile* profile,
+                                                 bool is_initial_profile) {
+   ChromeBrowserMainPartsPosix::PostProfileInit(profile, is_initial_profile);
++
++  // Yozora: looks for a newer version of the browser, now and every hour.
++  if (is_initial_profile) {
++    yozora::StartUpdater();
++  }
+ }
+ 
+ void ChromeBrowserMainPartsMac::DidEndMainMessageLoop() {
 diff --git a/chrome/browser/prefs/BUILD.gn b/chrome/browser/prefs/BUILD.gn
 index aa98d3e7fc..5f68caba2e 100644
 --- a/chrome/browser/prefs/BUILD.gn

@@ -19,6 +19,11 @@
 # their place), and the icon and the logos, which are binary. The picture of
 # the icons to choose from, among the pages' files, is binary too and is left
 # out.
+#
+# On a newly fetched source the tag has to be made once: take the yozora/
+# lines out of yozora/patches/series, run the build's deps and patch stages,
+# commit everything in build/src and tag that commit yozora-base; put the
+# lines back, apply Yozora's patches with `git apply`, and commit again.
 
 set -euo pipefail
 
@@ -32,7 +37,7 @@ message="${1:-}"
 [[ -n "$message" ]] || { echo "Say what changed: yozora/export-patches.sh \"...\"" >&2; exit 2; }
 cd "$src"
 git rev-parse --quiet --verify "$base^{commit}" > /dev/null ||
-  { echo "build/src has no tag $base: see yozora/docs/building.md on working on a patch." >&2; exit 1; }
+  { echo "build/src has no tag $base: the top of this script says how it is made." >&2; exit 1; }
 
 pages=chrome/browser/resources/yozora_shell
 icons=chrome/app/theme/chromium/mac

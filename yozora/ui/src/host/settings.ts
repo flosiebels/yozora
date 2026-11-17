@@ -2,8 +2,15 @@ import type { Store } from '@model/state/store';
 import type { Settings } from '@model/types';
 
 /** The settings Yozora's settings page switches, each of them one of the browser's own. */
-export type SwitchedSetting = keyof Pick<Settings, 'searchSuggestions' | 'confirmToQuit'>;
-const SWITCHED: readonly SwitchedSetting[] = ['searchSuggestions', 'confirmToQuit'];
+export type SwitchedSetting = keyof Pick<
+  Settings,
+  'searchSuggestions' | 'confirmToQuit' | 'automaticUpdates'
+>;
+const SWITCHED: readonly SwitchedSetting[] = [
+  'searchSuggestions',
+  'confirmToQuit',
+  'automaticUpdates',
+];
 
 /** What the settings need of the browser. */
 export interface SettingDeeds {

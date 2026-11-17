@@ -103,7 +103,11 @@ export interface Chromium {
   /** Answers one of the browser's notices about the page in front: see `followNotices`. */
   answerNotice: (id: string, answer: NoticeAnswer) => void;
   /** Switches settings of the browser's that Yozora has a switch for: see `followSettings`. */
-  setSettings: (changes: { searchSuggestions?: boolean; confirmToQuit?: boolean }) => void;
+  setSettings: (changes: {
+    searchSuggestions?: boolean;
+    confirmToQuit?: boolean;
+    automaticUpdates?: boolean;
+  }) => void;
   /** Resolves once the window's tabs have been read for the first time. */
   tabsRead: Promise<unknown>;
   /** The browser's profiles, which spaces belong to: see `Profiles`. */

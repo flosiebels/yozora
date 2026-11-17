@@ -404,6 +404,13 @@ export interface Settings {
    */
   confirmToQuit: boolean;
   /**
+   * The browser looks for a newer version of itself when it starts and
+   * every hour, and fetches what it finds. The browser's own setting, read
+   * from it and written to it. It does something only in a build that
+   * updates itself: see `SystemInfo.updatesItself`.
+   */
+  automaticUpdates: boolean;
+  /**
    * The icon chosen for the app, shown in the Dock while it runs. Kept by
    * the browser, read from it and written to it.
    */
@@ -451,6 +458,12 @@ export interface SystemInfo {
   /** When this build was made, in milliseconds since 1970; `null` until the browser has said. */
   builtAt: number | null;
   /**
+   * This build keeps itself up to date: it was packaged with the address of
+   * a feed of newer versions. A build made for one Mac does not. Optional so
+   * that a test's hand-written state need not say.
+   */
+  updatesItself?: boolean;
+  /**
    * Yozora is the system's default browser. The host always sets it (false in
    * development); it is optional so that a test's hand-written state need not.
    */
@@ -485,6 +498,7 @@ export const DEFAULT_SETTINGS: Settings = {
   searchSuggestions: false,
   littleWindows: false,
   confirmToQuit: true,
+  automaticUpdates: true,
   appIcon: DEFAULT_APP_ICON,
   welcomed: false,
   linkRoutes: [],

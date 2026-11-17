@@ -59,6 +59,7 @@ const NOTICE_ANSWERS = {
 const SETTINGS = {
   searchSuggestions: Setting.kSearchSuggestions,
   confirmToQuit: Setting.kConfirmToQuit,
+  automaticUpdates: Setting.kAutomaticUpdates,
 };
 
 const store = new Store(createStartingState());
@@ -171,6 +172,7 @@ const chromium = {
       void shell.page.onSettingChanged.addListener((setting, on) => {
         if (setting === Setting.kSearchSuggestions) listener('searchSuggestions', on);
         if (setting === Setting.kConfirmToQuit) listener('confirmToQuit', on);
+        if (setting === Setting.kAutomaticUpdates) listener('automaticUpdates', on);
       }),
     isDefaultBrowser: async () => (await shell.handler.isDefaultBrowser()).isDefault,
     onWindowActive: (listener) =>
@@ -337,6 +339,8 @@ void shell.handler
     store.update((draft) => {
       if (info.chromiumVersion) draft.system.chromeVersion = info.chromiumVersion;
       draft.system.builtAt = Number.isFinite(info.built) && info.built > 0 ? info.built : null;
+      draft.system.appVersion = info.version ?? '';
+      draft.system.updatesItself = info.updates === true;
     });
   })
   .catch(() => {});

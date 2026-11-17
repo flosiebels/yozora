@@ -9,6 +9,19 @@
 # is copied before anything is done to it, so the build stays as it was. What
 # comes out is build/package/Yozora.app and build/Yozora-<version>-<arch>.dmg.
 #
+# The app is given Yozora's own version, the one in yozora/version.txt: the
+# build gives it Chromium's, and two releases made on one Chromium would
+# carry the same number. Chromium's version is not lost by that. It is
+# compiled into the browser, which shows both wherever it says its version,
+# and it is kept in the app's Info.plist as ChromiumVersion.
+#
+# It is also made to keep itself up to date: Sparkle is put into it
+# (yozora/sparkle.sh fetches it), with the address of the feed it asks for
+# newer versions and the public half of the key a release is signed with,
+# yozora/update-key.pub (yozora/release.sh says how a release is made). An
+# app signed ad hoc is for one Mac and is left without all that, and so is
+# any app when there is no key or with YOZORA_UPDATES=0.
+#
 # Who signs it:
 #
 #   YOZORA_SIGN_IDENTITY   the certificate to sign with, by name or hash.
@@ -49,11 +62,50 @@ ad_hoc=0
 notarize="${YOZORA_NOTARIZE:-1}"
 (( ad_hoc )) && notarize=0
 profile="${YOZORA_NOTARY_PROFILE:-yozora-notary}"
+updates="${YOZORA_UPDATES:-1}"
+(( ad_hoc )) && updates=0
+[[ -f "$root/yozora/update-key.pub" ]] || updates=0
+# Where an installed browser asks for newer versions: a file of the newest
+# release, which yozora/release.sh uploads with it.
+feed="https://github.com/${YOZORA_REPO:-flosiebels/yozora}/releases/latest/download/appcast.xml"
 
 echo "==> copy"
 rm -rf "$stage"
 mkdir -p "$stage"
 ditto "$built" "$app"
+
+echo "==> version"
+yozora_version="$(tr -d '[:space:]' < "$root/yozora/version.txt")"
+[[ "$yozora_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+  { echo "yozora/version.txt must hold three numbers, like 0.1.0" >&2; exit 1; }
+chromium_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")"
+/usr/libexec/PlistBuddy \
+  -c "Add :ChromiumVersion string $chromium_version" \
+  -c "Set :CFBundleShortVersionString $yozora_version" \
+  -c "Set :CFBundleVersion $yozora_version" \
+  "$app/Contents/Info.plist"
+
+sparkle="$app/Contents/Frameworks/Sparkle.framework"
+if (( updates )); then
+  echo "==> updater"
+  update_key="$(tr -d '[:space:]' < "$root/yozora/update-key.pub")"
+  ditto "$("$root/yozora/sparkle.sh")/Sparkle.framework" "$sparkle"
+  # Sparkle's two services are for apps in Apple's sandbox, which a browser
+  # is not.
+  rm -rf "$sparkle/Versions/B/XPCServices" "$sparkle/XPCServices"
+  # The browser starts the updater when its app names a feed
+  # (yozora_updater_mac.mm). Looked for when the browser starts and every
+  # hour; what is found is fetched and put in place when the browser quits.
+  /usr/libexec/PlistBuddy \
+    -c "Add :SUFeedURL string $feed" \
+    -c "Add :SUPublicEDKey string $update_key" \
+    -c "Add :SUEnableAutomaticChecks bool true" \
+    -c "Add :SUScheduledCheckInterval integer 3600" \
+    -c "Add :SUAutomaticallyUpdate bool true" \
+    "$app/Contents/Info.plist"
+else
+  echo "==> no updater: this app will not update itself"
+fi
 # Extended attributes left on the files make macOS ask about incoming
 # connections (ungoogled-chromium-macos issue 17).
 xattr -cr "$app"
@@ -107,6 +159,13 @@ for library in "$libraries"/*.dylib; do
 done
 
 sign --identifier "$(identifier_of "$framework/Resources/Info.plist")" "$framework"
+
+if (( updates )); then
+  # Sparkle, from the inside out: its two programs, then the framework.
+  sign --options runtime "$sparkle/Versions/B/Autoupdate"
+  sign --options runtime "$sparkle/Versions/B/Updater.app"
+  sign "$sparkle"
+fi
 
 if (( ad_hoc )); then
   sign --identifier "$bundle_id" --options restrict,library,runtime,kill \
@@ -181,5 +240,6 @@ if (( notarize )); then
   xcrun stapler staple "$image"
 fi
 
+echo "Version:    $yozora_version (Chromium $chromium_version)"
 echo "App:        $app"
 echo "Disk image: $image"

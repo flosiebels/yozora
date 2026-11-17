@@ -273,6 +273,8 @@ declare module 'chromium:shell-interface' {
     kSearchSuggestions,
     /** ⌘Q asks first whether to quit (the browser's "Warn Before Quitting"). */
     kConfirmToQuit,
+    /** The browser looks for a newer version of itself when it starts and every hour. */
+    kAutomaticUpdates,
   }
 
   /** A rectangle in the page's own coordinates. */
@@ -425,8 +427,14 @@ declare module 'chromium:shell-interface' {
     setBlockerUpdates(on: boolean): Promise<{ done: boolean }>;
     /** What is on the bookmarks bar, folders with what is in them. */
     getBookmarksBar(): Promise<{ entries: BookmarkEntry[] }>;
-    /** What this build was made from, and when (milliseconds since 1970). */
-    getBuildInfo(): Promise<{ info: { chromiumVersion: string; built: number } }>;
+    /**
+     * What this build was made from, and when (milliseconds since 1970);
+     * Yozora's own version, empty in a build that was not packaged; and
+     * whether the build keeps itself up to date.
+     */
+    getBuildInfo(): Promise<{
+      info: { chromiumVersion: string; built: number; version: string; updates: boolean };
+    }>;
     getProfiles(): Promise<{ profiles: BrowserProfile[] }>;
     /** Makes a profile, and answers with its key: empty if none was made. */
     createProfile(name: string): Promise<{ key: string }>;

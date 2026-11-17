@@ -24,7 +24,7 @@ It is run by the patch stage of yozora/build.sh, after the patches are
 applied. Run again on a tree it has been run on, it changes nothing: so
 after a change to this script, the files it rewrites have to be put back to
 how Chromium has them before it is run again, and the tag yozora-base made
-anew from what it then leaves (yozora/docs/building.md says how the tag is made). In a
+anew from what it then leaves (yozora/export-patches.sh says how the tag is made). In a
 build/src that has a commit from before the script first ran, that is
 `git checkout <that commit> -- <the files>`; otherwise the files are taken
 from the source archive again.

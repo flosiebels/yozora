@@ -132,7 +132,10 @@ export interface Commands {
   /** Changes settings that Yozora's settings page has a control for. */
   'settings.set': (
     changes: Partial<
-      Pick<Settings, 'searchSuggestions' | 'littleWindows' | 'confirmToQuit' | 'appIcon'>
+      Pick<
+        Settings,
+        'searchSuggestions' | 'littleWindows' | 'confirmToQuit' | 'automaticUpdates' | 'appIcon'
+      >
     > & {
       archiveAfterHours?: number;
       /** Whether the content blocker fetches newer block lists by itself. */

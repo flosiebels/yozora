@@ -195,6 +195,11 @@ export function Settings() {
   const builtAt = useBrowser((state) => state.system.builtAt);
   const age = buildAgeDays(builtAt, useNow());
   const note = buildNote(age);
+  // Yozora's own version: only a packaged build has one.
+  const version = useBrowser((state) => state.system.appVersion);
+  // A build made for one Mac does not update itself, and has no switch for it.
+  const updatesItself = useBrowser((state) => state.system.updatesItself === true);
+  const automaticUpdates = useBrowser((state) => state.settings.automaticUpdates);
   const isPrivate = useBrowser((state) =>
     Object.values(state.windows).some((window) => window.kind === 'private'),
   );
@@ -448,13 +453,27 @@ export function Settings() {
 
       <h2>This build</h2>
       <div className="own-page-card">
+        {updatesItself && (
+          <Row
+            title="Keep Yozora up to date"
+            about="Yozora asks GitHub, where its releases are published, whether there is a newer version: when it starts, and every hour while it runs. A newer version is fetched, and put in place when Yozora is quit. GitHub is told the version you have, and sees the address you ask from, as every website does. Switched off, Yozora looks only when you choose Check for Updates… in its menu."
+          >
+            <Switch
+              label="Keep Yozora up to date"
+              on={automaticUpdates}
+              onChange={(on) => send('settings.set', { automaticUpdates: on })}
+            />
+          </Row>
+        )}
         <Row
-          title={`Built on Chromium${chromium ? ` ${chromium}` : ''}${age > 0 ? `, ${buildAgeLabel(age)} ago` : ''}`}
+          title={`${version ? `Yozora ${version}, built` : 'Built'} on Chromium${chromium ? ` ${chromium}` : ''}${age > 0 ? `, ${buildAgeLabel(age)} ago` : ''}`}
           about={
             note?.long ??
-            (builtAt === null
-              ? 'Yozora does not update itself, and looks nowhere for a newer build. Chromium fixes security bugs about every two weeks, so a build is good for about four. This build does not know when it was built, so it cannot say when it has become old.'
-              : 'Yozora does not update itself, and looks nowhere for a newer build. Chromium fixes security bugs about every two weeks, so a build is good for about four: after that it says here, and in the sidebar, that it is time for a newer one.')
+            (updatesItself
+              ? 'Chromium fixes security bugs about every two weeks, so a build is good for about four: after that it says here, and in the sidebar, that it is time for a newer one.'
+              : builtAt === null
+                ? 'Yozora does not update itself, and looks nowhere for a newer build. Chromium fixes security bugs about every two weeks, so a build is good for about four. This build does not know when it was built, so it cannot say when it has become old.'
+                : 'Yozora does not update itself, and looks nowhere for a newer build. Chromium fixes security bugs about every two weeks, so a build is good for about four: after that it says here, and in the sidebar, that it is time for a newer one.')
           }
         >
           {null}
