@@ -64,6 +64,9 @@ const HOST_PORT_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-
 export function parseInput(raw: string): ParsedInput | null {
   const typed = raw.trim();
   if (!typed) return null;
+  const page = typed.replace(SHOWN_PREFIX, '').replace(/\/$/, '').toLowerCase();
+  if (SHOWN_PREFIX.test(typed) && Object.hasOwn(OWN_PAGES, page))
+    return { kind: 'url', url: ownPageUrl(page as OwnPage) };
   const input = typed.replace(SHOWN_PREFIX, `${INTERNAL_SCHEME}://`);
 
   // An explicit "? query" always searches, like Chromium.
@@ -184,6 +187,8 @@ export function displayUrl(url: string): string {
   if (!url || url === 'about:blank') return '';
   const parsed = tryParse(url);
   if (!parsed) return url;
+  const own = ownPageOf(url);
+  if (own) return `${SHOWN_SCHEME}://${own}`;
   let text = shownUrl(url);
   if (parsed.protocol === 'https:') text = text.slice('https://'.length);
   if (parsed.pathname === '/' && !parsed.search && !parsed.hash) text = text.replace(/\/$/, '');
