@@ -1,0 +1,446 @@
+diff --git a/chrome/app/chrome_command_ids.h b/chrome/app/chrome_command_ids.h
+index 7455524e84..2a4af27933 100644
+--- a/chrome/app/chrome_command_ids.h
++++ b/chrome/app/chrome_command_ids.h
+@@ -104,6 +104,30 @@
+ #define IDC_TOGGLE_VERTICAL_TABS_EXPAND_ON_HOVER 34060
+ #define IDC_TOGGLE_VERTICAL_TABS_COLLAPSE 34061
+ 
++// Yozora: what its own interface does, when asked for by a key or from the
++// menu bar. The browser hands these to the window's shell.
++#define IDC_YOZORA_TOGGLE_SIDEBAR       34900
++#define IDC_YOZORA_PEEK_SIDEBAR         34901
++#define IDC_YOZORA_TOGGLE_PIN           34902
++#define IDC_YOZORA_TOGGLE_FAVORITE      34903
++#define IDC_YOZORA_TOGGLE_MUTE          34904
++#define IDC_YOZORA_CLEAR_TABS           34905
++#define IDC_YOZORA_NEW_FOLDER           34906
++#define IDC_YOZORA_NEW_SPACE            34907
++#define IDC_YOZORA_EDIT_THEME           34908
++#define IDC_YOZORA_NEXT_SPACE           34909
++#define IDC_YOZORA_PREVIOUS_SPACE       34910
++// The spaces by their place in the switcher: nine ids in a row.
++#define IDC_YOZORA_SELECT_SPACE_1       34911
++#define IDC_YOZORA_SELECT_SPACE_9       34919
++// A page beside the one in front, and the two apart again.
++#define IDC_YOZORA_NEW_SPLIT            34920
++#define IDC_YOZORA_CLOSE_SPLIT          34921
++// The article of the page in front by itself, and its video in a small
++// window that floats over everything.
++#define IDC_YOZORA_READER               34922
++#define IDC_YOZORA_PICTURE_IN_PICTURE   34923
++
+ // Web app window commands
+ #define IDC_COPY_URL                    34071
+ #define IDC_OPEN_IN_CHROME              34072
+@@ -330,6 +354,8 @@
+ #define IDC_CONTENT_CONTEXT_OPENLINKSPLITVIEW 50111
+ #define IDC_CONTENT_CONTEXT_ADD_LINK_TO_READING_LIST 50112
+ #define IDC_CONTENT_CONTEXT_OPENLINK_ISOLATED 50113
++// Yozora: a look at where the link leads, in a peek over the page.
++#define IDC_CONTENT_CONTEXT_YOZORA_PEEK 50114
+ // Image items.
+ #define IDC_CONTENT_CONTEXT_SAVEIMAGEAS 50120
+ #define IDC_CONTENT_CONTEXT_COPYIMAGELOCATION 50121
+diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
+index c391e003be..d50a1c50ce 100644
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -16049,6 +16049,63 @@ Please help our engineers fix this problem. Tell us what happened right before y
+         <message name="IDS_SAVE_PAGE_MAC" desc="In Title Case: The Mac menu item to save a page in the file menu.">
+           Save Page As...
+         </message>
++        <message name="IDS_YOZORA_TOGGLE_SIDEBAR_MAC" desc="In Title Case: The Mac menu item in the view menu that hides the sidebar, or shows it again.">
++          Toggle Sidebar
++        </message>
++        <message name="IDS_YOZORA_PEEK_SIDEBAR_MAC" desc="In Title Case: The Mac menu item in the view menu that shows the hidden sidebar floating over the page, or puts it away again.">
++          Show Floating Sidebar
++        </message>
++        <message name="IDS_YOZORA_READER_MAC" desc="In Title Case: The Mac menu item in the view menu that shows the article of the page in front by itself, without what the page puts around it, or goes back to the page.">
++          Reader View
++        </message>
++        <message name="IDS_YOZORA_PICTURE_IN_PICTURE_MAC" desc="In Title Case: The Mac menu item in the view menu that puts the video of the page in front into a small window that floats over everything, or brings it back.">
++          Picture in Picture
++        </message>
++        <message name="IDS_YOZORA_COPY_URL_MAC" desc="In Title Case: The Mac menu item in the edit menu that copies the address of the page in front.">
++          Copy URL
++        </message>
++        <message name="IDS_YOZORA_PIN_TAB_MAC" desc="In Title Case: The Mac menu item in the tab menu that pins the tab in front in the sidebar, or unpins it.">
++          Pin or Unpin Tab
++        </message>
++        <message name="IDS_YOZORA_FAVORITE_TAB_MAC" desc="In Title Case: The Mac menu item in the tab menu that makes the tab in front a favorite, or stops it being one.">
++          Add to or Remove from Favorites
++        </message>
++        <message name="IDS_YOZORA_MUTE_TAB_MAC" desc="In Title Case: The Mac menu item in the tab menu that silences the tab in front, or lets it sound again.">
++          Mute Tab
++        </message>
++        <message name="IDS_YOZORA_CONTENT_CONTEXT_PEEK" desc="In Title Case: The item in the menu of a link that shows the page the link leads to in a card over the page the link is on, without leaving that page.">
++          Open Link in Peek
++        </message>
++        <message name="IDS_YOZORA_NEW_SPLIT_MAC" desc="In Title Case: The Mac menu item in the tab menu that opens the bar for choosing a page to show beside the one in front.">
++          Add Split View
++        </message>
++        <message name="IDS_YOZORA_CLOSE_SPLIT_MAC" desc="In Title Case: The Mac menu item in the tab menu that makes two pages shown side by side separate tabs again.">
++          Separate Split View
++        </message>
++        <message name="IDS_YOZORA_NEW_FOLDER_MAC" desc="In Title Case: The Mac menu item in the tab menu that makes a folder among the pinned tabs.">
++          New Folder
++        </message>
++        <message name="IDS_YOZORA_CLEAR_TABS_MAC" desc="In Title Case: The Mac menu item in the tab menu that closes every tab of the space that is not pinned.">
++          Clear Unpinned Tabs
++        </message>
++        <message name="IDS_YOZORA_SPACES_MENU_MAC" desc="The title of the Mac menu for spaces: separate sets of tabs a window flips between.">
++          Spaces
++        </message>
++        <message name="IDS_YOZORA_NEW_SPACE_MAC" desc="In Title Case: The Mac menu item in the spaces menu that makes a space.">
++          New Space
++        </message>
++        <message name="IDS_YOZORA_EDIT_THEME_MAC" desc="In Title Case: The Mac menu item in the spaces menu that opens the editor for the colours of the space the window is on.">
++          Edit Space Theme...
++        </message>
++        <message name="IDS_YOZORA_NEXT_SPACE_MAC" desc="In Title Case: The Mac menu item in the spaces menu that goes to the next space.">
++          Next Space
++        </message>
++        <message name="IDS_YOZORA_PREVIOUS_SPACE_MAC" desc="In Title Case: The Mac menu item in the spaces menu that goes to the previous space.">
++          Previous Space
++        </message>
++        <message name="IDS_YOZORA_SELECT_SPACE_MAC" desc="In Title Case: The Mac menu item in the spaces menu that goes to the space at a place in the switcher.">
++          Go to Space <ph name="NUMBER">$1<ex>3</ex></ph>
++        </message>
+         <message name="IDS_EMAIL_LINK_MAC" desc="In Title Case: The Mac menu item to email a link to the current page in the share submenu">
+           Email Link
+         </message>
+diff --git a/chrome/browser/global_keyboard_shortcuts_mac.mm b/chrome/browser/global_keyboard_shortcuts_mac.mm
+index 1bbe4c5fab..5aaa7dafb7 100644
+--- a/chrome/browser/global_keyboard_shortcuts_mac.mm
++++ b/chrome/browser/global_keyboard_shortcuts_mac.mm
+@@ -118,8 +118,6 @@ const std::vector<KeyboardShortcutData>& GetShortcutsNotPresentInMainMenu() {
+       {true,  true,  false, false, kVK_ANSI_LeftBracket,  IDC_SELECT_PREVIOUS_TAB},
+       {false, false, true,  false, kVK_PageDown,          IDC_SELECT_NEXT_TAB},
+       {false, false, true,  false, kVK_PageUp,            IDC_SELECT_PREVIOUS_TAB},
+-      {true,  false, false, true,  kVK_RightArrow,        IDC_SELECT_NEXT_TAB},
+-      {true,  false, false, true,  kVK_LeftArrow,         IDC_SELECT_PREVIOUS_TAB},
+       {false, true,  true,  false, kVK_PageDown,          IDC_MOVE_TAB_NEXT},
+       {false, true,  true,  false, kVK_PageUp,            IDC_MOVE_TAB_PREVIOUS},
+ 
+@@ -145,7 +143,6 @@ const std::vector<KeyboardShortcutData>& GetShortcutsNotPresentInMainMenu() {
+ 
+       {true,  true,  false, false, kVK_ANSI_M,            IDC_SHOW_AVATAR_MENU},
+       {true,  false, false, true,  kVK_ANSI_L,            IDC_SHOW_DOWNLOADS},
+-      {true,  true,  false, false, kVK_ANSI_C,            IDC_DEV_TOOLS_INSPECT},
+       {true,  false, false, true,  kVK_ANSI_C,            IDC_DEV_TOOLS_INSPECT},
+       {true,  false, false, true,  kVK_DownArrow,         IDC_FOCUS_NEXT_PANE},
+       {true,  false, false, true,  kVK_UpArrow,           IDC_FOCUS_PREVIOUS_PANE},
+diff --git a/chrome/browser/ui/browser_command_controller.cc b/chrome/browser/ui/browser_command_controller.cc
+index d2224772cc..452563a2c0 100644
+--- a/chrome/browser/ui/browser_command_controller.cc
++++ b/chrome/browser/ui/browser_command_controller.cc
+@@ -103,6 +103,7 @@
+ #include "chrome/browser/ui/webui/inspect/inspect_ui.h"
+ #include "chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_section.h"
+ #include "chrome/browser/ui/webui/util/webui_util_desktop.h"
++#include "chrome/browser/ui/webui/yozora/yozora_shell_handler.h"
+ #include "chrome/browser/ui/window_feature_controller/window_feature_controller.h"
+ #include "chrome/browser/web_applications/web_app_install_params.h"
+ #include "chrome/browser/web_applications/web_app_utils.h"
+@@ -643,6 +644,11 @@ bool BrowserCommandController::ExecuteCommandWithDispositionAndContext(
+     return false;
+   }
+ 
++  // In a Yozora window the address bar is the shell's, not the browser's.
++  if (yozora::ShellHandler::TakeCommand(browser_, id)) {
++    return true;
++  }
++
+   // No commands are enabled if there is not yet any selected tab.
+   // TODO(pkasting): It seems like we should not need this, because either
+   // most/all commands should not have been enabled yet anyway or the ones that
+@@ -1773,6 +1779,17 @@ void BrowserCommandController::InitCommandState() {
+       IDC_TOGGLE_VERTICAL_TABS_EXPAND_ON_HOVER, true);
+   command_updater_->UpdateCommandEnabled(IDC_TOGGLE_VERTICAL_TABS_COLLAPSE,
+                                          true);
++  // Yozora's sidebar is in every ordinary window, and nowhere else.
++  const bool has_yozora_sidebar =
++      browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL;
++  command_updater_->UpdateCommandEnabled(IDC_YOZORA_TOGGLE_SIDEBAR,
++                                         has_yozora_sidebar);
++  command_updater_->UpdateCommandEnabled(IDC_YOZORA_PEEK_SIDEBAR,
++                                         has_yozora_sidebar);
++  for (int id = IDC_YOZORA_TOGGLE_PIN; id <= IDC_YOZORA_PICTURE_IN_PICTURE;
++       ++id) {
++    command_updater_->UpdateCommandEnabled(id, has_yozora_sidebar);
++  }
+ #if BUILDFLAG(IS_CHROMEOS)
+   command_updater_->UpdateCommandEnabled(IDC_TOGGLE_MULTITASK_MENU, true);
+   command_updater_->UpdateCommandEnabled(IDC_MINIMIZE_WINDOW, true);
+diff --git a/chrome/browser/ui/cocoa/accelerators_cocoa.mm b/chrome/browser/ui/cocoa/accelerators_cocoa.mm
+index 12d6be60e2..e666b551ed 100644
+--- a/chrome/browser/ui/cocoa/accelerators_cocoa.mm
++++ b/chrome/browser/ui/cocoa/accelerators_cocoa.mm
+@@ -46,12 +46,45 @@ const struct AcceleratorMapping {
+     {IDC_PASTE, ui::EF_COMMAND_DOWN, ui::VKEY_V},
+     {IDC_PRINT, ui::EF_COMMAND_DOWN, ui::VKEY_P},
+     {IDC_RESTORE_TAB, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN, ui::VKEY_T},
+-    {IDC_SAVE_PAGE, ui::EF_COMMAND_DOWN, ui::VKEY_S},
++    // Yozora's keys. Command-S hides and shows the sidebar, so saving a page
++    // has the key Yozora gives it.
++    {IDC_SAVE_PAGE,
++     ui::EF_COMMAND_DOWN | ui::EF_ALT_DOWN | ui::EF_SHIFT_DOWN, ui::VKEY_S},
++    {IDC_YOZORA_TOGGLE_SIDEBAR, ui::EF_COMMAND_DOWN, ui::VKEY_S},
++    {IDC_YOZORA_PEEK_SIDEBAR, ui::EF_COMMAND_DOWN | ui::EF_ALT_DOWN,
++     ui::VKEY_S},
++    {IDC_COPY_URL, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN, ui::VKEY_C},
+     {IDC_SHOW_BOOKMARK_BAR, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN,
+      ui::VKEY_B},
+     {IDC_SHOW_BOOKMARK_MANAGER, ui::EF_COMMAND_DOWN | ui::EF_ALT_DOWN,
+      ui::VKEY_B},
+-    {IDC_BOOKMARK_THIS_TAB, ui::EF_COMMAND_DOWN, ui::VKEY_D},
++    // Command-D pins a tab in Yozora; bookmarking the page takes the key
++    // Yozora gives it, which the browser had for bookmarking every tab.
++    {IDC_BOOKMARK_THIS_TAB, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN,
++     ui::VKEY_D},
++    {IDC_YOZORA_TOGGLE_PIN, ui::EF_COMMAND_DOWN, ui::VKEY_D},
++    {IDC_YOZORA_CLEAR_TABS, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN,
++     ui::VKEY_K},
++    {IDC_YOZORA_NEW_SPLIT, ui::EF_CONTROL_DOWN | ui::EF_SHIFT_DOWN,
++     ui::VKEY_OEM_PLUS},
++    {IDC_YOZORA_CLOSE_SPLIT, ui::EF_CONTROL_DOWN | ui::EF_SHIFT_DOWN,
++     ui::VKEY_OEM_MINUS},
++    {IDC_YOZORA_NEXT_SPACE, ui::EF_COMMAND_DOWN | ui::EF_ALT_DOWN,
++     ui::VKEY_RIGHT},
++    {IDC_YOZORA_PREVIOUS_SPACE, ui::EF_COMMAND_DOWN | ui::EF_ALT_DOWN,
++     ui::VKEY_LEFT},
++    {IDC_YOZORA_SELECT_SPACE_1, ui::EF_CONTROL_DOWN, ui::VKEY_1},
++    {IDC_YOZORA_SELECT_SPACE_1 + 1, ui::EF_CONTROL_DOWN, ui::VKEY_2},
++    {IDC_YOZORA_SELECT_SPACE_1 + 2, ui::EF_CONTROL_DOWN, ui::VKEY_3},
++    {IDC_YOZORA_SELECT_SPACE_1 + 3, ui::EF_CONTROL_DOWN, ui::VKEY_4},
++    {IDC_YOZORA_SELECT_SPACE_1 + 4, ui::EF_CONTROL_DOWN, ui::VKEY_5},
++    {IDC_YOZORA_SELECT_SPACE_1 + 5, ui::EF_CONTROL_DOWN, ui::VKEY_6},
++    {IDC_YOZORA_SELECT_SPACE_1 + 6, ui::EF_CONTROL_DOWN, ui::VKEY_7},
++    {IDC_YOZORA_SELECT_SPACE_1 + 7, ui::EF_CONTROL_DOWN, ui::VKEY_8},
++    {IDC_YOZORA_SELECT_SPACE_9, ui::EF_CONTROL_DOWN, ui::VKEY_9},
++    {IDC_YOZORA_READER, ui::EF_COMMAND_DOWN | ui::EF_ALT_DOWN, ui::VKEY_R},
++    {IDC_YOZORA_PICTURE_IN_PICTURE, ui::EF_COMMAND_DOWN | ui::EF_ALT_DOWN,
++     ui::VKEY_P},
+     {IDC_SHOW_DOWNLOADS, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN, ui::VKEY_J},
+     {IDC_SHOW_HISTORY, ui::EF_COMMAND_DOWN, ui::VKEY_Y},
+     {IDC_VIEW_SOURCE, ui::EF_COMMAND_DOWN | ui::EF_ALT_DOWN, ui::VKEY_U},
+@@ -77,7 +110,10 @@ const struct AcceleratorMapping {
+     {IDC_EMAIL_PAGE_LOCATION, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN,
+      ui::VKEY_I},
+ #if BUILDFLAG(ENABLE_PRINTING)
+-    {IDC_BASIC_PRINT, ui::EF_COMMAND_DOWN | ui::EF_ALT_DOWN, ui::VKEY_P},
++    // Command-Option-P floats a page's video in Yozora; printing with the
++    // system's own dialog has Shift added to it.
++    {IDC_BASIC_PRINT,
++     ui::EF_COMMAND_DOWN | ui::EF_ALT_DOWN | ui::EF_SHIFT_DOWN, ui::VKEY_P},
+ #endif  // ENABLE_PRINTING
+     {IDC_CONTENT_CONTEXT_UNDO, ui::EF_COMMAND_DOWN, ui::VKEY_Z},
+     {IDC_CONTENT_CONTEXT_REDO, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN,
+@@ -99,8 +135,6 @@ const struct AcceleratorMapping {
+     {IDC_HOME, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN, ui::VKEY_H},
+     {IDC_BACK, ui::EF_COMMAND_DOWN, ui::VKEY_OEM_4},
+     {IDC_FORWARD, ui::EF_COMMAND_DOWN, ui::VKEY_OEM_6},
+-    {IDC_BOOKMARK_ALL_TABS, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN,
+-     ui::VKEY_D},
+     {IDC_MINIMIZE_WINDOW, ui::EF_COMMAND_DOWN, ui::VKEY_M},
+     {IDC_CYCLE_TO_NEXT_TAB, ui::EF_CONTROL_DOWN, ui::VKEY_TAB},
+     {IDC_CYCLE_TO_PREV_TAB, ui::EF_CONTROL_DOWN | ui::EF_SHIFT_DOWN,
+diff --git a/chrome/browser/ui/cocoa/main_menu_builder.mm b/chrome/browser/ui/cocoa/main_menu_builder.mm
+index 0476742487..42e8356e2f 100644
+--- a/chrome/browser/ui/cocoa/main_menu_builder.mm
++++ b/chrome/browser/ui/cocoa/main_menu_builder.mm
+@@ -6,6 +6,7 @@
+ 
+ #include <AvailabilityVersions.h>
+ 
++#include "base/strings/string_number_conversions.h"
+ #include "base/feature_list.h"
+ #include "base/i18n/rtl.h"
+ #include "base/mac/mac_util.h"
+@@ -213,6 +214,11 @@ NSMenuItem* BuildEditMenu(NSApplication* nsapp,
+                   .tag(IDC_CONTENT_CONTEXT_SELECTALL)
+                   .action(@selector(selectAll:)),
+               Item().is_separator(),
++              // The address of the page in front, as Yozora copies it.
++              Item(IDS_YOZORA_COPY_URL_MAC)
++                  .command_id(IDC_COPY_URL)
++                  .remove_if(is_pwa),
++              Item().is_separator(),
+               Item(IDS_EDIT_FIND_SUBMENU_MAC)
+                   .tag(IDC_FIND_MENU)
+                   .submenu({
+@@ -293,26 +299,15 @@ NSMenuItem* BuildViewMenu(NSApplication* nsapp,
+       Item(IDS_VIEW_MENU_MAC)
+           .tag(IDC_VIEW_MENU)
+           .submenu({
+-              Item(IDS_BOOKMARK_BAR_ALWAYS_SHOW_MAC)
+-                  .command_id(IDC_SHOW_BOOKMARK_BAR)
+-                  .remove_if(is_pwa),
+-              Item(IDS_TOGGLE_FULLSCREEN_TOOLBAR_MAC)
+-                  .command_id(IDC_TOGGLE_FULLSCREEN_TOOLBAR),
+-              Item(IDS_CONTEXT_MENU_SHOW_FULL_URLS)
+-                  .command_id(IDC_SHOW_FULL_URLS),
+-              Item(IDS_CONTEXT_MENU_SHOW_GOOGLE_LENS_SHORTCUT)
+-                  .command_id(IDC_SHOW_GOOGLE_LENS_SHORTCUT),
+-               Item(IDS_AI_MODE_ENTRYPOINT_CONTEXT_MENU_SHOW)
+-                   .string_format_1(
+-                       l10n_util::GetStringUTF16(IDS_AI_MODE_ENTRYPOINT_LABEL))
+-                   .command_id(IDC_SHOW_AI_MODE_OMNIBOX_BUTTON),
+-              Item(IDS_CONTEXT_MENU_SHOW_SEARCH_TOOLS)
+-                  .command_id(IDC_SHOW_SEARCH_TOOLS),
+-               Item(IDS_SWITCH_TO_VERTICAL_TAB_MAC)
+-                   .command_id(IDC_TOGGLE_VERTICAL_TABS),
+-              Item(IDS_VERTICAL_TABS_VIEW_MENU_TOGGLE_COLLAPSE)
+-                  .command_id(IDC_TOGGLE_VERTICAL_TABS_COLLAPSE)
+-                  .key_equivalent(@"L", NSEventModifierFlagCommand),
++              // A Yozora window shows no toolbar, bookmark bar or tab strip
++              // of the browser's, so what the browser offers here for those
++              // is left out. The sidebar is Yozora's, and has its two items.
++              Item(IDS_YOZORA_TOGGLE_SIDEBAR_MAC)
++                  .command_id(IDC_YOZORA_TOGGLE_SIDEBAR)
++                  .remove_if(is_pwa),
++              Item(IDS_YOZORA_PEEK_SIDEBAR_MAC)
++                  .command_id(IDC_YOZORA_PEEK_SIDEBAR)
++                  .remove_if(is_pwa),
+               Item(IDS_CUSTOMIZE_TOUCH_BAR)
+                   .tag(IDC_CUSTOMIZE_TOUCH_BAR)
+                   .action(@selector(toggleTouchBarCustomizationPalette:))
+@@ -326,6 +321,15 @@ NSMenuItem* BuildViewMenu(NSApplication* nsapp,
+                   .command_id(IDC_RELOAD_BYPASSING_CACHE)
+                   .is_alternate(),
+               Item().is_separator(),
++              // What Yozora does with the page in front: its article by
++              // itself, its video floating over everything.
++              Item(IDS_YOZORA_READER_MAC)
++                  .command_id(IDC_YOZORA_READER)
++                  .remove_if(is_pwa),
++              Item(IDS_YOZORA_PICTURE_IN_PICTURE_MAC)
++                  .command_id(IDC_YOZORA_PICTURE_IN_PICTURE)
++                  .remove_if(is_pwa),
++              Item().is_separator().remove_if(is_pwa),
+               Item(IDS_ENTER_FULLSCREEN_MAC)
+                   .tag(IDC_FULLSCREEN)
+                   .action(@selector(toggleFullScreen:)),
+@@ -518,55 +522,71 @@ NSMenuItem* BuildTabMenu(NSApplication* nsapp,
+       Item(IDS_TAB_MENU_MAC)
+           .tag(IDC_TAB_MENU)
+           .submenu({
+-              Item(is_rtl ? IDS_TAB_CXMENU_NEWTABTOLEFT
+-                          : IDS_TAB_CXMENU_NEWTABTORIGHT)
+-                  .command_id(IDC_NEW_TAB_TO_RIGHT),
+-              Item(IDS_TAB_CXMENU_NEWTABBELOW)
+-                  .command_id(IDC_NEW_TAB_TO_RIGHT)
+-                  .set_hidden(true),
++              // What a Yozora window does with its tabs. The browser's own
++              // items for its row of tabs (a tab to the right, groups,
++              // closing tabs to the right) have no meaning where that row
++              // is not shown, and are left out.
+               Item(IDS_NEXT_TAB_MAC)
+                   .command_id(IDC_CYCLE_TO_NEXT_TAB),
+               Item(IDS_PREV_TAB_MAC)
+                   .command_id(IDC_CYCLE_TO_PREV_TAB),
++              Item().is_separator(),
++              Item(IDS_YOZORA_NEW_SPLIT_MAC)
++                  .command_id(IDC_YOZORA_NEW_SPLIT),
++              Item(IDS_YOZORA_CLOSE_SPLIT_MAC)
++                  .command_id(IDC_YOZORA_CLOSE_SPLIT),
++              Item().is_separator(),
++              Item(IDS_YOZORA_PIN_TAB_MAC)
++                  .command_id(IDC_YOZORA_TOGGLE_PIN),
++              Item(IDS_YOZORA_FAVORITE_TAB_MAC)
++                  .command_id(IDC_YOZORA_TOGGLE_FAVORITE),
+               Item(IDS_DUPLICATE_TAB_MAC)
+                   .command_id(IDC_DUPLICATE_TAB),
+-              Item(IDS_DUPLICATE_TARGET_TAB_MAC)
+-                  .command_id(IDC_DUPLICATE_TARGET_TAB)
+-                  .is_alternate()
+-                  .key_equivalent(@"", NSEventModifierFlagOption),
+-              Item(IDS_MUTE_SITE_MAC)
+-                  .command_id(IDC_WINDOW_MUTE_SITE),
+-              Item(IDS_MUTE_TARGET_SITE_MAC)
+-                  .command_id(IDC_MUTE_TARGET_SITE)
+-                  .is_alternate()
+-                  .key_equivalent(@"", NSEventModifierFlagOption),
+-              Item(IDS_PIN_TAB_MAC)
+-                  .command_id(IDC_WINDOW_PIN_TAB),
+-              Item(IDS_PIN_TARGET_TAB_MAC)
+-                  .command_id(IDC_PIN_TARGET_TAB)
+-                  .is_alternate()
+-                  .key_equivalent(@"", NSEventModifierFlagOption),
+-              Item(IDS_GROUP_TAB_MAC)
+-                  .command_id(IDC_WINDOW_GROUP_TAB),
+-              Item(IDS_GROUP_TARGET_TAB_MAC)
+-                  .command_id(IDC_GROUP_TARGET_TAB)
+-                  .is_alternate()
+-                  .key_equivalent(@"", NSEventModifierFlagOption),
+-              Item(IDS_TAB_CXMENU_CLOSEOTHERTABS)
+-                  .command_id(IDC_WINDOW_CLOSE_OTHER_TABS),
+-              Item(is_rtl ? IDS_TAB_CXMENU_CLOSETABSTOLEFT
+-                          : IDS_TAB_CXMENU_CLOSETABSTORIGHT)
+-                  .command_id(IDC_WINDOW_CLOSE_TABS_TO_RIGHT),
+-              Item(IDS_TAB_CXMENU_CLOSETABSBELOW)
+-                  .command_id(IDC_WINDOW_CLOSE_TABS_TO_RIGHT)
+-                  .set_hidden(true),
+-              Item(IDS_MOVE_TAB_TO_NEW_WINDOW)
+-                  .command_id(IDC_MOVE_TAB_TO_NEW_WINDOW),
+-              Item(IDS_TAB_CXMENU_ADD_TAB_TO_NEW_SPLIT)
+-                  .command_id(IDC_NEW_SPLIT_TAB),
+-              Item(IDS_SEARCH_TABS)
+-                  .command_id(IDC_TAB_SEARCH),
++              Item(IDS_YOZORA_MUTE_TAB_MAC)
++                  .command_id(IDC_YOZORA_TOGGLE_MUTE),
++              Item().is_separator(),
++              Item(IDS_YOZORA_NEW_FOLDER_MAC)
++                  .command_id(IDC_YOZORA_NEW_FOLDER),
++              Item(IDS_YOZORA_CLEAR_TABS_MAC)
++                  .command_id(IDC_YOZORA_CLEAR_TABS),
++              Item().is_separator(),
++          })
++          .Build();
++  // clang-format on
++  return item;
++}
++
++// Yozora's spaces: separate sets of tabs a window flips between.
++NSMenuItem* BuildSpacesMenu(NSApplication* nsapp,
++                            id app_delegate,
++                            const std::u16string& product_name,
++                            bool is_pwa,
++                            bool is_rtl) {
++  if (is_pwa) {
++    return nil;
++  }
++
++  const auto go_to = [](int place) {
++    return Item(IDS_YOZORA_SELECT_SPACE_MAC)
++        .string_format_1(base::NumberToString16(place))
++        .command_id(IDC_YOZORA_SELECT_SPACE_1 + place - 1);
++  };
++  // clang-format off
++  NSMenuItem* item =
++      Item(IDS_YOZORA_SPACES_MENU_MAC)
++          .submenu({
++              Item(IDS_YOZORA_NEW_SPACE_MAC)
++                  .command_id(IDC_YOZORA_NEW_SPACE),
++              Item(IDS_YOZORA_EDIT_THEME_MAC)
++                  .command_id(IDC_YOZORA_EDIT_THEME),
++              Item().is_separator(),
++              Item(IDS_YOZORA_NEXT_SPACE_MAC)
++                  .command_id(IDC_YOZORA_NEXT_SPACE),
++              Item(IDS_YOZORA_PREVIOUS_SPACE_MAC)
++                  .command_id(IDC_YOZORA_PREVIOUS_SPACE),
+               Item().is_separator(),
++              go_to(1), go_to(2), go_to(3), go_to(4), go_to(5),
++              go_to(6), go_to(7), go_to(8), go_to(9),
+           })
+           .Build();
+   // clang-format on
+@@ -628,6 +648,7 @@ NSMenu* BuildMainMenu(NSApplication* nsapp,
+            &BuildBookmarksMenu,
+            &BuildProfilesMenu,
+            &BuildTabMenu,
++           &BuildSpacesMenu,
+            &BuildWindowMenu,
+            &BuildHelpMenu,
+        }) {

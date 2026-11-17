@@ -3,3 +3,7 @@
 .gcs_entries
 
 build/
+
+.vscode/
+
+__pycache__/

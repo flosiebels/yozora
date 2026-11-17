@@ -1,0 +1,83 @@
+.welcome-lead {
+  margin: -16px 0 28px;
+  color: var(--yz-text);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+/* Keys in a column of their own width, each with what it does beside it. */
+.welcome-keys {
+  padding: 8px 16px;
+}
+
+.welcome-key {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 7px 0;
+  font-size: 13px;
+}
+
+.welcome-key kbd {
+  flex: none;
+  width: 64px;
+  color: var(--yz-text);
+  font: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.welcome-key span {
+  color: var(--yz-text-muted);
+}
+
+.welcome-note {
+  margin: 10px 4px 0;
+  color: var(--yz-text-muted);
+  font-size: 12.5px;
+}
+
+/* What is on the bookmarks bar, before it is pinned: its folders to pick from. */
+.welcome-bar {
+  padding: 4px 16px 14px;
+  font-size: 13px;
+}
+
+.welcome-bar p {
+  margin: 0 0 8px;
+  color: var(--yz-text-muted);
+  line-height: 1.5;
+}
+
+.welcome-bar ul {
+  margin: 0 0 12px;
+  padding: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.welcome-bar label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  color: var(--yz-text);
+}
+
+.welcome-bar-count {
+  margin-left: auto;
+  color: var(--yz-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.welcome-bar-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.welcome-bar-note {
+  color: var(--yz-text-muted);
+  font-size: 12.5px;
+}

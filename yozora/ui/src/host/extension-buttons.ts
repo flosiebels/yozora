@@ -1,0 +1,84 @@
+import type { Store } from '@model/state/store';
+import type { ExtensionButton } from '@model/types';
+import { WINDOW_ID } from './ids';
+
+/** What following the buttons of extensions needs of the browser. */
+export interface ExtensionButtonDeeds {
+  /** The buttons as they are for the tab in front. */
+  read(): Promise<ExtensionButton[]>;
+  /** Hears that an extension was added or taken away, or changed its button. */
+  onChanged(listener: () => void): void;
+}
+
+/** A button's picture is a PNG the browser drew; nothing else is shown as one. */
+const PICTURE = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
+/** An extension names itself, and can call itself anything. */
+const MAX_TITLE = 200;
+/** More buttons than the sidebar has room to be useful with. */
+const MAX_BUTTONS = 40;
+
+/** The browser's buttons, as the interface shows them. */
+export function readExtensionButtons(given: readonly ExtensionButton[]): ExtensionButton[] {
+  const buttons: ExtensionButton[] = [];
+  const seen = new Set<string>();
+  for (const one of given) {
+    // An extension's id is thirty-two letters from a to p.
+    if (typeof one?.id !== 'string' || !/^[a-p]{32}$/.test(one.id) || seen.has(one.id)) continue;
+    seen.add(one.id);
+    const title = typeof one.title === 'string' ? one.title.replace(/\s+/g, ' ').trim() : '';
+    buttons.push({
+      id: one.id,
+      title: title.length > MAX_TITLE ? `${title.slice(0, MAX_TITLE - 1)}…` : title,
+      icon: typeof one.icon === 'string' && PICTURE.test(one.icon) ? one.icon : '',
+      enabled: one.enabled !== false,
+    });
+  }
+  return buttons.slice(0, MAX_BUTTONS);
+}
+
+/**
+ * Keeps the window's row of extension buttons: the buttons Chromium's
+ * toolbar would show, which a Yozora window does not have. The browser says
+ * what each looks like for the tab in front (an extension can draw its
+ * button differently for every tab, and write a count over it), and says
+ * when to ask again. A button is the browser's to draw: its picture arrives
+ * finished, badge and all.
+ *
+ * With no tab in front there are no buttons. The browser always has a tab
+ * in front, also when the window shows none (a space with no tab in front
+ * leaves the browser's on a tab of another space, out of sight): its
+ * buttons would be about that hidden page, and a press would let an
+ * extension act on it.
+ */
+export function followExtensionButtons(store: Store, deeds: ExtensionButtonDeeds): void {
+  // Only the answer to the latest question counts.
+  let asked = 0;
+  const refresh = async () => {
+    asked += 1;
+    const mine = asked;
+    const front = () => store.state.windows[WINDOW_ID]?.activeTabId ?? null;
+    const given = front() === null ? [] : await deeds.read().catch(() => [] as ExtensionButton[]);
+    // Asked about a tab that is in front no longer: its buttons are not shown.
+    if (mine !== asked) return;
+    const buttons = front() === null ? [] : readExtensionButtons(given);
+    const now = store.state.windows[WINDOW_ID]?.extensionButtons;
+    if (!now || JSON.stringify(now) === JSON.stringify(buttons)) return;
+    store.update((draft) => {
+      const window = draft.windows[WINDOW_ID];
+      if (window) window.extensionButtons = buttons;
+    });
+  };
+
+  // Another tab in front, or the one in front gone somewhere else: the
+  // buttons are about that page.
+  let known = '';
+  store.subscribe((state) => {
+    const tab = state.tabs[state.windows[WINDOW_ID]?.activeTabId ?? ''];
+    const key = `${tab?.id ?? ''} ${tab?.url ?? ''}`;
+    if (key === known) return;
+    known = key;
+    void refresh();
+  });
+  deeds.onChanged(() => void refresh());
+  void refresh();
+}

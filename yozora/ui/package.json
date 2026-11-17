@@ -1,0 +1,38 @@
+{
+  "name": "yozora-ui",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Yozora's interface: the pages the browser draws its window with.",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "vite build --mode shell && vite build --mode overlay && vite build --mode scrim && vite build --mode tab && node scripts/finish-build.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "npm run typecheck && npm run lint && npm run test",
+    "check:lockfile": "npm ci --os=linux --cpu=x64 --dry-run --ignore-scripts --no-audit --no-fund"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.7",
+    "@mozilla/readability": "^0.6.0",
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "immer": "^11.2.10",
+    "lucide-react": "^1.72.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tldts": "^7.5.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.0",
+    "zustand": "^5.1.0"
+  }
+}

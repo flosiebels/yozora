@@ -1,0 +1,62 @@
+.folder-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--yz-row-height);
+  margin: calc(var(--yz-row-gap) / 2) 2px;
+  padding: 0 8px 0 11px;
+  font-size: 13.75px;
+  font-weight: 600;
+  transition: scale var(--yz-fast) ease;
+}
+
+.folder-row:hover {
+  background: var(--yz-hover);
+}
+
+.folder-row:active {
+  scale: 0.985;
+}
+
+.folder-icon {
+  display: grid;
+  place-items: center;
+  width: var(--yz-icon);
+  height: var(--yz-icon);
+  flex-shrink: 0;
+  /* Folders take on the space's colour, a little deeper than the text. */
+  color: color-mix(in srgb, var(--yz-primary) 65%, var(--yz-text));
+}
+
+.folder-icon svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2;
+  fill: color-mix(in srgb, currentColor 22%, transparent);
+}
+
+.folder-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.folder-chevron {
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+  rotate: 90deg;
+  transition:
+    rotate 0.18s ease-in-out,
+    opacity 0.1s;
+}
+
+.folder-row:hover .folder-chevron {
+  opacity: 0.5;
+}
+
+.folder[data-collapsed] > .folder-row .folder-chevron {
+  rotate: 0deg;
+}

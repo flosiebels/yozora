@@ -1,0 +1,58 @@
+.scrim {
+  position: fixed;
+  inset: 0;
+  /* The page fades back towards the window, so the card in front reads as "above" it. */
+  background: light-dark(rgb(236 236 238 / 66%), rgb(14 14 16 / 66%));
+  animation: scrim-in 0.2s ease-out;
+}
+
+@keyframes scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.scrim-controls {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: scrim-controls-in 0.25s var(--yz-spring) 0.08s backwards;
+}
+
+@keyframes scrim-controls-in {
+  from {
+    opacity: 0;
+    translate: -16px 0;
+  }
+}
+
+.scrim-controls button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  /* Inverted against the scheme, so the buttons stand out on the dimmed page. */
+  background: color-mix(in srgb, light-dark(#1c1c1c, #e8e8e8) 94%, var(--yz-primary));
+  box-shadow: 0 0 12px 1px rgb(0 0 0 / 12%);
+  color: light-dark(#f2f2f2, #1c1c1c);
+  transition:
+    scale 0.08s ease,
+    background 0.08s ease;
+}
+
+.scrim-controls button:hover {
+  background: light-dark(#2f2f2f, #ffffff);
+  scale: 1.06;
+}
+
+.scrim-controls button:active {
+  scale: 0.96;
+}
+
+.scrim-controls svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.2;
+}

@@ -1,0 +1,62 @@
+.sidebar-footer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  /* 30px with one space; the 32px buttons of a second make it that tall. */
+  min-height: 30px;
+  flex-shrink: 0;
+}
+
+/* Equal-width sides keep the switcher centred whatever sits in them. */
+.sidebar-footer-side {
+  display: flex;
+  width: 32px;
+  flex-shrink: 0;
+}
+
+.space-switcher {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.space-button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: var(--yz-radius-button);
+  font-size: 13px;
+  line-height: 1;
+  /* Spaces you are not in recede; the current one keeps its colour. */
+  filter: grayscale(1);
+  opacity: 0.7;
+  transition:
+    filter 0.2s,
+    opacity 0.2s,
+    scale var(--yz-fast) ease;
+}
+
+.space-button:hover {
+  background: var(--yz-element);
+  filter: none;
+  opacity: 1;
+}
+
+.space-button:active {
+  scale: 0.94;
+}
+
+.space-button[data-active] {
+  filter: none;
+  opacity: 1;
+}
+
+.sidebar-footer-side:last-child {
+  justify-content: flex-end;
+}

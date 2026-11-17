@@ -1,0 +1,62 @@
+.space-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  margin-top: 3px;
+  padding: 0 6px 0 13px;
+  flex-shrink: 0;
+}
+
+.space-header-icon {
+  display: grid;
+  place-items: center;
+  width: var(--yz-icon);
+  height: var(--yz-icon);
+  flex-shrink: 0;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.space-header-name,
+.space-header .inline-edit {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.space-header-name {
+  overflow: hidden;
+  color: var(--yz-text-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.space-header-more {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  color: var(--yz-text);
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+
+.space-header:hover .space-header-more,
+.space-header-more:focus-visible {
+  opacity: 0.7;
+}
+
+.space-header-more:hover {
+  background: var(--yz-hover);
+  opacity: 1;
+}
+
+.space-header-more svg {
+  width: 16px;
+  height: 16px;
+}

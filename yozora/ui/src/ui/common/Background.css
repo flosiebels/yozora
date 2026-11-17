@@ -1,0 +1,22 @@
+.background,
+.background-layer,
+.background-grain {
+  position: absolute;
+  inset: 0;
+}
+
+.background-leaving {
+  animation: background-leave 0.25s ease-out forwards;
+}
+
+@keyframes background-leave {
+  to {
+    opacity: 0;
+  }
+}
+
+.background-grain {
+  background-size: 155px 155px;
+  image-rendering: pixelated;
+  pointer-events: none;
+}

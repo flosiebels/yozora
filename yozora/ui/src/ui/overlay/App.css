@@ -1,0 +1,12 @@
+.overlay-stage {
+  position: fixed;
+  pointer-events: none;
+}
+
+.overlay-stage > * {
+  pointer-events: auto;
+}
+
+.overlay-stage > .toasts {
+  pointer-events: none;
+}

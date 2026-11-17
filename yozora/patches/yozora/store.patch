@@ -1,0 +1,232 @@
+diff --git a/chrome/browser/extensions/chrome_content_browser_client_extensions_part.cc b/chrome/browser/extensions/chrome_content_browser_client_extensions_part.cc
+index 561929d05a..119db45812 100644
+--- a/chrome/browser/extensions/chrome_content_browser_client_extensions_part.cc
++++ b/chrome/browser/extensions/chrome_content_browser_client_extensions_part.cc
+@@ -684,6 +684,12 @@ std::vector<url::Origin> ChromeContentBrowserClientExtensionsPart::
+     GetOriginsRequiringDedicatedProcess() {
+   std::vector<url::Origin> list;
+ 
++  // Require a dedicated process for the webstore origin.  See
++  // https://crbug.com/40094229.
++  list.push_back(url::Origin::Create(extension_urls::GetWebstoreLaunchURL()));
++  list.push_back(
++      url::Origin::Create(extension_urls::GetNewWebstoreLaunchURL()));
++
+   return list;
+ }
+ 
+diff --git a/chrome/browser/extensions/updater/extension_updater.cc b/chrome/browser/extensions/updater/extension_updater.cc
+index b538f65c4a..cff314686b 100644
+--- a/chrome/browser/extensions/updater/extension_updater.cc
++++ b/chrome/browser/extensions/updater/extension_updater.cc
+@@ -793,10 +793,17 @@ bool ExtensionUpdater::CanUseUpdateService(
+     return true;
+   }
+ 
++  // Yozora: extensions from the store are asked after the way every other
++  // extension is, at the address the extension itself names for its updates.
++  // The update service is a second, newer way to the same end: it talks to
++  // another address of Google's, which ungoogled-chromium leaves leading
++  // nowhere, and tells it more about the machine it runs on.
++  constexpr bool kUsesUpdateService = false;
++
+   // UpdateService can only update extensions that have been installed on the
+   // system.
+   // TODO(crbug.com/482088398): Eliminate this constraint.
+-  if (!extension) {
++  if (!kUsesUpdateService || !extension) {
+     return false;
+   }
+ 
+diff --git a/chrome/common/google_url_loader_throttle.cc b/chrome/common/google_url_loader_throttle.cc
+index 8523dd3faa..28a3c0c795 100644
+--- a/chrome/common/google_url_loader_throttle.cc
++++ b/chrome/common/google_url_loader_throttle.cc
+@@ -31,6 +31,10 @@
+ #include "net/cookies/cookie_util.h"
+ #endif
+ 
++#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
++#include "extensions/common/extension_urls.h"
++#endif
++
+ namespace {
+ #if BUILDFLAG(IS_ANDROID)
+ const char kCCTClientDataHeader[] = "X-CCT-Client-Data";
+@@ -184,6 +188,25 @@ void GoogleURLLoaderThrottle::WillProcessResponse(
+     const GURL& response_url,
+     network::mojom::URLResponseHead* response_head,
+     bool* defer) {
++#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
++  // Yozora: put back from Chromium, where ungoogled-chromium takes it out
++  // with everything else that knows of Google's addresses. The Chrome Web
++  // Store's pages may install extensions here, so they get the protection
++  // Chromium gives them: no other site can show the store inside a frame
++  // and have a press meant for something else land on "Add". The store's
++  // answers are made to say so whatever Google's server sends.
++  if (response_url.SchemeIsHTTPOrHTTPS() &&
++      extension_urls::IsWebstoreDomain(response_url)) {
++    CHECK(response_head);
++    CHECK(response_head->parsed_headers);
++    if (response_head->parsed_headers->xfo !=
++        network::mojom::XFrameOptionsValue::kDeny) {
++      response_head->headers->SetHeader("X-Frame-Options", "SAMEORIGIN");
++      response_head->parsed_headers->xfo =
++          network::mojom::XFrameOptionsValue::kSameOrigin;
++    }
++  }
++#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+ }
+ 
+ #if BUILDFLAG(ENABLE_BOUND_SESSION_CREDENTIALS)
+diff --git a/extensions/browser/updater/extension_downloader.cc b/extensions/browser/updater/extension_downloader.cc
+index 3ab7bc1c8f..d164d24107 100644
+--- a/extensions/browser/updater/extension_downloader.cc
++++ b/extensions/browser/updater/extension_downloader.cc
+@@ -176,6 +176,11 @@ std::optional<GURL> SanitizeUpdateURL(const ExtensionId& extension_id,
+     return std::nullopt;
+   }
+ 
++  // Make sure we use SSL for store-hosted extensions.
++  if (extension_urls::IsWebstoreUpdateUrl(update_url) &&
++      !update_url.SchemeIsCryptographic()) {
++    return extension_urls::GetWebstoreUpdateUrl();
++  }
+ 
+   return update_url;
+ }
+@@ -347,6 +352,27 @@ void ExtensionDownloader::DoStartAllPending() {
+     AddToFetches(fetches_preparing, std::move(task));
+   pending_tasks_.clear();
+ 
++  for (auto& fetch_list : fetches_preparing) {
++    for (auto& fetch : fetch_list.second) {
++      // Yozora: only the store is asked for newer versions. An extension put
++      // in from a file may name any address to be asked at, and that address
++      // would be told every few hours which extension is in use here, in
++      // which version, on which system.
++      if (!extension_urls::IsWebstoreUpdateUrl(fetch->base_url())) {
++        // Said to have come to nothing, as a check is that may not be made
++        // (see StartUpdateCheck): whoever asked for this round of checks
++        // waits for word of each, and would otherwise wait for ever.
++        const ExtensionIdSet extension_ids = fetch->GetExtensionIds();
++        NotifyExtensionsDownloadStageChanged(
++            extension_ids, ExtensionDownloaderDelegate::Stage::FINISHED);
++        NotifyExtensionsDownloadFailed(
++            extension_ids, fetch->request_ids(),
++            ExtensionDownloaderDelegate::Error::DISABLED);
++        continue;
++      }
++      StartUpdateCheck(std::move(fetch));
++    }
++  }
+ }
+ 
+ void ExtensionDownloader::SetIdentityManager(
+@@ -1401,8 +1427,10 @@ bool ExtensionDownloader::IterateFetchCredentialsAfterFailure(
+   // fetch.
+   switch (fetch->credentials) {
+     case ExtensionFetch::CREDENTIALS_NONE:
+-      fetch->credentials = ExtensionFetch::CREDENTIALS_COOKIES;
+-      return true;
++      // Yozora: a download that is refused stays refused. Asking again with
++      // the profile's cookies would tell the store which Google account is
++      // signed in on some page here.
++      return false;
+     case ExtensionFetch::CREDENTIALS_OAUTH2_TOKEN:
+       fetch->oauth2_attempt_count++;
+       // OAuth2 may fail due to an expired access token, in which case we
+@@ -1463,9 +1491,11 @@ ManifestFetchData* ExtensionDownloader::CreateManifestFetchData(
+     const GURL& update_url,
+     int request_id,
+     DownloadFetchPriority fetch_priority) {
+-  ManifestFetchData::PingMode ping_mode = ManifestFetchData::NO_PING;
+-  if (update_url.DomainIs(ping_enabled_domain_.c_str()))
+-    ping_mode = ManifestFetchData::PING_WITH_ENABLED_STATE;
++  // Yozora: the counts of days an extension has been in use are never
++  // sent, whatever address is named for them. (They were not sent before
++  // either, but only because ungoogled-chromium's renaming of Google's
++  // addresses in the source happens to break that name.)
++  const ManifestFetchData::PingMode ping_mode = ManifestFetchData::NO_PING;
+   return new ManifestFetchData(update_url, request_id, brand_code_,
+                                manifest_query_params_, ping_mode,
+                                fetch_priority);
+diff --git a/extensions/browser/webstore_installer.cc b/extensions/browser/webstore_installer.cc
+index 3f49bc9571..c7d1e86417 100644
+--- a/extensions/browser/webstore_installer.cc
++++ b/extensions/browser/webstore_installer.cc
+@@ -98,9 +98,13 @@ const char kAuthUserQueryKey[] = "authuser";
+ 
+ constexpr base::TimeDelta kTimeRemainingThreshold = base::Seconds(1);
+ 
++// Folder for downloading crx files from the webstore. This is used so that the
++// crx files don't go via the usual downloads folder.
++const base::FilePath::CharType kWebstoreDownloadFolder[] =
++    FILE_PATH_LITERAL("Webstore Downloads");
++
+ base::FilePath* g_download_directory_for_tests = nullptr;
+ 
+-[[maybe_unused]]
+ base::FilePath GetDownloadFilePath(const base::FilePath& download_directory,
+                                    const ExtensionId& id) {
+   // Ensure the download directory exists. TODO(asargent) - make this use
+@@ -477,6 +481,23 @@ void WebstoreInstaller::DownloadNextPendingModule() {
+ 
+ void WebstoreInstaller::DownloadCrx(const ExtensionId& extension_id,
+                                     InstallSource source) {
++  // Yozora: without the number of the Google account the store's page says
++  // is in use, which Chromium adds here. An extension anyone may install is
++  // handed out without it.
++  download_url_ = GetWebstoreInstallURL(extension_id, source);
++
++  base::FilePath user_data_dir =
++      ExtensionsBrowserClient::Get()->GetUserDataDir();
++  base::FilePath download_path = user_data_dir.Append(kWebstoreDownloadFolder);
++
++  base::FilePath download_directory(g_download_directory_for_tests
++                                        ? *g_download_directory_for_tests
++                                        : download_path);
++
++  GetExtensionFileTaskRunner()->PostTaskAndReplyWithResult(
++      FROM_HERE,
++      base::BindOnce(&GetDownloadFilePath, download_directory, extension_id),
++      base::BindOnce(&WebstoreInstaller::StartDownload, this, extension_id));
+ }
+ 
+ // http://crbug.com/40957413
+@@ -571,6 +592,10 @@ void WebstoreInstaller::StartDownload(const ExtensionId& extension_id,
+       render_frame_host->CreateDownloadUrlParameters(download_url_,
+                                                      traffic_annotation);
+   params->set_file_path(file);
++  // Yozora: asked for without the profile's cookies. This is an ordinary
++  // download of the profile's, which would carry them, and tell Google
++  // whose install this is.
++  params->set_credentials_mode(network::mojom::CredentialsMode::kOmit);
+   if (controller.GetVisibleEntry()) {
+     content::Referrer referrer = content::Referrer::SanitizeForRequest(
+         download_url_,
+@@ -631,6 +656,24 @@ void WebstoreInstaller::UpdateDownloadProgress() {
+ void WebstoreInstaller::StartCrxInstaller(const DownloadItem& download) {
+   DCHECK_CURRENTLY_ON(BrowserThread::UI);
+   DCHECK(!crx_installer_.get());
++
++  const InstallApproval* approval = GetAssociatedApproval(download);
++  DCHECK(approval);
++
++  crx_installer_ =
++      ExtensionsBrowserClient::Get()->CreateCrxInstallerFromDownloadItem(
++          browser_context_, download);
++
++  crx_installer_->set_expected_id(approval->extension_id);
++  crx_installer_->set_is_gallery_install(true);
++  crx_installer_->set_allow_silent_install(true);
++  crx_installer_->AddInstallerCallback(base::BindOnce(
++      &WebstoreInstaller::OnInstallerDone, weak_ptr_factory_.GetWeakPtr()));
++  if (approval->withhold_permissions) {
++    crx_installer_->set_withhold_permissions();
++  }
++
++  crx_installer_->InstallCrx(download.GetFullPath());
+ }
+ 
+ void WebstoreInstaller::ReportFailure(const std::string& error,

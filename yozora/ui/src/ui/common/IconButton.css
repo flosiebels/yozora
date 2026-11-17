@@ -1,0 +1,33 @@
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  border-radius: var(--yz-radius-button);
+  color: var(--yz-text);
+  transition: scale var(--yz-fast) ease;
+}
+
+.icon-button svg {
+  width: var(--yz-toolbar-icon);
+  height: var(--yz-toolbar-icon);
+  stroke-width: 1.75;
+  /* Solid strokes, faded together: where two translucent strokes cross (a
+     plus, an x) the crossing would otherwise show as a brighter dot. A step
+     back from the text, as toolbar icons are in Zen. */
+  stroke: rgb(from currentColor r g b);
+  opacity: 0.6;
+}
+
+.icon-button:hover:not(:disabled) {
+  background: var(--yz-hover);
+}
+
+.icon-button:active:not(:disabled) {
+  background: var(--yz-active);
+  scale: 0.97;
+}
+
+.icon-button:disabled svg {
+  opacity: 0.25;
+}

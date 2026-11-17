@@ -1,0 +1,162 @@
+diff --git a/chrome/BUILD.gn b/chrome/BUILD.gn
+index e73729d22a..cf87473749 100644
+--- a/chrome/BUILD.gn
++++ b/chrome/BUILD.gn
+@@ -1096,6 +1096,10 @@ if (is_win) {
+       ":packed_resources",
+       "//chrome/app_shim:app_mode_loader_plist_bundle_data",
+       "//chrome/browser/mac:install",
++
++      # Yozora: uBlock Origin's files, which the browser loads as an
++      # extension of its own from the folder they are copied to.
++      "//third_party/ublock_origin",
+     ]
+ 
+     if (icu_use_data_file) {
+diff --git a/chrome/browser/extensions/component_loader.cc b/chrome/browser/extensions/component_loader.cc
+index 83e4557910..d5b607f04c 100644
+--- a/chrome/browser/extensions/component_loader.cc
++++ b/chrome/browser/extensions/component_loader.cc
+@@ -32,6 +32,7 @@
+ #include "chrome/browser/extensions/data_deleter.h"
+ #include "chrome/browser/extensions/glic_util.h"
+ #include "chrome/browser/extensions/profile_util.h"
++#include "chrome/browser/extensions/yozora_ublock_origin.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/common/channel_info.h"
+ #include "chrome/common/chrome_features.h"
+@@ -182,6 +183,28 @@ bool ValidateCandidateExtensionManifest(const base::DictValue& manifest,
+   return true;
+ }
+ 
++// Yozora: reads uBlock Origin's manifest from its folder. The manifest names
++// the extension by a key into its translations; an extension that is loaded
++// from a folder as a component does not have that looked up for it, so it is
++// done here.
++std::optional<base::DictValue> LoadUBlockOriginManifest(
++    const base::FilePath& root_directory) {
++  std::string error;
++  std::optional<base::DictValue> manifest(
++      file_util::LoadManifest(root_directory, &error));
++  if (!manifest) {
++    LOG(ERROR) << "uBlock Origin is not at " << root_directory.AsUTF8Unsafe()
++               << ": " << error;
++    return std::nullopt;
++  }
++  if (!extension_l10n_util::LocalizeExtension(
++          root_directory, &manifest.value(),
++          extension_l10n_util::GzippedMessagesPermission::kDisallow, &error)) {
++    LOG(ERROR) << "uBlock Origin's manifest was not translated: " << error;
++  }
++  return manifest;
++}
++
+ #if BUILDFLAG(IS_CHROMEOS)
+ std::optional<base::DictValue> LoadManifestOnFileThread(
+     const base::FilePath& root_directory,
+@@ -598,6 +621,34 @@ void ComponentLoader::AddWithNameAndDescription(
+   }
+ }
+ 
++void ComponentLoader::AddUBlockOrigin() {
++  base::FilePath resources;
++  if (!base::PathService::Get(chrome::DIR_RESOURCES, &resources)) {
++    return;
++  }
++  const base::FilePath root_directory =
++      resources.AppendASCII(yozora::kUBlockOriginFolder);
++  GetExtensionFileTaskRunner()->PostTaskAndReplyWithResult(
++      FROM_HERE, base::BindOnce(&LoadUBlockOriginManifest, root_directory),
++      base::BindOnce(&ComponentLoader::FinishAddUBlockOrigin,
++                     weak_factory_.GetWeakPtr(), root_directory));
++}
++
++void ComponentLoader::FinishAddUBlockOrigin(
++    const base::FilePath& root_directory,
++    std::optional<base::DictValue> manifest) {
++  if (!manifest) {
++    return;
++  }
++  // The key gives the extension its id (see yozora_ublock_origin.h). The
++  // extension's own manifest has none: the store adds one to the copy it
++  // hands out.
++  manifest->Set(manifest_keys::kPublicKey, yozora::kUBlockOriginPublicKey);
++  // Not checked against the list of component extensions the browser knows
++  // by a resource: this one is known by its folder.
++  Add(std::move(*manifest), root_directory, /*skip_allowlist=*/true);
++}
++
+ void ComponentLoader::AddWebStoreApp() {
+ #if BUILDFLAG(IS_CHROMEOS)
+   if (!IsNormalSession()) {
+@@ -783,6 +834,7 @@ void ComponentLoader::AddDefaultComponentExtensionsWithBackgroundPages(
+   AddAimEligibilityExtension();
+   AddGlicExtension();
+   AddContextualTasksExtension();
++  AddUBlockOrigin();
+ 
+ // http://crbug.com/41070702
+ #if BUILDFLAG(GOOGLE_CHROME_BRANDING) && !BUILDFLAG(IS_CHROMEOS)
+diff --git a/chrome/browser/extensions/component_loader.h b/chrome/browser/extensions/component_loader.h
+index 0a47e6ac8a..4df751924e 100644
+--- a/chrome/browser/extensions/component_loader.h
++++ b/chrome/browser/extensions/component_loader.h
+@@ -245,6 +245,13 @@ class ComponentLoader : public KeyedService {
+                                  const std::string& description_string);
+   void AddWebStoreApp();
+ 
++  // Yozora: uBlock Origin, which comes with the browser. Its manifest is read
++  // from its folder off this thread, and the extension is added when it has
++  // been.
++  void AddUBlockOrigin();
++  void FinishAddUBlockOrigin(const base::FilePath& root_directory,
++                             std::optional<base::DictValue> manifest);
++
+ #if BUILDFLAG(IS_CHROMEOS)
+   void AddChromeApp();
+   void AddFileManagerExtension();
+diff --git a/chrome/browser/extensions/yozora_ublock_origin.h b/chrome/browser/extensions/yozora_ublock_origin.h
+new file mode 100644
+index 0000000000..b95f9d746a
+--- /dev/null
++++ b/chrome/browser/extensions/yozora_ublock_origin.h
+@@ -0,0 +1,39 @@
++// Copyright 2026 The Yozora Authors
++// Part of Yozora, which is free software under the GNU General Public
++// License, version 3: see yozora/LICENSE in Yozora's repository.
++// SPDX-License-Identifier: GPL-3.0-only
++
++#ifndef CHROME_BROWSER_EXTENSIONS_YOZORA_UBLOCK_ORIGIN_H_
++#define CHROME_BROWSER_EXTENSIONS_YOZORA_UBLOCK_ORIGIN_H_
++
++// uBlock Origin comes with Yozora. It is the extension as its author
++// publishes it, unchanged, and the browser loads it as one of its own: a
++// component extension, there from the first start, which the user did not
++// install and cannot remove. Its files lie in a folder of the app's
++// resources (see ComponentLoader::AddUBlockOrigin).
++
++namespace yozora {
++
++// The folder, within the app's resources.
++inline constexpr char kUBlockOriginFolder[] = "ublock_origin";
++
++// An extension's id is worked out from its public key, and one that comes
++// with the browser has to have a key. This one was made for Yozora's copy of
++// uBlock Origin, so that the copy has an id of its own: not the id of the
++// uBlock Origin in the Chrome Web Store, which a user may install beside it.
++// Nothing is signed with it, and no private key is kept.
++inline constexpr char kUBlockOriginPublicKey[] =
++    "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArqi4nvUxthUQhJ09suzl"
++    "C2ldCsG1+/bkM9w7s04ypc8HIGRpVdSnh4SgFgH1H0sEiC8JnpzUCBGZ1ombENLy"
++    "0bQ7+yVr3VNZ0kTvPtJYRfP6xXIj7FRxz4cyxRhyYjFJgezEoSBWTP+bmjbBTS7K"
++    "lJlxreUEU+1GGCMwJ/dlPO9hJ0YxAMRz3QhHj7gzwabffp1t9ldsWsWQBbqNWsuR"
++    "WdeKNXgHCL+INPh0Ztzka3tzmZbbnZZoBpkvekt7/gNOVFT6WqOTfrVYle4vRu07"
++    "VynecQQn7N/Sj7OlNtVsu0OcAJlb8t5fBe7XzlHjapYXiqTUDJ94LVYjmonpevc+"
++    "TwIDAQAB";
++
++// The id that key gives.
++inline constexpr char kUBlockOriginId[] = "ncmpilanfjcjfimkboaofipndnpjhnii";
++
++}  // namespace yozora
++
++#endif  // CHROME_BROWSER_EXTENSIONS_YOZORA_UBLOCK_ORIGIN_H_

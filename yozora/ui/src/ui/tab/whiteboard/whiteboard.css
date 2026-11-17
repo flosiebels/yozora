@@ -1,0 +1,640 @@
+/* The whiteboards fill their tab: the boards as tabs along the top, and the
+   board that is shown beneath, with its tools floating over it. */
+.wb-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  color: var(--yz-text);
+  user-select: none;
+}
+
+.wb-page button,
+.wb button {
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: default;
+}
+
+/* ── The boards ── */
+
+.wb-tabs {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 12px 6px;
+  overflow-x: auto;
+}
+
+.wb-tab {
+  display: flex;
+  flex: none;
+  align-items: center;
+  max-width: 240px;
+  border-radius: var(--yz-radius-control);
+  color: var(--yz-text-muted);
+}
+
+.wb-tab:hover {
+  background: var(--yz-element);
+}
+
+.wb-tab[data-current] {
+  background: var(--yz-element-hover);
+  color: var(--yz-text);
+}
+
+.wb-page button.wb-tab-button {
+  min-width: 0;
+  padding: 6px 4px 6px 12px;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The way to delete a board shows on the board it would delete, when the
+   pointer is there. */
+.wb-page button.wb-tab-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 4px;
+  border-radius: 5px;
+  opacity: 0;
+}
+
+.wb-tab:hover .wb-tab-close,
+.wb-tab-close:focus-visible {
+  opacity: 0.7;
+}
+
+.wb-page button.wb-tab-close:hover {
+  background: var(--yz-element-hover);
+  opacity: 1;
+}
+
+.wb-tab-close svg {
+  width: 12px;
+  height: 12px;
+}
+
+.wb-tab-name {
+  flex: none;
+  width: 180px;
+  height: 28px;
+  padding: 0 10px;
+  border: none;
+  border-radius: var(--yz-radius-control);
+  outline: 2px solid var(--yz-accent);
+  background: var(--yz-page);
+  color: var(--yz-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.wb-page button.wb-tab-new {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: 2px;
+  border-radius: var(--yz-radius-control);
+  color: var(--yz-text-muted);
+}
+
+.wb-page button.wb-tab-new:hover {
+  background: var(--yz-element-hover);
+}
+
+.wb-tab-new svg {
+  width: 15px;
+  height: 15px;
+}
+
+.wb-empty {
+  display: grid;
+  flex: 1;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  padding: 0 32px;
+  color: var(--yz-text-muted);
+  text-align: center;
+}
+
+.wb-empty p {
+  max-width: 400px;
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* ── The board ── */
+
+.wb {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 0 10px 10px;
+  overflow: hidden;
+  border-radius: var(--yz-radius-panel);
+  box-shadow: inset 0 0 0 1px var(--yz-element-hover);
+}
+
+.wb-view {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+/* Dots to place things by, a hand's width apart. */
+.wb-board {
+  position: relative;
+  transform-origin: 0 0;
+  background-color: var(--yz-page);
+  background-image: radial-gradient(
+    color-mix(in srgb, currentColor 14%, transparent) 1px,
+    transparent 1.6px
+  );
+  background-size: 32px 32px;
+  cursor: default;
+  touch-action: none;
+}
+
+.wb-board[data-tool='hand'] {
+  cursor: grab;
+}
+
+.wb-board[data-held] {
+  cursor: grabbing;
+}
+
+.wb-board[data-tool='text'] {
+  cursor: text;
+}
+
+.wb-board:is(
+  [data-tool='pen'],
+  [data-tool='rect'],
+  [data-tool='ellipse'],
+  [data-tool='diamond'],
+  [data-tool='arrow'],
+  [data-tool='line'],
+  [data-tool='note']
+) {
+  cursor: crosshair;
+}
+
+.wb-board[data-tool='eraser'] {
+  cursor: cell;
+}
+
+.wb-item {
+  position: absolute;
+  margin: 0;
+}
+
+/* Only with the tool that picks things out do things take the pointer: a
+   shape is drawn over what is there, not caught by it. The eraser finds
+   things by where the pointer is. */
+.wb-board:not([data-tool='select'], [data-tool='eraser']) .wb-item {
+  pointer-events: none;
+}
+
+.wb-item[data-fading] {
+  opacity: 0.25;
+}
+
+/* A drawn thing is an area larger than what is seen of it; only what is
+   drawn takes the pointer. */
+.wb-drawn {
+  overflow: visible;
+  pointer-events: none;
+}
+
+.wb-drawn > * {
+  pointer-events: stroke;
+}
+
+.wb-board:not([data-tool='select'], [data-tool='eraser']) .wb-drawn > * {
+  pointer-events: none;
+}
+
+.wb-text {
+  padding: 0;
+  font-family: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.wb-note {
+  box-sizing: border-box;
+  padding: 12px;
+  overflow: hidden;
+  border-radius: 4px;
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 14%),
+    0 6px 14px rgb(0 0 0 / 10%);
+  font-size: 15px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.wb-card {
+  display: grid;
+  box-sizing: border-box;
+  grid-template-columns: 18px 1fr;
+  gap: 2px 10px;
+  align-items: center;
+  height: 64px;
+  padding: 0 14px;
+  border-radius: 8px;
+  background: light-dark(#ffffff, #2c2c2e);
+  box-shadow:
+    inset 0 0 0 1px var(--yz-element-hover),
+    0 1px 3px rgb(0 0 0 / 12%);
+  font-size: 13px;
+  align-content: center;
+}
+
+.wb-card-title {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-card-site {
+  grid-column: 2;
+  overflow: hidden;
+  color: var(--yz-text-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-picture {
+  display: block;
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 1px var(--yz-element-hover),
+    0 2px 8px rgb(0 0 0 / 14%);
+  object-fit: fill;
+}
+
+/* The field something is typed in stands where the thing is, set like it. */
+textarea.wb-field {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  border: none;
+  outline: calc(2 * var(--wb-unit)) solid var(--yz-accent);
+  outline-offset: calc(3 * var(--wb-unit));
+  overflow: hidden;
+  font-family: inherit;
+  resize: none;
+  user-select: text;
+}
+
+textarea.wb-field.wb-text {
+  min-height: 1.4em;
+  padding: 0;
+  background: transparent;
+}
+
+textarea.wb-field.wb-note {
+  color: #1d1d1f;
+  line-height: 1.4;
+}
+
+/* ── What is picked out ── */
+
+.wb-frame {
+  position: absolute;
+  outline: calc(1.5 * var(--wb-unit)) solid var(--yz-accent);
+  outline-offset: calc(4 * var(--wb-unit));
+  pointer-events: none;
+}
+
+/* A line has no frame, only its two ends. */
+.wb-frame[data-line] {
+  outline: none;
+}
+
+.wb-handle {
+  position: absolute;
+  width: calc(10 * var(--wb-unit));
+  height: calc(10 * var(--wb-unit));
+  margin: calc(-5 * var(--wb-unit));
+  border: calc(1.5 * var(--wb-unit)) solid var(--yz-accent);
+  border-radius: calc(3 * var(--wb-unit));
+  background: var(--yz-page);
+  pointer-events: auto;
+}
+
+.wb-frame[data-line] .wb-handle {
+  border-radius: 50%;
+  cursor: move;
+}
+
+/* Each handle on its corner or side, just outside the frame. */
+.wb-handle[data-handle='nw'] {
+  top: calc(-4 * var(--wb-unit));
+  left: calc(-4 * var(--wb-unit));
+  cursor: nwse-resize;
+}
+
+.wb-handle[data-handle='n'] {
+  top: calc(-4 * var(--wb-unit));
+  left: 50%;
+  cursor: ns-resize;
+}
+
+.wb-handle[data-handle='ne'] {
+  top: calc(-4 * var(--wb-unit));
+  left: calc(100% + 4 * var(--wb-unit));
+  cursor: nesw-resize;
+}
+
+.wb-handle[data-handle='e'] {
+  top: 50%;
+  left: calc(100% + 4 * var(--wb-unit));
+  cursor: ew-resize;
+}
+
+.wb-handle[data-handle='se'] {
+  top: calc(100% + 4 * var(--wb-unit));
+  left: calc(100% + 4 * var(--wb-unit));
+  cursor: nwse-resize;
+}
+
+.wb-handle[data-handle='s'] {
+  top: calc(100% + 4 * var(--wb-unit));
+  left: 50%;
+  cursor: ns-resize;
+}
+
+.wb-handle[data-handle='sw'] {
+  top: calc(100% + 4 * var(--wb-unit));
+  left: calc(-4 * var(--wb-unit));
+  cursor: nesw-resize;
+}
+
+.wb-handle[data-handle='w'] {
+  top: 50%;
+  left: calc(-4 * var(--wb-unit));
+  cursor: ew-resize;
+}
+
+.wb-marquee {
+  position: absolute;
+  border: calc(1 * var(--wb-unit)) solid var(--yz-accent);
+  background: color-mix(in srgb, var(--yz-accent) 12%, transparent);
+  pointer-events: none;
+}
+
+/* ── The bars that float over the board ── */
+
+.wb-bar {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 13px;
+  background: light-dark(rgb(255 255 255 / 92%), rgb(44 44 46 / 92%));
+  box-shadow:
+    0 0 0 1px var(--yz-element-hover),
+    0 6px 20px rgb(0 0 0 / 16%);
+  backdrop-filter: blur(12px);
+}
+
+/* The tools along the bottom, in the middle. In a narrow window the bar is
+   as wide as the board and scrolled. */
+.wb-tools {
+  bottom: 14px;
+  left: 50%;
+  max-width: calc(100% - 24px);
+  overflow-x: auto;
+  translate: -50% 0;
+  scrollbar-width: none;
+}
+
+/* How things look: a small panel at the top left, a row for each kind of
+   choice, so that it is the same shape however wide the window is. */
+.wb-style {
+  top: 12px;
+  left: 12px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+}
+
+/* At the top right: going back and forth, how near the board is looked at,
+   and the way out of the browser. */
+.wb-corner {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.wb-corner .wb-bar {
+  position: relative;
+}
+
+.wb-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* A thin rule between one group and the next. */
+.wb-group + .wb-group {
+  padding-left: 6px;
+  border-left: 1px solid var(--yz-element-hover);
+}
+
+/* In the panel of looks the groups are rows, and the rule lies between them. */
+.wb-style .wb-group + .wb-group {
+  padding-top: 5px;
+  padding-left: 0;
+  border-top: 1px solid var(--yz-element-hover);
+  border-left: none;
+}
+
+.wb button.wb-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  color: var(--yz-text-muted);
+}
+
+.wb button.wb-button:hover:not(:disabled) {
+  background: var(--yz-element-hover);
+  color: var(--yz-text);
+}
+
+.wb button.wb-button[aria-pressed='true'] {
+  background: var(--yz-accent);
+  color: #ffffff;
+}
+
+.wb button.wb-button:disabled {
+  opacity: 0.35;
+}
+
+.wb-button svg {
+  width: 17px;
+  height: 17px;
+}
+
+.wb button.wb-zoom {
+  min-width: 52px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A colour is a dot of itself; the one in use has a ring. */
+.wb button.wb-swatch {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+}
+
+.wb button.wb-swatch::after {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
+}
+
+.wb button.wb-swatch[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+.wb-line-sample {
+  display: block;
+  width: 16px;
+  border-radius: 4px;
+  background: currentColor;
+}
+
+.wb-fill-sample {
+  display: block;
+  width: 15px;
+  height: 15px;
+  border: 2px solid currentColor;
+  border-radius: 4px;
+}
+
+.wb-fill-sample[data-fill='tint'] {
+  background: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.wb-fill-sample[data-fill='solid'] {
+  background: currentColor;
+}
+
+.wb button.wb-letter {
+  font-weight: 650;
+}
+
+.wb-letter[data-scale='s'] {
+  font-size: 11px;
+}
+
+.wb-letter[data-scale='m'] {
+  font-size: 14px;
+}
+
+.wb-letter[data-scale='l'] {
+  font-size: 18px;
+}
+
+.wb button.wb-export-button {
+  display: flex;
+  gap: 7px;
+  padding: 0 12px 0 10px;
+  color: var(--yz-text);
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.wb-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  display: grid;
+  min-width: 230px;
+  padding: 5px;
+  border-radius: 12px;
+  background: light-dark(#ffffff, #2c2c2e);
+  box-shadow:
+    0 0 0 1px var(--yz-element-hover),
+    0 10px 30px rgb(0 0 0 / 22%);
+}
+
+.wb .wb-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  text-align: left;
+}
+
+.wb .wb-menu button:hover {
+  background: var(--yz-accent);
+  color: #ffffff;
+}
+
+.wb-menu svg {
+  width: 16px;
+  height: 16px;
+}
+
+.wb-said {
+  position: absolute;
+  top: 62px;
+  right: 12px;
+  z-index: 2;
+  padding: 6px 12px;
+  border-radius: 9px;
+  background: light-dark(rgb(30 30 30 / 88%), rgb(240 240 240 / 92%));
+  color: light-dark(#ffffff, #1d1d1f);
+  font-size: 12.5px;
+}
+
+/* A board whose last change could not be written: said for as long as it is so. */
+.wb-unsaved {
+  flex: none;
+  margin: 0 10px 8px;
+  padding: 8px 14px;
+  border-radius: 9px;
+  background: light-dark(#fff1d6, #4a3a12);
+  color: light-dark(#5c3d00, #ffe2a3);
+  font-size: 12.5px;
+  line-height: 1.45;
+}

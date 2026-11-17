@@ -1,0 +1,38 @@
+name: Interface
+
+# Yozora's interface (yozora/ui): types, lint, unit tests and a build.
+# The browser itself is not built here.
+
+on:
+  push:
+    branches: [main]
+    paths: ['yozora/ui/**', '.github/workflows/interface.yml']
+  pull_request:
+    paths: ['yozora/ui/**', '.github/workflows/interface.yml']
+
+concurrency:
+  group: interface-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: yozora/ui
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: yozora/ui/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build

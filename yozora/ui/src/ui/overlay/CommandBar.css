@@ -1,0 +1,212 @@
+/* Fills the overlay; a press anywhere outside the bar closes it. */
+.command-bar-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
+.command-bar {
+  position: absolute;
+  left: 50%;
+  /* Anchored by its top edge so the bar stays put while results grow below it. */
+  top: max(48px, calc(50% - 166px));
+  width: min(66.6vw, 750px);
+  min-width: min(92vw, 420px);
+  translate: -50% 0;
+  overflow: hidden;
+  border-radius: var(--yz-radius-panel);
+  background: var(--yz-panel);
+  outline: 0.5px solid var(--yz-panel-outline);
+  outline-offset: -0.5px;
+  box-shadow: var(--yz-shadow-panel);
+  animation: command-bar-in 0.14s var(--yz-ease);
+}
+
+@keyframes command-bar-in {
+  from {
+    opacity: 0;
+    scale: 0.985;
+  }
+}
+
+.command-bar-field {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 62px;
+  padding: 0 20px;
+}
+
+.command-bar-field-icon {
+  width: 19px;
+  height: 19px;
+  stroke-width: 2;
+  opacity: 0.45;
+}
+
+.command-bar-field input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  /* What is being typed is the one thing here at full strength. */
+  color: light-dark(#000000, #fbfbfe);
+  font-size: 19.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  user-select: text;
+  cursor: text;
+}
+
+.command-bar-field input::placeholder {
+  color: var(--yz-text-faint);
+  font-weight: 400;
+}
+
+.command-bar-field input::selection {
+  background: color-mix(in srgb, var(--yz-accent) 35%, transparent);
+}
+
+.command-bar-results {
+  display: flex;
+  flex-direction: column;
+  /* Rows are 45px with 2px above and below: 49px from one to the next. */
+  gap: 4px;
+  max-height: 318px;
+  margin: 0 10px;
+  padding: 13px 0 10px;
+  /* A hairline between what is typed and what is offered. */
+  border-top: 1px solid var(--yz-separator);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.command-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 45px;
+  flex-shrink: 0;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: light-dark(#4c4c4c, #bababa);
+  font-size: 14px;
+  font-weight: 600;
+  outline: 0;
+}
+
+.command-bar-row:hover {
+  background: color-mix(in srgb, var(--yz-reverse) 5%, transparent);
+}
+
+/* The accent, softened: paled toward white in light mode, greyed and at half
+   strength in dark, rather than a solid block of it. */
+.command-bar-row[data-selected] {
+  background: light-dark(
+    color-mix(in srgb, var(--yz-accent) 62%, white),
+    color-mix(in srgb, color-mix(in srgb, var(--yz-accent) 43%, #808080) 54%, transparent)
+  );
+  color: white;
+}
+
+.command-bar-row-icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 6px;
+}
+
+/* The arrow of "Switch to Tab" sits in a small key-like box. */
+.command-bar-row-detail svg {
+  box-sizing: content-box;
+  width: 13px;
+  height: 13px;
+  padding: 3px;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 22%, transparent);
+  stroke-width: 2.2;
+}
+
+.command-bar-row-icon > svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2;
+  opacity: 0.6;
+}
+
+.command-bar-row[data-selected] .command-bar-row-icon > svg {
+  opacity: 0.9;
+}
+
+/* On the coloured selection, favicons sit on a light chip so dark ones stay visible. */
+.command-bar-row[data-selected] .command-bar-row-icon:has(.favicon img) {
+  background: rgb(255 255 255 / 90%);
+}
+
+.command-bar-row-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.command-bar-row-detail {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-shrink: 0;
+  font-size: 13px;
+  opacity: 0.62;
+}
+
+.command-bar-row[data-selected] .command-bar-row-detail {
+  opacity: 0.9;
+}
+
+/* An address can be any length. It gives way to the title instead of squeezing it out. */
+.command-bar-row[data-kind='history'] .command-bar-row-detail,
+.command-bar-row[data-kind='bookmark'] .command-bar-row-detail {
+  display: block;
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 50%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The star that tells a bookmark from a page that was merely visited. */
+.command-bar-row-mark {
+  display: grid;
+  flex-shrink: 0;
+  opacity: 0.55;
+}
+
+.command-bar-row-star {
+  width: 13px;
+  height: 13px;
+  fill: currentcolor;
+  stroke-width: 2;
+}
+
+.command-bar-row[data-selected] .command-bar-row-mark {
+  opacity: 0.9;
+}
+
+/* The shortcut of a command, as a key. */
+.command-bar-row-key {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  opacity: 0.8;
+}

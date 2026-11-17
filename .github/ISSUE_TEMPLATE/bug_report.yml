@@ -1,0 +1,79 @@
+# Adapted from Brave's issue forms (brave/brave-browser, MPL-2.0).
+
+name: Bug report
+description: An issue affecting Yozora
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |-
+        Have you searched for similar [issues](https://github.com/flosiebels/yozora/issues?q=is%3Aissue+is%3Aopen)?
+
+        Insufficiently described issues will be closed, so please provide as much information as possible
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: A brief description of the issue
+    validations:
+      required: true
+  - type: textarea
+    id: str
+    attributes:
+      label: Steps to reproduce
+      description: A series of steps to reproduce the issue
+      value: |-
+        1. 
+        2. 
+        3. 
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Actual result
+      description: What happened
+      placeholder: include screenshots if needed
+    validations:
+      required: true
+  - type: textarea
+    id: expectation
+    attributes:
+      label: Expected result
+      description: What should've happened
+      placeholder: include screenshots if needed
+    validations:
+      required: true
+  - type: dropdown
+    id: reproduces
+    attributes:
+      label: Reproduces how often
+      multiple: false
+      options:
+        - Easily reproduced
+        - Intermittent issue
+        - No steps to reproduce
+      default: 0
+    validations:
+      required: true
+  - type: textarea
+    id: version
+    attributes:
+      label: Yozora version (chrome://version info)
+      description: "`Yozora`, `Revision` and `OS` from `chrome://version`"
+    validations:
+      required: true
+  - type: checkboxes
+    id: reproducibility
+    attributes:
+      label: Reproducibility
+      description: Does this issue occur...
+      options:
+        - label: with uBlock Origin disabled
+        - label: in the latest version of Chrome
+  - type: textarea
+    id: misc
+    attributes:
+      label: Miscellaneous information
+      description: Any additional information, related issues, configuration or data that might be necessary to reproduce the issue

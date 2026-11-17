@@ -1,0 +1,38 @@
+.new-tab-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: calc(100% - 4px);
+  height: var(--yz-row-height);
+  margin: calc(var(--yz-row-gap) / 2) 2px;
+  padding: 0 11px;
+  color: var(--yz-text-muted);
+  font-size: 13.75px;
+  transition: scale var(--yz-fast) ease;
+}
+
+.new-tab-row svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.8;
+  /* The two strokes of a plus cross. Drawn in the row's translucent colour,
+     the crossing would be twice as opaque as the arms: a bright dot in the
+     middle. So the strokes are made solid and the icon faded as a whole. */
+  stroke: rgb(from currentColor r g b);
+  opacity: 0.6;
+}
+
+.new-tab-row:hover {
+  background: var(--yz-hover);
+}
+
+.new-tab-row:active {
+  scale: 0.985;
+}
+
+/* While the command bar is open for a new tab, the row reads as the selected tab. */
+.new-tab-row[data-open] {
+  background: var(--yz-selected);
+  box-shadow: var(--yz-selected-shadow);
+  color: var(--yz-text);
+}

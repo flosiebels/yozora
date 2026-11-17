@@ -1,0 +1,97 @@
+.archive-about {
+  margin: -16px 0 0;
+  color: var(--yz-text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.archive-empty {
+  margin: 48px 0;
+  color: var(--yz-text-faint);
+  font-size: 13.5px;
+  text-align: center;
+}
+
+.own-page button.archive-link {
+  color: var(--yz-accent);
+  font-weight: 500;
+}
+
+.own-page button.archive-link:hover {
+  text-decoration: underline;
+}
+
+.archive-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 8px;
+}
+
+.archive-row + .archive-row {
+  border-top: 0.5px solid var(--yz-separator);
+}
+
+.own-page button.archive-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 8px 0 16px;
+}
+
+.archive-row:hover {
+  background: var(--yz-hover);
+}
+
+.archive-row:first-child {
+  border-radius: var(--yz-radius-panel) var(--yz-radius-panel) 0 0;
+}
+
+.archive-row:last-child {
+  border-radius: 0 0 var(--yz-radius-panel) var(--yz-radius-panel);
+}
+
+.archive-row:only-child {
+  border-radius: var(--yz-radius-panel);
+}
+
+.archive-title {
+  overflow: hidden;
+  font-size: 13.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.archive-site {
+  flex: none;
+  max-width: 45%;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--yz-text-faint);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.own-page button.archive-remove {
+  display: grid;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--yz-radius-button);
+  place-items: center;
+  color: var(--yz-text-faint);
+}
+
+.own-page button.archive-remove:hover {
+  background: var(--yz-active);
+  color: var(--yz-text);
+}
+
+.archive-remove svg {
+  width: 14px;
+  height: 14px;
+}

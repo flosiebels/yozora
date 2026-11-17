@@ -1,0 +1,53 @@
+.extension-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 6px;
+  padding: 0 2px;
+  flex-shrink: 0;
+}
+
+.extension-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  border-radius: var(--yz-radius-button);
+  transition: scale var(--yz-fast) ease;
+}
+
+.extension-button:hover {
+  background: var(--yz-hover);
+}
+
+.extension-button:active {
+  background: var(--yz-active);
+  scale: 0.97;
+}
+
+/* The browser draws the picture as its toolbar would: the extension's icon in
+   the middle of a square of 28 points, its badge over the lower edge. */
+.extension-button img {
+  width: 28px;
+  height: 28px;
+}
+
+/* An extension with nothing to do on this page. */
+.extension-button[data-idle] img {
+  opacity: 0.55;
+}
+
+/* An extension with no icon of its own gets its initial. */
+.extension-button-letter {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: var(--yz-radius-favicon);
+  background: var(--yz-element-hover);
+  color: var(--yz-text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}

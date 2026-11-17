@@ -1,0 +1,60 @@
+.content-card,
+.content-empty {
+  position: absolute;
+}
+
+.content-card {
+  background: var(--yz-page);
+  box-shadow: var(--yz-shadow-card);
+}
+
+/* In a split, a ring in the space's colour marks the pane that has the keyboard.
+   It is drawn just outside the card, in the gap the page view does not cover. */
+.content-card[data-active] {
+  outline: 2px solid var(--yz-accent);
+  outline-offset: 0;
+}
+
+.split-divider {
+  position: absolute;
+  cursor: ew-resize;
+}
+
+/* A small grip appears on hover and while dragging. */
+.split-divider::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 25px);
+  left: calc(50% - 1.5px);
+  width: 3px;
+  height: 50px;
+  border-radius: 2px;
+  background: var(--yz-accent);
+  opacity: 0;
+  transition: opacity 0.1s ease-in-out;
+}
+
+.split-divider:hover::after,
+.split-divider:active::after {
+  opacity: 0.9;
+}
+
+.content-empty {
+  display: grid;
+  place-items: center;
+  border-radius: var(--yz-content-radius);
+  background: light-dark(rgb(255 255 255 / 35%), rgb(255 255 255 / 4%));
+  color: var(--yz-text-faint);
+  font-size: 13px;
+}
+
+.content-empty kbd {
+  display: inline-block;
+  min-width: 20px;
+  margin: 0 2px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: var(--yz-element);
+  font: inherit;
+  text-align: center;
+}

@@ -1,0 +1,96 @@
+.address-field {
+  display: flex;
+  align-items: center;
+  /* Inset like the rows below it, so the field and the tabs share their edges. */
+  width: calc(100% - 4px);
+  height: var(--yz-field-height);
+  margin: 0 2px;
+  padding: 0 5px 0 0;
+  flex-shrink: 0;
+  background: var(--yz-element);
+}
+
+.address-field:hover,
+.address-field[data-editing] {
+  background: var(--yz-element-hover);
+}
+
+.address-field-text {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+  min-width: 0;
+  padding: 0 6px 0 12px;
+  font-size: 13.75px;
+  font-weight: 500;
+}
+
+.address-field-host,
+.address-field-placeholder {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.address-field-placeholder {
+  color: var(--yz-text-faint);
+  font-weight: 400;
+}
+
+.address-field-site,
+.address-field-star {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 28px;
+  padding: 0 6px;
+  flex-shrink: 0;
+  border-radius: var(--yz-radius-control);
+  color: var(--yz-text);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+
+.address-field:hover .address-field-site,
+.address-field:hover .address-field-star,
+.address-field-site:focus-visible,
+.address-field-star:focus-visible {
+  opacity: 0.9;
+}
+
+.address-field-site:hover,
+.address-field-star:hover {
+  background: var(--yz-hover);
+}
+
+.address-field-site[data-off] {
+  opacity: 0.9;
+  color: light-dark(#b45309, #fbbf24);
+}
+
+.address-field-site svg,
+.address-field-star svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.9;
+}
+
+/* Bookmarked: the star is filled in, and stays visible without the pointer near. */
+.address-field-star[aria-pressed='true'] {
+  opacity: 0.9;
+}
+
+.address-field-star[aria-pressed='true'] svg {
+  fill: currentcolor;
+}
+
+/* A page that is using the camera or the microphone: always seen, and in the
+   colour of something that is recording. */
+.address-field-star[data-live] {
+  opacity: 1;
+  color: light-dark(#dc2626, #f87171);
+}

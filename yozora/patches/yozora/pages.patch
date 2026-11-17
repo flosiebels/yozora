@@ -1,0 +1,230 @@
+diff --git a/chrome/browser/app_controller_mac.mm b/chrome/browser/app_controller_mac.mm
+index 8277fe0aba..698b532544 100644
+--- a/chrome/browser/app_controller_mac.mm
++++ b/chrome/browser/app_controller_mac.mm
+@@ -110,6 +110,9 @@
+ #include "chrome/browser/ui/ui_features.h"
+ #include "chrome/browser/ui/views/color_provider_browser_helper.h"
+ #include "chrome/browser/ui/webui/util/webui_util_desktop.h"
++#include "chrome/browser/ui/webui/yozora/yozora_app_icon.h"
++#include "chrome/browser/ui/webui/yozora/yozora_links.h"
++#include "chrome/browser/ui/webui/yozora/yozora_shell_handler.h"
+ #include "chrome/browser/web_applications/web_app_helpers.h"
+ #include "chrome/common/channel_info.h"
+ #include "chrome/common/chrome_features.h"
+@@ -1026,6 +1029,16 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
+     return ConfirmQuitResultNotPrompted;
+   }
+ 
++  // Yozora: the window in use asks, in its own look, whether to quit or only
++  // close the tab in front, and quits by itself if told to. The browser's
++  // panel, which wants ⌘Q held down, asks only where no window can.
++  if (yozora::ShellHandler::QuitIsAnswered()) {
++    return ConfirmQuitResultNotPrompted;
++  }
++  if (yozora::ShellHandler::AskToQuit()) {
++    return ConfirmQuitResultAborted;
++  }
++
+   // In the event of a double-quit attempt (holding command and pressing 'Q'
+   // twice), we will already have a ConfirmQuitPanelController, so only create a
+   // new one if needed.
+@@ -1185,6 +1198,12 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
+       }
+     }
+ 
++    // Yozora's Tab menu has neither of these: where a new tab goes, and
++    // which tabs are "to the right", is the sidebar's to say.
++    if (matchingItems.count == 0) {
++      return;
++    }
++
+     // There are 2 copies of "New Tab to Right" and "Close Tabs to Right"
+     // for horizontal and vertical tab modes.
+     CHECK_EQ(matchingItems.count, 2u);
+@@ -1265,6 +1284,18 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
+     return;
+   }
+ 
++  // Yozora: a link from another program goes to the shell of the window
++  // last in use, which opens it where its site belongs; one that comes
++  // while the browser is starting is kept for the shell of the window that
++  // start brings. What no shell takes (no window is open, or it is not a
++  // web page) is opened as ever.
++  std::erase_if(tabs, [](const StartupTab& tab) {
++    return yozora::TakeOutsideLink(tab.url);
++  });
++  if (tabs.empty()) {
++    return;
++  }
++
+   OpenStartupTabsInBrowser(std::move(tabs));
+ }
+ 
+@@ -1299,6 +1330,9 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
+     return;
+   }
+ 
++  // Yozora: the icon chosen in its settings, in the Dock.
++  yozora::ShowAppIcon();
++
+   [self setUpdateCheckInterval];
+ 
+   // If enabled, keep Chrome alive when apps are open instead of quitting all
+diff --git a/chrome/browser/content_settings/chrome_content_settings_utils.cc b/chrome/browser/content_settings/chrome_content_settings_utils.cc
+index 5216efbe18..ef9d7129fe 100644
+--- a/chrome/browser/content_settings/chrome_content_settings_utils.cc
++++ b/chrome/browser/content_settings/chrome_content_settings_utils.cc
+@@ -17,6 +17,7 @@
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #include "chrome/browser/ui/views/frame/picture_in_picture_browser_frame_view.h"
+ #include "chrome/browser/ui/views/picture_in_picture/document_pip_host.h"
++#include "chrome/browser/ui/webui/yozora/yozora_shell_handler.h"
+ #include "content/public/browser/web_contents.h"
+ #endif
+ 
+@@ -33,6 +34,10 @@ void UpdateLocationBarUiForWebContents(content::WebContents* web_contents) {
+     return;
+   }
+ 
++  // Yozora shows in its own address field what the address bar shows here
++  // (that a pop-up was blocked, for one), and is told when to look again.
++  yozora::ShellHandler::LocationBarUpdated(web_contents);
++
+   // Secondary UI surfaces (e.g. the Contextual Tasks side panel) host a
+   // `WebContents` that is not backed by a tab, so the browser/tab-strip lookup
+   // below would not find them. They register their own `LocationBar` via
+diff --git a/chrome/browser/renderer_context_menu/render_view_context_menu.cc b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
+index 0750eb56c0..81d26d39c2 100644
+--- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
++++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
+@@ -148,6 +148,7 @@
+ #include "chrome/browser/ui/web_applications/app_browser_controller.h"
+ #include "chrome/browser/ui/webauthn/context_menu_helper.h"
+ #include "chrome/browser/ui/webui/history/foreign_session_handler.h"
++#include "chrome/browser/ui/webui/yozora/yozora_shell_handler.h"
+ #include "chrome/browser/user_education/user_education_service.h"
+ #include "chrome/browser/user_education/user_education_service_factory.h"
+ #include "chrome/browser/web_applications/mojom/user_display_mode.mojom.h"
+@@ -652,6 +653,9 @@ int UmaEnumForCommand(int key, UmaEnumIdLookupType type) {
+        {IDC_CONTENT_CONTEXT_USE_PASSKEY_FROM_ANOTHER_DEVICE, 153},
+        {IDC_CONTENT_CONTEXT_RELOAD_GLIC, 154},
+        // Removed: {IDC_CONTENT_CONTEXT_CLOSE_GLIC, 155},
++       // Yozora: its one item of this menu takes the number of one that was
++       // removed, so that the end of this list is left as the browser has it.
++       {IDC_CONTENT_CONTEXT_YOZORA_PEEK, 155},
+        {IDC_CONTENT_CONTEXT_OPENLINKSPLITVIEW, 156},
+        {IDC_CONTENT_CONTEXT_GLICSHAREIMAGE, 157},
+        {IDC_CONTENT_CONTEXT_ARCHIVE_GLIC, 158},
+@@ -2038,6 +2042,10 @@ void RenderViewContextMenu::AppendLinkItems() {
+                 .value();
+         menu_model_.SetElementIdentifierAt(command_index,
+                                            kOpenLinkInSplitMenuItem);
++
++        // Yozora: what pressing the link with Option does, by name.
++        menu_model_.AddItemWithStringId(IDC_CONTENT_CONTEXT_YOZORA_PEEK,
++                                        IDS_YOZORA_CONTENT_CONTEXT_PEEK);
+       }
+     }
+ #endif
+@@ -3526,6 +3534,11 @@ bool RenderViewContextMenu::IsCommandIdEnabled(int id) const {
+              params_.link_url.IsStandard() &&
+              IsOpenLinkAllowedByDlp(params_.link_url);
+ 
++    case IDC_CONTENT_CONTEXT_YOZORA_PEEK:
++      // A page of the web, and nothing else, is looked at this way.
++      return navigation_allowed && params_.link_url.SchemeIsHTTPOrHTTPS() &&
++             IsOpenLinkAllowedByDlp(params_.link_url);
++
+     case IDC_CONTENT_CONTEXT_COPYLINKLOCATION:
+       return params_.unfiltered_link_url.is_valid();
+ 
+@@ -3911,6 +3924,13 @@ void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {
+       OpenLinkInSplitView(split_tabs::SplitTabLayout::kSideBySide);
+ #endif  // !BUILDFLAG(IS_ANDROID)
+       break;
++
++    case IDC_CONTENT_CONTEXT_YOZORA_PEEK:
++      if (BrowserWindowInterface* const browser = GetBrowser()) {
++        yozora::ShellHandler::TakePeek(browser, embedder_web_contents_,
++                                       params_.link_url);
++      }
++      break;
+     case IDC_CONTENT_CONTEXT_SAVELINKAS:
+       CheckSupervisedUserURLFilterAndSaveLinkAs();
+       break;
+diff --git a/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc b/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
+index 3bc40bcc91..f715aa39c4 100644
+--- a/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
++++ b/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
+@@ -54,6 +54,9 @@
+ #include "chrome/browser/ui/views/frame/contents_web_view.h"
+ #include "chrome/browser/ui/views/status_bubble_views.h"
+ #include "chrome/browser/ui/web_applications/app_browser_controller.h"
++#include "chrome/browser/ui/webui/yozora/yozora_shell_handler.h"
++#include "ui/events/keycodes/keyboard_codes.h"
++#include "third_party/blink/public/common/input/web_input_event.h"
+ #include "chrome/browser/web_applications/web_app_provider.h"
+ #include "chrome/browser/web_applications/web_app_registrar.h"
+ #include "chrome/browser/web_applications/web_app_tab_helper.h"
+@@ -325,6 +328,13 @@ BrowserWebContentsDelegate::PreHandleKeyboardEvent(
+ bool BrowserWebContentsDelegate::HandleKeyboardEvent(
+     content::WebContents* source,
+     const input::NativeWebKeyboardEvent& event) {
++  // Yozora: Escape, when the page had no use for it, puts away a page shown
++  // in a peek.
++  if (event.GetType() == blink::WebInputEvent::Type::kRawKeyDown &&
++      event.windows_key_code == ui::VKEY_ESCAPE &&
++      yozora::ShellHandler::TakeEscape(&*browser_)) {
++    return true;
++  }
+   DevToolsWindow* devtools_window =
+       DevToolsWindow::GetInstanceForInspectedWebContents(source);
+   return (devtools_window && devtools_window->ForwardKeyboardEvent(event)) ||
+@@ -548,6 +558,15 @@ content::WebContents* BrowserWebContentsDelegate::OpenURLFromTab(
+                                   std::move(navigation_handle_callback));
+   }
+ 
++  // Yozora: a link pressed with Option reaches here as one to open as a
++  // popup (see NavigationPolicyFromEventModifiers in blink). In a window
++  // with Yozora's shell it is shown in a peek, by the shell.
++  if (params.disposition == WindowOpenDisposition::NEW_POPUP &&
++      params.user_gesture && source &&
++      yozora::ShellHandler::TakePeek(&*browser_, source, params.url)) {
++    return nullptr;
++  }
++
+   // If the source is already split, navigate the other pane instead of
+   // creating a new tab. Return |source| so that WebContentsImpl::OpenURL()
+   // sees new_contents == this and skips the DidOpenRequestedURL notification,
+@@ -796,6 +815,11 @@ void BrowserWebContentsDelegate::SetContentsBounds(content::WebContents* source,
+ 
+ void BrowserWebContentsDelegate::UpdateTargetURL(content::WebContents* source,
+                                                  const GURL& url) {
++  // Yozora: where the link under the pointer leads is shown at the foot of
++  // Yozora's sidebar, by its shell, and not in a bubble over the page.
++  if (yozora::ShellHandler::TakeTargetURL(&*browser_, url)) {
++    return;
++  }
+   std::vector<StatusBubble*> status_bubbles =
+       browser_ui_controller_->GetStatusBubbles();
+   for (StatusBubble* status_bubble : status_bubbles) {
+diff --git a/third_party/blink/renderer/core/loader/navigation_policy.cc b/third_party/blink/renderer/core/loader/navigation_policy.cc
+index 38e665443b..fbdedf7904 100644
+--- a/third_party/blink/renderer/core/loader/navigation_policy.cc
++++ b/third_party/blink/renderer/core/loader/navigation_policy.cc
+@@ -67,7 +67,13 @@ NavigationPolicy NavigationPolicyFromEventModifiers(int16_t button,
+     return shift ? kNavigationPolicyNewForegroundTab
+                  : kNavigationPolicyNewBackgroundTab;
+   }
+-  return shift ? kNavigationPolicyNewWindow : kNavigationPolicyDownload;
++  // Yozora: a link pressed with Option alone is not saved to disk, which is
++  // what the browser makes of it, but looked at without leaving the page:
++  // a peek. There is no policy for that, and none is added. The press goes
++  // to the browser as "open as a popup", which a pressed link is otherwise
++  // never opened as, and a Yozora window makes a peek of it there (see
++  // BrowserWebContentsDelegate::OpenURLFromTab).
++  return shift ? kNavigationPolicyNewWindow : kNavigationPolicyNewPopup;
+ }
+ 
+ NavigationPolicy NavigationPolicyFromEventInternal(const Event* event) {

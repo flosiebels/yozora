@@ -1,0 +1,68 @@
+@import './tokens.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: transparent;
+  color: var(--yz-text);
+  font-family: system-ui, sans-serif, 'Apple Color Emoji';
+  font-size: 13px;
+  line-height: 1.3;
+  /* macOS thickens type a little unless told not to. Native apps leave that
+     on, and so does Zen; thinned-out text is what gives a web UI away. */
+  -webkit-font-smoothing: auto;
+  /* This is application chrome, not a document: nothing is selectable or
+     draggable unless a component opts in. */
+  user-select: none;
+  -webkit-user-drag: none;
+  cursor: default;
+}
+
+button {
+  all: unset;
+  box-sizing: border-box;
+  cursor: default;
+}
+
+input {
+  font: inherit;
+  color: inherit;
+}
+
+img,
+svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--yz-accent);
+  outline-offset: -2px;
+}
+
+/* Lets the window be moved by dragging empty chrome. Interactive children opt out. */
+.drag {
+  -webkit-app-region: drag;
+}
+
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* The squircle shape shared by rows, tiles and fields. */
+.squircle {
+  border-radius: var(--yz-radius);
+  corner-shape: var(--yz-squircle);
+}

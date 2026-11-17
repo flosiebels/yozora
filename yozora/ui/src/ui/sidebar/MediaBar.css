@@ -1,0 +1,91 @@
+/* A player for a tab that is playing out of sight. Sits above the footer. */
+.media-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--yz-row-height);
+  flex-shrink: 0;
+  margin: 2px 2px 6px;
+  padding: 0 5px 0 4px;
+  background: var(--yz-selected);
+  box-shadow: var(--yz-selected-shadow);
+  font-size: 13px;
+  animation: media-bar-in var(--yz-fast) ease-out;
+}
+
+@keyframes media-bar-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+/* The tab it is for: its icon and name, and the way back to it. */
+.media-bar-tab {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px 0 7px;
+  border-radius: var(--yz-radius-control);
+  color: inherit;
+  text-align: left;
+}
+
+.media-bar-tab:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.media-bar-tab .favicon {
+  margin-right: 9px;
+}
+
+.media-bar-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  mask-image: linear-gradient(to left, transparent, black 1.2em);
+}
+
+.media-bar-button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: var(--yz-radius-control);
+  color: inherit;
+}
+
+.media-bar-button:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.media-bar-button:active {
+  background: color-mix(in srgb, currentColor 20%, transparent);
+  scale: 0.97;
+}
+
+.media-bar-button svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.6;
+}
+
+/* Hiding it is the rare thing to want; it stays out of the way until asked for. */
+.media-bar-dismiss {
+  width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    width var(--yz-fast) ease,
+    opacity var(--yz-fast) ease;
+}
+
+.media-bar:hover .media-bar-dismiss,
+.media-bar-dismiss:focus-visible {
+  width: 26px;
+  opacity: 0.7;
+}

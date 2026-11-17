@@ -1,0 +1,25 @@
+# Addresses that Yozora needs as Chromium has them.
+#
+# ungoogled-chromium rewrites every Google address in the source to one that
+# leads nowhere (google.com becomes 9oo91e.qjz9zk, and so on), so that code
+# which was overlooked cannot reach Google. Yozora lets extensions be
+# installed from the Chrome Web Store and kept up to date (see
+# yozora/DECISIONS.md), and for that the browser has to know the store by
+# its real address in three places. yozora/restore-domains.py puts these,
+# and only these, back after the substitution has run.
+#
+#   <path in the Chromium source>  <the address, as Chromium has it>
+
+# Where the store is. The browser goes by this to know the store's pages:
+# they alone may ask it to install an extension.
+extensions/common/extension_urls.cc  https://chromewebstore.google.com/
+
+# Where the store answers which version of an extension is the newest, and
+# hands it out. Asked when an extension is installed from the store, and
+# every few hours for the installed extensions that name it as the place
+# their updates come from.
+extensions/common/extension_urls.cc  https://clients2.google.com/service/update2/crx
+
+# Which pages are given the two interfaces the store installs through
+# (webstorePrivate, and the part of management a page may use).
+extensions/common/api/_api_features.json  https://chromewebstore.google.com/*

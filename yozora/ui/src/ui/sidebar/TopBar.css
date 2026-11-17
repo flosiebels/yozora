@@ -1,0 +1,18 @@
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--yz-topbar-height);
+  margin: 3px 0;
+  flex-shrink: 0;
+}
+
+/* Matches the footprint of the three macOS window buttons. */
+.topbar-window-buttons {
+  width: 72px;
+  flex-shrink: 0;
+}
+
+.topbar-space {
+  flex: 1;
+}

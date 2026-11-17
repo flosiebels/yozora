@@ -1,0 +1,23 @@
+/* One quiet line, in the sidebar's own text colour; a little louder once the
+   build is old enough that it should be replaced. */
+.build-note {
+  flex: none;
+  margin: 0 8px 4px;
+  padding: 5px 10px;
+  border: none;
+  border-radius: var(--yz-radius-control);
+  background: var(--yz-element);
+  color: var(--yz-text-faint);
+  font-size: 11.5px;
+  text-align: left;
+  cursor: default;
+}
+
+.build-note[data-level='old'] {
+  color: var(--yz-text);
+  font-weight: 600;
+}
+
+.build-note:hover {
+  background: var(--yz-element-hover);
+}

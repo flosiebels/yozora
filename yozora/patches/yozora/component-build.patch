@@ -1,0 +1,19 @@
+diff --git a/build/config/BUILD.gn b/build/config/BUILD.gn
+index e3a989f0f8..e7c14ed2e3 100644
+--- a/build/config/BUILD.gn
++++ b/build/config/BUILD.gn
+@@ -321,6 +321,14 @@ group("shared_library_deps") {
+   if (!toolchain_for_rust_host_build_tools) {
+     public_deps = [ ":common_deps" ]
+   }
++
++  # Yozora: in a component build each part of the browser is a library of its
++  # own, and one with Rust in it needs the functions Rust allocates memory
++  # through. With the Rust toolchain this build uses they are not in the
++  # library unless it is given them here; the link fails without.
++  if (is_component_build && toolchain_has_rust) {
++    public_deps += [ "//build/rust/allocator" ]
++  }
+ }
+ 
+ # Executable configs -----------------------------------------------------------

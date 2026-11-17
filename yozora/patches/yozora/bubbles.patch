@@ -1,0 +1,368 @@
+diff --git a/chrome/browser/ui/cocoa/confirm_quit_panel_controller.mm b/chrome/browser/ui/cocoa/confirm_quit_panel_controller.mm
+index a3d287019f..d5b919033e 100644
+--- a/chrome/browser/ui/cocoa/confirm_quit_panel_controller.mm
++++ b/chrome/browser/ui/cocoa/confirm_quit_panel_controller.mm
+@@ -36,11 +36,41 @@ constexpr NSTimeInterval kEventQueueWaitTime = 0.1;
+ 
+ namespace {
+ 
++// Yozora: the panel is drawn as one of Yozora's own panels (tokens.css:
++// --yz-panel, --yz-panel-outline, --yz-radius-panel, --yz-text), light or
++// dark with the system, in place of the browser's large white letters on a
++// grey see-through slab.
+ CGFloat ConfirmQuitFrameCornerRadius() {
+-  if (@available(macOS 26, *)) {
+-    return 20.0;
+-  }
+-  return 9.0;
++  return 15.0;
++}
++
++bool ConfirmQuitIsDark(NSView* view) {
++  NSAppearanceName name = [view.effectiveAppearance
++      bestMatchFromAppearancesWithNames:@[
++        NSAppearanceNameAqua, NSAppearanceNameDarkAqua
++      ]];
++  return [name isEqualToString:NSAppearanceNameDarkAqua];
++}
++
++NSColor* ConfirmQuitPanelColor(bool dark) {
++  return dark ? [NSColor colorWithSRGBRed:0x18 / 255.0
++                                    green:0x18 / 255.0
++                                     blue:0x18 / 255.0
++                                    alpha:1.0]
++              : NSColor.whiteColor;
++}
++
++NSColor* ConfirmQuitOutlineColor(bool dark) {
++  return dark ? [NSColor colorWithSRGBRed:0x4A / 255.0
++                                    green:0x4A / 255.0
++                                     blue:0x4A / 255.0
++                                    alpha:1.0]
++              : [NSColor colorWithSRGBRed:0 green:0 blue:0 alpha:0.2];
++}
++
++NSColor* ConfirmQuitTextColor(bool dark) {
++  return dark ? [NSColor colorWithSRGBRed:1 green:1 blue:1 alpha:0.8]
++              : [NSColor colorWithSRGBRed:0 green:0 blue:0 alpha:0.8];
+ }
+ 
+ }  // namespace
+@@ -65,8 +95,7 @@ CGFloat ConfirmQuitFrameCornerRadius() {
+     message.selectable = NO;
+     message.bezeled = NO;
+     message.drawsBackground = NO;
+-    message.font = [NSFont boldSystemFontOfSize:24];
+-    message.textColor = NSColor.whiteColor;
++    message.font = [NSFont systemFontOfSize:15 weight:NSFontWeightSemibold];
+     [self addSubview:message];
+     _message = message;
+   }
+@@ -79,25 +108,31 @@ CGFloat ConfirmQuitFrameCornerRadius() {
+                                                        xRadius:cornerRadius
+                                                        yRadius:cornerRadius];
+ 
+-  NSColor* fillColor = [NSColor colorWithCalibratedWhite:0.2 alpha:0.75];
+-  [fillColor set];
++  const bool dark = ConfirmQuitIsDark(self);
++  [ConfirmQuitPanelColor(dark) set];
+   [path fill];
++  // A thin line around it, inside its edge.
++  NSBezierPath* outline = [NSBezierPath
++      bezierPathWithRoundedRect:NSInsetRect(self.bounds, 0.5, 0.5)
++                        xRadius:cornerRadius - 0.5
++                        yRadius:cornerRadius - 0.5];
++  outline.lineWidth = 1.0;
++  [ConfirmQuitOutlineColor(dark) set];
++  [outline stroke];
++}
++
++- (void)viewDidChangeEffectiveAppearance {
++  [super viewDidChangeEffectiveAppearance];
++  _message.textColor = ConfirmQuitTextColor(ConfirmQuitIsDark(self));
++  self.needsDisplay = YES;
+ }
+ 
+ - (void)setMessageText:(NSString*)text {
+   const CGFloat kHorizontalPadding = 30;  // In view coordinates.
+ 
+-  // Style the string.
+-  NSMutableAttributedString* attrString =
+-      [[NSMutableAttributedString alloc] initWithString:text];
+-  NSShadow* textShadow = [[NSShadow alloc] init];
+-  textShadow.shadowColor = [NSColor colorWithCalibratedWhite:0 alpha:0.6];
+-  textShadow.shadowOffset = NSMakeSize(0, -1);
+-  textShadow.shadowBlurRadius = 1.0;
+-  [attrString addAttribute:NSShadowAttributeName
+-                     value:textShadow
+-                     range:NSMakeRange(0, text.length)];
+-  _message.attributedStringValue = attrString;
++  // Yozora: plain letters in the colour of its text, without a shadow.
++  _message.stringValue = text;
++  _message.textColor = ConfirmQuitTextColor(ConfirmQuitIsDark(self));
+ 
+   // Fixup the frame of the string.
+   [_message sizeToFit];
+@@ -207,7 +242,8 @@ BOOL isKeyDownForKeyCode(unsigned short keyCode) {
+ }
+ 
+ - (instancetype)init {
+-  const NSRect kWindowFrame = NSMakeRect(0, 0, 350, 70);
++  // Yozora: the size of a notice, not of a sign.
++  const NSRect kWindowFrame = NSMakeRect(0, 0, 240, 48);
+   NSWindow* window =
+       [[NSWindow alloc] initWithContentRect:kWindowFrame
+                                   styleMask:NSWindowStyleMaskBorderless
+@@ -217,7 +253,8 @@ BOOL isKeyDownForKeyCode(unsigned short keyCode) {
+     window.delegate = self;
+     window.backgroundColor = NSColor.clearColor;
+     window.opaque = NO;
+-    window.hasShadow = NO;
++    // Yozora: a panel lies over what is under it, and casts a shadow.
++    window.hasShadow = YES;
+     window.releasedWhenClosed = NO;
+ 
+     // Create the content view. Take the frame from the existing content view.
+diff --git a/chrome/browser/ui/color/BUILD.gn b/chrome/browser/ui/color/BUILD.gn
+index 42f66c6cce..5394c0dcb1 100644
+--- a/chrome/browser/ui/color/BUILD.gn
++++ b/chrome/browser/ui/color/BUILD.gn
+@@ -43,6 +43,8 @@ source_set("mixers") {
+     "product_specifications_color_mixer.cc",
+     "product_specifications_color_mixer.h",
+     "tab_group_color_ids.h",
++    "yozora_color_mixer.cc",
++    "yozora_color_mixer.h",
+     "tab_strip_color_mixer.cc",
+     "tab_strip_color_mixer.h",
+   ]
+diff --git a/chrome/browser/ui/color/chrome_color_mixers.cc b/chrome/browser/ui/color/chrome_color_mixers.cc
+index 8432f49468..a837251404 100644
+--- a/chrome/browser/ui/color/chrome_color_mixers.cc
++++ b/chrome/browser/ui/color/chrome_color_mixers.cc
+@@ -23,6 +23,7 @@
+ #include "chrome/browser/ui/color/omnibox_color_mixer.h"
+ #include "chrome/browser/ui/color/product_specifications_color_mixer.h"
+ #include "chrome/browser/ui/color/tab_strip_color_mixer.h"
++#include "chrome/browser/ui/color/yozora_color_mixer.h"
+ #include "ui/color/color_provider_utils.h"
+ 
+ namespace {
+@@ -95,4 +96,8 @@ void AddChromeColorMixers(ui::ColorProvider* provider,
+   if (key.app_controller) {
+     key.app_controller->AddColorMixers(provider, key);
+   }
++
++  // Yozora: its own looks for the browser's bubbles and dialogs, over
++  // everything above.
++  AddYozoraColorMixer(provider, key);
+ }
+diff --git a/chrome/browser/ui/views/bubble_anchor_util_views.cc b/chrome/browser/ui/views/bubble_anchor_util_views.cc
+index bd418d5445..7d172da4ef 100644
+--- a/chrome/browser/ui/views/bubble_anchor_util_views.cc
++++ b/chrome/browser/ui/views/bubble_anchor_util_views.cc
+@@ -5,6 +5,7 @@
+ #include "chrome/browser/ui/views/bubble_anchor_util_views.h"
+ 
+ #include "base/feature_list.h"
++#include "base/i18n/rtl.h"
+ #include "build/build_config.h"
+ #include "chrome/browser/ui/browser_element_identifiers.h"
+ #include "chrome/browser/ui/browser_window.h"
+@@ -12,6 +13,7 @@
+ #include "chrome/browser/ui/bubble_anchor_util.h"
+ #include "chrome/browser/ui/views/frame/app_menu_button.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
++#include "chrome/browser/ui/views/frame/multi_contents_view.h"
+ #include "chrome/browser/ui/views/frame/picture_in_picture_browser_frame_view.h"
+ #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
+ #include "chrome/browser/ui/views/payments/payment_handler_web_flow_view_controller.h"
+@@ -183,6 +185,21 @@ gfx::Rect GetPageInfoAnchorRect(BrowserWindowInterface* browser) {
+   DCHECK(GetPageInfoAnchorConfiguration(browser).anchor.IsNull());
+ 
+   BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser);
++
++  // In a Yozora window the page is a card somewhere in the window, and there
++  // is no toolbar over it. What would hang from a toolbar's leading end (a
++  // site asking for a permission, say) hangs into the upper leading corner
++  // of the page instead.
++  if (browser_view->yozora_shell_view() &&
++      browser_view->multi_contents_view()) {
++    constexpr int kInset = 12;
++    const gfx::Rect page =
++        browser_view->multi_contents_view()->GetBoundsInScreen();
++    const int x =
++        base::i18n::IsRTL() ? page.right() - kInset : page.x() + kInset;
++    return gfx::Rect(gfx::Point(x, page.y() + kInset), gfx::Size());
++  }
++
+   // Get position in view (taking RTL UI into account).
+   int x_within_browser_view = browser_view->GetMirroredXInView(
+       bubble_anchor_util::kNoToolbarLeftOffset);
+diff --git a/chrome/browser/ui/views/extensions/extension_popup.cc b/chrome/browser/ui/views/extensions/extension_popup.cc
+index f209fe05f1..994372fd08 100644
+--- a/chrome/browser/ui/views/extensions/extension_popup.cc
++++ b/chrome/browser/ui/views/extensions/extension_popup.cc
+@@ -13,6 +13,7 @@
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "chrome/browser/ui/views/extensions/security_dialog_tracker.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
++#include "chrome/browser/ui/views/frame/yozora_shell_view.h"
+ #include "components/javascript_dialogs/app_modal_dialog_queue.h"
+ #include "components/web_modal/web_modal_utils.h"
+ #include "content/public/browser/browser_context.h"
+@@ -65,6 +66,17 @@ void ExtensionPopup::ShowPopup(
+     ShowPopupCallback callback) {
+   auto* popup = new ExtensionPopup(browser, std::move(host), anchor, arrow,
+                                    show_action, std::move(callback));
++  // Yozora: a window drawn by the shell has no toolbar on screen for the
++  // panel to hang from. The shell's view says where it hangs instead, and
++  // it hangs below that, its leading edges in line.
++  if (BrowserView* const browser_view =
++          BrowserView::GetBrowserViewForBrowser(browser);
++      browser_view && browser_view->yozora_shell_view() && popup->host_) {
++    popup->yozora_anchor_ =
++        browser_view->yozora_shell_view()->ExtensionPanelAnchor(
++            popup->host_->extension_id());
++    popup->SetArrow(views::BubbleBorder::TOP_LEFT);
++  }
+   views::BubbleDialogDelegateView::CreateBubble(popup);
+ 
+   // Check that the preferred adjustment is set to mirror to match
+@@ -123,11 +135,24 @@ void ExtensionPopup::AddedToWidget() {
+       contents_has_rounded_corners ? 0 : radii.lower_left(), 0)));
+ }
+ 
++gfx::Rect ExtensionPopup::GetAnchorRect() const {
++  return yozora_anchor_ ? *yozora_anchor_
++                        : BubbleDialogDelegateView::GetAnchorRect();
++}
++
+ views::View* ExtensionPopup::GetInitiallyFocusedView() {
+   return extension_view_;
+ }
+ 
+ void ExtensionPopup::OnWidgetDestroying(views::Widget* widget) {
++  // Yozora: the shell's view is told, so that the press that put the panel
++  // away does not open it again (see YozoraShellView::PressExtensionButton).
++  if (BrowserView* const browser_view =
++          browser_ ? BrowserView::GetBrowserViewForBrowser(browser_) : nullptr;
++      browser_view && browser_view->yozora_shell_view() && host_) {
++    browser_view->yozora_shell_view()->ExtensionPanelClosed(
++        host_->extension_id());
++  }
+   BubbleDialogDelegateView::OnWidgetDestroying(widget);
+   anchor_widget_observation_.Reset();
+   extension_registry_observation_.Reset();
+diff --git a/chrome/browser/ui/views/extensions/extension_popup.h b/chrome/browser/ui/views/extensions/extension_popup.h
+index 642dfef01b..f7859ba3bf 100644
+--- a/chrome/browser/ui/views/extensions/extension_popup.h
++++ b/chrome/browser/ui/views/extensions/extension_popup.h
+@@ -5,6 +5,8 @@
+ #ifndef CHROME_BROWSER_UI_VIEWS_EXTENSIONS_EXTENSION_POPUP_H_
+ #define CHROME_BROWSER_UI_VIEWS_EXTENSIONS_EXTENSION_POPUP_H_
+ 
++#include <optional>
++
+ #include "base/functional/callback.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/scoped_observation.h"
+@@ -19,6 +21,7 @@
+ #include "extensions/browser/extension_registry.h"
+ #include "extensions/browser/extension_registry_observer.h"
+ #include "ui/base/metadata/metadata_header_macros.h"
++#include "ui/gfx/geometry/rect.h"
+ #include "ui/views/bubble/bubble_dialog_delegate_view.h"
+ #include "ui/views/widget/widget_observer.h"
+ 
+@@ -77,6 +80,7 @@ class ExtensionPopup : public views::BubbleDialogDelegateView,
+   gfx::Size CalculatePreferredSize(
+       const views::SizeBounds& available_size) const override;
+   void AddedToWidget() override;
++  gfx::Rect GetAnchorRect() const override;
+   views::View* GetInitiallyFocusedView() override;
+ 
+   // views::WidgetObserver:
+@@ -115,6 +119,13 @@ class ExtensionPopup : public views::BubbleDialogDelegateView,
+   static ExtensionPopup* last_popup_for_testing();
+ 
+  private:
++  // Yozora: where the panel hangs from in a window whose toolbar is not
++  // shown: the extension's button in the sidebar, or a corner of the page.
++  // The toolbar's own button stays the view the panel is anchored to, for
++  // everything else that goes by it (which window the panel belongs to,
++  // closing when that window is used); only the place is this one.
++  std::optional<gfx::Rect> yozora_anchor_;
++
+   ExtensionPopup(BrowserWindowInterface* browser,
+                  std::unique_ptr<extensions::ExtensionViewHost> host,
+                  views::BubbleAnchor anchor,
+diff --git a/chrome/browser/ui/views/passwords/password_bubble_view_base.cc b/chrome/browser/ui/views/passwords/password_bubble_view_base.cc
+index c38da74fe1..455a1c3953 100644
+--- a/chrome/browser/ui/views/passwords/password_bubble_view_base.cc
++++ b/chrome/browser/ui/views/passwords/password_bubble_view_base.cc
+@@ -260,41 +260,12 @@ PasswordBubbleViewBase::~PasswordBubbleViewBase() {
+ 
+ void PasswordBubbleViewBase::SetBubbleHeader(int light_image_id,
+                                              int dark_image_id) {
+-  ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
+-  auto image_view = std::make_unique<ThemeTrackingNonAccessibleImageView>(
+-      *bundle.GetImageSkiaNamed(light_image_id),
+-      *bundle.GetImageSkiaNamed(dark_image_id),
+-      base::BindRepeating(&views::BubbleDialogDelegate::background_color,
+-                          base::Unretained(this)));
+-
+-  gfx::Size preferred_size = image_view->GetPreferredSize();
+-  if (preferred_size.width()) {
+-    const float scale =
+-        static_cast<float>(ChromeLayoutProvider::Get()->GetDistanceMetric(
+-            views::DISTANCE_BUBBLE_PREFERRED_WIDTH)) /
+-        preferred_size.width();
+-    preferred_size = gfx::ScaleToRoundedSize(preferred_size, scale);
+-    image_view->SetImageSize(preferred_size);
+-  }
+-  GetBubbleFrameView()->SetHeaderView(std::move(image_view));
++  // Yozora: no picture over the bubble. Its own panels have none; a bubble
++  // says what it is about in its first line.
+ }
+ 
+ void PasswordBubbleViewBase::SetBubbleHeaderLottie(int lottie_image_id) {
+-  ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
+-  auto image_view = std::make_unique<views::ImageView>(
+-      bundle.GetThemedLottieImageNamed(lottie_image_id));
+-  image_view->GetViewAccessibility().SetIsInvisible(true);
+-
+-  gfx::Size preferred_size = image_view->GetPreferredSize();
+-  if (preferred_size.width()) {
+-    const float scale =
+-        static_cast<float>(ChromeLayoutProvider::Get()->GetDistanceMetric(
+-            views::DISTANCE_BUBBLE_PREFERRED_WIDTH)) /
+-        preferred_size.width();
+-    preferred_size = gfx::ScaleToRoundedSize(preferred_size, scale);
+-    image_view->SetImageSize(preferred_size);
+-  }
+-  GetBubbleFrameView()->SetHeaderView(std::move(image_view));
++  // Yozora: as above.
+ }
+ 
+ void PasswordBubbleViewBase::Init() {
+diff --git a/ui/views/layout/layout_provider.cc b/ui/views/layout/layout_provider.cc
+index d243aa3387..3eccfd196d 100644
+--- a/ui/views/layout/layout_provider.cc
++++ b/ui/views/layout/layout_provider.cc
+@@ -226,6 +226,15 @@ ShapeSysTokens GetShapeSysToken(ShapeContextTokens id) {
+ 
+ int LayoutProvider::GetCornerRadiusMetric(ShapeContextTokens id,
+                                           const gfx::Size& size) const {
++  // Yozora: the shapes of its own panels and controls (tokens.css:
++  // --yz-radius-panel, --yz-radius-control), where the browser has a bubble
++  // or dialog with more rounded corners and buttons rounded all the way.
++  if (id == ShapeContextTokens::kDialogRadius) {
++    return 15;
++  }
++  if (id == ShapeContextTokens::kButtonRadius) {
++    return 8;
++  }
+   ShapeSysTokens token = GetShapeSysToken(id);
+   DCHECK_NE(token, ShapeSysTokens::kDefault)
+       << "kDefault token means there is a missing mapping between shape tokens";

@@ -1,0 +1,61 @@
+/* Across the top of a little window, above its page. The window's own buttons
+   sit at its left, so what is drawn starts beyond them. */
+.little-bar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px 0 84px;
+  font-size: 13px;
+}
+
+.little-bar-page {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.little-bar-title,
+.little-bar-host {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.little-bar-title {
+  flex: 0 1 auto;
+  font-weight: 600;
+}
+
+.little-bar-host {
+  flex: 1 1 0;
+  min-width: 0;
+  opacity: 0.6;
+}
+
+.little-bar-keep {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  flex-shrink: 0;
+  padding: 0 10px;
+  border-radius: var(--yz-radius-control);
+  background: var(--yz-hover);
+  color: inherit;
+  font-size: 12.5px;
+}
+
+.little-bar-keep:hover {
+  background: var(--yz-selected);
+}
+
+.little-bar-keep svg {
+  width: 13px;
+  height: 13px;
+}

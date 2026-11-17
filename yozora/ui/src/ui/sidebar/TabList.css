@@ -1,0 +1,92 @@
+.tab-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+/*
+ * Rows are 36px with 2px above and below, so 40px from one to the next. The
+ * lists are flex columns for that reason alone: stacked as plain blocks, the
+ * margins of neighbouring rows would collapse into one and leave only 38px.
+ */
+.tab-list,
+.tab-list-section,
+.folder,
+.folder-children {
+  display: flex;
+  flex-direction: column;
+}
+
+.tab-list > *,
+.tab-list-section > *,
+.folder > *,
+.folder-children > * {
+  flex-shrink: 0;
+}
+
+/* A little height even when empty, so there is somewhere to drop a tab; taken
+   back again below, so that an empty list does not push the rest down. */
+.tab-list-section {
+  min-height: 4px;
+}
+
+.tab-list-section:empty {
+  margin-bottom: -4px;
+}
+
+.tab-list-divider {
+  display: flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 5px 0 9px;
+}
+
+.tab-list-divider > span {
+  flex: 1;
+  height: 1px;
+  background: var(--yz-separator);
+}
+
+.tab-list-clear {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  /* Out of the way until the pointer is over the sidebar: no width, so the
+     line runs the whole way across, and then it makes room. */
+  max-width: 0;
+  padding: 2px 0;
+  overflow: hidden;
+  border-radius: var(--yz-radius-button);
+  color: var(--yz-text);
+  font-size: 10px;
+  font-weight: 500;
+  white-space: nowrap;
+  opacity: 0;
+  transition:
+    opacity 0.15s,
+    max-width 0.15s ease-out,
+    padding 0.15s ease-out;
+}
+
+.tab-list-clear svg {
+  width: 10px;
+  height: 10px;
+  stroke-width: 2.5;
+  transition: translate 0.1s;
+}
+
+.sidebar:hover .tab-list-clear,
+.tab-list-clear:focus-visible {
+  max-width: 60px;
+  padding: 2px 4px 2px 8px;
+  opacity: 0.5;
+}
+
+.sidebar:hover .tab-list-clear:hover {
+  opacity: 1;
+}
+
+.tab-list-clear:active svg {
+  translate: 0 2px;
+}
