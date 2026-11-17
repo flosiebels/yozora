@@ -60,8 +60,8 @@ body:
   - type: textarea
     id: version
     attributes:
-      label: Yozora version (chrome://version info)
-      description: "`Yozora`, `Revision` and `OS` from `chrome://version`"
+      label: Yozora version (yozora://version info)
+      description: "`Yozora`, `Revision` and `OS` from `yozora://version`"
     validations:
       required: true
   - type: checkboxes

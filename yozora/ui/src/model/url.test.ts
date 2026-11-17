@@ -90,7 +90,7 @@ describe('display helpers', () => {
   it('shows only the site in the sidebar field', () => {
     expect(displayHost('https://www.github.com/flosiebels')).toBe('github.com');
     expect(displayHost('http://localhost:3000/x')).toBe('localhost:3000');
-    expect(displayHost('chrome://settings/privacy')).toBe('chrome://settings');
+    expect(displayHost('chrome://settings/privacy')).toBe('yozora://settings');
     // One of Yozora's own pages goes by its name.
     expect(displayHost(ownPageUrl('settings'))).toBe('Settings');
     expect(displayHost('about:blank')).toBe('');

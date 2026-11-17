@@ -2,7 +2,7 @@ import type { ActionId } from '@model/actions';
 import { activeSpace, activeTab, tabsOfSpace } from '@model/selectors';
 import type { Store } from '@model/state/store';
 import type { BrowserState, TabId } from '@model/types';
-import type { OwnPage } from '@model/url';
+import { type OwnPage, shownUrl } from '@model/url';
 import { createFolder, toggleFavorite, togglePin } from './arrange';
 import { openCommandBar } from './command-bar';
 import { WINDOW_ID } from './ids';
@@ -217,7 +217,7 @@ export function runOwnAction(store: Store, id: ActionId, deeds: OwnActionDeeds):
     case 'address.copy': {
       const tab = activeTab(store.state, WINDOW_ID);
       if (tab?.url) {
-        deeds.copyText(tab.url);
+        deeds.copyText(shownUrl(tab.url));
         toast(store, 'Copied URL');
       }
       return true;

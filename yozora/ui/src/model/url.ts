@@ -2,6 +2,7 @@ import { parse as parseDomain } from 'tldts';
 
 /** Scheme of the browser's own pages (settings, history, ...). */
 export const INTERNAL_SCHEME = 'chrome';
+export const SHOWN_SCHEME = 'yozora';
 
 /**
  * Where Yozora's own pages are served. One of them is shown in a tab, and
@@ -49,6 +50,7 @@ const BLOCKED_SCHEMES = new Set(['javascript', 'vbscript']);
 export type ParsedInput = { kind: 'url'; url: string } | { kind: 'search'; query: string };
 
 const SCHEME_RE = /^([a-z][a-z0-9+.-]*):/i;
+const SHOWN_PREFIX = new RegExp(`^${SHOWN_SCHEME}://`, 'i');
 const IPV4_RE = /^(\d{1,3}\.){3}\d{1,3}$/;
 const HOST_PORT_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*:\d{1,5}$/i;
 
@@ -60,8 +62,9 @@ const HOST_PORT_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-
  * URL; everything else — including anything with spaces — is a search.
  */
 export function parseInput(raw: string): ParsedInput | null {
-  const input = raw.trim();
-  if (!input) return null;
+  const typed = raw.trim();
+  if (!typed) return null;
+  const input = typed.replace(SHOWN_PREFIX, `${INTERNAL_SCHEME}://`);
 
   // An explicit "? query" always searches, like Chromium.
   if (input.startsWith('?')) {
@@ -81,7 +84,7 @@ export function parseInput(raw: string): ParsedInput | null {
     if (scheme === INTERNAL_SCHEME || scheme === 'chrome-extension' || scheme === 'view-source') {
       return !/\s/.test(input) && URL.canParse(input)
         ? { kind: 'url', url: input }
-        : { kind: 'search', query: input };
+        : { kind: 'search', query: typed };
     }
     return { kind: 'url', url: input };
   }
@@ -147,6 +150,10 @@ export function isInternalUrl(url: string): boolean {
   return url.startsWith(`${INTERNAL_SCHEME}:`);
 }
 
+export function shownUrl(url: string): string {
+  return isInternalUrl(url) ? SHOWN_SCHEME + url.slice(INTERNAL_SCHEME.length) : url;
+}
+
 export function isWebUrl(url: string): boolean {
   return url.startsWith('http://') || url.startsWith('https://');
 }
@@ -161,7 +168,7 @@ export function displayHost(url: string): string {
   if (own) return OWN_PAGES[own];
   const parsed = tryParse(url);
   if (!parsed) return url;
-  if (parsed.protocol === `${INTERNAL_SCHEME}:`) return `${INTERNAL_SCHEME}://${parsed.hostname}`;
+  if (parsed.protocol === `${INTERNAL_SCHEME}:`) return `${SHOWN_SCHEME}://${parsed.hostname}`;
   if (parsed.protocol === 'file:')
     return decodeURIComponent(parsed.pathname.split('/').pop() || 'file');
   if (parsed.protocol === 'about:' || parsed.protocol === 'data:')
@@ -177,7 +184,7 @@ export function displayUrl(url: string): string {
   if (!url || url === 'about:blank') return '';
   const parsed = tryParse(url);
   if (!parsed) return url;
-  let text = url;
+  let text = shownUrl(url);
   if (parsed.protocol === 'https:') text = text.slice('https://'.length);
   if (parsed.pathname === '/' && !parsed.search && !parsed.hash) text = text.replace(/\/$/, '');
   try {
