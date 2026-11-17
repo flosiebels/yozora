@@ -15,9 +15,9 @@
 | Yozora itself | Asks GitHub for a newer version when it starts and every hour, and installs it when you quit. Can be switched off. |
 | Telemetry | No usage statistics or crash reports are ever sent. |
 
-## Getting it
+## Download
 
-Soon
+[macOS *(Apple Silicon)](https://github.com/flosiebels/yozora/releases/latest)
 
 ## Credits
 
