@@ -1698,10 +1698,10 @@ index 0000000000..49f6c19b79
 +}  // namespace yozora
 diff --git a/chrome/browser/ui/webui/yozora/BUILD.gn b/chrome/browser/ui/webui/yozora/BUILD.gn
 new file mode 100644
-index 0000000000..0548ea8eb6
+index 0000000000..81f79578b6
 --- /dev/null
 +++ b/chrome/browser/ui/webui/yozora/BUILD.gn
-@@ -0,0 +1,134 @@
+@@ -0,0 +1,138 @@
 +# Copyright 2026 The Yozora Authors
 +# Part of Yozora, which is free software under the GNU General Public
 +# License, version 3: see yozora/LICENSE in Yozora's repository.
@@ -1714,6 +1714,8 @@ index 0000000000..0548ea8eb6
 +    "yozora_shell_handler.h",
 +    "yozora_shell_host.h",
 +    "yozora_shell_ui.h",
++    "yozora_updater.h",
++    "yozora_version.h",
 +  ]
 +
 +  public_deps = [
@@ -1778,6 +1780,8 @@ index 0000000000..0548ea8eb6
 +    "yozora_shell_handler.cc",
 +    "yozora_shell_host.cc",
 +    "yozora_shell_ui.cc",
++    "yozora_updater_mac.mm",
++    "yozora_version_mac.mm",
 +  ]
 +
 +  public_deps = [ "//chrome/browser:browser_public_dependencies" ]
@@ -2487,10 +2491,10 @@ index 0000000000..0fa3d2e9dc
 +#endif  // CHROME_BROWSER_UI_WEBUI_YOZORA_YOZORA_LINKS_H_
 diff --git a/chrome/browser/ui/webui/yozora/yozora_prefs.cc b/chrome/browser/ui/webui/yozora/yozora_prefs.cc
 new file mode 100644
-index 0000000000..e4a581eaec
+index 0000000000..c5c0b04259
 --- /dev/null
 +++ b/chrome/browser/ui/webui/yozora/yozora_prefs.cc
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,25 @@
 +// Copyright 2026 The Yozora Authors
 +// Part of Yozora, which is free software under the GNU General Public
 +// License, version 3: see yozora/LICENSE in Yozora's repository.
@@ -2512,15 +2516,16 @@ index 0000000000..e4a581eaec
 +void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
 +  registry->RegisterStringPref(kShellState, std::string());
 +  registry->RegisterStringPref(kAppIcon, std::string());
++  registry->RegisterBooleanPref(kAutomaticUpdates, true);
 +}
 +
 +}  // namespace yozora::prefs
 diff --git a/chrome/browser/ui/webui/yozora/yozora_prefs.h b/chrome/browser/ui/webui/yozora/yozora_prefs.h
 new file mode 100644
-index 0000000000..82585227de
+index 0000000000..5bbb2bbf15
 --- /dev/null
 +++ b/chrome/browser/ui/webui/yozora/yozora_prefs.h
-@@ -0,0 +1,36 @@
+@@ -0,0 +1,40 @@
 +// Copyright 2026 The Yozora Authors
 +// Part of Yozora, which is free software under the GNU General Public
 +// License, version 3: see yozora/LICENSE in Yozora's repository.
@@ -2550,6 +2555,10 @@ index 0000000000..82585227de
 +// The name of the icon chosen for the app: see yozora_app_icon.h. Empty
 +// until one is chosen.
 +inline constexpr char kAppIcon[] = "yozora.app_icon";
++
++// Whether the browser looks for newer versions of itself without being
++// asked: see yozora_updater.h. On until it is switched off.
++inline constexpr char kAutomaticUpdates[] = "yozora.automatic_updates";
 +
 +void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
 +void RegisterLocalStatePrefs(PrefRegistrySimple* registry);
@@ -2716,10 +2725,10 @@ index 0000000000..71555c94fc
 +#endif  // CHROME_BROWSER_UI_WEBUI_YOZORA_YOZORA_PROFILES_H_
 diff --git a/chrome/browser/ui/webui/yozora/yozora_shell.mojom b/chrome/browser/ui/webui/yozora/yozora_shell.mojom
 new file mode 100644
-index 0000000000..08e05b386f
+index 0000000000..48e3266e8c
 --- /dev/null
 +++ b/chrome/browser/ui/webui/yozora/yozora_shell.mojom
-@@ -0,0 +1,721 @@
+@@ -0,0 +1,730 @@
 +// Copyright 2026 The Yozora Authors
 +// Part of Yozora, which is free software under the GNU General Public
 +// License, version 3: see yozora/LICENSE in Yozora's repository.
@@ -2921,6 +2930,10 @@ index 0000000000..08e05b386f
 +  // ⌘Q asks first whether to quit ("Warn Before Quitting" in the app's
 +  // menu). It is the browser's, not a profile's: the same in every window.
 +  kConfirmToQuit,
++  // The browser looks for a newer version of itself when it starts and every
++  // hour after, and fetches what it finds. The browser's too. A build that
++  // cannot update itself keeps the switch, and it does nothing there.
++  kAutomaticUpdates,
 +};
 +
 +// What the shell cannot see for itself about its window.
@@ -2977,6 +2990,11 @@ index 0000000000..08e05b386f
 +  // build, whose date is only right to the month and which is rebuilt all
 +  // the time.
 +  double built;
++  // Yozora's own version, as "0.1.0": what the app was given when it was
++  // packaged. Empty in a build that was not packaged.
++  string version;
++  // The build keeps itself up to date: see yozora_updater.h.
++  bool updates;
 +};
 +
 +// One of the browser's profiles: a set of logins, history, saved passwords
@@ -3443,10 +3461,10 @@ index 0000000000..08e05b386f
 +};
 diff --git a/chrome/browser/ui/webui/yozora/yozora_shell_handler.cc b/chrome/browser/ui/webui/yozora/yozora_shell_handler.cc
 new file mode 100644
-index 0000000000..543e299872
+index 0000000000..95cab05ffe
 --- /dev/null
 +++ b/chrome/browser/ui/webui/yozora/yozora_shell_handler.cc
-@@ -0,0 +1,2489 @@
+@@ -0,0 +1,2502 @@
 +// Copyright 2026 The Yozora Authors
 +// Part of Yozora, which is free software under the GNU General Public
 +// License, version 3: see yozora/LICENSE in Yozora's repository.
@@ -3522,6 +3540,8 @@ index 0000000000..543e299872
 +#include "chrome/browser/ui/webui/yozora/yozora_profiles.h"
 +#include "chrome/browser/ui/webui/yozora/yozora_shell_host.h"
 +#include "chrome/browser/ui/webui/yozora/yozora_tab_data.h"
++#include "chrome/browser/ui/webui/yozora/yozora_updater.h"
++#include "chrome/browser/ui/webui/yozora/yozora_version.h"
 +#include "chrome/common/chrome_isolated_world_ids.h"
 +#include "chrome/common/pref_names.h"
 +#include "chrome/grit/yozora_shell_resources.h"
@@ -3964,6 +3984,10 @@ index 0000000000..543e299872
 +                        base::BindRepeating(&ShellHandler::OnSettingChanged,
 +                                            base::Unretained(this),
 +                                            mojom::Setting::kConfirmToQuit));
++  browser_settings_.Add(prefs::kAutomaticUpdates,
++                        base::BindRepeating(&ShellHandler::OnSettingChanged,
++                                            base::Unretained(this),
++                                            mojom::Setting::kAutomaticUpdates));
 +  if (extensions::ExtensionActionDispatcher* const actions =
 +          extensions::ExtensionActionDispatcher::Get(browser_->GetProfile())) {
 +    blocker_button_.Observe(actions);
@@ -5091,7 +5115,8 @@ index 0000000000..543e299872
 +  const double built = 0;
 +#endif
 +  std::move(callback).Run(mojom::BuildInfo::New(
-+      std::string(version_info::GetVersionNumber()), built));
++      std::string(version_info::GetVersionNumber()), built, PackagedVersion(),
++      UpdaterRuns()));
 +}
 +
 +void ShellHandler::GetProfiles(GetProfilesCallback callback) {
@@ -5678,13 +5703,16 @@ index 0000000000..543e299872
 +      return ::prefs::kSearchSuggestEnabled;
 +    case mojom::Setting::kConfirmToQuit:
 +      return ::prefs::kConfirmToQuitEnabled;
++    case mojom::Setting::kAutomaticUpdates:
++      return prefs::kAutomaticUpdates;
 +  }
 +}
 +
 +// Whether a setting is the browser's own, kept in its local state, and not
 +// one of a profile's: the same for every profile, private windows too.
 +bool IsBrowserWide(mojom::Setting setting) {
-+  return setting == mojom::Setting::kConfirmToQuit;
++  return setting == mojom::Setting::kConfirmToQuit ||
++         setting == mojom::Setting::kAutomaticUpdates;
 +}
 +
 +// Where a setting is kept, for a window of `profile`.
@@ -5837,6 +5865,9 @@ index 0000000000..543e299872
 +    return;
 +  }
 +  PrefsOf(setting, profile)->SetBoolean(PrefOf(setting), on);
++  if (setting == mojom::Setting::kAutomaticUpdates) {
++    SetUpdatesAutomatic(on);
++  }
 +}
 +
 +void ShellHandler::OnSettingChanged(mojom::Setting setting) {
@@ -6943,6 +6974,250 @@ index 0000000000..5775c88903
 +}  // namespace yozora
 +
 +#endif  // CHROME_BROWSER_UI_WEBUI_YOZORA_YOZORA_TAB_DATA_H_
+diff --git a/chrome/browser/ui/webui/yozora/yozora_updater.h b/chrome/browser/ui/webui/yozora/yozora_updater.h
+new file mode 100644
+index 0000000000..40bd276637
+--- /dev/null
++++ b/chrome/browser/ui/webui/yozora/yozora_updater.h
+@@ -0,0 +1,43 @@
++// Copyright 2026 The Yozora Authors
++// Part of Yozora, which is free software under the GNU General Public
++// License, version 3: see yozora/LICENSE in Yozora's repository.
++// SPDX-License-Identifier: GPL-3.0-only
++
++#ifndef CHROME_BROWSER_UI_WEBUI_YOZORA_YOZORA_UPDATER_H_
++#define CHROME_BROWSER_UI_WEBUI_YOZORA_YOZORA_UPDATER_H_
++
++// Keeping the browser up to date. The work is done by Sparkle, a framework
++// that yozora/package.sh puts into the app: it asks the feed the app names
++// whether there is a newer version, fetches it, checks that it was signed
++// with Yozora's key, and puts it in the app's place when the browser quits.
++// A build that was not packaged names no feed, and nothing here does
++// anything in it.
++
++namespace yozora {
++
++// Looks for a newer version now and then every hour, unless the user has
++// switched that off. Called once, when the browser has started.
++void StartUpdater();
++
++// The switch in the settings was turned.
++void SetUpdatesAutomatic(bool automatic);
++
++// Whether this build keeps itself up to date: it names a feed, and Sparkle
++// is there and was started.
++bool UpdaterRuns();
++
++}  // namespace yozora
++
++#ifdef __OBJC__
++
++#import <Foundation/Foundation.h>
++
++// What "Check for Updates..." in the app's menu is sent to.
++@interface YozoraUpdater : NSObject
+++ (YozoraUpdater*)shared;
++- (void)checkForUpdates:(id)sender;
++@end
++
++#endif  // __OBJC__
++
++#endif  // CHROME_BROWSER_UI_WEBUI_YOZORA_YOZORA_UPDATER_H_
+diff --git a/chrome/browser/ui/webui/yozora/yozora_updater_mac.mm b/chrome/browser/ui/webui/yozora/yozora_updater_mac.mm
+new file mode 100644
+index 0000000000..063dfaf00d
+--- /dev/null
++++ b/chrome/browser/ui/webui/yozora/yozora_updater_mac.mm
+@@ -0,0 +1,110 @@
++// Copyright 2026 The Yozora Authors
++// Part of Yozora, which is free software under the GNU General Public
++// License, version 3: see yozora/LICENSE in Yozora's repository.
++// SPDX-License-Identifier: GPL-3.0-only
++
++#import "chrome/browser/ui/webui/yozora/yozora_updater.h"
++
++#import <AppKit/AppKit.h>
++
++#include "base/apple/bundle_locations.h"
++#include "chrome/browser/browser_process.h"
++#include "chrome/browser/ui/webui/yozora/yozora_prefs.h"
++#include "components/prefs/pref_service.h"
++
++// What is used of Sparkle. It is declared here and not taken from Sparkle's
++// headers because Sparkle is loaded while the browser runs, and only into
++// the browser's main process: nothing of it is linked. The names and types
++// are those of SPUUpdater.h and SPUStandardUpdaterController.h.
++@interface SPUUpdater : NSObject
++@property(nonatomic) BOOL automaticallyChecksForUpdates;
++@property(nonatomic, readonly) BOOL canCheckForUpdates;
++- (void)checkForUpdatesInBackground;
++@end
++
++@interface SPUStandardUpdaterController : NSObject
++- (instancetype)initWithStartingUpdater:(BOOL)startUpdater
++                        updaterDelegate:(id)updaterDelegate
++                     userDriverDelegate:(id)userDriverDelegate;
++- (void)startUpdater;
++@property(nonatomic, readonly) SPUUpdater* updater;
++- (void)checkForUpdates:(id)sender;
++@end
++
++@interface YozoraUpdater ()
++- (void)startAutomatic:(BOOL)automatic;
++- (void)setAutomatic:(BOOL)automatic;
++- (BOOL)runs;
++@end
++
++@implementation YozoraUpdater {
++  // Sparkle's updater with its own windows. Nil in a build without a feed.
++  SPUStandardUpdaterController* __strong _sparkle;
++}
++
+++ (YozoraUpdater*)shared {
++  static YozoraUpdater* shared = [[YozoraUpdater alloc] init];
++  return shared;
++}
++
++- (void)startAutomatic:(BOOL)automatic {
++  if (_sparkle) {
++    return;
++  }
++  NSBundle* app = base::apple::OuterBundle();
++  if (![app objectForInfoDictionaryKey:@"SUFeedURL"]) {
++    return;
++  }
++  NSString* path = [app.privateFrameworksPath
++      stringByAppendingPathComponent:@"Sparkle.framework"];
++  if (![[NSBundle bundleWithPath:path] load]) {
++    return;
++  }
++  Class sparkle = NSClassFromString(@"SPUStandardUpdaterController");
++  _sparkle = [[sparkle alloc] initWithStartingUpdater:NO
++                                      updaterDelegate:nil
++                                   userDriverDelegate:nil];
++  _sparkle.updater.automaticallyChecksForUpdates = automatic;
++  [_sparkle startUpdater];
++  // Sparkle by itself looks an hour after it last looked, which need not be
++  // now: a browser that is started again within the hour would not ask.
++  if (automatic) {
++    [_sparkle.updater checkForUpdatesInBackground];
++  }
++}
++
++- (void)setAutomatic:(BOOL)automatic {
++  _sparkle.updater.automaticallyChecksForUpdates = automatic;
++}
++
++- (BOOL)runs {
++  return _sparkle != nil;
++}
++
++- (void)checkForUpdates:(id)sender {
++  [_sparkle checkForUpdates:sender];
++}
++
++- (BOOL)validateMenuItem:(NSMenuItem*)item {
++  return _sparkle && _sparkle.updater.canCheckForUpdates;
++}
++
++@end
++
++namespace yozora {
++
++void StartUpdater() {
++  [[YozoraUpdater shared]
++      startAutomatic:g_browser_process->local_state()->GetBoolean(
++                         prefs::kAutomaticUpdates)];
++}
++
++void SetUpdatesAutomatic(bool automatic) {
++  [[YozoraUpdater shared] setAutomatic:automatic];
++}
++
++bool UpdaterRuns() {
++  return [[YozoraUpdater shared] runs];
++}
++
++}  // namespace yozora
+diff --git a/chrome/browser/ui/webui/yozora/yozora_version.h b/chrome/browser/ui/webui/yozora/yozora_version.h
+new file mode 100644
+index 0000000000..be36868b01
+--- /dev/null
++++ b/chrome/browser/ui/webui/yozora/yozora_version.h
+@@ -0,0 +1,30 @@
++// Copyright 2026 The Yozora Authors
++// Part of Yozora, which is free software under the GNU General Public
++// License, version 3: see yozora/LICENSE in Yozora's repository.
++// SPDX-License-Identifier: GPL-3.0-only
++
++#ifndef CHROME_BROWSER_UI_WEBUI_YOZORA_YOZORA_VERSION_H_
++#define CHROME_BROWSER_UI_WEBUI_YOZORA_YOZORA_VERSION_H_
++
++#include <string>
++
++// A build has two versions, and says both. Chromium's is that of the source
++// the browser is built from, and is compiled into it: it is what websites
++// are told, and what says which security fixes the build has. Yozora's own,
++// as "0.1.0", is given to the app when it is packaged (yozora/package.sh),
++// and is what a newer release is newer than. A build that was not packaged
++// has only Chromium's.
++
++namespace yozora {
++
++// Yozora's own version. Empty in a build that was not packaged.
++std::string PackagedVersion();
++
++// What is shown where the browser says its version: both, as
++// "0.1.0 (Chromium 156.0.8078.79)". In a build that was not packaged,
++// Chromium's alone, as Chromium shows it.
++std::string VersionForDisplay();
++
++}  // namespace yozora
++
++#endif  // CHROME_BROWSER_UI_WEBUI_YOZORA_YOZORA_VERSION_H_
+diff --git a/chrome/browser/ui/webui/yozora/yozora_version_mac.mm b/chrome/browser/ui/webui/yozora/yozora_version_mac.mm
+new file mode 100644
+index 0000000000..a76d866e0c
+--- /dev/null
++++ b/chrome/browser/ui/webui/yozora/yozora_version_mac.mm
+@@ -0,0 +1,37 @@
++// Copyright 2026 The Yozora Authors
++// Part of Yozora, which is free software under the GNU General Public
++// License, version 3: see yozora/LICENSE in Yozora's repository.
++// SPDX-License-Identifier: GPL-3.0-only
++
++#include "chrome/browser/ui/webui/yozora/yozora_version.h"
++
++#import <Foundation/Foundation.h>
++
++#include "base/apple/bundle_locations.h"
++#include "base/apple/foundation_util.h"
++#include "base/strings/strcat.h"
++#include "base/strings/sys_string_conversions.h"
++#include "components/version_info/version_info.h"
++
++namespace yozora {
++
++std::string PackagedVersion() {
++  const std::string version =
++      base::SysNSStringToUTF8(base::apple::ObjCCast<NSString>(
++          [base::apple::OuterBundle()
++              objectForInfoDictionaryKey:@"CFBundleShortVersionString"]));
++  // The build writes Chromium's version there; packaging puts Yozora's in
++  // its place, and keeps Chromium's under a name of its own.
++  return version == version_info::GetVersionNumber() ? std::string() : version;
++}
++
++std::string VersionForDisplay() {
++  const std::string own = PackagedVersion();
++  if (own.empty()) {
++    return std::string(version_info::GetVersionNumber());
++  }
++  return base::StrCat(
++      {own, " (Chromium ", version_info::GetVersionNumber(), ")"});
++}
++
++}  // namespace yozora
 diff --git a/chrome/browser/ui/webui/yozora/yozora_whiteboards.cc b/chrome/browser/ui/webui/yozora/yozora_whiteboards.cc
 new file mode 100644
 index 0000000000..542920185f

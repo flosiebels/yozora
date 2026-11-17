@@ -43,10 +43,10 @@ index 7455524e84..2a4af27933 100644
  #define IDC_CONTENT_CONTEXT_SAVEIMAGEAS 50120
  #define IDC_CONTENT_CONTEXT_COPYIMAGELOCATION 50121
 diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
-index 0e5f32f155..24e3bca2a7 100644
+index 0e5f32f155..78a20a80e5 100644
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -16049,6 +16049,63 @@ Please help our engineers fix this problem. Tell us what happened right before y
+@@ -16049,6 +16049,66 @@ Please help our engineers fix this problem. Tell us what happened right before y
          <message name="IDS_SAVE_PAGE_MAC" desc="In Title Case: The Mac menu item to save a page in the file menu.">
            Save Page As...
          </message>
@@ -106,6 +106,9 @@ index 0e5f32f155..24e3bca2a7 100644
 +        </message>
 +        <message name="IDS_YOZORA_SELECT_SPACE_MAC" desc="In Title Case: The Mac menu item in the spaces menu that goes to the space at a place in the switcher.">
 +          Go to Space <ph name="NUMBER">$1<ex>3</ex></ph>
++        </message>
++        <message name="IDS_YOZORA_CHECK_FOR_UPDATES_MAC" desc="In Title Case: The Mac menu item in the app menu that looks for a newer version of the browser now.">
++          Check for Updates...
 +        </message>
          <message name="IDS_EMAIL_LINK_MAC" desc="In Title Case: The Mac menu item to email a link to the current page in the share submenu">
            Email Link
@@ -247,7 +250,7 @@ index 12d6be60e2..e666b551ed 100644
      {IDC_CYCLE_TO_NEXT_TAB, ui::EF_CONTROL_DOWN, ui::VKEY_TAB},
      {IDC_CYCLE_TO_PREV_TAB, ui::EF_CONTROL_DOWN | ui::EF_SHIFT_DOWN,
 diff --git a/chrome/browser/ui/cocoa/main_menu_builder.mm b/chrome/browser/ui/cocoa/main_menu_builder.mm
-index 0476742487..42e8356e2f 100644
+index 0476742487..cdada7eb22 100644
 --- a/chrome/browser/ui/cocoa/main_menu_builder.mm
 +++ b/chrome/browser/ui/cocoa/main_menu_builder.mm
 @@ -6,6 +6,7 @@
@@ -258,7 +261,28 @@ index 0476742487..42e8356e2f 100644
  #include "base/feature_list.h"
  #include "base/i18n/rtl.h"
  #include "base/mac/mac_util.h"
-@@ -213,6 +214,11 @@ NSMenuItem* BuildEditMenu(NSApplication* nsapp,
+@@ -18,6 +19,7 @@
+ #include "chrome/browser/ui/cocoa/history_menu_bridge.h"
+ #include "chrome/browser/ui/toolbar/app_menu_model.h"
+ #include "chrome/browser/ui/ui_features.h"
++#include "chrome/browser/ui/webui/yozora/yozora_updater.h"
+ #include "chrome/common/chrome_features.h"
+ #include "chrome/grit/branded_strings.h"
+ #include "chrome/grit/generated_resources.h"
+@@ -56,6 +58,12 @@ NSMenuItem* BuildAppMenu(NSApplication* nsapp,
+                   .tag(IDC_ABOUT)
+                   .target(app_delegate)
+                   .action(@selector(orderFrontStandardAboutPanel:)),
++              // Yozora: looks for a newer version now. Greyed out in a
++              // build that cannot update itself.
++              Item(IDS_YOZORA_CHECK_FOR_UPDATES_MAC)
++                  .target([YozoraUpdater shared])
++                  .action(@selector(checkForUpdates:))
++                  .remove_if(is_pwa),
+               Item().is_separator(),
+               Item(IDS_PREFERENCES)
+                   .tag(IDC_OPTIONS)
+@@ -213,6 +221,11 @@ NSMenuItem* BuildEditMenu(NSApplication* nsapp,
                    .tag(IDC_CONTENT_CONTEXT_SELECTALL)
                    .action(@selector(selectAll:)),
                Item().is_separator(),
@@ -270,7 +294,7 @@ index 0476742487..42e8356e2f 100644
                Item(IDS_EDIT_FIND_SUBMENU_MAC)
                    .tag(IDC_FIND_MENU)
                    .submenu({
-@@ -293,26 +299,15 @@ NSMenuItem* BuildViewMenu(NSApplication* nsapp,
+@@ -293,26 +306,15 @@ NSMenuItem* BuildViewMenu(NSApplication* nsapp,
        Item(IDS_VIEW_MENU_MAC)
            .tag(IDC_VIEW_MENU)
            .submenu({
@@ -306,7 +330,7 @@ index 0476742487..42e8356e2f 100644
                Item(IDS_CUSTOMIZE_TOUCH_BAR)
                    .tag(IDC_CUSTOMIZE_TOUCH_BAR)
                    .action(@selector(toggleTouchBarCustomizationPalette:))
-@@ -326,6 +321,15 @@ NSMenuItem* BuildViewMenu(NSApplication* nsapp,
+@@ -326,6 +328,15 @@ NSMenuItem* BuildViewMenu(NSApplication* nsapp,
                    .command_id(IDC_RELOAD_BYPASSING_CACHE)
                    .is_alternate(),
                Item().is_separator(),
@@ -322,7 +346,7 @@ index 0476742487..42e8356e2f 100644
                Item(IDS_ENTER_FULLSCREEN_MAC)
                    .tag(IDC_FULLSCREEN)
                    .action(@selector(toggleFullScreen:)),
-@@ -518,55 +522,71 @@ NSMenuItem* BuildTabMenu(NSApplication* nsapp,
+@@ -518,55 +529,71 @@ NSMenuItem* BuildTabMenu(NSApplication* nsapp,
        Item(IDS_TAB_MENU_MAC)
            .tag(IDC_TAB_MENU)
            .submenu({
@@ -436,7 +460,7 @@ index 0476742487..42e8356e2f 100644
            })
            .Build();
    // clang-format on
-@@ -628,6 +648,7 @@ NSMenu* BuildMainMenu(NSApplication* nsapp,
+@@ -628,6 +655,7 @@ NSMenu* BuildMainMenu(NSApplication* nsapp,
             &BuildBookmarksMenu,
             &BuildProfilesMenu,
             &BuildTabMenu,

@@ -12,6 +12,7 @@
 | uBlock Origin | Fetches newer block lists about once a day, so it keeps blocking new ads and trackers. Can be switched off. |
 | Search suggestions | Sends what you type to your search engine for better recommendations. Turned off by default. |
 | Chrome Extensions | Checked for updates every few hours, only for extensions you installed from the Chrome Web Store. |
+| Yozora itself | Asks GitHub for a newer version when it starts and every hour, and installs it when you quit. Can be switched off. |
 | Telemetry | No usage statistics or crash reports are ever sent. |
 
 ## Getting it

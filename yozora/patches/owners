@@ -41,14 +41,20 @@ defaults  components/performance_manager/user_tuning/prefs.cc
 defaults  components/search_engines/template_url_prepopulate_data.cc
 
 name  chrome/app/theme/chromium/BRANDING
+name  chrome/browser/browser_about_handler.cc
+name  chrome/browser/ui/webui/version/version_ui.cc
 name  chrome/common/chrome_paths_mac.mm
 name  components/os_crypt/common/keychain_password_mac.mm
+name  components/webui/chrome_urls/resources/app.html.ts
+name  components/webui/chrome_urls/resources/app.ts
+name  components/webui/chrome_urls/resources/chrome_urls.html
 
 # Where Yozora's code is hooked into the build and the browser: the lists of
 # what is compiled, the address of the shell's pages, the settings that are
 # registered. Short changes to files that Chromium itself changes often.
 wiring  chrome/browser/BUILD.gn
 wiring  chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
+wiring  chrome/browser/chrome_browser_main_mac.mm
 wiring  chrome/browser/prefs/BUILD.gn
 wiring  chrome/browser/prefs/browser_prefs.cc
 wiring  chrome/browser/renderer_context_menu/BUILD.gn

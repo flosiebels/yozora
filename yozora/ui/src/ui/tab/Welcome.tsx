@@ -24,6 +24,9 @@ const MAX_PINNED = 60;
 export function Welcome() {
   const suggestions = useBrowser((state) => state.settings.searchSuggestions);
   const listUpdates = useBrowser((state) => state.settings.shields.updateLists);
+  // A build made for one Mac does not update itself, and has no switch for it.
+  const updatesItself = useBrowser((state) => state.system.updatesItself === true);
+  const automaticUpdates = useBrowser((state) => state.settings.automaticUpdates);
   const blockerKnown = useBlockerKnown();
   const isDefault = useBrowser((state) => state.system.defaultBrowser);
   const isPrivate = useBrowser((state) =>
@@ -125,12 +128,25 @@ export function Welcome() {
         >
           {null}
         </Row>
-        <Row
-          title="A newer Yozora"
-          about="Never. Yozora does not update itself and looks nowhere for a newer build. It knows how old it is, and says so when it is time for a newer one."
-        >
-          {null}
-        </Row>
+        {updatesItself ? (
+          <Row
+            title="A newer Yozora"
+            about="Yozora asks GitHub, where its releases are published, whether there is a newer version: when it starts, and every hour while it runs. A newer version is fetched, and put in place when Yozora is quit. GitHub is told the version you have, and sees the address your Mac has on the internet."
+          >
+            <Switch
+              label="Keep Yozora up to date"
+              on={automaticUpdates}
+              onChange={(on) => send('settings.set', { automaticUpdates: on })}
+            />
+          </Row>
+        ) : (
+          <Row
+            title="A newer Yozora"
+            about="Never. This build of Yozora does not update itself and looks nowhere for a newer one. It knows how old it is, and says so when it is time for a newer one."
+          >
+            {null}
+          </Row>
+        )}
       </div>
       <p className="welcome-note">
         That is all of it. No usage statistics, no crash reports, no account, and no sync.

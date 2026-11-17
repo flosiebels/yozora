@@ -1,11 +1,12 @@
 /**
  * How old a build is, and what to say about it.
  *
- * Yozora does not update itself. Chromium, which it is built on, fixes
- * security bugs with every release, about every week or two; a browser that
- * stays on one release is not safe on the open web for long. So the browser
- * says, by itself and without asking anyone, when it has become old: it
- * knows when it was built.
+ * Chromium, which Yozora is built on, fixes security bugs with every
+ * release, about every week or two; a browser that stays on one release is
+ * not safe on the open web for long. A build made for one Mac does not
+ * update itself, and one that does can only get what has been released. So
+ * the browser says, by itself and without asking anyone, when it has become
+ * old: it knows when it was built.
  */
 
 const DAY = 86_400_000;
