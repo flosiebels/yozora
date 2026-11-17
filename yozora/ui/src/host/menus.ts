@@ -2,6 +2,7 @@ import type { MenuItem, ShellHandlerRemote } from 'chromium:shell-interface';
 import type { ActionId } from '@model/actions';
 import type { Store } from '@model/state/store';
 import type { FolderId, ProfileId, SpaceId, TabId } from '@model/types';
+import { shownUrl } from '@model/url';
 import { moveInSidebar, removeFolder, toggleFavorite, togglePin } from './arrange';
 import { WINDOW_ID } from './ids';
 import type { Profiles } from './profiles';
@@ -304,10 +305,15 @@ export function showTabMenu(store: Store, deeds: MenuDeeds, tabId: TabId): Promi
   if (tab.status !== 'asleep' && window.activeTabId !== tabId) {
     lines.push({ label: 'Unload Tab', run: () => deeds.unload(tabId) });
   }
-  lines.push('separator', { label: 'Copy Link', run: () => deeds.copyText(tab.url) }, 'separator', {
-    label: kept ? 'Close and Reset' : 'Close Tab',
-    run: () => deeds.close([tabId]),
-  });
+  lines.push(
+    'separator',
+    { label: 'Copy Link', run: () => deeds.copyText(shownUrl(tab.url)) },
+    'separator',
+    {
+      label: kept ? 'Close and Reset' : 'Close Tab',
+      run: () => deeds.close([tabId]),
+    },
+  );
   if (tab.placement === 'tab') {
     lines.push(
       {

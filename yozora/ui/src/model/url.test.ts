@@ -91,6 +91,8 @@ describe('display helpers', () => {
     expect(displayHost('https://www.github.com/flosiebels')).toBe('github.com');
     expect(displayHost('http://localhost:3000/x')).toBe('localhost:3000');
     expect(displayHost('chrome://settings/privacy')).toBe('chrome://settings');
+    expect(parseInput('yozora://settings/')).toEqual({ kind: 'url', url: ownPageUrl('settings') });
+    expect(displayUrl(ownPageUrl('settings'))).toBe('yozora://settings');
     // One of Yozora's own pages goes by its name.
     expect(displayHost(ownPageUrl('settings'))).toBe('Settings');
     expect(displayHost('about:blank')).toBe('');

@@ -216,11 +216,11 @@ stage_ui() {
   done
 }
 
-# The app's icon. Chromium's build takes it as two files it does not make
-# itself: app.icns, and Assets.car, the compiled catalog a newer macOS reads
-# the icon from. Yozora's are in yozora/icon, made from the drawings
-# there by yozora/icon/make.sh; the catalog is compiled here, by Xcode's
-# actool.
+# The app's icon, and the logo on the browser's own pages. Chromium's build
+# takes the icon as two files it does not make itself: app.icns, and
+# Assets.car, the compiled catalog a newer macOS reads the icon from.
+# Yozora's are in yozora/icon, made from the drawings there by
+# yozora/icon/make.sh; the catalog is compiled here, by Xcode's actool.
 stage_icon() {
   local icon="$root/yozora/icon"
   local target="$src/chrome/app/theme/chromium/mac"
@@ -238,6 +238,15 @@ stage_icon() {
   local pages="$src/chrome/browser/resources/yozora_shell"
   [[ -d "$pages" ]] || { echo "Run the patch stage first: $pages is not there." >&2; exit 1; }
   cmp -s "$icon/choices.png" "$pages/icons.png" || cp "$icon/choices.png" "$pages/icons.png"
+  # Yozora's logo in place of Chromium's, in the pictures the browser's own
+  # pages show a logo from (the settings, the page about the browser). Each
+  # file of yozora/icon/logos goes where its path says; yozora/icon/logos.sh
+  # makes them.
+  local logo
+  while IFS= read -r logo; do
+    [[ -f "$src/$logo" ]] || { echo "Chromium has no $logo any more: see yozora/icon/logos.sh." >&2; exit 1; }
+    cmp -s "$icon/logos/$logo" "$src/$logo" || cp "$icon/logos/$logo" "$src/$logo"
+  done < <(git -C "$icon/logos" ls-files | LC_ALL=C sort)
   rm -rf "$made"
 }
 

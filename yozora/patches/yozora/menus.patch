@@ -43,7 +43,7 @@ index 7455524e84..2a4af27933 100644
  #define IDC_CONTENT_CONTEXT_SAVEIMAGEAS 50120
  #define IDC_CONTENT_CONTEXT_COPYIMAGELOCATION 50121
 diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
-index c391e003be..d50a1c50ce 100644
+index 0e5f32f155..24e3bca2a7 100644
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
 @@ -16049,6 +16049,63 @@ Please help our engineers fix this problem. Tell us what happened right before y
