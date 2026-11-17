@@ -1,0 +1,48 @@
+name: Claude
+
+# Claude looks at a pull request when it is asked to: a comment on the pull
+# request that mentions @claude starts it, and it does what the comment says
+# ("@claude review this for bugs and security problems").
+#
+# This is how a pull request from a fork gets a review. The automatic review
+# (claude-code-review.yml) skips those, so that nobody else decides when a
+# review runs.
+#
+# Only the repository's owner and people given write access can start it; the
+# same comment from anyone else starts nothing. It has to be a comment in the
+# pull request's conversation, not one inside a review: GitHub gives review
+# comments on pull requests from forks no credentials.
+#
+# It runs on the Claude subscription, through the CLAUDE_CODE_OAUTH_TOKEN
+# secret, and answers as the Claude GitHub App, like the automatic review.
+
+on:
+  issue_comment:
+    types: [created]
+
+jobs:
+  claude:
+    # The action checks for write access itself. Checked here as well, so
+    # that a stranger's comment does not even start a job.
+    if: >-
+      github.event.issue.pull_request &&
+      contains(github.event.comment.body, '@claude') &&
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      id-token: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # The same model as the automatic review.
+          claude_args: |
+            --model claude-opus-5-5

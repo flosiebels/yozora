@@ -212,7 +212,9 @@ done.
    declarations. A mismatch shows only when the page runs.
 6. **Build and check**: the development build first (it compiles faster
    after a change), `node yozora/check.mjs`, then the things a script cannot
-   do, which are listed in the issue of manual checks. Then the release
+   do: the keys and the menu bar, dragging (a tab, the sidebar's edge, the
+   divider of a split), the window's own buttons, fullscreen, and a real
+   site or two with a login, a video and a download. Then the release
    build and its disk image.
 
 ## Working on a patch
