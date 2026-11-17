@@ -3,8 +3,8 @@
 # ungoogled-chromium rewrites every Google address in the source to one that
 # leads nowhere (google.com becomes 9oo91e.qjz9zk, and so on), so that code
 # which was overlooked cannot reach Google. Yozora lets extensions be
-# installed from the Chrome Web Store and kept up to date (see
-# yozora/DECISIONS.md), and for that the browser has to know the store by
+# installed from the Chrome Web Store and kept up to date, and for that the
+# browser has to know the store by
 # its real address in three places. yozora/restore-domains.py puts these,
 # and only these, back after the substitution has run.
 #

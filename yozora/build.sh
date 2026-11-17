@@ -36,7 +36,7 @@
 # both can exist side by side.
 #
 # Upstream builds with the macOS SDK of the Xcode its CI uses. With a newer
-# Xcode installed, pass that older SDK with -s; see yozora/docs/building.md.
+# Xcode installed, pass that older SDK with -s.
 # A configuration remembers the SDK it was given: -s is needed once for each.
 
 set -euo pipefail
