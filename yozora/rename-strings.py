@@ -7,7 +7,8 @@ Chromium keeps every sentence that names the browser apart from the rest, in
 files of their own (chromium_strings.grd and three more), so that a browser
 built from it can say its own name: Google's has a twin of each file that
 says "Chrome". This rewrites those files, and their translations into every
-language, to say "Yozora".
+language, to say "Yozora". It does the same for the sentences that name the
+browser although they are in the files all browsers share.
 
 Where a sentence means the project and not the browser ("the Chromium open
 source project", "The Chromium Authors", ChromiumOS), it is left as it is:
@@ -59,9 +60,38 @@ SETS = [
         ['extensions/strings/extensions_chromium_strings.grdp'],
         'extensions/strings/extensions_strings_*.xtb',
     ),
+    # The sentences every browser built from Chromium shares. They are meant
+    # not to name the browser, and a few dozen do all the same (what is said
+    # about a password, a card, a page that is not safe). The parts are the
+    # file's own list of them.
+    (
+        'components/components_strings.grd',
+        None,
+        'components/strings/components_strings_*.xtb',
+    ),
+    (
+        'components/privacy_sandbox_strings.grd',
+        None,
+        'components/strings/privacy_sandbox_strings_*.xtb',
+    ),
+    # The browser's own sentences that do not name it. One of them names
+    # Google where the browser is meant: see GOOGLE_IS_THE_BROWSER.
+    (
+        'chrome/app/generated_resources.grd',
+        None,
+        'chrome/app/resources/generated_resources_*.xtb',
+    ),
 ]
 
 NAME = 'Yozora'
+
+# Sentences that say "Google" and mean the browser, by their English text:
+# the heading of the settings about the browser's user ("You and Google"),
+# which in Yozora has nothing of Google's under it but a page of services
+# that is called Google's by name. The word is changed in them and in their
+# translations. Where a sentence means Google itself (its account, its
+# services, its store), it is left as it is.
+GOOGLE_IS_THE_BROWSER = {'You and Google'}
 
 # "Chromium" as the browser's name, wherever it stands: many languages write
 # an ending straight onto the name (Finnish "Chromiumin", Korean
@@ -102,6 +132,7 @@ def named(found):
 
 
 MESSAGE = re.compile(r'(<message\b[^>]*>)(.*?)(</message>)', re.S)
+PART = re.compile(r'<part\s+file="([^"]+)"')
 TAG = re.compile(r'(<[^>]*>)')
 TRANSLATION = re.compile(r'(<translation id=")(\d+)(">)(.*?)(</translation>)', re.S)
 
@@ -150,6 +181,14 @@ def renamed(text, loosely=False):
     return ''.join(parts)
 
 
+def rewritten(found):
+    """A sentence of an English file as it is to read, between its tags."""
+    text = renamed(found.group(2))
+    if text.strip() in GOOGLE_IS_THE_BROWSER:
+        text = text.replace('Google', NAME)
+    return found.group(1) + text + found.group(3)
+
+
 def numbers(grit, path):
     """The number and the English text of every sentence of a file and its parts, in the order they are in."""
     from grit.node import message  # pylint: disable=import-outside-toplevel
@@ -176,13 +215,15 @@ def main():
 
     for main_file, parts, translations in SETS:
         grd = source / main_file
+        if parts is None:
+            files_of_set = [grd, *(grd.parent / part for part in PART.findall(grd.read_text(encoding='utf-8')))]
+        else:
+            files_of_set = [grd, *(source / part for part in parts)]
         before = numbers(grd_reader, grd)
         sentences = 0
-        for path in [grd, *(source / part for part in parts)]:
+        for path in files_of_set:
             text = path.read_text(encoding='utf-8')
-            changed, count = MESSAGE.subn(
-                lambda found: found.group(1) + renamed(found.group(2)) + found.group(3), text
-            )
+            changed, count = MESSAGE.subn(rewritten, text)
             if changed != text:
                 path.write_text(changed, encoding='utf-8')
                 sentences += sum(
@@ -202,6 +243,9 @@ def main():
             if old != new and 'Chrom' not in english
         }
 
+        # Those that say "Google" for the browser: by their old numbers.
+        googles = {old for old, english in before if english.strip() in GOOGLE_IS_THE_BROWSER}
+
         files = 0
         for path in sorted(source.glob(translations)):
             text = path.read_text(encoding='utf-8')
@@ -210,13 +254,10 @@ def main():
                 number = found.group(2)
                 if number not in moved:
                     return found.group(0)
-                return (
-                    found.group(1)
-                    + moved[number]
-                    + found.group(3)
-                    + renamed(found.group(4), loosely=number in plain)
-                    + found.group(5)
-                )
+                carried_over = renamed(found.group(4), loosely=number in plain)
+                if number in googles:
+                    carried_over = carried_over.replace('Google', NAME)
+                return found.group(1) + moved[number] + found.group(3) + carried_over + found.group(5)
 
             changed = TRANSLATION.sub(carried, text)
             if changed != text:

@@ -16,8 +16,9 @@
 # Two things a patch does not carry are put back to what the patches hold
 # before the difference is taken, and restored afterwards: the interface's
 # pages, which are built from yozora/ui (the patch has small placeholders in
-# their place), and the icon, which is binary. The picture of the icons to
-# choose from, among the pages' files, is binary too and is left out.
+# their place), and the icon and the logos, which are binary. The picture of
+# the icons to choose from, among the pages' files, is binary too and is left
+# out.
 
 set -euo pipefail
 
@@ -40,9 +41,15 @@ icons=chrome/app/theme/chromium/mac
 git cat-file -e "HEAD:$pages/shell.html" 2> /dev/null ||
   { echo "build/src has no commit with Yozora's files in it yet. Apply the patches, then commit" >&2
     echo "everything there once (git add -A, git commit), and run this again." >&2; exit 1; }
+# Yozora's logos, which the build's icon stage puts over Chromium's: pictures
+# too, and so in no patch.
+logos=()
+while IFS= read -r logo; do
+  logos+=("$logo")
+done < <(cd "$root/yozora/icon/logos" && find . -type f | sed 's|^\./||' | LC_ALL=C sort)
 git checkout HEAD -- \
   "$pages"/{shell,overlay,scrim,tab}.{html,js,css} "$pages"/page-{readable,reader,pip}.js \
-  "$icons/Assets.car" "$icons/app.icns"
+  "$icons/Assets.car" "$icons/app.icns" "${logos[@]}"
 git add -A
 # The picture of the icons to choose from is among the pages' files, put
 # there by the build's icon stage. It is a picture, so no patch holds it,
@@ -90,6 +97,19 @@ for name in "${order[@]}"; do
     echo "$name.patch changes the texts that yozora/rename-strings.py rewrites." >&2
     echo "Make the tag $base anew from the source as the patch stage leaves it, or" >&2
     echo "change the sentence in yozora/rename-strings.py instead of in the source." >&2
+    exit 1
+  fi
+  # The script also rewrites a few sentences in files Yozora adds sentences
+  # of its own to (generated_resources.grd). A patch is applied to a fresh
+  # source before the script runs: so no line of such a file that a patch
+  # leaves as it was, or takes out, may be one the script has rewritten.
+  if awk '
+      /^diff --git / { texts = ($0 ~ /\.(grd|grdp|xtb)$/) }
+      texts && /^[ -]/ && !/^---/ && /Yozora/ { found = 1 }
+      END { exit !found }' "$patch"; then
+    echo "$name.patch goes by a sentence that yozora/rename-strings.py rewrites: on a fresh source," >&2
+    echo "where the patch is applied first, that sentence still says Chromium. Put Yozora's own" >&2
+    echo "sentences further from it." >&2
     exit 1
   fi
   printf '%-22s %6s lines, %3s files\n' "$name.patch" \

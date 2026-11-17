@@ -203,9 +203,9 @@ still names The Chromium Authors. Both are true, and the second is not
 Yozora's to change.
 
 This is done by a script on the source (`yozora/rename-strings.py`), not by
-a patch: the sentences are in four files, with eighty-one translations of
-each, and a patch of them would be some ninety thousand lines that break
-with every Chromium release. The script carries the translations over, so
+a patch: the sentences are in a handful of files, with eighty-one
+translations of each, and a patch of them would be some ninety thousand
+lines that break with every Chromium release. The script carries the translations over, so
 that the renamed sentences are not shown in English in other languages.
 
 The name is changed wherever it stands, also where a language writes an
@@ -221,6 +221,37 @@ else that begins so (Chrome for Testing, ChromeOS, the Chromium project):
 there the word can only mean the browser. A handful of translations that
 write the name in a way of their own (Azerbaijani "Xrom") are left as they
 are.
+
+### What else carries Yozora's name, and what does not
+
+The name is changed in the sentences every browser built from Chromium
+shares as well, which are meant not to name the browser and now and then do
+(what is said about a saved password, a card, a page that is not safe). The
+first heading of the browser's settings, "You and Google", reads "You and
+Yozora": nothing of Google's is under it but the page that is called
+"Google services" by name.
+
+The logo on the browser's own pages (its settings, the page about it) is
+Yozora's: the app's icon, by itself and with the name beside it. The
+pictures are made by `yozora/icon/logos.sh` and put over Chromium's by the
+build's `icon` stage, since a patch cannot carry a picture.
+
+The browser's own pages are shown as `yozora://settings` and can be typed
+so. Underneath they are `chrome://settings` still, as in other browsers
+built from Chromium: extensions and the pages themselves go by that name.
+A sentence of Chromium's that spells such an address out still says
+`chrome://`, and that address works.
+
+Left as they are, on purpose:
+
+- **What means Google itself**: its account, its services, Google Pay, the
+  Chrome Web Store. These are Google's names for Google's things.
+- **`Chrome/…` in what the browser tells a website it is** (the user
+  agent). Websites decide by it what to send, and a name they do not know
+  gets the page for an unknown browser.
+- **`chrome-extension://`**, the address of an extension's own pages.
+  Every extension is written against it.
+- **The Chromium project's name and copyright**, as said above.
 
 ### Yozora does not update itself, and says when it is old
 
