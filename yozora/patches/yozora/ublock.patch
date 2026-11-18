@@ -13,6 +13,23 @@ index b9fdff8641..4b408d0c6c 100644
      ]
  
      if (icu_use_data_file) {
+diff --git a/chrome/browser/extensions/api/developer_private/extension_info_generator.cc b/chrome/browser/extensions/api/developer_private/extension_info_generator.cc
+index d5234bf0fc..e30ef7fc29 100644
+--- a/chrome/browser/extensions/api/developer_private/extension_info_generator.cc
++++ b/chrome/browser/extensions/api/developer_private/extension_info_generator.cc
+@@ -736,7 +736,11 @@ void ExtensionInfoGenerator::FillExtensionInfo(const Extension& extension,
+   info.id = extension.id();
+ 
+   // Incognito access.
+-  info.incognito_access.is_enabled = util::CanBeIncognitoEnabled(&extension);
++  // Yozora: a component extension always runs in private windows, so there
++  // is nothing to switch for one that is listed (uBlock Origin).
++  info.incognito_access.is_enabled =
++      util::CanBeIncognitoEnabled(&extension) &&
++      !Manifest::IsComponentLocation(extension.location());
+   info.incognito_access.is_active =
+       util::IsIncognitoEnabled(extension.id(), browser_context_);
+ #if BUILDFLAG(IS_CHROMEOS)
 diff --git a/chrome/browser/extensions/component_loader.cc b/chrome/browser/extensions/component_loader.cc
 index b7bb61e73e..e35174fd89 100644
 --- a/chrome/browser/extensions/component_loader.cc
@@ -115,12 +132,53 @@ index 0a47e6ac8a..4df751924e 100644
  #if BUILDFLAG(IS_CHROMEOS)
    void AddChromeApp();
    void AddFileManagerExtension();
+diff --git a/chrome/browser/extensions/standard_management_policy_provider.cc b/chrome/browser/extensions/standard_management_policy_provider.cc
+index a15c58cf73..93e1063c3e 100644
+--- a/chrome/browser/extensions/standard_management_policy_provider.cc
++++ b/chrome/browser/extensions/standard_management_policy_provider.cc
+@@ -21,6 +21,7 @@
+ #include "extensions/common/constants.h"
+ #include "extensions/common/extension.h"
+ #include "extensions/common/manifest.h"
++#include "extensions/common/yozora_ublock_origin_id.h"
+ #include "extensions/strings/grit/extensions_strings.h"
+ #include "ui/base/l10n/l10n_util.h"
+ 
+@@ -61,6 +62,13 @@ bool AdminPolicyIsModifiable(ExtensionManagement* settings,
+   if (Manifest::IsComponentLocation(extension->location()))
+     is_modifiable = false;
+ 
++  // Yozora: uBlock Origin comes with the browser as a component extension,
++  // and the user may switch it off and on like one they installed. Another
++  // extension may not. That it cannot be removed is in MustRemainInstalled.
++  if (!source_extension && extension->id() == yozora::kUBlockOriginId) {
++    is_modifiable = true;
++  }
++
+   if (Manifest::IsPolicyLocation(extension->location())) {
+     // A policy-installed extension *generally* can't be modified.
+     is_modifiable = false;
+@@ -305,6 +313,14 @@ bool StandardManagementPolicyProvider::MustRemainDisabled(
+ bool StandardManagementPolicyProvider::MustRemainInstalled(
+     const Extension* extension,
+     std::u16string* error) const {
++  // Yozora: uBlock Origin can be switched off (see AdminPolicyIsModifiable)
++  // and not removed.
++  if (extension->id() == yozora::kUBlockOriginId) {
++    if (error) {
++      *error = u"uBlock Origin comes with Yozora and cannot be removed.";
++    }
++    return true;
++  }
+   ManagedInstallationMode mode = settings_->GetInstallationMode(extension);
+   // Disallow removing of recommended extension, to avoid re-install it
+   // again while policy is reload. But disabling of recommended extension is
 diff --git a/chrome/browser/extensions/yozora_ublock_origin.h b/chrome/browser/extensions/yozora_ublock_origin.h
 new file mode 100644
-index 0000000000..b95f9d746a
+index 0000000000..e7985e5e00
 --- /dev/null
 +++ b/chrome/browser/extensions/yozora_ublock_origin.h
-@@ -0,0 +1,39 @@
+@@ -0,0 +1,40 @@
 +// Copyright 2026 The Yozora Authors
 +// Part of Yozora, which is free software under the GNU General Public
 +// License, version 3: see yozora/LICENSE in Yozora's repository.
@@ -129,10 +187,14 @@ index 0000000000..b95f9d746a
 +#ifndef CHROME_BROWSER_EXTENSIONS_YOZORA_UBLOCK_ORIGIN_H_
 +#define CHROME_BROWSER_EXTENSIONS_YOZORA_UBLOCK_ORIGIN_H_
 +
++// The id that the key below gives: yozora::kUBlockOriginId.
++#include "extensions/common/yozora_ublock_origin_id.h"
++
 +// uBlock Origin comes with Yozora. It is the extension as its author
 +// publishes it, unchanged, and the browser loads it as one of its own: a
 +// component extension, there from the first start, which the user did not
-+// install and cannot remove. Its files lie in a folder of the app's
++// install and cannot remove. It is listed with the extensions the user
++// installed all the same (see ui_util::ShouldDisplayInExtensionSettings). Its files lie in a folder of the app's
 +// resources (see ComponentLoader::AddUBlockOrigin).
 +
 +namespace yozora {
@@ -154,9 +216,114 @@ index 0000000000..b95f9d746a
 +    "VynecQQn7N/Sj7OlNtVsu0OcAJlb8t5fBe7XzlHjapYXiqTUDJ94LVYjmonpevc+"
 +    "TwIDAQAB";
 +
-+// The id that key gives.
++}  // namespace yozora
++
++#endif  // CHROME_BROWSER_EXTENSIONS_YOZORA_UBLOCK_ORIGIN_H_
+diff --git a/extensions/browser/api/management/management_api.cc b/extensions/browser/api/management/management_api.cc
+index ef9c8e58e1..b7002d46b4 100644
+--- a/extensions/browser/api/management/management_api.cc
++++ b/extensions/browser/api/management/management_api.cc
+@@ -60,6 +60,7 @@
+ #include "extensions/common/permissions/permission_message.h"
+ #include "extensions/common/permissions/permissions_data.h"
+ #include "extensions/common/url_pattern.h"
++#include "extensions/common/yozora_ublock_origin_id.h"
+ #include "url/gurl.h"
+ #include "url/url_constants.h"
+ 
+@@ -432,7 +433,14 @@ ExtensionFunction::ResponseAction ManagementSetEnabledFunction::Run() {
+ 
+   ExtensionRegistry* registry = ExtensionRegistry::Get(browser_context());
+   const Extension* target_extension = GetExtension();
+-  if (!target_extension || !ShouldExposeViaManagementAPI(*target_extension)) {
++  // Yozora: uBlock Origin is a component extension, which this interface
++  // does not know of. The page of extensions switches an extension through
++  // here, and may switch that one; an extension that calls this may not.
++  const bool is_ublock_from_browser =
++      target_extension && !extension() &&
++      target_extension->id() == yozora::kUBlockOriginId;
++  if (!target_extension || (!ShouldExposeViaManagementAPI(*target_extension) &&
++                            !is_ublock_from_browser)) {
+     return RespondNow(Error(keys::kNoExtensionError, extension_id_));
+   }
+ 
+diff --git a/extensions/browser/extension_prefs.cc b/extensions/browser/extension_prefs.cc
+index 86611a4edc..11f71cd43d 100644
+--- a/extensions/browser/extension_prefs.cc
++++ b/extensions/browser/extension_prefs.cc
+@@ -64,6 +64,7 @@
+ #include "extensions/common/permissions/permissions_info.h"
+ #include "extensions/common/url_pattern.h"
+ #include "extensions/common/user_script.h"
++#include "extensions/common/yozora_ublock_origin_id.h"
+ 
+ using extensions::mojom::ManifestLocation;
+ 
+@@ -1154,10 +1155,15 @@ void ExtensionPrefs::ClearDisableReasons(const ExtensionId& extension_id) {
+ 
+ void ExtensionPrefs::ClearInapplicableDisableReasonsForComponentExtension(
+     const ExtensionId& component_extension_id) {
+-  const DisableReasonSet kAllowDisableReasons = {
++  DisableReasonSet kAllowDisableReasons = {
+       disable_reason::DISABLE_RELOAD,
+       disable_reason::DISABLE_UNSUPPORTED_REQUIREMENT,
+       disable_reason::DISABLE_CORRUPTED, disable_reason::DISABLE_REINSTALL};
++  // Yozora: the user can switch uBlock Origin off, and it is still off when
++  // the browser starts again.
++  if (component_extension_id == yozora::kUBlockOriginId) {
++    kAllowDisableReasons.insert(disable_reason::DISABLE_USER_ACTION);
++  }
+ 
+   const base::flat_set<int> current_disable_reasons =
+       ReadDisableReasonsFromPrefs(component_extension_id);
+diff --git a/extensions/browser/ui_util.cc b/extensions/browser/ui_util.cc
+index c732fe3304..d4204e355e 100644
+--- a/extensions/browser/ui_util.cc
++++ b/extensions/browser/ui_util.cc
+@@ -12,6 +12,7 @@
+ #include "extensions/common/manifest_constants.h"
+ #include "extensions/common/mojom/manifest.mojom.h"
+ #include "extensions/common/switches.h"
++#include "extensions/common/yozora_ublock_origin_id.h"
+ #include "ui/gfx/text_constants.h"
+ #include "ui/gfx/text_elider.h"
+ 
+@@ -46,6 +47,12 @@ bool ShouldDisplayInExtensionSettings(Manifest::Type type,
+ }
+ 
+ bool ShouldDisplayInExtensionSettings(const Extension& extension) {
++  // Yozora: uBlock Origin comes with the browser, and is an extension the
++  // user knows and sets up like any other: it is listed with the others. It
++  // stays a component extension, and cannot be removed.
++  if (extension.id() == yozora::kUBlockOriginId) {
++    return true;
++  }
+   return ShouldDisplayInExtensionSettings(extension.GetType(),
+                                           extension.location());
+ }
+diff --git a/extensions/common/yozora_ublock_origin_id.h b/extensions/common/yozora_ublock_origin_id.h
+new file mode 100644
+index 0000000000..cd3fe2e591
+--- /dev/null
++++ b/extensions/common/yozora_ublock_origin_id.h
+@@ -0,0 +1,20 @@
++// Copyright 2026 The Yozora Authors
++// Part of Yozora, which is free software under the GNU General Public
++// License, version 3: see yozora/LICENSE in Yozora's repository.
++// SPDX-License-Identifier: GPL-3.0-only
++
++#ifndef EXTENSIONS_COMMON_YOZORA_UBLOCK_ORIGIN_ID_H_
++#define EXTENSIONS_COMMON_YOZORA_UBLOCK_ORIGIN_ID_H_
++
++// The id of the uBlock Origin that comes with Yozora: the one its public key
++// gives (see chrome/browser/extensions/yozora_ublock_origin.h, which has the
++// rest). It is here because code under extensions/ asks for it too, and that
++// code cannot take a header from chrome/.
++
++namespace yozora {
++
 +inline constexpr char kUBlockOriginId[] = "ncmpilanfjcjfimkboaofipndnpjhnii";
 +
 +}  // namespace yozora
 +
-+#endif  // CHROME_BROWSER_EXTENSIONS_YOZORA_UBLOCK_ORIGIN_H_
++#endif  // EXTENSIONS_COMMON_YOZORA_UBLOCK_ORIGIN_ID_H_

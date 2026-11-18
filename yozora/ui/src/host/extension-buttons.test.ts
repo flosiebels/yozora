@@ -69,8 +69,8 @@ describe('followExtensionButtons', () => {
     expect(shown()).toEqual([blocker]);
   });
 
-  it('shows none with no tab in front, whatever tab the browser has there', async () => {
-    const { store, shown, read, changed } = setUp([blocker]);
+  it('shows them with no tab in front too', async () => {
+    const { store, shown, buttons, changed } = setUp([blocker]);
     await settle();
     expect(shown()).toEqual([blocker]);
     // A space with no tab in front: the browser's own is a hidden page.
@@ -79,12 +79,11 @@ describe('followExtensionButtons', () => {
       if (window) window.activeTabId = null;
     });
     await settle();
-    expect(shown()).toEqual([]);
-    const asked = read.mock.calls.length;
+    expect(shown()).toEqual([blocker]);
+    buttons.push(other);
     changed();
     await settle();
-    expect(shown()).toEqual([]);
-    expect(read.mock.calls.length).toBe(asked);
+    expect(shown()).toEqual([blocker, other]);
   });
 
   it('asks again when the browser says they changed', async () => {

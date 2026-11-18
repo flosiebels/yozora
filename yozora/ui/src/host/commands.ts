@@ -573,10 +573,9 @@ export function createHandlers(store: Store, chromium: Chromium): Handlers {
 
     // The buttons of extensions are the browser's: it opens an extension's
     // panel, and its own menu for one.
-    // Only with a tab in front: without one the browser's own tab in front
-    // is a page of another space, which is not what was pressed for.
+    // Also with no tab in front, where the browser's own tab in front is a
+    // page of another space: an extension's panel is of use without a page.
     'extensions.press': (id, button) => {
-      if (!active()) return;
       // Whole numbers of a place in the window, or none: the browser checks
       // that it lies in the window.
       const x = Math.round(Number(button?.x));
@@ -587,7 +586,7 @@ export function createHandlers(store: Store, chromium: Chromium): Handlers {
       window.pressExtensionButton(String(id), placed ? { x, y, width, height } : null);
     },
     'extensions.showMenu': (id) => {
-      if (active()) window.showExtensionButtonMenu(String(id));
+      window.showExtensionButtonMenu(String(id));
     },
     'extensions.setPinned': (id, pinned) => {
       if (store.state.windows[WINDOW_ID]?.kind !== 'normal') return;

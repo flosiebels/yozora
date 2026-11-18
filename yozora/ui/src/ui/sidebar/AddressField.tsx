@@ -1,4 +1,5 @@
 import { activeTab } from '@model/selectors';
+import { UBLOCK_ORIGIN_ID } from '@model/types';
 import { displayHost, isWebUrl } from '@model/url';
 import { BookOpen, Camera, Mic, PanelTopClose, ShieldCheck, ShieldOff, Star } from 'lucide-react';
 import { bridge, send } from '../common/bridge';
@@ -18,7 +19,12 @@ import './AddressField.css';
 export function AddressField() {
   const url = useBrowser((state) => activeTab(state, bridge.windowId)?.url ?? '');
   const blocked = useBrowser((state) => activeTab(state, bridge.windowId)?.blockedCount ?? 0);
-  const shielded = useBrowser((state) => activeTab(state, bridge.windowId)?.blocking ?? true);
+  // Switched off among the extensions, the blocker has no button.
+  const blocker = useWindow((window) =>
+    window.extensionButtons.some((button) => button.id === UBLOCK_ORIGIN_ID),
+  );
+  const shielded =
+    useBrowser((state) => activeTab(state, bridge.windowId)?.blocking ?? true) && blocker;
   const editing = useBrowser(
     (state) => state.windows[bridge.windowId]?.commandBar?.mode === 'edit-url',
   );
@@ -129,7 +135,9 @@ export function AddressField() {
               ? blocked > 0
                 ? `${blocked} blocked on this page`
                 : 'Ads and trackers are blocked on this site'
-              : 'Blocking is off for this site'
+              : blocker
+                ? 'Blocking is off for this site'
+                : 'uBlock Origin is switched off'
           }
           data-off={!shielded || undefined}
           onClick={() => send('site.showMenu')}

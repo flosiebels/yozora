@@ -55,11 +55,10 @@ export function readExtensionButtons(given: readonly ExtensionButton[]): Extensi
  * when to ask again. A button is the browser's to draw: its picture arrives
  * finished, badge and all.
  *
- * With no tab in front there are no buttons. The browser always has a tab
- * in front, also when the window shows none (a space with no tab in front
- * leaves the browser's on a tab of another space, out of sight): its
- * buttons would be about that hidden page, and a press would let an
- * extension act on it.
+ * With no tab in front the buttons are the same as with one. The browser
+ * always has a tab in front, also when the window shows none (a space with
+ * no tab in front leaves the browser's on a tab of another space, out of
+ * sight): the buttons are then about that page, and so is a press.
  */
 export function followExtensionButtons(store: Store, deeds: ExtensionButtonDeeds): void {
   // Only the answer to the latest question counts.
@@ -67,11 +66,10 @@ export function followExtensionButtons(store: Store, deeds: ExtensionButtonDeeds
   const refresh = async () => {
     asked += 1;
     const mine = asked;
-    const front = () => store.state.windows[WINDOW_ID]?.activeTabId ?? null;
-    const given = front() === null ? [] : await deeds.read().catch(() => [] as ExtensionButton[]);
-    // Asked about a tab that is in front no longer: its buttons are not shown.
+    const given = await deeds.read().catch(() => [] as ExtensionButton[]);
+    // Asked again since: that answer is the one shown.
     if (mine !== asked) return;
-    const buttons = front() === null ? [] : readExtensionButtons(given);
+    const buttons = readExtensionButtons(given);
     const now = store.state.windows[WINDOW_ID]?.extensionButtons;
     if (!now || JSON.stringify(now) === JSON.stringify(buttons)) return;
     store.update((draft) => {

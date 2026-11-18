@@ -449,8 +449,32 @@ describe("the menus of what is Yozora's own", () => {
       store.update((draft) => {
         draft.tabs.a = { ...createTabRecord('a', 0), url, blocking };
         const window = draft.windows[WINDOW_ID];
-        if (window) window.activeTabId = 'a';
+        if (!window) return;
+        window.activeTabId = 'a';
+        // The blocker is switched on: it has a button.
+        window.extensionButtons = [
+          {
+            id: 'ncmpilanfjcjfimkboaofipndnpjhnii',
+            title: 'uBlock Origin',
+            icon: '',
+            enabled: true,
+          },
+        ];
       });
+
+    it('says that the blocker is switched off, and offers no switch', async () => {
+      front('https://example.com/', true);
+      store.update((draft) => {
+        const window = draft.windows[WINDOW_ID];
+        if (window) window.extensionButtons = [];
+      });
+      await showSiteMenu(store, deeds);
+      expect(shown[0]?.[0]).toMatchObject({
+        label: 'Block Ads and Trackers (uBlock Origin is switched off)',
+        enabled: false,
+      });
+      expect(deeds.blockingSite).not.toHaveBeenCalled();
+    });
 
     it('names the site the browser says blocking is switched for, and switches that site', async () => {
       front('https://www.example.com/story', true);

@@ -250,6 +250,12 @@ export interface Notice {
 }
 
 /**
+ * The id of the uBlock Origin that comes with the browser (in the browser's
+ * source: `yozora::kUBlockOriginId`).
+ */
+export const UBLOCK_ORIGIN_ID = 'ncmpilanfjcjfimkboaofipndnpjhnii';
+
+/**
  * The button of an extension, as a toolbar would show it for the tab in
  * front. The browser draws it; the sidebar shows the picture.
  */

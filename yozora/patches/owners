@@ -21,6 +21,12 @@ ublock  chrome/BUILD.gn
 ublock  chrome/browser/extensions/component_loader.cc
 ublock  chrome/browser/extensions/component_loader.h
 ublock  chrome/browser/extensions/yozora_ublock_origin.h
+ublock  chrome/browser/extensions/api/developer_private/extension_info_generator.cc
+ublock  chrome/browser/extensions/standard_management_policy_provider.cc
+ublock  extensions/browser/api/management/management_api.cc
+ublock  extensions/browser/extension_prefs.cc
+ublock  extensions/browser/ui_util.cc
+ublock  extensions/common/yozora_ublock_origin_id.h
 
 store  chrome/browser/extensions/chrome_content_browser_client_extensions_part.cc
 store  chrome/browser/extensions/updater/extension_updater.cc
