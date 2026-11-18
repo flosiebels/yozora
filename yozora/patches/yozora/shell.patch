@@ -974,10 +974,10 @@ index 0000000000..8ca72e4bed
 +#endif  // CHROME_BROWSER_UI_VIEWS_FRAME_YOZORA_SCRIM_VIEW_H_
 diff --git a/chrome/browser/ui/views/frame/yozora_shell_view.cc b/chrome/browser/ui/views/frame/yozora_shell_view.cc
 new file mode 100644
-index 0000000000..a2cc6b6d65
+index 0000000000..810452cd3f
 --- /dev/null
 +++ b/chrome/browser/ui/views/frame/yozora_shell_view.cc
-@@ -0,0 +1,443 @@
+@@ -0,0 +1,445 @@
 +// Copyright 2026 The Yozora Authors
 +// Part of Yozora, which is free software under the GNU General Public
 +// License, version 3: see yozora/LICENSE in Yozora's repository.
@@ -1227,8 +1227,10 @@ index 0000000000..a2cc6b6d65
 +
 +ExtensionsToolbarViewModel* YozoraShellView::ExtensionButtons() {
 +  ToolbarView* const toolbar = browser_view()->toolbar();
++  // Since Chromium 157 the toolbar hands out its extension buttons only
++  // under this name; no other accessor gives the view that has their model.
 +  ExtensionsToolbarDesktop* const extensions =
-+      toolbar ? toolbar->extensions_container() : nullptr;
++      toolbar ? toolbar->extensions_container_for_testing() : nullptr;
 +  return extensions ? extensions->GetToolbarViewModel() : nullptr;
 +}
 +

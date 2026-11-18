@@ -95,10 +95,10 @@ index 5216efbe18..ef9d7129fe 100644
    // `WebContents` that is not backed by a tab, so the browser/tab-strip lookup
    // below would not find them. They register their own `LocationBar` via
 diff --git a/chrome/browser/renderer_context_menu/render_view_context_menu.cc b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
-index 0750eb56c0..81d26d39c2 100644
+index 97e8151562..e1a6917671 100644
 --- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
 +++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
-@@ -148,6 +148,7 @@
+@@ -152,6 +152,7 @@
  #include "chrome/browser/ui/web_applications/app_browser_controller.h"
  #include "chrome/browser/ui/webauthn/context_menu_helper.h"
  #include "chrome/browser/ui/webui/history/foreign_session_handler.h"
@@ -106,7 +106,7 @@ index 0750eb56c0..81d26d39c2 100644
  #include "chrome/browser/user_education/user_education_service.h"
  #include "chrome/browser/user_education/user_education_service_factory.h"
  #include "chrome/browser/web_applications/mojom/user_display_mode.mojom.h"
-@@ -652,6 +653,9 @@ int UmaEnumForCommand(int key, UmaEnumIdLookupType type) {
+@@ -659,6 +660,9 @@ int UmaEnumForCommand(int key, UmaEnumIdLookupType type) {
         {IDC_CONTENT_CONTEXT_USE_PASSKEY_FROM_ANOTHER_DEVICE, 153},
         {IDC_CONTENT_CONTEXT_RELOAD_GLIC, 154},
         // Removed: {IDC_CONTENT_CONTEXT_CLOSE_GLIC, 155},
@@ -116,7 +116,7 @@ index 0750eb56c0..81d26d39c2 100644
         {IDC_CONTENT_CONTEXT_OPENLINKSPLITVIEW, 156},
         {IDC_CONTENT_CONTEXT_GLICSHAREIMAGE, 157},
         {IDC_CONTENT_CONTEXT_ARCHIVE_GLIC, 158},
-@@ -2038,6 +2042,10 @@ void RenderViewContextMenu::AppendLinkItems() {
+@@ -2056,6 +2060,10 @@ void RenderViewContextMenu::AppendLinkItems() {
                  .value();
          menu_model_.SetElementIdentifierAt(command_index,
                                             kOpenLinkInSplitMenuItem);
@@ -127,7 +127,7 @@ index 0750eb56c0..81d26d39c2 100644
        }
      }
  #endif
-@@ -3526,6 +3534,11 @@ bool RenderViewContextMenu::IsCommandIdEnabled(int id) const {
+@@ -3561,6 +3569,11 @@ bool RenderViewContextMenu::IsCommandIdEnabled(int id) const {
               params_.link_url.IsStandard() &&
               IsOpenLinkAllowedByDlp(params_.link_url);
  
@@ -139,7 +139,7 @@ index 0750eb56c0..81d26d39c2 100644
      case IDC_CONTENT_CONTEXT_COPYLINKLOCATION:
        return params_.unfiltered_link_url.is_valid();
  
-@@ -3911,6 +3924,13 @@ void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {
+@@ -3951,6 +3964,13 @@ void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {
        OpenLinkInSplitView(split_tabs::SplitTabLayout::kSideBySide);
  #endif  // !BUILDFLAG(IS_ANDROID)
        break;
@@ -154,7 +154,7 @@ index 0750eb56c0..81d26d39c2 100644
        CheckSupervisedUserURLFilterAndSaveLinkAs();
        break;
 diff --git a/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc b/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
-index 3bc40bcc91..f715aa39c4 100644
+index 2e02cc461e..5fea4baba8 100644
 --- a/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
 +++ b/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
 @@ -54,6 +54,9 @@
@@ -181,7 +181,7 @@ index 3bc40bcc91..f715aa39c4 100644
    DevToolsWindow* devtools_window =
        DevToolsWindow::GetInstanceForInspectedWebContents(source);
    return (devtools_window && devtools_window->ForwardKeyboardEvent(event)) ||
-@@ -548,6 +558,15 @@ content::WebContents* BrowserWebContentsDelegate::OpenURLFromTab(
+@@ -542,6 +552,15 @@ content::WebContents* BrowserWebContentsDelegate::OpenURLFromTab(
                                    std::move(navigation_handle_callback));
    }
  
@@ -197,7 +197,7 @@ index 3bc40bcc91..f715aa39c4 100644
    // If the source is already split, navigate the other pane instead of
    // creating a new tab. Return |source| so that WebContentsImpl::OpenURL()
    // sees new_contents == this and skips the DidOpenRequestedURL notification,
-@@ -796,6 +815,11 @@ void BrowserWebContentsDelegate::SetContentsBounds(content::WebContents* source,
+@@ -788,6 +807,11 @@ void BrowserWebContentsDelegate::SetContentsBounds(content::WebContents* source,
  
  void BrowserWebContentsDelegate::UpdateTargetURL(content::WebContents* source,
                                                   const GURL& url) {

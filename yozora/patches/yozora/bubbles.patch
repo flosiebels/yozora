@@ -124,7 +124,7 @@ index a3d287019f..d5b919033e 100644
  
      // Create the content view. Take the frame from the existing content view.
 diff --git a/chrome/browser/ui/color/BUILD.gn b/chrome/browser/ui/color/BUILD.gn
-index 42f66c6cce..5394c0dcb1 100644
+index a73bb08210..25084d31d6 100644
 --- a/chrome/browser/ui/color/BUILD.gn
 +++ b/chrome/browser/ui/color/BUILD.gn
 @@ -43,6 +43,8 @@ source_set("mixers") {
@@ -158,7 +158,7 @@ index 8432f49468..a837251404 100644
 +  AddYozoraColorMixer(provider, key);
  }
 diff --git a/chrome/browser/ui/views/bubble_anchor_util_views.cc b/chrome/browser/ui/views/bubble_anchor_util_views.cc
-index bd418d5445..7d172da4ef 100644
+index c9a9e72e45..0960c8b9bd 100644
 --- a/chrome/browser/ui/views/bubble_anchor_util_views.cc
 +++ b/chrome/browser/ui/views/bubble_anchor_util_views.cc
 @@ -5,6 +5,7 @@
@@ -169,15 +169,15 @@ index bd418d5445..7d172da4ef 100644
  #include "build/build_config.h"
  #include "chrome/browser/ui/browser_element_identifiers.h"
  #include "chrome/browser/ui/browser_window.h"
-@@ -12,6 +13,7 @@
- #include "chrome/browser/ui/bubble_anchor_util.h"
+@@ -13,6 +14,7 @@
+ #include "chrome/browser/ui/location_bar/location_bar_override_data.h"
  #include "chrome/browser/ui/views/frame/app_menu_button.h"
  #include "chrome/browser/ui/views/frame/browser_view.h"
 +#include "chrome/browser/ui/views/frame/multi_contents_view.h"
  #include "chrome/browser/ui/views/frame/picture_in_picture_browser_frame_view.h"
  #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
  #include "chrome/browser/ui/views/payments/payment_handler_web_flow_view_controller.h"
-@@ -183,6 +185,21 @@ gfx::Rect GetPageInfoAnchorRect(BrowserWindowInterface* browser) {
+@@ -194,6 +196,21 @@ gfx::Rect GetPageInfoAnchorRect(BrowserWindowInterface* browser) {
    DCHECK(GetPageInfoAnchorConfiguration(browser).anchor.IsNull());
  
    BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser);
@@ -347,12 +347,12 @@ index c38da74fe1..455a1c3953 100644
  
  void PasswordBubbleViewBase::Init() {
 diff --git a/ui/views/layout/layout_provider.cc b/ui/views/layout/layout_provider.cc
-index d243aa3387..3eccfd196d 100644
+index b33457156a..d09a447aa7 100644
 --- a/ui/views/layout/layout_provider.cc
 +++ b/ui/views/layout/layout_provider.cc
-@@ -226,6 +226,15 @@ ShapeSysTokens GetShapeSysToken(ShapeContextTokens id) {
+@@ -222,6 +222,15 @@ ShapeSysTokens GetShapeSysToken(ShapeContextToken id) {
  
- int LayoutProvider::GetCornerRadiusMetric(ShapeContextTokens id,
+ int LayoutProvider::GetCornerRadiusMetric(ShapeContextToken id,
                                            const gfx::Size& size) const {
 +  // Yozora: the shapes of its own panels and controls (tokens.css:
 +  // --yz-radius-panel, --yz-radius-control), where the browser has a bubble

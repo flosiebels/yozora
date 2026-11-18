@@ -303,6 +303,9 @@ stage_configure() {
 
   [[ -x "$out/gn" ]] || ./tools/gn/bootstrap/bootstrap.py -o "$out/gn" --skip-generate-buildfiles
   [[ -x third_party/rust-toolchain/bin/bindgen ]] || ./tools/rust/build_bindgen.py --skip-test
+    # Since Chromium 157: the tool that lets C++ call Rust, which the flags
+    # name (rust_crubit_root). Upstream's build_crubit.sh builds it.
+  [[ -x third_party/rust-toolchain/crubit/bin/cc_bindings_from_rs ]] || "$root/build_crubit.sh"
   "./$out/gn" gen "$out" --fail-on-unused-args
 }
 

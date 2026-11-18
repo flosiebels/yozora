@@ -1,8 +1,8 @@
 diff --git a/chrome/BUILD.gn b/chrome/BUILD.gn
-index e73729d22a..cf87473749 100644
+index b9fdff8641..4b408d0c6c 100644
 --- a/chrome/BUILD.gn
 +++ b/chrome/BUILD.gn
-@@ -1096,6 +1096,10 @@ if (is_win) {
+@@ -1097,6 +1097,10 @@ if (is_win) {
        ":packed_resources",
        "//chrome/app_shim:app_mode_loader_plist_bundle_data",
        "//chrome/browser/mac:install",
@@ -14,7 +14,7 @@ index e73729d22a..cf87473749 100644
  
      if (icu_use_data_file) {
 diff --git a/chrome/browser/extensions/component_loader.cc b/chrome/browser/extensions/component_loader.cc
-index 83e4557910..d5b607f04c 100644
+index b7bb61e73e..e35174fd89 100644
 --- a/chrome/browser/extensions/component_loader.cc
 +++ b/chrome/browser/extensions/component_loader.cc
 @@ -32,6 +32,7 @@
@@ -54,7 +54,7 @@ index 83e4557910..d5b607f04c 100644
  #if BUILDFLAG(IS_CHROMEOS)
  std::optional<base::DictValue> LoadManifestOnFileThread(
      const base::FilePath& root_directory,
-@@ -598,6 +621,34 @@ void ComponentLoader::AddWithNameAndDescription(
+@@ -599,6 +622,34 @@ void ComponentLoader::AddWithNameAndDescription(
    }
  }
  
@@ -89,7 +89,7 @@ index 83e4557910..d5b607f04c 100644
  void ComponentLoader::AddWebStoreApp() {
  #if BUILDFLAG(IS_CHROMEOS)
    if (!IsNormalSession()) {
-@@ -783,6 +834,7 @@ void ComponentLoader::AddDefaultComponentExtensionsWithBackgroundPages(
+@@ -784,6 +835,7 @@ void ComponentLoader::AddDefaultComponentExtensionsWithBackgroundPages(
    AddAimEligibilityExtension();
    AddGlicExtension();
    AddContextualTasksExtension();

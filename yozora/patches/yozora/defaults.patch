@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/chrome_browser_main.cc b/chrome/browser/chrome_browser_main.cc
-index 2f252e5e17..d8ca9713e4 100644
+index 89c7179a93..fcab0159cf 100644
 --- a/chrome/browser/chrome_browser_main.cc
 +++ b/chrome/browser/chrome_browser_main.cc
 @@ -1331,7 +1331,9 @@ int ChromeBrowserMainParts::PreCreateThreadsImpl() {
@@ -14,7 +14,7 @@ index 2f252e5e17..d8ca9713e4 100644
      }
    }
 diff --git a/chrome/browser/first_run/first_run.cc b/chrome/browser/first_run/first_run.cc
-index 4e2948a977..263aee95de 100644
+index a6c88f43f5..034c57bb2c 100644
 --- a/chrome/browser/first_run/first_run.cc
 +++ b/chrome/browser/first_run/first_run.cc
 @@ -305,8 +305,8 @@ void SetupInitialPrefsFromInstallPrefs(
@@ -29,10 +29,10 @@ index 4e2948a977..263aee95de 100644
  
  #if BUILDFLAG(IS_LINUX)
 diff --git a/chrome/browser/first_run/first_run.h b/chrome/browser/first_run/first_run.h
-index 843f8659c1..08aaca5930 100644
+index f9e756e95d..4618857a36 100644
 --- a/chrome/browser/first_run/first_run.h
 +++ b/chrome/browser/first_run/first_run.h
-@@ -71,7 +71,9 @@ struct MasterPrefs {
+@@ -72,7 +72,9 @@ struct MasterPrefs {
    base::ListValue initial_extensions;
  #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
  #if BUILDFLAG(IS_MAC)
@@ -42,12 +42,12 @@ index 843f8659c1..08aaca5930 100644
 +  bool confirm_to_quit = true;
  #endif
  #if BUILDFLAG(IS_LINUX)
-   bool eula_required = false;
+ #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
 diff --git a/chrome/browser/prefs/session_startup_pref.cc b/chrome/browser/prefs/session_startup_pref.cc
-index 0159cee9db..b62ac3486f 100644
+index 72fc94f516..0623693192 100644
 --- a/chrome/browser/prefs/session_startup_pref.cc
 +++ b/chrome/browser/prefs/session_startup_pref.cc
-@@ -71,7 +71,9 @@ SessionStartupPref::Type SessionStartupPref::GetDefaultStartupType() {
+@@ -82,7 +82,9 @@ SessionStartupPref::Type SessionStartupPref::GetDefaultStartupType() {
      return SessionStartupPref::LAST;
    }
  #endif
@@ -113,7 +113,7 @@ index fc912662bb..f49da25659 100644
        HostContentSettingsMapFactory::GetForProfile(&profile);
    if (host_content_settings_map->GetDefaultContentSetting(
 diff --git a/components/autofill/core/common/autofill_prefs.cc b/components/autofill/core/common/autofill_prefs.cc
-index 12b2d30bba..a7a095015c 100644
+index c5a48e9ee7..98d7b483e7 100644
 --- a/components/autofill/core/common/autofill_prefs.cc
 +++ b/components/autofill/core/common/autofill_prefs.cc
 @@ -41,8 +41,12 @@ constexpr char kAutofillAiSyncedOptInStatusDeprecated[] =
@@ -140,10 +140,10 @@ index 12b2d30bba..a7a095015c 100644
    registry->RegisterBooleanPref(
        kAutofillPaymentCvcStorage, true,
 diff --git a/components/password_manager/core/browser/password_manager.cc b/components/password_manager/core/browser/password_manager.cc
-index 0e208fec3d..a931c2d342 100644
+index 1091ca4200..20fa7ea391 100644
 --- a/components/password_manager/core/browser/password_manager.cc
 +++ b/components/password_manager/core/browser/password_manager.cc
-@@ -548,8 +548,11 @@ PasswordForm CreateFormForLeakCheck(const PasswordForm& pending_credentials,
+@@ -546,8 +546,11 @@ PasswordForm CreateFormForLeakCheck(const PasswordForm& pending_credentials,
  // static
  void PasswordManager::RegisterProfilePrefs(
      user_prefs::PrefRegistrySyncable* registry) {
