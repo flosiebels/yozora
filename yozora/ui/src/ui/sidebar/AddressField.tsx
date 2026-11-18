@@ -1,7 +1,6 @@
 import { activeTab } from '@model/selectors';
-import { UBLOCK_ORIGIN_ID } from '@model/types';
 import { displayHost, isWebUrl } from '@model/url';
-import { BookOpen, Camera, Mic, PanelTopClose, ShieldCheck, ShieldOff, Star } from 'lucide-react';
+import { BookOpen, Camera, Mic, PanelTopClose, Star } from 'lucide-react';
 import { bridge, send } from '../common/bridge';
 import { useBrowser, useWindow } from '../common/state';
 import { ExtensionsInField } from './ExtensionBar';
@@ -10,21 +9,12 @@ import './AddressField.css';
 /**
  * The address field in the sidebar. It shows only the site — the full URL
  * appears, editable, in the command bar when the field is clicked. The star
- * says whether the page is bookmarked and bookmarks or unbookmarks it; the
- * shield at the end shows whether the content blocker is at work on the
- * site, and opens the menu that switches it and shows the site's permissions.
- * Last come the extensions: the button of the only one, or a puzzle piece
- * that lists them all.
+ * says whether the page is bookmarked and bookmarks or unbookmarks it. At
+ * the end come the extensions: the button of the only one, or a puzzle piece
+ * that lists them all. The content blocker is one of them.
  */
 export function AddressField() {
   const url = useBrowser((state) => activeTab(state, bridge.windowId)?.url ?? '');
-  const blocked = useBrowser((state) => activeTab(state, bridge.windowId)?.blockedCount ?? 0);
-  // Switched off among the extensions, the blocker has no button.
-  const blocker = useWindow((window) =>
-    window.extensionButtons.some((button) => button.id === UBLOCK_ORIGIN_ID),
-  );
-  const shielded =
-    useBrowser((state) => activeTab(state, bridge.windowId)?.blocking ?? true) && blocker;
   const editing = useBrowser(
     (state) => state.windows[bridge.windowId]?.commandBar?.mode === 'edit-url',
   );
@@ -123,27 +113,6 @@ export function AddressField() {
           onClick={() => send('actions.run', 'bookmarks.toggle')}
         >
           <Star />
-        </button>
-      )}
-      {isWebUrl(url) && (
-        <button
-          type="button"
-          className="address-field-site"
-          aria-label="Site settings"
-          title={
-            shielded
-              ? blocked > 0
-                ? `${blocked} blocked on this page`
-                : 'Ads and trackers are blocked on this site'
-              : blocker
-                ? 'Blocking is off for this site'
-                : 'uBlock Origin is switched off'
-          }
-          data-off={!shielded || undefined}
-          onClick={() => send('site.showMenu')}
-        >
-          {shielded ? <ShieldCheck /> : <ShieldOff />}
-          {shielded && blocked > 0 && <span>{blocked > 99 ? '99+' : blocked}</span>}
         </button>
       )}
       <ExtensionsInField />

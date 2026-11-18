@@ -40,7 +40,6 @@
   font-weight: 400;
 }
 
-.address-field-site,
 .address-field-star {
   display: flex;
   align-items: center;
@@ -57,24 +56,15 @@
   transition: opacity 0.15s;
 }
 
-.address-field:hover .address-field-site,
 .address-field:hover .address-field-star,
-.address-field-site:focus-visible,
 .address-field-star:focus-visible {
   opacity: 0.9;
 }
 
-.address-field-site:hover,
 .address-field-star:hover {
   background: var(--yz-hover);
 }
 
-.address-field-site[data-off] {
-  opacity: 0.9;
-  color: light-dark(#b45309, #fbbf24);
-}
-
-.address-field-site svg,
 .address-field-star svg {
   width: 15px;
   height: 15px;
