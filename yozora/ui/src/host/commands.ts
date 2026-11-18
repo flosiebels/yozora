@@ -447,9 +447,9 @@ export function createHandlers(store: Store, chromium: Chromium): Handlers {
     'omnibox.suggest': (text) => omnibox.suggest(text),
     'omnibox.accept': (target, options) => omnibox.accept(target, options),
 
-    // The shield in the address field: blocking for the site of the page in
-    // front, and the browser's own bubble about what the site is allowed
-    // and how it is connected to.
+    // Blocking for the site of the page in front, and the browser's own
+    // bubble about what the site is allowed and how it is connected to (the
+    // lock in the address field).
     'site.showMenu': () => void showSiteMenu(store, menuDeeds),
     'site.showBlockedPopups': () => {
       if (active()) window.showBlockedPopups();

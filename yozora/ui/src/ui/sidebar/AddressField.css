@@ -28,6 +28,15 @@
   font-weight: 500;
 }
 
+/* The lock, before the site. */
+.address-field-lock {
+  margin-left: 5px;
+}
+
+.address-field-lock + .address-field-text {
+  padding-left: 4px;
+}
+
 .address-field-host,
 .address-field-placeholder {
   overflow: hidden;

@@ -1,15 +1,41 @@
 import { activeTab } from '@model/selectors';
 import { displayHost, isWebUrl } from '@model/url';
-import { BookOpen, Camera, Mic, PanelTopClose, Star } from 'lucide-react';
+import { BookOpen, Camera, Lock, Mic, PanelTopClose, Star } from 'lucide-react';
 import { bridge, send } from '../common/bridge';
 import { useBrowser, useWindow } from '../common/state';
 import { ExtensionsInField } from './ExtensionBar';
 import './AddressField.css';
 
 /**
+ * The closed lock's own drawing, with its shackle swung over to the left on
+ * its left leg. The body is where the closed lock's is; the shackle reaches
+ * out of the picture's square, which is why it is not cut off there.
+ */
+function LockSwungOpen() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      style={{ overflow: 'visible' }}
+    >
+      <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+      <path d="M7 11V7a5 5 0 0 0-10 0v4" />
+    </svg>
+  );
+}
+
+/**
  * The address field in the sidebar. It shows only the site — the full URL
  * appears, editable, in the command bar when the field is clicked. The star
- * says whether the page is bookmarked and bookmarks or unbookmarks it. At
+ * says whether the page is bookmarked and bookmarks or unbookmarks it. The
+ * lock before the site opens the browser's own bubble about the site: how it is connected
+ * to, and what it has been allowed. It is open for a page that was fetched
+ * unencrypted; closed says only that the address is an encrypted one. At
  * the end come the extensions: the button of the only one, or a puzzle piece
  * that lists them all. The content blocker is one of them.
  */
@@ -32,6 +58,22 @@ export function AddressField() {
 
   return (
     <div className="address-field squircle no-drag" data-editing={editing || undefined}>
+      {isWebUrl(url) && (
+        <button
+          type="button"
+          className="address-field-star address-field-lock"
+          aria-label="Connection and permissions"
+          title={
+            url.startsWith('https://')
+              ? 'Connection and permissions'
+              : 'Not encrypted. Connection and permissions'
+          }
+          data-insecure={!url.startsWith('https://') || undefined}
+          onClick={() => send('site.showInfo')}
+        >
+          {url.startsWith('https://') ? <Lock /> : <LockSwungOpen />}
+        </button>
+      )}
       <button
         type="button"
         className="address-field-text"
