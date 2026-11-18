@@ -35,7 +35,7 @@ index 08949a6941..df69e37c9d 100644
  
    if (host != url->GetHost()) {
 diff --git a/chrome/browser/ui/webui/version/version_ui.cc b/chrome/browser/ui/webui/version/version_ui.cc
-index 4c523d48d8..839ba8fb54 100644
+index 7a9234630b..cca63480a2 100644
 --- a/chrome/browser/ui/webui/version/version_ui.cc
 +++ b/chrome/browser/ui/webui/version/version_ui.cc
 @@ -22,6 +22,7 @@

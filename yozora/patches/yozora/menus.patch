@@ -1,5 +1,5 @@
 diff --git a/chrome/app/chrome_command_ids.h b/chrome/app/chrome_command_ids.h
-index 7455524e84..2a4af27933 100644
+index aedee37758..cd0435d81d 100644
 --- a/chrome/app/chrome_command_ids.h
 +++ b/chrome/app/chrome_command_ids.h
 @@ -104,6 +104,30 @@
@@ -43,10 +43,10 @@ index 7455524e84..2a4af27933 100644
  #define IDC_CONTENT_CONTEXT_SAVEIMAGEAS 50120
  #define IDC_CONTENT_CONTEXT_COPYIMAGELOCATION 50121
 diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
-index 0e5f32f155..78a20a80e5 100644
+index c715c7046d..8f1d982772 100644
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -16049,6 +16049,66 @@ Please help our engineers fix this problem. Tell us what happened right before y
+@@ -16192,6 +16192,66 @@ Please help our engineers fix this problem. Tell us what happened right before y
          <message name="IDS_SAVE_PAGE_MAC" desc="In Title Case: The Mac menu item to save a page in the file menu.">
            Save Page As...
          </message>
@@ -135,7 +135,7 @@ index 1bbe4c5fab..5aaa7dafb7 100644
        {true,  false, false, true,  kVK_DownArrow,         IDC_FOCUS_NEXT_PANE},
        {true,  false, false, true,  kVK_UpArrow,           IDC_FOCUS_PREVIOUS_PANE},
 diff --git a/chrome/browser/ui/browser_command_controller.cc b/chrome/browser/ui/browser_command_controller.cc
-index d2224772cc..452563a2c0 100644
+index 176ef608d7..1edc7eb76c 100644
 --- a/chrome/browser/ui/browser_command_controller.cc
 +++ b/chrome/browser/ui/browser_command_controller.cc
 @@ -103,6 +103,7 @@
@@ -146,7 +146,7 @@ index d2224772cc..452563a2c0 100644
  #include "chrome/browser/ui/window_feature_controller/window_feature_controller.h"
  #include "chrome/browser/web_applications/web_app_install_params.h"
  #include "chrome/browser/web_applications/web_app_utils.h"
-@@ -643,6 +644,11 @@ bool BrowserCommandController::ExecuteCommandWithDispositionAndContext(
+@@ -655,6 +656,11 @@ bool BrowserCommandController::ExecuteCommandWithDispositionAndContext(
      return false;
    }
  
@@ -158,7 +158,7 @@ index d2224772cc..452563a2c0 100644
    // No commands are enabled if there is not yet any selected tab.
    // TODO(pkasting): It seems like we should not need this, because either
    // most/all commands should not have been enabled yet anyway or the ones that
-@@ -1773,6 +1779,17 @@ void BrowserCommandController::InitCommandState() {
+@@ -1835,6 +1841,17 @@ void BrowserCommandController::InitCommandState() {
        IDC_TOGGLE_VERTICAL_TABS_EXPAND_ON_HOVER, true);
    command_updater_->UpdateCommandEnabled(IDC_TOGGLE_VERTICAL_TABS_COLLAPSE,
                                           true);

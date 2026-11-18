@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/ui/views/frame/browser_frame_view_mac.mm b/chrome/browser/ui/views/frame/browser_frame_view_mac.mm
-index 1a14a540a9..e5066873bd 100644
+index beb3c0846d..645425b881 100644
 --- a/chrome/browser/ui/views/frame/browser_frame_view_mac.mm
 +++ b/chrome/browser/ui/views/frame/browser_frame_view_mac.mm
-@@ -509,6 +509,13 @@ void BrowserFrameViewMac::OnPaint(gfx::Canvas* canvas) {
+@@ -511,6 +511,13 @@ void BrowserFrameViewMac::OnPaint(gfx::Canvas* canvas) {
      return;
    }
  
@@ -17,7 +17,7 @@ index 1a14a540a9..e5066873bd 100644
        GetFrameColor(BrowserFrameActiveState::kUseCurrent);
    canvas->DrawColor(frame_color);
 diff --git a/chrome/browser/ui/views/frame/browser_native_widget_mac.h b/chrome/browser/ui/views/frame/browser_native_widget_mac.h
-index 2d84f6ff90..46467e7890 100644
+index c1ffa079a8..590dd5d61d 100644
 --- a/chrome/browser/ui/views/frame/browser_native_widget_mac.h
 +++ b/chrome/browser/ui/views/frame/browser_native_widget_mac.h
 @@ -107,6 +107,12 @@ class BrowserNativeWidgetMac : public views::NativeWidgetMac,
@@ -44,10 +44,10 @@ index 2d84f6ff90..46467e7890 100644
    std::optional<SkColor> last_theme_color_;
    std::optional<bool> last_is_vertical_tabs_;
 diff --git a/chrome/browser/ui/views/frame/browser_native_widget_mac.mm b/chrome/browser/ui/views/frame/browser_native_widget_mac.mm
-index 818924fc76..70d8a75792 100644
+index 73a8db26c2..e6258d35e9 100644
 --- a/chrome/browser/ui/views/frame/browser_native_widget_mac.mm
 +++ b/chrome/browser/ui/views/frame/browser_native_widget_mac.mm
-@@ -157,6 +157,17 @@ API_AVAILABLE(macos(26.0))
+@@ -164,6 +164,17 @@ API_AVAILABLE(macos(26.0))
  }
  @end
  
@@ -65,7 +65,7 @@ index 818924fc76..70d8a75792 100644
  @interface OpaqueFrameBackgroundView : NSView
  @end
  
-@@ -784,6 +795,12 @@ void BrowserNativeWidgetMac::OnWidgetInitDone() {
+@@ -793,6 +804,12 @@ void BrowserNativeWidgetMac::OnWidgetInitDone() {
        GetWidget()->RegisterPaintAsActiveChangedCallback(
            base::BindRepeating(&BrowserNativeWidgetMac::UpdateBackgroundColor,
                                base::Unretained(this)));
@@ -77,9 +77,9 @@ index 818924fc76..70d8a75792 100644
 +  }
    // GlassFrameService is only available if glass frame is enabled.
    if (auto* const glass_frame_service = GlassFrameService::GetInstance()) {
-     glass_frame_service_subscription_ =
-@@ -969,6 +986,33 @@ void BrowserNativeWidgetMac::RemoveGlassBackground(
-   last_is_vertical_tabs_.reset();
+     glass_eligibility_subscription_ =
+@@ -983,6 +1000,33 @@ void BrowserNativeWidgetMac::RemoveGlassBackground(
+   has_multiple_profiles_open_ = false;
  }
  
 +void BrowserNativeWidgetMac::AddYozoraBackdrop() {
@@ -112,7 +112,7 @@ index 818924fc76..70d8a75792 100644
  bool BrowserNativeWidgetMac::IsGlassEligible() const {
    if (auto* const glass_frame_service = GlassFrameService::GetInstance()) {
      if (auto* const browser = browser_view_->browser()) {
-@@ -1063,6 +1107,14 @@ void BrowserNativeWidgetMac::UpdateGlassEligibility(bool is_glass_eligible) {
+@@ -1075,6 +1119,14 @@ void BrowserNativeWidgetMac::UpdateGlassEligibility(bool is_glass_eligible) {
  }
  
  void BrowserNativeWidgetMac::UpdateBackgroundGeometry() {
@@ -128,10 +128,10 @@ index 818924fc76..70d8a75792 100644
      return;
    }
 diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
-index 35416d5e97..da51dfb7d7 100644
+index 928a723e2e..07b355af3f 100644
 --- a/chrome/browser/ui/views/frame/browser_view.cc
 +++ b/chrome/browser/ui/views/frame/browser_view.cc
-@@ -183,6 +183,10 @@
+@@ -184,6 +184,10 @@
  #include "chrome/browser/ui/views/frame/top_controls_slide_controller.h"
  #include "chrome/browser/ui/views/frame/vertical_tab_strip_background_blur_backdrop.h"
  #include "chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h"
@@ -214,7 +214,7 @@ index 35416d5e97..da51dfb7d7 100644
    views::WebView* active_contents_view = GetActiveContentsWebView();
    bool tab_change_in_split_view =
        IsTabChangeInSplitView(old_contents, new_contents);
-@@ -4532,9 +4573,36 @@ void BrowserView::GetAccessiblePanes(std::vector<views::View*>* panes) {
+@@ -4529,9 +4570,36 @@ void BrowserView::GetAccessiblePanes(std::vector<views::View*>* panes) {
    }
  }
  
@@ -251,7 +251,7 @@ index 35416d5e97..da51dfb7d7 100644
    // Window for PWAs with window-controls-overlay display override should claim
    // mouse events that fall within the draggable region.
    web_app::AppBrowserController* controller =
-@@ -4673,6 +4741,18 @@ int BrowserView::NonClientHitTest(const gfx::Point& point) {
+@@ -4670,6 +4738,18 @@ int BrowserView::NonClientHitTest(const gfx::Point& point) {
    views::View::ConvertPointToTarget(parent(), this,
                                      &point_in_browser_view_coords);
  
@@ -270,7 +270,7 @@ index 35416d5e97..da51dfb7d7 100644
    // Check if the point is in the web_app_frame_toolbar_. Because this toolbar
    // can entirely be within the window controls overlay area, this check needs
    // to be done before the window controls overlay area check below.
-@@ -5103,6 +5183,10 @@ void BrowserView::AddedToWidget() {
+@@ -5100,6 +5180,10 @@ void BrowserView::AddedToWidget() {
        side_panel_content_transition_scrim_view_;
    layout_views.main_shadow_overlay = main_shadow_overlay_;
    layout_views.main_background_region = main_background_region_;
@@ -282,7 +282,7 @@ index 35416d5e97..da51dfb7d7 100644
    layout_views.web_app_frame_toolbar = web_app_frame_toolbar_;
    layout_views.web_app_window_title = web_app_window_title_;
 diff --git a/chrome/browser/ui/views/frame/browser_view.h b/chrome/browser/ui/views/frame/browser_view.h
-index 306873b05b..40ffcd5c1e 100644
+index a965613f35..28414c7595 100644
 --- a/chrome/browser/ui/views/frame/browser_view.h
 +++ b/chrome/browser/ui/views/frame/browser_view.h
 @@ -80,6 +80,10 @@ class BrowserWindowInterface;
@@ -305,7 +305,7 @@ index 306873b05b..40ffcd5c1e 100644
    // Returns either the Horizontal or Vertical TabStrip.
    TabStripRegionView* tab_strip_view() const;
  
-@@ -692,6 +698,10 @@ class BrowserView : public BrowserWindow,
+@@ -691,6 +697,10 @@ class BrowserView : public BrowserWindow,
    bool ShouldDescendIntoChildForEventHandling(
        gfx::NativeView child,
        const gfx::Point& location) override;
@@ -316,7 +316,7 @@ index 306873b05b..40ffcd5c1e 100644
    bool RotatePaneFocusFromView(views::View* focused_view,
                                 bool forward,
                                 bool enable_wrapping) override;
-@@ -1136,6 +1146,17 @@ class BrowserView : public BrowserWindow,
+@@ -1127,6 +1137,17 @@ class BrowserView : public BrowserWindow,
    // side_panel are displayed on.
    raw_ptr<views::View> main_background_region_ = nullptr;
  
@@ -335,7 +335,7 @@ index 306873b05b..40ffcd5c1e 100644
    // WebContents, and Side panel).
    raw_ptr<ShadowOverlayView> main_shadow_overlay_ = nullptr;
 diff --git a/chrome/browser/ui/views/frame/contents_container_view.cc b/chrome/browser/ui/views/frame/contents_container_view.cc
-index febd158b3d..091ebb6e19 100644
+index 5407bd717c..63a8ee800d 100644
 --- a/chrome/browser/ui/views/frame/contents_container_view.cc
 +++ b/chrome/browser/ui/views/frame/contents_container_view.cc
 @@ -199,6 +199,9 @@ std::vector<views::View*> ContentsContainerView::GetAccessiblePanes() {
@@ -401,7 +401,7 @@ index c84c47a119..f1b9e58047 100644
    raw_ptr<views::View> top_container = nullptr;
    raw_ptr<WebAppFrameToolbarView> web_app_frame_toolbar = nullptr;
 diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
-index 389c6f8c6e..340ed44e07 100644
+index 7764d4a472..0b767ef691 100644
 --- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
 +++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
 @@ -5,6 +5,7 @@
@@ -412,7 +412,7 @@ index 389c6f8c6e..340ed44e07 100644
  #include <memory>
  #include <optional>
  #include <utility>
-@@ -38,6 +39,7 @@
+@@ -40,6 +41,7 @@
  #include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
  #include "chrome/browser/ui/views/frame/vertical_tab_strip_background_blur_backdrop.h"
  #include "chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h"
@@ -420,7 +420,7 @@ index 389c6f8c6e..340ed44e07 100644
  #include "chrome/browser/ui/views/infobars/infobar_container_view.h"
  #include "chrome/browser/ui/views/side_panel/side_panel.h"
  #include "chrome/browser/ui/views/side_panel/side_panel_animation_content_view.h"
-@@ -1358,9 +1360,166 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+@@ -1418,9 +1420,166 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
                      is_scrim_visible);
    }
  

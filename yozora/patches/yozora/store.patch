@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/extensions/chrome_content_browser_client_extensions_part.cc b/chrome/browser/extensions/chrome_content_browser_client_extensions_part.cc
-index 561929d05a..119db45812 100644
+index 5162ed8424..4a3bd0cbf5 100644
 --- a/chrome/browser/extensions/chrome_content_browser_client_extensions_part.cc
 +++ b/chrome/browser/extensions/chrome_content_browser_client_extensions_part.cc
-@@ -684,6 +684,12 @@ std::vector<url::Origin> ChromeContentBrowserClientExtensionsPart::
+@@ -702,6 +702,12 @@ std::vector<url::Origin> ChromeContentBrowserClientExtensionsPart::
      GetOriginsRequiringDedicatedProcess() {
    std::vector<url::Origin> list;
  
@@ -16,7 +16,7 @@ index 561929d05a..119db45812 100644
  }
  
 diff --git a/chrome/browser/extensions/updater/extension_updater.cc b/chrome/browser/extensions/updater/extension_updater.cc
-index b538f65c4a..cff314686b 100644
+index fd6684c925..73840b6ee3 100644
 --- a/chrome/browser/extensions/updater/extension_updater.cc
 +++ b/chrome/browser/extensions/updater/extension_updater.cc
 @@ -793,10 +793,17 @@ bool ExtensionUpdater::CanUseUpdateService(

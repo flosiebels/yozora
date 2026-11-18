@@ -22,7 +22,7 @@ index 6f872ee5a8..e4bcf7bdcd 100644
  
    // This ensures that on reload after discard, the document has
 diff --git a/chrome/browser/sessions/session_service_base.cc b/chrome/browser/sessions/session_service_base.cc
-index caa90c8e72..2afbc78f21 100644
+index 8abe2da6fe..be9f8f94e9 100644
 --- a/chrome/browser/sessions/session_service_base.cc
 +++ b/chrome/browser/sessions/session_service_base.cc
 @@ -27,6 +27,7 @@
@@ -33,7 +33,7 @@ index caa90c8e72..2afbc78f21 100644
  #include "chrome/browser/ui/browser_init_state.h"
  #include "chrome/browser/ui/browser_window.h"
  #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
-@@ -672,6 +673,14 @@ void SessionServiceBase::BuildCommandsForTab(
+@@ -675,6 +676,14 @@ void SessionServiceBase::BuildCommandsForTab(
          sessions::CreatePinnedStateCommand(session_id, true));
    }
  
@@ -109,7 +109,7 @@ index 8844199eba..eef1ec9b5a 100644
      }
      case TabStripModelChange::kReplaced: {
 diff --git a/chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/converters/tab_converters.cc b/chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/converters/tab_converters.cc
-index 58a741e388..1e92ea38c8 100644
+index a977c8c6c8..f90f42f576 100644
 --- a/chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/converters/tab_converters.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/converters/tab_converters.cc
 @@ -47,6 +47,15 @@ gfx::ImageSkia RasterizeThemedFavicon(tabs::TabInterface* tab,

@@ -63,6 +63,7 @@ wiring  chrome/browser/resources/BUILD.gn
 wiring  chrome/browser/sessions/BUILD.gn
 wiring  chrome/browser/ui/BUILD.gn
 wiring  chrome/browser/ui/browser_web_contents_delegate/BUILD.gn
+wiring  chrome/browser/ui/views/frame/BUILD.gn
 wiring  chrome/browser/ui/webui/BUILD.gn
 wiring  chrome/browser/ui/webui/chrome_web_ui_configs.cc
 wiring  chrome/common/webui_url_constants.h
