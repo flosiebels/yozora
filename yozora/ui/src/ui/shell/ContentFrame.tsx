@@ -1,5 +1,5 @@
 import { LAYOUT, type Layout, type Rect, resizePanes } from '@model/layout';
-import { paneSizes, visibleTabIds } from '@model/selectors';
+import { pageTopMovesWindow, paneSizes, visibleTabIds } from '@model/selectors';
 import { type PointerEvent, useRef } from 'react';
 import { bridge, send } from '../common/bridge';
 import { useBrowser, useWindow } from '../common/state';
@@ -17,6 +17,8 @@ export function ContentFrame({ layout }: { layout: Layout }) {
       state.windows[bridge.windowId]?.activeTabId ?? '',
     ),
   );
+
+  const topMovesWindow = useBrowser((state) => pageTopMovesWindow(state, bridge.windowId));
 
   if (layout.panes.length === 0) {
     const { x, y, width, height } = layout.content;
@@ -49,6 +51,22 @@ export function ContentFrame({ layout }: { layout: Layout }) {
           }}
         />
       ))}
+      {/* Lies under the page. The browser reads the mark and treats a drag
+          on the page there as a window drag; a click still goes to the page. */}
+      {topMovesWindow &&
+        layout.panes.map((pane, index) => (
+          <div
+            // biome-ignore lint/suspicious/noArrayIndexKey: panes are positional
+            key={index}
+            className="content-drag drag"
+            style={{
+              left: pane.x,
+              top: pane.y,
+              width: pane.width,
+              height: Math.min(LAYOUT.pageDragBand, pane.height),
+            }}
+          />
+        ))}
       {layout.panes.slice(0, -1).map((pane, index) => (
         <SplitDivider
           // biome-ignore lint/suspicious/noArrayIndexKey: dividers are positional

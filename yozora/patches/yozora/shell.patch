@@ -589,10 +589,10 @@ index 0000000000..2c82e0ffd6
 +#endif  // CHROME_BROWSER_UI_COLOR_YOZORA_COLOR_MIXER_H_
 diff --git a/chrome/browser/ui/views/frame/yozora_overlay_view.cc b/chrome/browser/ui/views/frame/yozora_overlay_view.cc
 new file mode 100644
-index 0000000000..60a977225f
+index 0000000000..90dc052333
 --- /dev/null
 +++ b/chrome/browser/ui/views/frame/yozora_overlay_view.cc
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,36 @@
 +// Copyright 2026 The Yozora Authors
 +// Part of Yozora, which is free software under the GNU General Public
 +// License, version 3: see yozora/LICENSE in Yozora's repository.
@@ -602,27 +602,39 @@ index 0000000000..60a977225f
 +
 +#include "chrome/common/webui_url_constants.h"
 +#include "content/public/browser/web_contents.h"
++#include "third_party/blink/public/mojom/page/draggable_region.mojom.h"
 +#include "third_party/skia/include/core/SkColor.h"
 +#include "ui/base/metadata/metadata_impl_macros.h"
++#include "ui/gfx/draggable_region.h"
 +#include "url/gurl.h"
 +
 +YozoraOverlayView::YozoraOverlayView(BrowserView* browser_view)
 +    : YozoraPageView(browser_view) {
 +  // The web page shows through wherever the overlay draws nothing.
 +  GetWebContents()->SetPageBaseBackgroundColor(SK_ColorTRANSPARENT);
++  GetWebContents()->SetSupportsDraggableRegions(true);
 +  Load(GURL(chrome::kChromeUIYozoraOverlayURL));
 +}
 +
 +YozoraOverlayView::~YozoraOverlayView() = default;
 +
++void YozoraOverlayView::DraggableRegionsChanged(
++    const std::vector<blink::mojom::DraggableRegionPtr>& regions,
++    content::WebContents* contents) {
++  draggable_region_ = gfx::DraggableRegionsToSkRegion(regions);
++  if (draggable_region_changed_) {
++    draggable_region_changed_.Run();
++  }
++}
++
 +BEGIN_METADATA(YozoraOverlayView)
 +END_METADATA
 diff --git a/chrome/browser/ui/views/frame/yozora_overlay_view.h b/chrome/browser/ui/views/frame/yozora_overlay_view.h
 new file mode 100644
-index 0000000000..7914c38fae
+index 0000000000..8dcee2c6e6
 --- /dev/null
 +++ b/chrome/browser/ui/views/frame/yozora_overlay_view.h
-@@ -0,0 +1,32 @@
+@@ -0,0 +1,56 @@
 +// Copyright 2026 The Yozora Authors
 +// Part of Yozora, which is free software under the GNU General Public
 +// License, version 3: see yozora/LICENSE in Yozora's repository.
@@ -631,7 +643,13 @@ index 0000000000..7914c38fae
 +#ifndef CHROME_BROWSER_UI_VIEWS_FRAME_YOZORA_OVERLAY_VIEW_H_
 +#define CHROME_BROWSER_UI_VIEWS_FRAME_YOZORA_OVERLAY_VIEW_H_
 +
++#include <utility>
++#include <vector>
++
++#include "base/functional/callback.h"
 +#include "chrome/browser/ui/views/frame/yozora_page_view.h"
++#include "third_party/blink/public/mojom/page/draggable_region.mojom-forward.h"
++#include "third_party/skia/include/core/SkRegion.h"
 +#include "ui/base/metadata/metadata_header_macros.h"
 +
 +class BrowserView;
@@ -652,6 +670,24 @@ index 0000000000..7914c38fae
 +  YozoraOverlayView(const YozoraOverlayView&) = delete;
 +  YozoraOverlayView& operator=(const YozoraOverlayView&) = delete;
 +  ~YozoraOverlayView() override;
++
++  // What the overlay's page marks with app-region: drag (the top of the
++  // floating sidebar), in this view's coordinates. Not used as a real title
++  // bar: there the page would get mouse-leave and the sidebar would close.
++  // See YozoraShellView::UpdatePageDragAreas.
++  const SkRegion& draggable_region() const { return draggable_region_; }
++  void set_draggable_region_changed(base::RepeatingClosure changed) {
++    draggable_region_changed_ = std::move(changed);
++  }
++
++  // content::WebContentsDelegate, by way of views::WebView:
++  void DraggableRegionsChanged(
++      const std::vector<blink::mojom::DraggableRegionPtr>& regions,
++      content::WebContents* contents) override;
++
++ private:
++  SkRegion draggable_region_;
++  base::RepeatingClosure draggable_region_changed_;
 +};
 +
 +#endif  // CHROME_BROWSER_UI_VIEWS_FRAME_YOZORA_OVERLAY_VIEW_H_
@@ -974,10 +1010,10 @@ index 0000000000..8ca72e4bed
 +#endif  // CHROME_BROWSER_UI_VIEWS_FRAME_YOZORA_SCRIM_VIEW_H_
 diff --git a/chrome/browser/ui/views/frame/yozora_shell_view.cc b/chrome/browser/ui/views/frame/yozora_shell_view.cc
 new file mode 100644
-index 0000000000..810452cd3f
+index 0000000000..c6608c3e89
 --- /dev/null
 +++ b/chrome/browser/ui/views/frame/yozora_shell_view.cc
-@@ -0,0 +1,445 @@
+@@ -0,0 +1,487 @@
 +// Copyright 2026 The Yozora Authors
 +// Part of Yozora, which is free software under the GNU General Public
 +// License, version 3: see yozora/LICENSE in Yozora's repository.
@@ -1015,6 +1051,7 @@ index 0000000000..810452cd3f
 +#include "ui/base/webui/web_ui_util.h"
 +#include "ui/display/screen.h"
 +#include "ui/gfx/draggable_region.h"
++#include "ui/gfx/geometry/skia_conversions.h"
 +#include "ui/gfx/image/image_skia.h"
 +#include "ui/gfx/image/image_skia_rep.h"
 +#include "ui/menus/simple_menu_model.h"
@@ -1138,6 +1175,15 @@ index 0000000000..810452cd3f
 +  return bounds;
 +}
 +
++void YozoraShellView::set_overlay_view(YozoraOverlayView* overlay) {
++  overlay_view_ = overlay;
++  if (overlay) {
++    overlay->set_draggable_region_changed(
++        base::BindRepeating(&YozoraShellView::UpdatePageDragAreas,
++                            weak_factory_.GetWeakPtr()));
++  }
++}
++
 +bool YozoraShellView::IsDraggable(const gfx::Point& point) const {
 +  return draggable_region_.contains(point.x(), point.y());
 +}
@@ -1153,6 +1199,7 @@ index 0000000000..810452cd3f
 +  content_corner_radius_ = corner_radius;
 +  content_shown_ = shown;
 +  browser_view()->InvalidateLayout();
++  UpdatePageDragAreas();
 +}
 +
 +void YozoraShellView::SetOverlay(const std::optional<gfx::Rect>& bounds,
@@ -1163,6 +1210,7 @@ index 0000000000..810452cd3f
 +  if (overlay_bounds_ != shown) {
 +    overlay_bounds_ = shown;
 +    browser_view()->InvalidateLayout();
++    UpdatePageDragAreas();
 +  }
 +
 +  const bool takes = shown.has_value() && takes_keyboard;
@@ -1223,6 +1271,34 @@ index 0000000000..810452cd3f
 +  if (GetWidget()) {
 +    yozora::SetWindowControls(GetWidget()->GetNativeWindow(), visible, inset);
 +  }
++}
++
++void YozoraShellView::UpdatePageDragAreas() {
++  if (!GetWidget()) {
++    return;
++  }
++  // Drag regions of the shell that lie under the web page.
++  SkRegion region = draggable_region_;
++  region.op(gfx::RectToSkIRect(content_bounds_.value_or(gfx::Rect())),
++            SkRegion::kIntersect_Op);
++  // Drag regions of the overlay's page, moved to where the overlay is.
++  SkRegion marked;
++  if (overlay_view_ && overlay_bounds_) {
++    const gfx::Rect shown =
++        gfx::IntersectRects(*overlay_bounds_, GetLocalBounds());
++    marked = overlay_view_->draggable_region();
++    marked.translate(shown.x(), shown.y());
++    marked.op(gfx::RectToSkIRect(shown), SkRegion::kIntersect_Op);
++  }
++  const auto in_window = [this](const SkRegion& of) {
++    std::vector<gfx::Rect> areas;
++    for (SkRegion::Iterator rects(of); !rects.done(); rects.next()) {
++      areas.push_back(ConvertRectToWidget(gfx::SkIRectToRect(rects.rect())));
++    }
++    return areas;
++  };
++  yozora::SetPageDragAreas(GetWidget()->GetNativeWindow(), in_window(region),
++                           in_window(marked));
 +}
 +
 +ExtensionsToolbarViewModel* YozoraShellView::ExtensionButtons() {
@@ -1398,6 +1474,7 @@ index 0000000000..810452cd3f
 +  if (!window_controls_visible_ || window_controls_inset_ != 0) {
 +    SetWindowControls(window_controls_visible_, window_controls_inset_);
 +  }
++  UpdatePageDragAreas();
 +}
 +
 +void YozoraShellView::ShowMenu(
@@ -1419,16 +1496,17 @@ index 0000000000..810452cd3f
 +    const std::vector<blink::mojom::DraggableRegionPtr>& regions,
 +    content::WebContents* contents) {
 +  draggable_region_ = gfx::DraggableRegionsToSkRegion(regions);
++  UpdatePageDragAreas();
 +}
 +
 +BEGIN_METADATA(YozoraShellView)
 +END_METADATA
 diff --git a/chrome/browser/ui/views/frame/yozora_shell_view.h b/chrome/browser/ui/views/frame/yozora_shell_view.h
 new file mode 100644
-index 0000000000..85388bb302
+index 0000000000..3cc267818b
 --- /dev/null
 +++ b/chrome/browser/ui/views/frame/yozora_shell_view.h
-@@ -0,0 +1,178 @@
+@@ -0,0 +1,185 @@
 +// Copyright 2026 The Yozora Authors
 +// Part of Yozora, which is free software under the GNU General Public
 +// License, version 3: see yozora/LICENSE in Yozora's repository.
@@ -1447,6 +1525,7 @@ index 0000000000..85388bb302
 +#include "base/functional/callback.h"
 +
 +#include "base/memory/raw_ptr.h"
++#include "base/memory/weak_ptr.h"
 +#include "chrome/browser/ui/views/frame/yozora_page_view.h"
 +#include "chrome/browser/ui/webui/yozora/yozora_shell.mojom.h"
 +#include "chrome/browser/ui/webui/yozora/yozora_shell_host.h"
@@ -1491,7 +1570,7 @@ index 0000000000..85388bb302
 +
 +  // The view the overlay is shown in. Not owned; it is a sibling of this one
 +  // in the browser view, and outlives nothing this needs it for.
-+  void set_overlay_view(YozoraOverlayView* overlay) { overlay_view_ = overlay; }
++  void set_overlay_view(YozoraOverlayView* overlay);
 +  // The view a peek is shown in; as the overlay's, a sibling of this one.
 +  void set_peek_view(YozoraPeekView* peek) { peek_view_ = peek; }
 +
@@ -1570,6 +1649,10 @@ index 0000000000..85388bb302
 +  // this; null in a window that has none.
 +  ExtensionsToolbarViewModel* ExtensionButtons();
 +
++  // Tells the window where a drag on a page moves the window: the drag
++  // regions the shell has under the web page, and those of the overlay.
++  void UpdatePageDragAreas();
++
 +  raw_ptr<YozoraOverlayView> overlay_view_ = nullptr;
 +  raw_ptr<YozoraPeekView> peek_view_ = nullptr;
 +  std::optional<gfx::Rect> peek_bounds_;
@@ -1604,15 +1687,17 @@ index 0000000000..85388bb302
 +  // The menu of an extension's button, while it is shown. Its lines are the
 +  // browser's own.
 +  std::unique_ptr<views::MenuRunner> extension_menu_;
++
++  base::WeakPtrFactory<YozoraShellView> weak_factory_{this};
 +};
 +
 +#endif  // CHROME_BROWSER_UI_VIEWS_FRAME_YOZORA_SHELL_VIEW_H_
 diff --git a/chrome/browser/ui/views/frame/yozora_window_controls.h b/chrome/browser/ui/views/frame/yozora_window_controls.h
 new file mode 100644
-index 0000000000..d36b1951a2
+index 0000000000..20996d8e2f
 --- /dev/null
 +++ b/chrome/browser/ui/views/frame/yozora_window_controls.h
-@@ -0,0 +1,30 @@
+@@ -0,0 +1,40 @@
 +// Copyright 2026 The Yozora Authors
 +// Part of Yozora, which is free software under the GNU General Public
 +// License, version 3: see yozora/LICENSE in Yozora's repository.
@@ -1622,7 +1707,9 @@ index 0000000000..d36b1951a2
 +#define CHROME_BROWSER_UI_VIEWS_FRAME_YOZORA_WINDOW_CONTROLS_H_
 +
 +#include <string>
++#include <vector>
 +
++#include "ui/gfx/geometry/rect.h"
 +#include "ui/gfx/native_ui_types.h"
 +
 +namespace yozora {
@@ -1635,6 +1722,14 @@ index 0000000000..d36b1951a2
 +// ways, for a sidebar that floats a little way in from the window's edge.
 +void SetWindowControls(gfx::NativeWindow window, bool visible, int inset);
 +
++// Sets where a drag on a page moves the window while a click still goes to
++// the page. In coordinates of the window's content, from its top left.
++// `bar_areas` are on the floating sidebar: a double-click there also zooms
++// the window, like on a title bar.
++void SetPageDragAreas(gfx::NativeWindow window,
++                      const std::vector<gfx::Rect>& page_areas,
++                      const std::vector<gfx::Rect>& bar_areas);
++
 +// The colour the user has chosen in the system's settings for what is
 +// picked out or pressed, as "#rrggbb". Yozora's interface uses it for the
 +// same.
@@ -1645,10 +1740,10 @@ index 0000000000..d36b1951a2
 +#endif  // CHROME_BROWSER_UI_VIEWS_FRAME_YOZORA_WINDOW_CONTROLS_H_
 diff --git a/chrome/browser/ui/views/frame/yozora_window_controls_mac.mm b/chrome/browser/ui/views/frame/yozora_window_controls_mac.mm
 new file mode 100644
-index 0000000000..49f6c19b79
+index 0000000000..3478b2e9ee
 --- /dev/null
 +++ b/chrome/browser/ui/views/frame/yozora_window_controls_mac.mm
-@@ -0,0 +1,49 @@
+@@ -0,0 +1,76 @@
 +// Copyright 2026 The Yozora Authors
 +// Part of Yozora, which is free software under the GNU General Public
 +// License, version 3: see yozora/LICENSE in Yozora's repository.
@@ -1683,6 +1778,33 @@ index 0000000000..49f6c19b79
 +    browser_window.yozoraWindowButtonOffset =
 +        NSMakePoint(inset + kYozoraX, inset + kYozoraY);
 +  }
++}
++
++namespace {
++
++NSArray<NSValue*>* RectValues(const std::vector<gfx::Rect>& areas) {
++  NSMutableArray<NSValue*>* const rects =
++      [NSMutableArray arrayWithCapacity:areas.size()];
++  for (const gfx::Rect& area : areas) {
++    [rects addObject:[NSValue valueWithRect:NSMakeRect(area.x(), area.y(),
++                                                       area.width(),
++                                                       area.height())]];
++  }
++  return rects;
++}
++
++}  // namespace
++
++void SetPageDragAreas(gfx::NativeWindow window,
++                      const std::vector<gfx::Rect>& page_areas,
++                      const std::vector<gfx::Rect>& bar_areas) {
++  auto* const browser_window = base::apple::ObjCCast<BrowserNativeWidgetWindow>(
++      window.GetNativeNSWindow());
++  if (!browser_window) {
++    return;
++  }
++  browser_window.yozoraPageDragAreas = RectValues(page_areas);
++  browser_window.yozoraBarDragAreas = RectValues(bar_areas);
 +}
 +
 +std::string AccentColor() {

@@ -23,6 +23,8 @@ export const LAYOUT = {
   splitGap: 8,
   /** A peeked page takes this much of the content area's width, and all of its height. */
   peekWidthFraction: 0.8,
+  /** Height of the page's top strip that drags the window while the sidebar is hidden. */
+  pageDragBand: 28,
   /** Space between the window edge and the sidebar when it floats in compact mode. */
   floatingInset: 6,
   sidebarDefaultWidth: 230,

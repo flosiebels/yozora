@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sidebarFloating, tabTitle } from './selectors';
+import { pageTopMovesWindow, sidebarFloating, tabTitle } from './selectors';
 import { addTab, addWindow, makeState } from './state/fixtures';
 
 describe('sidebarFloating', () => {
@@ -18,6 +18,24 @@ describe('sidebarFloating', () => {
 
     window.sidebar.floating = true;
     expect(sidebarFloating(state, 'w')).toBe(true);
+  });
+});
+
+describe('pageTopMovesWindow', () => {
+  it('is so, but not under a peek or in a little window', () => {
+    const state = makeState();
+    const window = addWindow(state, 'w');
+    expect(pageTopMovesWindow(state, 'w')).toBe(true);
+
+    for (const change of [
+      { fullscreen: true },
+      { pageFullscreen: true },
+      { peek: { tabId: 'p', parentId: 't' } },
+      { kind: 'little' as const },
+    ]) {
+      const changed = { ...state, windows: { w: { ...window, ...change } } };
+      expect(pageTopMovesWindow(changed, 'w')).toBe(false);
+    }
   });
 });
 

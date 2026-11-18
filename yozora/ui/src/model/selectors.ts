@@ -45,6 +45,14 @@ export function layoutOf(state: BrowserState, windowId: WindowId): Layout | null
   });
 }
 
+/** Whether dragging the top of the page moves the window. */
+export function pageTopMovesWindow(state: BrowserState, windowId: WindowId): boolean {
+  const window = state.windows[windowId];
+  if (!window) return false;
+  if (window?.kind === 'little') return false;
+  return !window.fullscreen && !window.pageFullscreen && !window.peek;
+}
+
 export function activeTab(state: BrowserState, windowId: WindowId): Tab | undefined {
   const id = state.windows[windowId]?.activeTabId;
   return id ? state.tabs[id] : undefined;

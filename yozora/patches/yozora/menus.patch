@@ -135,7 +135,7 @@ index 1bbe4c5fab..5aaa7dafb7 100644
        {true,  false, false, true,  kVK_DownArrow,         IDC_FOCUS_NEXT_PANE},
        {true,  false, false, true,  kVK_UpArrow,           IDC_FOCUS_PREVIOUS_PANE},
 diff --git a/chrome/browser/ui/browser_command_controller.cc b/chrome/browser/ui/browser_command_controller.cc
-index 176ef608d7..1edc7eb76c 100644
+index 176ef608d7..b7296a6a0f 100644
 --- a/chrome/browser/ui/browser_command_controller.cc
 +++ b/chrome/browser/ui/browser_command_controller.cc
 @@ -103,6 +103,7 @@
@@ -146,7 +146,34 @@ index 176ef608d7..1edc7eb76c 100644
  #include "chrome/browser/ui/window_feature_controller/window_feature_controller.h"
  #include "chrome/browser/web_applications/web_app_install_params.h"
  #include "chrome/browser/web_applications/web_app_utils.h"
-@@ -655,6 +656,11 @@ bool BrowserCommandController::ExecuteCommandWithDispositionAndContext(
+@@ -638,11 +639,26 @@ void BrowserCommandController::ShowCustomizeChromeSidePanel(
+ ////////////////////////////////////////////////////////////////////////////////
+ // BrowserCommandController, CommandUpdater implementation:
+ 
++// Yozora's commands have no action id, so `command_updater_` (since
++// Chromium 157) reports them as unsupported, which disables their menu items
++// and shortcuts. Answer for them here instead.
++static bool IsYozoraCommand(int id) {
++  return id >= IDC_YOZORA_TOGGLE_SIDEBAR &&
++         id <= IDC_YOZORA_PICTURE_IN_PICTURE;
++}
++
+ bool BrowserCommandController::SupportsCommand(int id) const {
++  if (IsYozoraCommand(id)) {
++    return true;
++  }
+   return command_updater_->SupportsCommand(id);
+ }
+ 
+ bool BrowserCommandController::IsCommandEnabled(int id) const {
++  if (IsYozoraCommand(id)) {
++    // Only ordinary windows have Yozora's interface.
++    return browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL;
++  }
+   return command_updater_->IsCommandEnabled(id);
+ }
+ 
+@@ -655,6 +671,11 @@ bool BrowserCommandController::ExecuteCommandWithDispositionAndContext(
      return false;
    }
  
@@ -158,24 +185,6 @@ index 176ef608d7..1edc7eb76c 100644
    // No commands are enabled if there is not yet any selected tab.
    // TODO(pkasting): It seems like we should not need this, because either
    // most/all commands should not have been enabled yet anyway or the ones that
-@@ -1835,6 +1841,17 @@ void BrowserCommandController::InitCommandState() {
-       IDC_TOGGLE_VERTICAL_TABS_EXPAND_ON_HOVER, true);
-   command_updater_->UpdateCommandEnabled(IDC_TOGGLE_VERTICAL_TABS_COLLAPSE,
-                                          true);
-+  // Yozora's sidebar is in every ordinary window, and nowhere else.
-+  const bool has_yozora_sidebar =
-+      browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL;
-+  command_updater_->UpdateCommandEnabled(IDC_YOZORA_TOGGLE_SIDEBAR,
-+                                         has_yozora_sidebar);
-+  command_updater_->UpdateCommandEnabled(IDC_YOZORA_PEEK_SIDEBAR,
-+                                         has_yozora_sidebar);
-+  for (int id = IDC_YOZORA_TOGGLE_PIN; id <= IDC_YOZORA_PICTURE_IN_PICTURE;
-+       ++id) {
-+    command_updater_->UpdateCommandEnabled(id, has_yozora_sidebar);
-+  }
- #if BUILDFLAG(IS_CHROMEOS)
-   command_updater_->UpdateCommandEnabled(IDC_TOGGLE_MULTITASK_MENU, true);
-   command_updater_->UpdateCommandEnabled(IDC_MINIMIZE_WINDOW, true);
 diff --git a/chrome/browser/ui/cocoa/accelerators_cocoa.mm b/chrome/browser/ui/cocoa/accelerators_cocoa.mm
 index 12d6be60e2..e666b551ed 100644
 --- a/chrome/browser/ui/cocoa/accelerators_cocoa.mm
