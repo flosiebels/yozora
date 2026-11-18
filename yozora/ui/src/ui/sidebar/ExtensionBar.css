@@ -28,7 +28,7 @@
 
 /* The browser draws the picture as its toolbar would: the extension's icon in
    the middle of a square of 28 points, its badge over the lower edge. */
-.extension-button img {
+.extension-picture {
   width: 28px;
   height: 28px;
 }
@@ -50,4 +50,111 @@
   font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
+}
+
+/* In the address field: the button of the only extension, or the puzzle piece. */
+.address-field > .extension-button {
+  flex-shrink: 0;
+}
+
+.extensions {
+  display: flex;
+  flex-shrink: 0;
+}
+
+/* Open: the puzzle piece stays visible without the pointer near. */
+.extensions > [aria-expanded='true'] {
+  background: var(--yz-hover);
+  opacity: 0.9;
+}
+
+/* The list of extensions, under the field and as wide as it. Opaque: it lies
+   over the rows below. */
+.extension-menu {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 60vh;
+  padding: 4px;
+  overflow-y: auto;
+  border-radius: var(--yz-radius-control);
+  background: var(--yz-panel);
+  outline: 0.5px solid var(--yz-panel-outline);
+  outline-offset: -0.5px;
+  box-shadow:
+    0 6px 20px rgb(0 0 0 / 22%),
+    0 1px 3px rgb(0 0 0 / 12%);
+  scrollbar-width: none;
+}
+
+.extension-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.extension-menu-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px 0 2px;
+  border-radius: var(--yz-radius-button);
+  font-size: 13px;
+  text-align: left;
+}
+
+.extension-menu-picture {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+.extension-menu-open[data-idle] .extension-menu-picture {
+  opacity: 0.55;
+}
+
+.extension-menu-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.extension-menu-pin {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: var(--yz-radius-button);
+  color: var(--yz-text);
+  opacity: 0.45;
+}
+
+.extension-menu-pin[aria-pressed='true'] {
+  opacity: 0.9;
+}
+
+.extension-menu-open:hover,
+.extension-menu-pin:hover {
+  background: var(--yz-hover);
+}
+
+.extension-menu-pin:hover {
+  opacity: 0.9;
+}
+
+.extension-menu-pin svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.9;
 }

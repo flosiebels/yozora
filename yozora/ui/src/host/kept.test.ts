@@ -410,6 +410,30 @@ describe('what is kept between runs', () => {
     expect(other.state.settings.linkRoutes).toEqual([]);
   });
 
+  it('keeps which extensions are pinned, and leaves out what is not an extension', () => {
+    const id = 'ncmpilanfjcjfimkboaofipndnpjhnii';
+    store.update((draft) => {
+      draft.settings.pinnedExtensions = [id];
+    });
+    const text = serializeKept(store.state);
+    expect(JSON.parse(text).settings.pinnedExtensions).toEqual([id]);
+
+    const other = new Store(createStartingState());
+    restoreKept(other, text, { spaceId: null });
+    expect(other.state.settings.pinnedExtensions).toEqual([id]);
+
+    const odd = JSON.parse(text);
+    odd.settings.pinnedExtensions = ['javascript:alert(1)', id, id, 7];
+    restoreKept(other, JSON.stringify(odd));
+    expect(other.state.settings.pinnedExtensions).toEqual([id]);
+
+    store.update((draft) => {
+      draft.settings.pinnedExtensions = [];
+    });
+    restoreKept(other, serializeKept(store.state));
+    expect(other.state.settings.pinnedExtensions).toEqual([]);
+  });
+
   it('takes of a damaged archive what is sound, and of a time that is not offered, never', () => {
     const text = JSON.stringify({
       ...JSON.parse(serializeKept(store.state)),

@@ -17,13 +17,24 @@ const MAX_TITLE = 200;
 /** More buttons than the sidebar has room to be useful with. */
 const MAX_BUTTONS = 40;
 
+/** An extension's id is thirty-two letters from a to p. */
+const ID = /^[a-p]{32}$/;
+/** More pinned extensions than anyone has; what was kept can hold anything. */
+const MAX_PINNED = 100;
+
+/** The ids of pinned extensions, with everything that is not one left out. */
+export function readPinnedExtensions(given: unknown): string[] {
+  if (!Array.isArray(given)) return [];
+  const ids = given.filter((id): id is string => typeof id === 'string' && ID.test(id));
+  return [...new Set(ids)].slice(0, MAX_PINNED);
+}
+
 /** The browser's buttons, as the interface shows them. */
 export function readExtensionButtons(given: readonly ExtensionButton[]): ExtensionButton[] {
   const buttons: ExtensionButton[] = [];
   const seen = new Set<string>();
   for (const one of given) {
-    // An extension's id is thirty-two letters from a to p.
-    if (typeof one?.id !== 'string' || !/^[a-p]{32}$/.test(one.id) || seen.has(one.id)) continue;
+    if (typeof one?.id !== 'string' || !ID.test(one.id) || seen.has(one.id)) continue;
     seen.add(one.id);
     const title = typeof one.title === 'string' ? one.title.replace(/\s+/g, ' ').trim() : '';
     buttons.push({

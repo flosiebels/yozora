@@ -3,6 +3,7 @@ import { displayHost, isWebUrl } from '@model/url';
 import { BookOpen, Camera, Mic, PanelTopClose, ShieldCheck, ShieldOff, Star } from 'lucide-react';
 import { bridge, send } from '../common/bridge';
 import { useBrowser, useWindow } from '../common/state';
+import { ExtensionsInField } from './ExtensionBar';
 import './AddressField.css';
 
 /**
@@ -11,6 +12,8 @@ import './AddressField.css';
  * says whether the page is bookmarked and bookmarks or unbookmarks it; the
  * shield at the end shows whether the content blocker is at work on the
  * site, and opens the menu that switches it and shows the site's permissions.
+ * Last come the extensions: the button of the only one, or a puzzle piece
+ * that lists them all.
  */
 export function AddressField() {
   const url = useBrowser((state) => activeTab(state, bridge.windowId)?.url ?? '');
@@ -135,6 +138,7 @@ export function AddressField() {
           {shielded && blocked > 0 && <span>{blocked > 99 ? '99+' : blocked}</span>}
         </button>
       )}
+      <ExtensionsInField />
     </div>
   );
 }

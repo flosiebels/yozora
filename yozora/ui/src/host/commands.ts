@@ -15,6 +15,7 @@ import { Archive } from './archive';
 import { moveInSidebar, renameTab, updateFolder } from './arrange';
 import { closeCommandBar, openCommandBar } from './command-bar';
 import { showDownloadsMenu } from './downloads';
+import { readPinnedExtensions } from './extension-buttons';
 import { TabFinder } from './find';
 import { followLittle, keepLittle, type LittleDeeds, openFromOutside } from './little';
 import {
@@ -587,6 +588,14 @@ export function createHandlers(store: Store, chromium: Chromium): Handlers {
     },
     'extensions.showMenu': (id) => {
       if (active()) window.showExtensionButtonMenu(String(id));
+    },
+    'extensions.setPinned': (id, pinned) => {
+      if (store.state.windows[WINDOW_ID]?.kind !== 'normal') return;
+      const others = store.state.settings.pinnedExtensions.filter((one) => one !== id);
+      const next = readPinnedExtensions(pinned ? [...others, id] : others);
+      store.update((draft) => {
+        draft.settings.pinnedExtensions = next;
+      });
     },
 
     'peek.close': () => closePeek(store),

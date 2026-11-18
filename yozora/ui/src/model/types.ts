@@ -399,6 +399,11 @@ export interface Settings {
    */
   littleWindows: boolean;
   /**
+   * The extensions whose buttons are kept in a row under the address field,
+   * by id. The others are in the menu behind the puzzle piece in the field.
+   */
+  pinnedExtensions: string[];
+  /**
    * ⌘Q asks first whether to quit or only close the tab in front. This is
    * the browser's own setting, read from it and written to it.
    */
@@ -497,6 +502,7 @@ export const DEFAULT_SETTINGS: Settings = {
   // What is typed is not sent anywhere until the user says it may be.
   searchSuggestions: false,
   littleWindows: false,
+  pinnedExtensions: [],
   confirmToQuit: true,
   automaticUpdates: true,
   appIcon: DEFAULT_APP_ICON,

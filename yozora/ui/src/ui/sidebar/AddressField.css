@@ -1,4 +1,6 @@
 .address-field {
+  /* The menu of extensions hangs from it. */
+  position: relative;
   display: flex;
   align-items: center;
   /* Inset like the rows below it, so the field and the tabs share their edges. */

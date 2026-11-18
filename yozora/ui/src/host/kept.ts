@@ -19,6 +19,7 @@ import {
   type TabId,
 } from '@model/types';
 import { titleFromUrl } from '@model/url';
+import { readPinnedExtensions } from './extension-buttons';
 import { WINDOW_ID } from './ids';
 import { createTabRecord } from './state';
 
@@ -88,6 +89,8 @@ interface Kept {
   settings?: {
     archiveAfterHours?: number;
     littleWindows?: boolean;
+    /** The extensions pinned under the address field. Left out while there are none. */
+    pinnedExtensions?: string[];
     linkRoutes?: LinkRoute[];
     /** The welcome page has been shown. Left out until it has. */
     welcomed?: boolean;
@@ -152,6 +155,9 @@ export function serializeKept(state: BrowserState): string {
     settings: {
       archiveAfterHours: state.settings.tabs.archiveAfterHours,
       ...(state.settings.littleWindows ? { littleWindows: true } : {}),
+      ...(state.settings.pinnedExtensions.length > 0
+        ? { pinnedExtensions: state.settings.pinnedExtensions }
+        : {}),
       ...(state.settings.welcomed ? { welcomed: true } : {}),
       // Only to spaces that are kept: a route to another leads nowhere.
       ...(state.settings.linkRoutes.some((route) => kept.has(route.spaceId))
@@ -192,6 +198,8 @@ function readKept(text: string):
       archiveAfterHours: number | null;
       /** Links from other programs open in little windows. */
       littleWindows: boolean;
+      /** The extensions pinned under the address field. */
+      pinnedExtensions: string[];
       /** The welcome page has been shown, in some window. */
       welcomed: boolean;
       /** The sites whose links open in a space of their own. */
@@ -302,6 +310,9 @@ function readKept(text: string):
     tabs: meta,
     archiveAfterHours: after === undefined ? null : readArchiveAfter(after),
     littleWindows: typeof settings === 'object' && settings?.littleWindows === true,
+    pinnedExtensions: readPinnedExtensions(
+      typeof settings === 'object' ? settings?.pinnedExtensions : null,
+    ),
     welcomed: typeof settings === 'object' && settings?.welcomed === true,
     linkRoutes: readRoutes(typeof settings === 'object' ? settings?.linkRoutes : null, spaceIds),
     archived: readArchived(archived),
@@ -347,6 +358,9 @@ export function restoreKept(store: Store, text: string, start: Start | null = nu
     }
     if (draft.settings.littleWindows !== kept.littleWindows) {
       draft.settings.littleWindows = kept.littleWindows;
+    }
+    if (JSON.stringify(draft.settings.pinnedExtensions) !== JSON.stringify(kept.pinnedExtensions)) {
+      draft.settings.pinnedExtensions = kept.pinnedExtensions;
     }
     if (kept.welcomed && !draft.settings.welcomed) draft.settings.welcomed = true;
     if (JSON.stringify(draft.settings.linkRoutes) !== JSON.stringify(kept.linkRoutes)) {
@@ -477,6 +491,9 @@ export function adoptKept(store: Store, kept: NonNullable<ReturnType<typeof read
     }
     if (draft.settings.littleWindows !== kept.littleWindows) {
       draft.settings.littleWindows = kept.littleWindows;
+    }
+    if (JSON.stringify(draft.settings.pinnedExtensions) !== JSON.stringify(kept.pinnedExtensions)) {
+      draft.settings.pinnedExtensions = kept.pinnedExtensions;
     }
     if (kept.welcomed && !draft.settings.welcomed) draft.settings.welcomed = true;
     if (JSON.stringify(draft.settings.linkRoutes) !== JSON.stringify(kept.linkRoutes)) {
