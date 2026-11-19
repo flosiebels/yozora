@@ -286,7 +286,7 @@ index 522e280c93..2441c14aaf 100644
        compare(a.name.toLowerCase(), b.name.toLowerCase()) ||
        compare(a.id, b.id);
 diff --git a/extensions/browser/api/management/management_api.cc b/extensions/browser/api/management/management_api.cc
-index ef9c8e58e1..b7002d46b4 100644
+index ef9c8e58e1..9e8b272532 100644
 --- a/extensions/browser/api/management/management_api.cc
 +++ b/extensions/browser/api/management/management_api.cc
 @@ -60,6 +60,7 @@
@@ -297,16 +297,19 @@ index ef9c8e58e1..b7002d46b4 100644
  #include "url/gurl.h"
  #include "url/url_constants.h"
  
-@@ -432,7 +433,14 @@ ExtensionFunction::ResponseAction ManagementSetEnabledFunction::Run() {
+@@ -432,7 +433,17 @@ ExtensionFunction::ResponseAction ManagementSetEnabledFunction::Run() {
  
    ExtensionRegistry* registry = ExtensionRegistry::Get(browser_context());
    const Extension* target_extension = GetExtension();
 -  if (!target_extension || !ShouldExposeViaManagementAPI(*target_extension)) {
 +  // Yozora: uBlock Origin is a component extension, which this interface
 +  // does not know of. The page of extensions switches an extension through
-+  // here, and may switch that one; an extension that calls this may not.
++  // here, and may switch that one. Nothing else may: not an extension, and
++  // not a page of the web that is let call this (the Web Store's), which
++  // has no extension to its name either.
 +  const bool is_ublock_from_browser =
 +      target_extension && !extension() &&
++      source_context_type() == mojom::ContextType::kWebUi &&
 +      target_extension->id() == yozora::kUBlockOriginId;
 +  if (!target_extension || (!ShouldExposeViaManagementAPI(*target_extension) &&
 +                            !is_ublock_from_browser)) {
