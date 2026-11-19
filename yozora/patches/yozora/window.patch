@@ -728,10 +728,10 @@ index ec7bd3ea6c..90686ac8fc 100644
    const bool is_tabbed_window =
        CanSupportWindowFeature(WindowFeature::kFeatureTabStrip);
 diff --git a/components/remote_cocoa/app_shim/browser_native_widget_window_mac.h b/components/remote_cocoa/app_shim/browser_native_widget_window_mac.h
-index 48fec9db47..3eb6a6b672 100644
+index 48fec9db47..95fed993f9 100644
 --- a/components/remote_cocoa/app_shim/browser_native_widget_window_mac.h
 +++ b/components/remote_cocoa/app_shim/browser_native_widget_window_mac.h
-@@ -23,6 +23,11 @@ REMOTE_COCOA_APP_SHIM_EXPORT
+@@ -23,6 +23,20 @@ REMOTE_COCOA_APP_SHIM_EXPORT
  // (see https://crbug.com/373722654)
  @property(nonatomic)
      NSTitlebarAccessoryViewController* thinTitlebarViewController;
@@ -740,14 +740,33 @@ index 48fec9db47..3eb6a6b672 100644
 +// where the window would have them, to the trailing side and downwards. A
 +// Yozora window moves them when the sidebar they sit on moves.
 +@property(nonatomic) NSPoint yozoraWindowButtonOffset;
++
++// Yozora: rectangles where a drag on a page moves the window while a click
++// still goes to the page. In content coordinates, from the top left.
++// See -sendEvent:.
++@property(nonatomic, copy) NSArray<NSValue*>* yozoraPageDragAreas;
++
++// The same for the top of the floating sidebar. A double-click there also
++// does the system's title bar double-click action.
++@property(nonatomic, copy) NSArray<NSValue*>* yozoraBarDragAreas;
  @end
  
  #endif  // COMPONENTS_REMOTE_COCOA_APP_SHIM_BROWSER_NATIVE_WIDGET_WINDOW_MAC_H_
 diff --git a/components/remote_cocoa/app_shim/browser_native_widget_window_mac.mm b/components/remote_cocoa/app_shim/browser_native_widget_window_mac.mm
-index e15fff288a..c4a4bdbac4 100644
+index e15fff288a..da4dfcd125 100644
 --- a/components/remote_cocoa/app_shim/browser_native_widget_window_mac.mm
 +++ b/components/remote_cocoa/app_shim/browser_native_widget_window_mac.mm
-@@ -20,6 +20,7 @@ const double kThinControllerHeight = 0.5;
+@@ -14,12 +14,17 @@
+ namespace {
+ // Workaround for https://crbug.com/1369643
+ const double kThinControllerHeight = 0.5;
++
++// Yozora: how far the pointer must move before a held press becomes a
++// window drag. See -[BrowserNativeWidgetWindow sendEvent:].
++const CGFloat kYozoraWindowDragDistance = 4.0;
+ }  // namespace
+ @interface NSWindow (PrivateBrowserNativeWidgetAPI)
+ + (Class)frameViewClassForStyleMask:(NSUInteger)windowStyle;
  @end
  
  @interface NSThemeFrame (PrivateBrowserNativeWidgetAPI)
@@ -755,7 +774,7 @@ index e15fff288a..c4a4bdbac4 100644
  - (CGFloat)_titlebarHeight;
  - (CGFloat)_minXTitlebarWidgetInset;
  - (CGFloat)_getCachedWindowCornerRadius;
-@@ -54,7 +55,22 @@ WEAK_IMPORT_ATTRIBUTE
+@@ -54,7 +59,22 @@ WEAK_IMPORT_ATTRIBUTE
  // Note that while this has an effect on the location of the window control
  // widgets, this is also an important part of the functioning of immersive
  // fullscreen and must not be removed lest that break.
@@ -778,7 +797,7 @@ index e15fff288a..c4a4bdbac4 100644
    auto* window = base::apple::ObjCCast<NativeWidgetMacNSWindow>(self.window);
    remote_cocoa::NativeWidgetNSWindowBridge* bridge = window.bridge;
    if (!bridge) {
-@@ -78,13 +94,15 @@ WEAK_IMPORT_ATTRIBUTE
+@@ -78,13 +98,15 @@ WEAK_IMPORT_ATTRIBUTE
  }
  
  - (CGFloat)_minXTitlebarWidgetInset {
@@ -796,11 +815,27 @@ index e15fff288a..c4a4bdbac4 100644
  }
  
  // Override -_getCachedWindowCornerRadius rather than -_cornerRadius because the
-@@ -165,6 +183,22 @@ WEAK_IMPORT_ATTRIBUTE
- @implementation BrowserNativeWidgetWindow
+@@ -162,9 +184,146 @@ WEAK_IMPORT_ATTRIBUTE
+ 
+ @end
+ 
+-@implementation BrowserNativeWidgetWindow
++// Private API for window fill.
++@interface NSWindow (YozoraWindowFill)
++- (void)_zoomFill:(id)sender;
++@end
++
++@implementation BrowserNativeWidgetWindow {
++  // Yozora: a mouse-down held back until it is known to be a click or a
++  // window drag. See -sendEvent:.
++  NSEvent* __strong _yozoraHeldPress;
++  BOOL _yozoraHeldPressOnBar;
++}
  
  @synthesize thinTitlebarViewController = _thinTitlebarViewController;
 +@synthesize yozoraWindowButtonOffset = _yozoraWindowButtonOffset;
++@synthesize yozoraPageDragAreas = _yozoraPageDragAreas;
++@synthesize yozoraBarDragAreas = _yozoraBarDragAreas;
 +
 +- (void)setYozoraWindowButtonOffset:(NSPoint)offset {
 +  if (NSEqualPoints(offset, _yozoraWindowButtonOffset)) {
@@ -815,6 +850,115 @@ index e15fff288a..c4a4bdbac4 100644
 +  } else {
 +    frame.needsLayout = YES;
 +  }
++}
++
++// Whether `press` (a left mouse-down) is in one of the drag areas.
++- (BOOL)yozoraPressMayMoveWindow:(NSEvent*)press {
++  _yozoraHeldPressOnBar = NO;
++  // Control-click opens a context menu, so it is never held.
++  if ((_yozoraPageDragAreas.count == 0 && _yozoraBarDragAreas.count == 0) ||
++      !self.movable || (self.styleMask & NSWindowStyleMaskFullScreen) ||
++      (press.modifierFlags & NSEventModifierFlagControl)) {
++    return NO;
++  }
++  NSView* const content = self.contentView;
++  const NSPoint point = [content convertPoint:press.locationInWindow
++                                     fromView:nil];
++  // The areas count y from the top, the view from the bottom.
++  const NSPoint from_top = NSMakePoint(point.x, NSHeight(content.frame) - point.y);
++  BOOL inside = NO;
++  for (NSValue* area in _yozoraBarDragAreas) {
++    if (NSPointInRect(from_top, area.rectValue)) {
++      inside = YES;
++      _yozoraHeldPressOnBar = YES;
++      break;
++    }
++  }
++  if (!inside) {
++    for (NSValue* area in _yozoraPageDragAreas) {
++      if (NSPointInRect(from_top, area.rectValue)) {
++        inside = YES;
++        break;
++      }
++    }
++  }
++  if (!inside) {
++    return NO;
++  }
++  // The close, minimise and zoom buttons lie over the floating sidebar.
++  for (NSWindowButton kind : {NSWindowCloseButton, NSWindowMiniaturizeButton,
++                              NSWindowZoomButton}) {
++    NSButton* const button = [self standardWindowButton:kind];
++    if (button && !button.hidden &&
++        NSPointInRect([button convertPoint:press.locationInWindow fromView:nil],
++                      button.bounds)) {
++      return NO;
++    }
++  }
++  // Only where a page would get the press. nil is a real title bar area;
++  // the content view itself is browser UI drawn over the page.
++  NSView* const taker = [content hitTest:press.locationInWindow];
++  return taker && taker != content;
++}
++
++// Does the system's title bar double-click action. Same logic as in
++// -[NativeWidgetMacNSWindow sendEvent:].
++- (void)yozoraPressedTwiceOnBar {
++  NSString* const action = [NSUserDefaults.standardUserDefaults
++      stringForKey:@"AppleActionOnDoubleClick"];
++  if ([action isEqualToString:@"Fill"] &&
++      [self respondsToSelector:@selector(_zoomFill:)]) {
++    [self _zoomFill:nil];
++  } else if (!action || [action isEqualToString:@"Maximize"]) {
++    [self performZoom:nil];
++  } else if ([action isEqualToString:@"Minimize"]) {
++    [self performMiniaturize:nil];
++  }
++}
++
++// Yozora: a mouse-down in a drag area (see yozoraPageDragAreas) is held
++// back. If the pointer then moves, the window is dragged and the page never
++// sees the press. If the button is released first, the page gets the
++// mouse-down and the mouse-up.
++- (void)sendEvent:(NSEvent*)event {
++  switch (event.type) {
++    case NSEventTypeLeftMouseDown:
++      _yozoraHeldPress = [self yozoraPressMayMoveWindow:event] ? event : nil;
++      if (_yozoraHeldPress) {
++        // The held press cannot activate the window, so do it here.
++        if (!self.keyWindow) {
++          [self makeKeyAndOrderFront:nil];
++        }
++        return;
++      }
++      break;
++    case NSEventTypeLeftMouseDragged:
++      if (_yozoraHeldPress) {
++        const NSPoint from = _yozoraHeldPress.locationInWindow;
++        const NSPoint to = event.locationInWindow;
++        if (hypot(to.x - from.x, to.y - from.y) >= kYozoraWindowDragDistance) {
++          _yozoraHeldPress = nil;
++          [self performWindowDragWithEvent:event];
++        }
++        return;
++      }
++      break;
++    case NSEventTypeLeftMouseUp:
++      if (_yozoraHeldPress) {
++        NSEvent* const press = _yozoraHeldPress;
++        _yozoraHeldPress = nil;
++        // Double-click on the floating sidebar's top.
++        if (_yozoraHeldPressOnBar && event.clickCount == 2) {
++          [self yozoraPressedTwiceOnBar];
++          return;
++        }
++        [super sendEvent:press];
++      }
++      break;
++    default:
++      break;
++  }
++  [super sendEvent:event];
 +}
  
  // NSWindow (PrivateAPI) overrides.
