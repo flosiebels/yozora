@@ -101,8 +101,16 @@ export interface WindowConnection {
  * Chromium knows (in front, fullscreen) and what only the page knows (its
  * size) go into the state, and where the layout puts the web page goes back
  * to Chromium, which puts it there.
+ *
+ * `drawn` resolves when the shell has drawn the window for the first time.
+ * Until then Chromium is told to show no page: a window that is opening
+ * gets its page and what is around it together.
  */
-export function followWindow(store: Store, { handler, page }: WindowConnection): void {
+export function followWindow(
+  store: Store,
+  { handler, page }: WindowConnection,
+  drawn?: Promise<void>,
+): void {
   // What was chosen last time, before the first drawing.
   const kept = readKept();
   store.update((draft) => {
@@ -159,6 +167,7 @@ export function followWindow(store: Store, { handler, page }: WindowConnection):
   // the pixel. Chromium is told only when the place changes.
   let placed = '';
   let saved = '';
+  let isDrawn = drawn === undefined;
   const place = () => {
     const { state } = store;
     const layout = layoutOf(state, WINDOW_ID);
@@ -167,7 +176,7 @@ export function followWindow(store: Store, { handler, page }: WindowConnection):
       // With no tab in front (the space has none, or its last was closed)
       // there is no page to put there: Chromium still has a tab in front,
       // of another space, and is told not to show it.
-      const shown = activeTab(state, WINDOW_ID) !== undefined;
+      const shown = isDrawn && activeTab(state, WINDOW_ID) !== undefined;
       const key = `${x},${y},${width},${height},${layout.radius},${shown}`;
       if (key !== placed) {
         placed = key;
@@ -195,6 +204,10 @@ export function followWindow(store: Store, { handler, page }: WindowConnection):
   };
   store.subscribe(place);
   place();
+  void drawn?.then(() => {
+    isDrawn = true;
+    place();
+  });
 
   // What is shown over the page (the command bar, a notice) is drawn by the
   // overlay page. Chromium shows that page only where there is something to

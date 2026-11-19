@@ -108,6 +108,23 @@ describe('followWindow', () => {
     store = new Store(createStartingState());
   });
 
+  it('shows no page before the shell has drawn the window', async () => {
+    openTab();
+    const { connection, shown } = chromium();
+    let draw: () => void = () => {};
+    followWindow(
+      store,
+      connection,
+      new Promise<void>((done) => {
+        draw = done;
+      }),
+    );
+    expect(shown).toEqual([false]);
+    draw();
+    await settle();
+    expect(shown).toEqual([false, true]);
+  });
+
   it('tells the browser where the page goes: beside the sidebar, inset from the window', () => {
     const { connection, placed } = chromium();
     followWindow(store, connection);

@@ -1,7 +1,7 @@
 import { LAYOUT, LITTLE_FIELD } from '@model/layout';
 import { tabTitle } from '@model/selectors';
 import type { TabId } from '@model/types';
-import { Plus, Volume2, VolumeX, X } from 'lucide-react';
+import { Moon, Plus, Volume2, VolumeX, X } from 'lucide-react';
 import {
   type CSSProperties,
   type MouseEvent,
@@ -26,7 +26,8 @@ const NONE: TabId[] = [];
  * The row of tabs across the top of a private window, which has no sidebar
  * to list them in: the window's tabs from left to right, the newest last,
  * and after them the button that opens another. Whatever of the row is not
- * a tab moves the window.
+ * a tab moves the window. A window with no page has one tab all the same,
+ * for the new tab it is on.
  *
  * It is the sidebar's list of tabs laid on its side: a press goes to a tab,
  * a drag puts it elsewhere in the row, the middle button closes it, and its
@@ -81,6 +82,7 @@ export function TabStrip() {
         data-space-id={spaceId}
         onWheel={onWheel}
       >
+        {rows.length === 0 && <EmptyTab />}
         {rows.map((row) =>
           row.split === null ? (
             <StripTab key={row.tabId} tabId={row.tabId} />
@@ -104,13 +106,48 @@ export function TabStrip() {
         className="tab-strip-new no-drag"
         aria-label="New Tab"
         title="New Tab (⌘T)"
-        data-open={opening || undefined}
+        // With no tab in the row, the one that stands for a new tab is that tab.
+        data-open={(opening && rows.length > 0) || undefined}
         onClick={() => send('window.openCommandBar', 'new-tab')}
       >
         <Plus />
       </button>
       <div className="tab-strip-room" />
       <DownloadsButton />
+    </div>
+  );
+}
+
+/**
+ * The tab of a window that has no page: the new tab the window is on, which
+ * becomes the page that is opened next. A press on it asks for an address;
+ * closing it closes the window, as closing the last tab would.
+ */
+function EmptyTab() {
+  return (
+    <div
+      className="tab-strip-tab no-drag"
+      role="tab"
+      tabIndex={0}
+      aria-selected
+      data-selected
+      onPointerDown={(event) => {
+        if (event.button !== 0 || (event.target as Element).closest('button')) return;
+        send('window.openCommandBar', 'new-tab');
+      }}
+    >
+      <span className="favicon">
+        <Moon className="favicon-fallback" />
+      </span>
+      <span className="tab-strip-title">New Tab</span>
+      <button
+        type="button"
+        className="tab-strip-button tab-strip-close"
+        aria-label="Close window"
+        onClick={() => send('actions.run', 'window.close')}
+      >
+        <X />
+      </button>
     </div>
   );
 }

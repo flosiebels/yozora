@@ -1,5 +1,5 @@
 // First, and before anything of the interface: see `host/install.ts`.
-import { ready } from '@host/install';
+import { drawn, ready } from '@host/install';
 import '@ui/common/styles/base.css';
 import { connectState } from '@ui/common/state';
 import { App } from '@ui/shell/App';
@@ -21,3 +21,9 @@ createRoot(root).render(
     <App />
   </StrictMode>,
 );
+
+// The page is put in its place once this has reached the screen, which is a
+// frame after the next. A window that is out of sight draws no frames, so
+// it does not wait for one for long.
+requestAnimationFrame(() => requestAnimationFrame(drawn));
+setTimeout(drawn, 300);
