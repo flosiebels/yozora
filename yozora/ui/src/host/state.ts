@@ -54,6 +54,7 @@ export function createStartingState(): BrowserState {
     toasts: [],
     notices: [],
     extensionButtons: [],
+    extensionPanelGone: 'other',
     indicators: NO_INDICATORS,
   };
   return {

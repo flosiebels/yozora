@@ -81,7 +81,9 @@ wiring  tools/gritsettings/resource_ids.spec
 
 # The window: the shell's page under everything, the web page laid into it
 # where the shell says, the browser's own bars out of the way, the window's
-# buttons, what a window is dragged by.
+# buttons, what a window is dragged by, and a press on the shell while a
+# bubble has the keyboard.
+window  chrome/browser/renderer_host/chrome_render_widget_host_view_mac_delegate.mm
 window  chrome/browser/ui/views/frame/browser_frame_view_mac.mm
 window  chrome/browser/ui/views/frame/browser_native_widget_mac.h
 window  chrome/browser/ui/views/frame/browser_native_widget_mac.mm
@@ -135,5 +137,6 @@ bubbles  chrome/browser/ui/color/chrome_color_mixers.cc
 bubbles  chrome/browser/ui/views/bubble_anchor_util_views.cc
 bubbles  chrome/browser/ui/views/extensions/extension_popup.cc
 bubbles  chrome/browser/ui/views/extensions/extension_popup.h
+bubbles  chrome/browser/ui/views/extensions/extensions_toolbar_desktop.cc
 bubbles  chrome/browser/ui/views/passwords/password_bubble_view_base.cc
 bubbles  ui/views/layout/layout_provider.cc

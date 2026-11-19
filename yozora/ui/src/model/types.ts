@@ -256,6 +256,14 @@ export interface Notice {
 export const UBLOCK_ORIGIN_ID = 'ncmpilanfjcjfimkboaofipndnpjhnii';
 
 /**
+ * Why an extension's panel is not open any more: a button of the sidebar was
+ * pressed for it (`button`); the window was used, which puts a panel away,
+ * and a press that did that is heard of about then (`window`); or anything
+ * else (`other`: by itself, with a key, with its tab).
+ */
+export type PanelGone = 'button' | 'window' | 'other';
+
+/**
  * The button of an extension, as a toolbar would show it for the tab in
  * front. The browser draws it; the sidebar shows the picture.
  */
@@ -267,6 +275,10 @@ export interface ExtensionButton {
   icon: string;
   /** The extension has something to do on the page in front. */
   enabled: boolean;
+  /** Pressing the button opens a panel of the extension's. */
+  hasPanel: boolean;
+  /** That panel is open now. */
+  open: boolean;
 }
 
 /**
@@ -367,6 +379,8 @@ export interface WindowState {
   notices: Notice[];
   /** The buttons of extensions, as they are for the tab in front. */
   extensionButtons: ExtensionButton[];
+  /** Why the extension's panel that was open last is not open any more. */
+  extensionPanelGone: PanelGone;
   /** What an address bar would show about the page in front. */
   indicators: TabIndicators;
 }

@@ -1,5 +1,5 @@
 import { Store } from '@model/state/store';
-import type { ExtensionButton } from '@model/types';
+import type { ExtensionButton, PanelGone } from '@model/types';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {} }));
@@ -17,6 +17,8 @@ const blocker: ExtensionButton = {
   title: 'uBlock Origin (3)',
   icon: PICTURE,
   enabled: true,
+  hasPanel: true,
+  open: false,
 };
 const other: ExtensionButton = { ...blocker, id: 'a'.repeat(32), title: 'Another' };
 
@@ -56,16 +58,101 @@ describe('followExtensionButtons', () => {
       if (window) window.activeTabId = 't_a';
     });
     let changed: () => void = () => {};
+    let panelChanged: (id: string, gone: PanelGone) => void = () => {};
     const read = vi.fn(async () => buttons);
     followExtensionButtons(store, {
       read,
       onChanged: (listener) => {
         changed = listener;
       },
+      onPanelChanged: (listener) => {
+        panelChanged = listener;
+      },
     });
     const shown = () => store.state.windows[WINDOW_ID]?.extensionButtons ?? [];
-    return { store, read, shown, buttons, changed: () => changed() };
+    const open = () =>
+      shown()
+        .filter((button) => button.open)
+        .map((button) => button.id);
+    return {
+      store,
+      read,
+      shown,
+      open,
+      buttons,
+      changed: () => changed(),
+      panelChanged: (id: string, gone: PanelGone = 'other') => panelChanged(id, gone),
+      gone: () => store.state.windows[WINDOW_ID]?.extensionPanelGone,
+    };
   };
+
+  it('marks the button whose panel the browser says is open, without asking again', async () => {
+    const { read, open, panelChanged } = setUp([blocker, other]);
+    await settle();
+    const asked = read.mock.calls.length;
+    panelChanged(other.id);
+    expect(open()).toEqual([other.id]);
+    panelChanged(blocker.id);
+    expect(open()).toEqual([blocker.id]);
+    panelChanged('');
+    expect(open()).toEqual([]);
+    expect(read.mock.calls.length).toBe(asked);
+  });
+
+  it('says why a panel went, with its going', async () => {
+    const { open, gone, panelChanged } = setUp([blocker, other]);
+    await settle();
+    panelChanged(other.id);
+    panelChanged('', 'window');
+    expect(open()).toEqual([]);
+    expect(gone()).toBe('window');
+    // What the next one opens for changes nothing of that; why it goes does.
+    panelChanged(blocker.id, 'button');
+    expect(gone()).toBe('window');
+    panelChanged('', 'button');
+    expect(gone()).toBe('button');
+    panelChanged(blocker.id);
+    panelChanged('', 'sideways' as PanelGone);
+    expect(gone()).toBe('other');
+  });
+
+  it('takes a panel that is open already from the buttons themselves', async () => {
+    const { open } = setUp([blocker, { ...other, open: true }]);
+    await settle();
+    expect(open()).toEqual([other.id]);
+  });
+
+  it('keeps a panel open over buttons that are drawn again', async () => {
+    const { open, buttons, changed, panelChanged } = setUp([blocker, other]);
+    await settle();
+    panelChanged(other.id);
+    // What the browser answers says so too: the panel is open there.
+    buttons[1] = { ...other, open: true, title: 'Another (2)' };
+    changed();
+    await settle();
+    expect(open()).toEqual([other.id]);
+  });
+
+  it('believes what it heard last over an answer from before', async () => {
+    const { open, buttons, changed, panelChanged } = setUp([blocker, other]);
+    await settle();
+    panelChanged(other.id);
+    // An answer that was made while the panel was open…
+    buttons[1] = { ...other, open: true };
+    changed();
+    // …and arrives after it was put away.
+    panelChanged('');
+    await settle();
+    expect(open()).toEqual([]);
+  });
+
+  it('ignores a panel of something that is not an extension', async () => {
+    const { open, panelChanged } = setUp([blocker]);
+    await settle();
+    panelChanged(blocker.id);
+    panelChanged('<script>');
+    expect(open()).toEqual([]);
+  });
 
   it('shows the buttons the browser has', async () => {
     const { shown } = setUp([blocker]);

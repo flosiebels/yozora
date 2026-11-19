@@ -1,5 +1,5 @@
 import type { Store } from '@model/state/store';
-import { type ExtensionButton, UBLOCK_ORIGIN_ID } from '@model/types';
+import { type ExtensionButton, type PanelGone, UBLOCK_ORIGIN_ID } from '@model/types';
 import { WINDOW_ID } from './ids';
 
 /** What following the buttons of extensions needs of the browser. */
@@ -8,6 +8,8 @@ export interface ExtensionButtonDeeds {
   read(): Promise<ExtensionButton[]>;
   /** Hears that an extension was added or taken away, or changed its button. */
   onChanged(listener: () => void): void;
+  /** Hears which extension's panel is open now; none, with an empty id, and why. */
+  onPanelChanged(listener: (id: string, gone: PanelGone) => void): void;
 }
 
 /** A button's picture is a PNG the browser drew; nothing else is shown as one. */
@@ -42,6 +44,8 @@ export function readExtensionButtons(given: readonly ExtensionButton[]): Extensi
       title: title.length > MAX_TITLE ? `${title.slice(0, MAX_TITLE - 1)}…` : title,
       icon: typeof one.icon === 'string' && PICTURE.test(one.icon) ? one.icon : '',
       enabled: one.enabled !== false,
+      hasPanel: one.hasPanel === true,
+      open: one.open === true,
     });
   }
   // uBlock Origin comes with Yozora: it is first, the others as the browser has them.
@@ -62,17 +66,34 @@ export function readExtensionButtons(given: readonly ExtensionButton[]): Extensi
  * always has a tab in front, also when the window shows none (a space with
  * no tab in front leaves the browser's on a tab of another space, out of
  * sight): the buttons are then about that page, and so is a press.
+ *
+ * Which extension's panel is open the browser says by itself, at once and
+ * as often as it changes: the sidebar goes by it (the button is shown held,
+ * a sidebar that slides away stays), and it must not wait for the buttons
+ * to be drawn again.
  */
 export function followExtensionButtons(store: Store, deeds: ExtensionButtonDeeds): void {
+  // The extension whose panel is open, as last heard, and how often that
+  // was heard.
+  let open = '';
+  let heard = 0;
   // Only the answer to the latest question counts.
   let asked = 0;
   const refresh = async () => {
     asked += 1;
     const mine = asked;
+    const heardBefore = heard;
     const given = await deeds.read().catch(() => [] as ExtensionButton[]);
     // Asked again since: that answer is the one shown.
     if (mine !== asked) return;
     const buttons = readExtensionButtons(given);
+    if (heard === heardBefore) {
+      open = buttons.find((button) => button.open)?.id ?? '';
+    } else {
+      // The answer was on its way while a panel opened or was put away,
+      // and may be from before: what was heard since is what holds.
+      for (const button of buttons) button.open = button.id === open;
+    }
     const now = store.state.windows[WINDOW_ID]?.extensionButtons;
     if (!now || JSON.stringify(now) === JSON.stringify(buttons)) return;
     store.update((draft) => {
@@ -80,6 +101,23 @@ export function followExtensionButtons(store: Store, deeds: ExtensionButtonDeeds
       if (window) window.extensionButtons = buttons;
     });
   };
+
+  deeds.onPanelChanged((id, gone) => {
+    heard += 1;
+    open = typeof id === 'string' && ID.test(id) ? id : '';
+    const now = store.state.windows[WINDOW_ID]?.extensionButtons;
+    // Nothing to change is the usual case for a button that is not there.
+    if (!now?.some((button) => button.open !== (button.id === open))) return;
+    store.update((draft) => {
+      const window = draft.windows[WINDOW_ID];
+      if (!window) return;
+      // Why it went is told with its going, in one: what goes by the one
+      // goes by the other.
+      if (!open)
+        window.extensionPanelGone = gone === 'button' || gone === 'window' ? gone : 'other';
+      for (const button of window.extensionButtons) button.open = button.id === open;
+    });
+  });
 
   // Another tab in front, or the one in front gone somewhere else: the
   // buttons are about that page.

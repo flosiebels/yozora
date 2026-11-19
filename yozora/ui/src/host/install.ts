@@ -12,7 +12,13 @@
  */
 
 import { connectShell } from 'chromium:shell';
-import { Command, NoticeAnswer, PageScript, Setting } from 'chromium:shell-interface';
+import {
+  Command,
+  ExtensionPanelGone,
+  NoticeAnswer,
+  PageScript,
+  Setting,
+} from 'chromium:shell-interface';
 import { TabStripService } from 'chromium:tabs';
 import { ACTIONS, type ActionId } from '@model/actions';
 import { isAppIcon } from '@model/app-icons';
@@ -356,6 +362,17 @@ followDownloads(store, {
 followExtensionButtons(store, {
   read: async () => (await shell.handler.getExtensionButtons()).buttons,
   onChanged: (listener) => void shell.page.onExtensionButtonsChanged.addListener(listener),
+  onPanelChanged: (listener) =>
+    void shell.page.onExtensionPanelChanged.addListener((id, gone) =>
+      listener(
+        id,
+        gone === ExtensionPanelGone.kButtonPressed
+          ? 'button'
+          : gone === ExtensionPanelGone.kWindowUsed
+            ? 'window'
+            : 'other',
+      ),
+    ),
 });
 followBlocked(store, shell, (chromiumId) => chromiumTabs.tabIdOf(chromiumId));
 

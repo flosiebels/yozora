@@ -98,6 +98,7 @@ export function addWindow(state: BrowserState, id: string, activeTabId: string |
     toasts: [],
     notices: [],
     extensionButtons: [],
+    extensionPanelGone: 'other',
     indicators: NO_INDICATORS,
   };
   state.windows[id] = window;

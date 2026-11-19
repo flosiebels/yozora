@@ -1010,10 +1010,10 @@ index 0000000000..8ca72e4bed
 +#endif  // CHROME_BROWSER_UI_VIEWS_FRAME_YOZORA_SCRIM_VIEW_H_
 diff --git a/chrome/browser/ui/views/frame/yozora_shell_view.cc b/chrome/browser/ui/views/frame/yozora_shell_view.cc
 new file mode 100644
-index 0000000000..c6608c3e89
+index 0000000000..53404b3127
 --- /dev/null
 +++ b/chrome/browser/ui/views/frame/yozora_shell_view.cc
-@@ -0,0 +1,487 @@
+@@ -0,0 +1,567 @@
 +// Copyright 2026 The Yozora Authors
 +// Part of Yozora, which is free software under the GNU General Public
 +// License, version 3: see yozora/LICENSE in Yozora's repository.
@@ -1023,6 +1023,7 @@ index 0000000000..c6608c3e89
 +
 +#include <utility>
 +
++#include "base/auto_reset.h"
 +#include "base/functional/bind.h"
 +#include "base/memory/weak_ptr.h"
 +#include "base/strings/utf_string_conversions.h"
@@ -1042,7 +1043,12 @@ index 0000000000..c6608c3e89
 +#include "chrome/browser/ui/views/frame/yozora_window_controls.h"
 +#include "chrome/browser/ui/webui/yozora/yozora_shell_handler.h"
 +#include "chrome/common/webui_url_constants.h"
++#include "components/sessions/content/session_tab_helper.h"
 +#include "content/public/browser/web_contents.h"
++#include "extensions/browser/extension_action.h"
++#include "extensions/browser/extension_action_manager.h"
++#include "extensions/browser/extension_registry.h"
++#include "extensions/common/extension.h"
 +#include "third_party/blink/public/mojom/page/draggable_region.mojom.h"
 +#include "third_party/skia/include/core/SkColor.h"
 +#include "ui/base/metadata/metadata_impl_macros.h"
@@ -1338,6 +1344,22 @@ index 0000000000..c6608c3e89
 +          picture.GetRepresentation(kPixelsPerPoint).GetBitmap());
 +    }
 +    button->enabled = action->IsEnabled(page);
++    // As the browser decides it when the button is pressed: by what the
++    // extension has set for this tab.
++    const extensions::Extension* const extension =
++        extensions::ExtensionRegistry::Get(page->GetBrowserContext())
++            ->enabled_extensions()
++            .GetByID(id);
++    extensions::ExtensionAction* const extension_action =
++        extension ? extensions::ExtensionActionManager::Get(
++                        page->GetBrowserContext())
++                        ->GetExtensionAction(*extension)
++                  : nullptr;
++    button->has_panel =
++        extension_action &&
++        extension_action->HasPopup(
++            sessions::SessionTabHelper::IdForTab(page).id());
++    button->open = id == open_extension_ && action->IsShowingPopup();
 +    buttons.push_back(std::move(button));
 +  };
 +  // Those the user has pinned, in their order; then the rest, by name.
@@ -1368,54 +1390,112 @@ index 0000000000..c6608c3e89
 +  if (!action) {
 +    return;
 +  }
-+  // Where the button is on the screen, for the panel that pressing it
-+  // opens. The shell's page fills this view, and is not zoomed.
-+  pressed_extension_.clear();
-+  if (button && !button->IsEmpty() &&
-+      GetLocalBounds().Contains(*button)) {
-+    pressed_extension_ = id;
-+    pressed_extension_button_ = *button;
-+    pressed_extension_button_.Offset(GetBoundsInScreen().OffsetFromOrigin());
-+    pressed_extension_at_ = base::TimeTicks::Now();
-+  }
++  const base::TimeTicks now = base::TimeTicks::Now();
++  // The second press of a double click: one wish for the panel, and not a
++  // wish and its withdrawal.
++  constexpr base::TimeDelta kDoublePress = base::Milliseconds(400);
++  const bool pressed_twice = id == last_pressed_extension_ &&
++                             now - last_pressed_at_ < kDoublePress;
++  last_pressed_extension_ = id;
++  last_pressed_at_ = now;
 +  // A second press puts the extension's panel away, as in a toolbar. Mostly
 +  // the panel has gone by now, because the press was a use of the window:
 +  // then the press has done what it was for.
 +  constexpr base::TimeDelta kSamePress = base::Milliseconds(500);
-+  if (id == closed_extension_ &&
-+      base::TimeTicks::Now() - closed_extension_at_ < kSamePress) {
++  if (id == closed_extension_ && now - closed_extension_at_ < kSamePress) {
 +    closed_extension_.clear();
-+    return;
++    // Of a double click, the first press opened the panel and the second,
++    // being a use of the window, put it away: it is opened again.
++    if (!pressed_twice) {
++      return;
++    }
 +  }
-+  if (action->IsShowingPopup()) {
-+    action->HidePopup();
-+    return;
-+  }
++  const bool showing = action->IsShowingPopup();
 +  // An extension that has nothing to do on this page: its button is drawn
 +  // dimmed, and a press shows its menu. The browser would hang that menu
 +  // from the button in its toolbar, which is not on screen here; this is
 +  // the same menu, where the pointer is.
-+  if (!action->IsEnabled(browser_view()->GetActiveWebContents())) {
++  if (!showing && !action->IsEnabled(browser_view()->GetActiveWebContents())) {
 +    ShowExtensionButtonMenu(id);
 +    return;
 +  }
-+  action->ExecuteUserAction(
-+      ToolbarActionViewModel::InvocationSource::kToolbarButton);
++  const std::string was_open = open_extension_;
++  {
++    base::AutoReset<bool> one_word_at_the_end(&in_press_, true);
++    if (showing) {
++      if (!pressed_twice) {
++        action->HidePopup();
++      }
++    } else {
++      // Where the button is in this view, for the panel that pressing it
++      // opens: the panel is made before this returns (see
++      // ExtensionsToolbarDesktop::PopOutAction). The shell's page fills
++      // this view, and is not zoomed.
++      if (button && !button->IsEmpty() && GetLocalBounds().Contains(*button)) {
++        pressing_extension_ = id;
++        pressing_button_ = *button;
++      }
++      action->ExecuteUserAction(
++          ToolbarActionViewModel::InvocationSource::kToolbarButton);
++      pressing_extension_.clear();
++    }
++  }
++  if (open_extension_ != was_open) {
++    TellOpenExtension(yozora::mojom::ExtensionPanelGone::kButtonPressed);
++  }
++}
++
++// static
++YozoraShellView* YozoraShellView::For(BrowserWindowInterface* browser) {
++  BrowserView* const browser_view =
++      browser ? BrowserView::GetBrowserViewForBrowser(browser) : nullptr;
++  return browser_view ? browser_view->yozora_shell_view() : nullptr;
++}
++
++void YozoraShellView::SetOpenExtension(const std::string& id) {
++  if (open_extension_ == id) {
++    return;
++  }
++  const bool by_use = id.empty() && open_extension_ == put_away_by_use_;
++  put_away_by_use_.clear();
++  open_extension_ = id;
++  if (!in_press_) {
++    TellOpenExtension(by_use ? yozora::mojom::ExtensionPanelGone::kWindowUsed
++                             : yozora::mojom::ExtensionPanelGone::kOther);
++  }
++}
++
++void YozoraShellView::TellOpenExtension(
++    yozora::mojom::ExtensionPanelGone gone) {
++  yozora::ShellHandler::ExtensionPanelChanged(browser_view()->browser(),
++                                              open_extension_, gone);
++}
++
++bool YozoraShellView::ExtensionPanelOpened(const std::string& id) {
++  if (id == pressing_extension_) {
++    panel_extension_ = id;
++    panel_button_ = pressing_button_;
++  } else if (panel_extension_ == id) {
++    // Opened by something else (the extension itself, a key): it does not
++    // hang from a button nobody pressed.
++    panel_extension_.clear();
++  }
++  return panel_extension_ == id;
 +}
 +
 +gfx::Rect YozoraShellView::ExtensionPanelAnchor(const std::string& id) {
-+  // Long enough for an extension that has to be started before its panel
-+  // can be shown, and not so long that a panel opened by something else
-+  // (the extension itself, a key) hangs from a button nobody pressed.
-+  constexpr base::TimeDelta kStillThatPress = base::Seconds(3);
-+  if (id == pressed_extension_ &&
-+      base::TimeTicks::Now() - pressed_extension_at_ < kStillThatPress) {
-+    return pressed_extension_button_;
++  if (id == panel_extension_) {
++    return panel_button_ + GetBoundsInScreen().OffsetFromOrigin();
 +  }
 +  return bubble_anchor_util::GetPageInfoAnchorRect(browser_view()->browser());
 +}
 +
-+void YozoraShellView::ExtensionPanelClosed(const std::string& id) {
++void YozoraShellView::ExtensionPanelPutAwayByUse(const std::string& id) {
++  // Another panel may have been opened since, in this one's place.
++  if (id != open_extension_) {
++    return;
++  }
++  put_away_by_use_ = id;
 +  closed_extension_ = id;
 +  closed_extension_at_ = base::TimeTicks::Now();
 +}
@@ -1503,10 +1583,10 @@ index 0000000000..c6608c3e89
 +END_METADATA
 diff --git a/chrome/browser/ui/views/frame/yozora_shell_view.h b/chrome/browser/ui/views/frame/yozora_shell_view.h
 new file mode 100644
-index 0000000000..3cc267818b
+index 0000000000..afbf4a9fb5
 --- /dev/null
 +++ b/chrome/browser/ui/views/frame/yozora_shell_view.h
-@@ -0,0 +1,185 @@
+@@ -0,0 +1,221 @@
 +// Copyright 2026 The Yozora Authors
 +// Part of Yozora, which is free software under the GNU General Public
 +// License, version 3: see yozora/LICENSE in Yozora's repository.
@@ -1539,6 +1619,7 @@ index 0000000000..3cc267818b
 +}  // namespace views
 +
 +class BrowserView;
++class BrowserWindowInterface;
 +class ExtensionsToolbarViewModel;
 +class YozoraOverlayView;
 +class YozoraPeekView;
@@ -1635,13 +1716,27 @@ index 0000000000..3cc267818b
 +      const std::vector<blink::mojom::DraggableRegionPtr>& regions,
 +      content::WebContents* contents) override;
 +
-+  // Where the panel of the extension `id` is to hang from, on the screen:
-+  // the button the shell drew for it, if that is what was pressed to open
-+  // it; otherwise the upper leading corner of the page, where the browser's
-+  // other bubbles hang in a window without a toolbar.
++  // The view of the shell that draws `browser`'s window; null in a window
++  // no shell draws.
++  static YozoraShellView* For(BrowserWindowInterface* browser);
++
++  // Which extension's panel is open in this window, or with an empty `id`
++  // that none is: the browser's toolbar says so, which the window does not
++  // show but which has the say over these panels, however one is opened
++  // and however it goes. The shell is told of a change.
++  void SetOpenExtension(const std::string& id);
++  // The panel of the extension `id` is being made. Answers whether it hangs
++  // from a button the shell drew: so when it is made by the press of that
++  // button.
++  bool ExtensionPanelOpened(const std::string& id);
++  // Where the panel of the extension `id` hangs from, on the screen as the
++  // window is now: that button, or else the upper leading corner of the
++  // page, where the browser's other bubbles hang in a window without a
++  // toolbar.
 +  gfx::Rect ExtensionPanelAnchor(const std::string& id);
-+  // The panel of the extension `id` has just been put away.
-+  void ExtensionPanelClosed(const std::string& id);
++  // The panel of the extension `id` is being put away because its window
++  // was used. Told before the toolbar says that no panel is open.
++  void ExtensionPanelPutAwayByUse(const std::string& id);
 +
 + private:
 +  // What the browser's toolbar goes by for the buttons of extensions. The
@@ -1667,19 +1762,40 @@ index 0000000000..3cc267818b
 +  int window_controls_inset_ = 0;
 +  SkRegion draggable_region_;
 +
-+  // The extension whose button the shell said was pressed last, and where
-+  // on the screen that button was: what its panel hangs from. The panel is
-+  // opened in the same turn or a moment later (an extension that has to be
-+  // started first), so this is good for that panel and no later one.
-+  std::string pressed_extension_;
-+  gfx::Rect pressed_extension_button_;
-+  base::TimeTicks pressed_extension_at_;
-+  // The extension whose panel was put away last, and when. Pressing the
-+  // button of an open panel puts the panel away before the press is heard
-+  // of here (the window is used, and the panel goes), so a press that
++  // Tells the shell which extension's panel is open now, and why none is.
++  void TellOpenExtension(yozora::mojom::ExtensionPanelGone gone);
++
++  // The extension whose button the shell said was pressed last, and when:
++  // the second press of a double click is known by it.
++  std::string last_pressed_extension_;
++  base::TimeTicks last_pressed_at_;
++  // While a press is being done (PressExtensionButton): the extension whose
++  // button it is, and where in this view the shell drew that button. A
++  // panel made meanwhile is the one that press opens, and hangs from there.
++  std::string pressing_extension_;
++  gfx::Rect pressing_button_;
++  // And that one is being done: the shell is told what came of it once, at
++  // its end, and not of every step on the way (one panel put away, the
++  // next one opened).
++  bool in_press_ = false;
++  // The extension whose panel hangs from a button the shell drew, and where
++  // in this view that button is. Kept in the view's own coordinates: the
++  // panel follows the window when it is moved.
++  std::string panel_extension_;
++  gfx::Rect panel_button_;
++  // The extension whose panel was put away last because the window was
++  // used, and when. Pressing the button of an open panel is such a use: the
++  // panel has gone before the press is heard of here, so a press that
 +  // comes right after is that press, and does not open the panel again.
 +  std::string closed_extension_;
 +  base::TimeTicks closed_extension_at_;
++  // The extension whose panel is going because the window was used, until
++  // the toolbar says that it has gone.
++  std::string put_away_by_use_;
++  // The extension whose panel is open, if one is: as the toolbar has it,
++  // which is from when the panel is asked for. The shell is told: it marks
++  // that button, and keeps a sidebar that would slide away.
++  std::string open_extension_;
 +
 +  // The menu being shown for the shell, if one is.
 +  class Menu;
@@ -2849,10 +2965,10 @@ index 0000000000..71555c94fc
 +#endif  // CHROME_BROWSER_UI_WEBUI_YOZORA_YOZORA_PROFILES_H_
 diff --git a/chrome/browser/ui/webui/yozora/yozora_shell.mojom b/chrome/browser/ui/webui/yozora/yozora_shell.mojom
 new file mode 100644
-index 0000000000..48e3266e8c
+index 0000000000..81fee396a9
 --- /dev/null
 +++ b/chrome/browser/ui/webui/yozora/yozora_shell.mojom
-@@ -0,0 +1,730 @@
+@@ -0,0 +1,755 @@
 +// Copyright 2026 The Yozora Authors
 +// Part of Yozora, which is free software under the GNU General Public
 +// License, version 3: see yozora/LICENSE in Yozora's repository.
@@ -3000,6 +3116,24 @@ index 0000000000..48e3266e8c
 +  string icon;
 +  // The extension has something to do on the page in front.
 +  bool enabled;
++  // Pressing the button opens a panel of the extension's, on the page in
++  // front.
++  bool has_panel;
++  // That panel is open now.
++  bool open;
++};
++
++// Why an extension's panel is not open any more.
++enum ExtensionPanelGone {
++  // By itself, with a key, with its tab or its extension: nothing that was
++  // done in the shell.
++  kOther,
++  // The window was used (pressed, or brought forward), and the browser put
++  // the panel away for that. A press that did it is heard of by the shell
++  // about now, before or after this.
++  kWindowUsed,
++  // A button the shell drew was pressed for it: see PressExtensionButton.
++  kButtonPressed,
 +};
 +
 +// What the browser's address bar shows beside the address about the page of
@@ -3568,6 +3702,13 @@ index 0000000000..48e3266e8c
 +  // the tab in front: see GetExtensionButtons.
 +  OnExtensionButtonsChanged();
 +
++  // The panel of the extension `id` is open now (from the moment it is
++  // asked for, before there is anything of it to see), or none is: `id` is
++  // then empty, and `gone` says why. Told by itself, and not as a change to
++  // the buttons, because it is told often and the buttons are costly to
++  // draw again.
++  OnExtensionPanelChanged(string id, ExtensionPanelGone gone);
++
 +  // What the browser's address bar would show about a page of this window
 +  // may have changed: see GetTabIndicators.
 +  OnTabIndicatorsChanged();
@@ -3585,10 +3726,10 @@ index 0000000000..48e3266e8c
 +};
 diff --git a/chrome/browser/ui/webui/yozora/yozora_shell_handler.cc b/chrome/browser/ui/webui/yozora/yozora_shell_handler.cc
 new file mode 100644
-index 0000000000..95cab05ffe
+index 0000000000..f837cdfd82
 --- /dev/null
 +++ b/chrome/browser/ui/webui/yozora/yozora_shell_handler.cc
-@@ -0,0 +1,2502 @@
+@@ -0,0 +1,2512 @@
 +// Copyright 2026 The Yozora Authors
 +// Part of Yozora, which is free software under the GNU General Public
 +// License, version 3: see yozora/LICENSE in Yozora's repository.
@@ -5759,6 +5900,16 @@ index 0000000000..95cab05ffe
 +}
 +
 +// static
++void ShellHandler::ExtensionPanelChanged(BrowserWindowInterface* browser,
++                                         const std::string& id,
++                                         mojom::ExtensionPanelGone gone) {
++  const auto found = Handlers().find(browser);
++  if (found != Handlers().end() && found->second->page_.is_connected()) {
++    found->second->page_->OnExtensionPanelChanged(id, gone);
++  }
++}
++
++// static
 +void ShellHandler::LocationBarUpdated(content::WebContents* contents) {
 +  const tabs::TabInterface* const tab =
 +      contents ? tabs::TabInterface::MaybeGetFromContents(contents) : nullptr;
@@ -6093,10 +6244,10 @@ index 0000000000..95cab05ffe
 +}  // namespace yozora
 diff --git a/chrome/browser/ui/webui/yozora/yozora_shell_handler.h b/chrome/browser/ui/webui/yozora/yozora_shell_handler.h
 new file mode 100644
-index 0000000000..5a46036fc1
+index 0000000000..ac2b48069a
 --- /dev/null
 +++ b/chrome/browser/ui/webui/yozora/yozora_shell_handler.h
-@@ -0,0 +1,472 @@
+@@ -0,0 +1,479 @@
 +// Copyright 2026 The Yozora Authors
 +// Part of Yozora, which is free software under the GNU General Public
 +// License, version 3: see yozora/LICENSE in Yozora's repository.
@@ -6349,6 +6500,13 @@ index 0000000000..5a46036fc1
 +  // have changed: the browser has just brought its own address bar up to
 +  // date for it.
 +  static void LocationBarUpdated(content::WebContents* contents);
++
++  // Tells the shell of `browser`'s window, if it has one, that the panel of
++  // the extension `id` is open there now, or with an empty `id` that none
++  // is, and why.
++  static void ExtensionPanelChanged(BrowserWindowInterface* browser,
++                                    const std::string& id,
++                                    mojom::ExtensionPanelGone gone);
 +
 +  // Whether the shell of `browser`'s window shows what the browser has to
 +  // say about `contents`, the page of one of its tabs: then the browser's

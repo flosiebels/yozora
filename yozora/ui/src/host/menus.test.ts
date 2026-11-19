@@ -458,6 +458,8 @@ describe("the menus of what is Yozora's own", () => {
             title: 'uBlock Origin',
             icon: '',
             enabled: true,
+            hasPanel: true,
+            open: false,
           },
         ];
       });

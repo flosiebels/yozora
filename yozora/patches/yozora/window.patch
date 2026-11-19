@@ -1,3 +1,43 @@
+diff --git a/chrome/browser/renderer_host/chrome_render_widget_host_view_mac_delegate.mm b/chrome/browser/renderer_host/chrome_render_widget_host_view_mac_delegate.mm
+index c72e8fe07d..c5b613e032 100644
+--- a/chrome/browser/renderer_host/chrome_render_widget_host_view_mac_delegate.mm
++++ b/chrome/browser/renderer_host/chrome_render_widget_host_view_mac_delegate.mm
+@@ -17,6 +17,7 @@
+ #include "chrome/browser/ui/tabs/inactive_window_mouse_event_controller.h"
+ #include "chrome/browser/ui/tabs/public/tab_features.h"
+ #include "chrome/common/url_constants.h"
++#include "chrome/common/webui_url_constants.h"
+ #include "chrome/common/webui_url_utils.h"
+ #include "components/prefs/pref_service.h"
+ #include "components/spellcheck/browser/pref_names.h"
+@@ -32,6 +33,7 @@
+ #include "content/public/browser/render_widget_host.h"
+ #include "content/public/browser/render_widget_host_view.h"
+ #include "content/public/browser/web_contents.h"
++#include "content/public/common/url_constants.h"
+ #include "mojo/public/cpp/bindings/remote.h"
+ #include "services/service_manager/public/cpp/interface_provider.h"
+ #include "ui/base/window_open_disposition.h"
+@@ -396,6 +398,19 @@
+     return AcceptMouseEvents::kWhenInActiveApp;
+   }
+ 
++  // Yozora: the shell's pages are the window's own interface. While a bubble
++  // of the window has the keyboard (an extension's panel, most of all), a
++  // press on them is a press and not only the window being chosen: another
++  // extension's button opens its panel with the one press. The window is
++  // still the main one then; a window behind another is chosen first, as
++  // before.
++  const GURL& yozoraURL = webContents->GetVisibleURL();
++  if (yozoraURL.SchemeIs(content::kChromeUIScheme) &&
++      yozoraURL.host() == chrome::kChromeUIYozoraShellHost &&
++      self.nsView.window.mainWindow) {
++    return AcceptMouseEvents::kWhenInActiveApp;
++  }
++
+   // If this web contents is in a tab, and the tab wants to accept mouse events
+   // while the window is inactive.
+   if (tabs::TabInterface* tab =
 diff --git a/chrome/browser/ui/views/frame/browser_frame_view_mac.mm b/chrome/browser/ui/views/frame/browser_frame_view_mac.mm
 index beb3c0846d..645425b881 100644
 --- a/chrome/browser/ui/views/frame/browser_frame_view_mac.mm

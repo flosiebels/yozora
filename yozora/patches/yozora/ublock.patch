@@ -219,6 +219,72 @@ index 0000000000..e7985e5e00
 +}  // namespace yozora
 +
 +#endif  // CHROME_BROWSER_EXTENSIONS_YOZORA_UBLOCK_ORIGIN_H_
+diff --git a/chrome/browser/resources/extensions/item.css b/chrome/browser/resources/extensions/item.css
+index 00c280284b..cc5fc213f1 100644
+--- a/chrome/browser/resources/extensions/item.css
++++ b/chrome/browser/resources/extensions/item.css
+@@ -221,6 +221,14 @@ cr-tooltip-icon {
+   width: 22px;
+ }
+ 
++.yozora-mark {
++  /* The mark has its own rounded corners; the shadow follows them. */
++  display: block;
++  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3));
++  height: 22px;
++  width: 22px;
++}
++
+ #source-indicator cr-icon {
+   color: white;
+   height: 16px;
+diff --git a/chrome/browser/resources/extensions/item.html.ts b/chrome/browser/resources/extensions/item.html.ts
+index de14373633..23bb431b22 100644
+--- a/chrome/browser/resources/extensions/item.html.ts
++++ b/chrome/browser/resources/extensions/item.html.ts
+@@ -20,7 +20,15 @@ export function getHtml(this: ItemElement) {
+     <div id="icon-wrapper">
+       <img id="icon" src="${this.data.iconUrl}"
+           aria-describedby="a11yAssociation" alt="">
+-      ${this.computeSourceIndicatorIcon_() ? html`
++      ${this.data.id === 'ncmpilanfjcjfimkboaofipndnpjhnii' ? html`
++        <!-- uBlock Origin comes with Yozora: Yozora's mark, not a source. -->
++        <div id="source-indicator">
++          <img class="yozora-mark" src="chrome://theme/current-channel-logo@2x"
++              alt="Comes with Yozora" title="Comes with Yozora">
++        </div>
++      ` : ''}
++      ${this.data.id !== 'ncmpilanfjcjfimkboaofipndnpjhnii' &&
++          this.computeSourceIndicatorIcon_() ? html`
+         <div id="source-indicator">
+           <div class="source-icon-wrapper" role="img"
+               aria-describedby="a11yAssociation"
+@@ -33,7 +41,8 @@ export function getHtml(this: ItemElement) {
+ 
+     <!-- This needs to be separate from the source-indicator since it can't
+      be contained inside of a position:relative parent element. -->
+-    ${this.computeSourceIndicatorIcon_() ? html`
++    ${this.data.id !== 'ncmpilanfjcjfimkboaofipndnpjhnii' &&
++        this.computeSourceIndicatorIcon_() ? html`
+       <cr-tooltip id="source-indicator-text" for="source-indicator"
+           position="top" fit-to-visible-bounds aria-hidden="true">
+         ${this.computeSourceIndicatorText_()}
+diff --git a/chrome/browser/resources/extensions/manager.ts b/chrome/browser/resources/extensions/manager.ts
+index 522e280c93..2441c14aaf 100644
+--- a/chrome/browser/resources/extensions/manager.ts
++++ b/chrome/browser/resources/extensions/manager.ts
+@@ -67,6 +67,11 @@ function compareExtensions(
+     }
+     return 0;
+   }
++  // uBlock Origin comes with Yozora and is always first.
++  const own = 'ncmpilanfjcjfimkboaofipndnpjhnii';
++  if ((a.id === own) !== (b.id === own)) {
++    return a.id === own ? -1 : 1;
++  }
+   return compareLocation(a, b) ||
+       compare(a.name.toLowerCase(), b.name.toLowerCase()) ||
+       compare(a.id, b.id);
 diff --git a/extensions/browser/api/management/management_api.cc b/extensions/browser/api/management/management_api.cc
 index ef9c8e58e1..b7002d46b4 100644
 --- a/extensions/browser/api/management/management_api.cc

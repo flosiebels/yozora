@@ -26,6 +26,11 @@
   scale: 0.97;
 }
 
+/* Its panel is open: held down, as a toolbar's button is. */
+.extension-button[data-open] {
+  background: var(--yz-active);
+}
+
 /* The browser draws the picture as its toolbar would: the extension's icon in
    the middle of a square of 28 points, its badge over the lower edge. */
 .extension-picture {
@@ -72,21 +77,34 @@
   opacity: 0.9;
 }
 
-/* The list of extensions, under the field and as wide as it. Opaque: it lies
-   over the rows below. */
+/* Its fill says it is open; a ring around it as well would be a second frame
+   right above the grid's own. */
+.extensions > [aria-expanded='true']:focus-visible {
+  outline: none;
+}
+
+/* The extensions, under the end of the field: their logos in a grid, four to
+   a row. Opaque: it lies over the rows below. Its corners are the field's,
+   and a tile's corner runs alongside them. */
 .extension-menu {
+  --tile: 42px;
+
   position: absolute;
   z-index: 10;
-  top: calc(100% + 4px);
+  top: calc(100% + 5px);
   right: 0;
-  left: 0;
   display: flex;
-  flex-direction: column;
-  gap: 1px;
+  flex-wrap: wrap;
+  gap: 2px;
+  /* As wide as its tiles, up to four of them, and never wider than the field
+     of a narrow sidebar. */
+  width: max-content;
+  max-width: min(100%, calc(4 * var(--tile) + 3 * 2px + 2 * 5px));
   max-height: 60vh;
-  padding: 4px;
+  padding: 5px;
   overflow-y: auto;
-  border-radius: var(--yz-radius-control);
+  border-radius: var(--yz-radius);
+  corner-shape: var(--yz-squircle);
   background: var(--yz-panel);
   outline: 0.5px solid var(--yz-panel-outline);
   outline-offset: -0.5px;
@@ -94,71 +112,81 @@
     0 6px 20px rgb(0 0 0 / 22%),
     0 1px 3px rgb(0 0 0 / 12%);
   scrollbar-width: none;
+  /* It grows out of the puzzle piece above it. */
+  transform-origin: calc(100% - 18px) 0;
+  animation: extension-menu-in 0.14s var(--yz-ease);
 }
 
-.extension-menu-row {
-  display: flex;
-  align-items: center;
-  gap: 2px;
+@keyframes extension-menu-in {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+}
+
+.extension-menu-tile {
+  position: relative;
+  width: var(--tile);
+  height: var(--tile);
 }
 
 .extension-menu-open {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  height: 32px;
-  padding: 0 8px 0 2px;
-  border-radius: var(--yz-radius-button);
-  font-size: 13px;
-  text-align: left;
-}
-
-.extension-menu-picture {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--yz-radius-control);
+  transition: scale var(--yz-fast) ease;
 }
 
-.extension-menu-open[data-idle] .extension-menu-picture {
-  opacity: 0.55;
-}
-
-.extension-menu-title {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.extension-menu-pin {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-  border-radius: var(--yz-radius-button);
-  color: var(--yz-text);
-  opacity: 0.45;
-}
-
-.extension-menu-pin[aria-pressed='true'] {
-  opacity: 0.9;
-}
-
-.extension-menu-open:hover,
-.extension-menu-pin:hover {
+.extension-menu-tile:hover .extension-menu-open,
+.extension-menu-open:focus-visible {
   background: var(--yz-hover);
 }
 
-.extension-menu-pin:hover {
-  opacity: 0.9;
+.extension-menu-open:active {
+  background: var(--yz-active);
+  scale: 0.95;
+}
+
+/* Its panel is open, hanging from this tile. */
+.extension-menu-tile[data-open] .extension-menu-open {
+  background: var(--yz-active);
+}
+
+.extension-menu-open[data-idle] > * {
+  opacity: 0.55;
+}
+
+/* The pin, in the tile's corner and clear of the logo: there when the pointer
+   is on the tile, and always, filled in, on a pinned one. */
+.extension-menu-pin {
+  position: absolute;
+  top: 0;
+  right: 0;
+  /* Room to hit around a small drawing, which is in the very corner. */
+  padding: 1px 1px 4px 4px;
+  color: var(--yz-text);
+  opacity: 0;
+  transition: opacity var(--yz-fast) ease;
 }
 
 .extension-menu-pin svg {
-  width: 15px;
-  height: 15px;
-  stroke-width: 1.9;
+  width: 12px;
+  height: 12px;
+  stroke-width: 2;
+}
+
+.extension-menu-tile:hover .extension-menu-pin,
+.extension-menu-pin:focus-visible,
+.extension-menu-pin[aria-pressed='true'] {
+  opacity: 0.5;
+}
+
+.extension-menu-tile .extension-menu-pin:hover {
+  opacity: 1;
+}
+
+.extension-menu-pin[aria-pressed='true'] svg {
+  fill: currentcolor;
 }

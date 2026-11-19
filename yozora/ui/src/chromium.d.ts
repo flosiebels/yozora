@@ -232,6 +232,13 @@ declare module 'chromium:shell-interface' {
     kDismiss,
   }
 
+  /** Why an extension's panel is not open any more (`yozora.mojom.ExtensionPanelGone`). */
+  export enum ExtensionPanelGone {
+    kOther,
+    kWindowUsed,
+    kButtonPressed,
+  }
+
   /** The button of an extension, as the browser's toolbar would show it for the tab in front. */
   export interface ExtensionButton {
     id: string;
@@ -241,6 +248,10 @@ declare module 'chromium:shell-interface' {
     icon: string;
     /** The extension has something to do on the page in front. */
     enabled: boolean;
+    /** Pressing the button opens a panel of the extension's. */
+    hasPanel: boolean;
+    /** That panel is open now. */
+    open: boolean;
   }
 
   /** What the browser's address bar shows beside the address about a tab's page. */
@@ -518,6 +529,13 @@ declare module 'chromium:shell-interface' {
     onNoticesChanged: { addListener(listener: (tabId: string) => void): number };
     /** An extension was added or taken away, or changed its button for the tab in front. */
     onExtensionButtonsChanged: { addListener(listener: () => void): number };
+    /**
+     * The panel of the extension `id` is open now, from when it is asked for;
+     * with an empty `id` none is, and `gone` says why.
+     */
+    onExtensionPanelChanged: {
+      addListener(listener: (id: string, gone: ExtensionPanelGone) => void): number;
+    };
     /** What the address bar would show about a page of this window may have changed. */
     onTabIndicatorsChanged: { addListener(listener: () => void): number };
     onProfilesChanged: { addListener(listener: () => void): number };
