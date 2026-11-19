@@ -82,16 +82,19 @@ export function followExtensionButtons(store: Store, deeds: ExtensionButtonDeeds
   const refresh = async () => {
     asked += 1;
     const mine = asked;
-    const heardBefore = heard;
     const given = await deeds.read().catch(() => [] as ExtensionButton[]);
     // Asked again since: that answer is the one shown.
     if (mine !== asked) return;
     const buttons = readExtensionButtons(given);
-    if (heard === heardBefore) {
+    if (heard === 0) {
+      // Nothing heard yet: a panel that was open before the shell began to
+      // listen is known from the buttons alone.
       open = buttons.find((button) => button.open)?.id ?? '';
     } else {
-      // The answer was on its way while a panel opened or was put away,
-      // and may be from before: what was heard since is what holds.
+      // Every panel that opens or goes is told by itself, and with a
+      // panel's going why it went. An answer says nothing of why, and may
+      // be from before what was heard last or ahead of what is still on
+      // its way: what was heard is what holds.
       for (const button of buttons) button.open = button.id === open;
     }
     const now = store.state.windows[WINDOW_ID]?.extensionButtons;

@@ -116,6 +116,20 @@ describe('followExtensionButtons', () => {
     expect(gone()).toBe('other');
   });
 
+  it('waits to be told that a panel went, and why, when an answer is ahead of it', async () => {
+    const { open, gone, buttons, changed, panelChanged } = setUp([blocker, other]);
+    await settle();
+    panelChanged(other.id);
+    // The buttons as they are once the panel has gone, before word of it.
+    buttons[1] = { ...other, title: 'Another (2)' };
+    changed();
+    await settle();
+    expect(open()).toEqual([other.id]);
+    panelChanged('', 'window');
+    expect(open()).toEqual([]);
+    expect(gone()).toBe('window');
+  });
+
   it('takes a panel that is open already from the buttons themselves', async () => {
     const { open } = setUp([blocker, { ...other, open: true }]);
     await settle();
