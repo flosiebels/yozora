@@ -179,10 +179,6 @@
 }
 
 .own-page-icon {
-  /* Its input is out of sight and placed within it. Placed against the page
-     as a whole, the input would stay put while the settings are scrolled,
-     and choosing an icon would shift the whole page up to bring the input
-     into view. */
   position: relative;
   display: flex;
   flex-direction: column;
