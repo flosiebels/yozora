@@ -8,7 +8,7 @@
  */
 
 import { type Rect, unionRect } from './layout';
-import { layoutOf, sidebarFloating, visibleTabIds } from './selectors';
+import { layoutOf, littleFieldOf, sidebarFloating, visibleTabIds } from './selectors';
 import type { BrowserState, WindowId } from './types';
 
 /** Room around a surface for its shadow, inside the view. */
@@ -22,6 +22,11 @@ export const NOTICE = { width: 560, height: 64, gap: 8, inset: 12, most: 3 };
 export interface OverlaySurfaces {
   /** The command bar is open; it claims the whole window so an outside click closes it. */
   commandBar: boolean;
+  /**
+   * In a little window the command bar is a plain field in the window's bar:
+   * where that field is. `null` in any other window, and while it is closed.
+   */
+  littleField: Rect | null;
   /** Where the find bar goes (top-right of the page), in window coordinates. */
   find: Rect | null;
   /** The strip toasts are centred in. */
@@ -44,6 +49,7 @@ export function overlaySurfaces(state: BrowserState, windowId: WindowId): Overla
   if (!window || !layout) {
     return {
       commandBar: false,
+      littleField: null,
       find: null,
       toasts: null,
       notices: null,
@@ -138,6 +144,7 @@ export function overlaySurfaces(state: BrowserState, windowId: WindowId): Overla
 
   return {
     commandBar: window.commandBar !== null,
+    littleField: window.commandBar !== null ? littleFieldOf(state, windowId) : null,
     find,
     toasts,
     notices,
@@ -163,9 +170,12 @@ export function overlayBounds(state: BrowserState, windowId: WindowId): Rect | n
   const union = unionRect(rects);
   if (!union) return null;
 
-  // Grow for shadows, without leaving the window.
+  // Grow for shadows, without leaving the window. In a little window, not
+  // into the bar above the page either: the view takes every press inside
+  // it, and the foot of the bar's field and button would be deaf under it.
+  const bar = window.kind === 'little' ? (layoutOf(state, windowId)?.content.y ?? 0) : 0;
   const x = Math.max(0, union.x - SHADOW_MARGIN);
-  const y = Math.max(0, union.y - SHADOW_MARGIN);
+  const y = Math.max(bar, union.y - SHADOW_MARGIN);
   return {
     x,
     y,

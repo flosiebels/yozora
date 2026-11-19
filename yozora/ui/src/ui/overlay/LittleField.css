@@ -1,0 +1,44 @@
+/* Fills the overlay; a press anywhere outside the field puts it away. */
+.little-field-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
+/* Over the window's bar, to move the window by: nothing is drawn. */
+.little-field-bar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+}
+
+/* Opaque, unlike the field at rest that it lies over: what is under the
+   overlay would show through anything else. */
+.little-field-editing {
+  position: absolute;
+  background: var(--yz-panel);
+  outline: 2px solid var(--yz-accent);
+  outline-offset: -1px;
+}
+
+.little-field-editing input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  /* On the panel's colour, not the window's: as in the command bar. */
+  color: light-dark(#000000, #fbfbfe);
+  user-select: text;
+  cursor: text;
+}
+
+.little-field-editing input::placeholder {
+  color: light-dark(rgb(0 0 0 / 45%), rgb(255 255 255 / 45%));
+}
+
+.little-field-editing input::selection {
+  background: color-mix(in srgb, var(--yz-accent) 35%, transparent);
+}

@@ -1,5 +1,5 @@
 import type { Rect, WindowState } from 'chromium:shell-interface';
-import { LAYOUT } from '@model/layout';
+import { LAYOUT, littleFieldRect } from '@model/layout';
 import { Store } from '@model/state/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WindowConnection } from './window';
@@ -43,6 +43,7 @@ function chromium(
   const overlaid: { bounds: Rect | null; keyboard: boolean }[] = [];
   const controls: { visible: boolean; inset: number }[] = [];
   const shown: boolean[] = [];
+  const pressDrag: Rect[][] = [];
   let tell: (state: WindowState) => void = () => {};
   let hover: (url: string) => void = () => {};
   const connection = {
@@ -56,6 +57,7 @@ function chromium(
         void overlaid.push({ bounds, keyboard }),
       setWindowControls: (visible: boolean, inset: number) =>
         void controls.push({ visible, inset }),
+      setPressDragAreas: (areas: Rect[]) => void pressDrag.push(areas),
     },
     page: {
       onWindowStateChanged: {
@@ -78,6 +80,7 @@ function chromium(
     shown,
     overlaid,
     controls,
+    pressDrag,
     tell: (state: WindowState) => tell(state),
     hover: (url: string) => hover(url),
   };
@@ -311,6 +314,55 @@ describe('followWindow', () => {
     });
     await settle();
     expect(controls.at(-1)?.visible).toBe(false);
+  });
+
+  it("shows the window's own buttons in a little window, though the sidebar was last hidden", async () => {
+    // What the last ordinary window chose: no sidebar.
+    page.kept.set('yozora.window', JSON.stringify({ sidebarHidden: true }));
+    openTab();
+    const { connection, controls } = chromium();
+    followWindow(store, connection);
+    expect(controls).toEqual([{ visible: false, inset: LAYOUT.floatingInset }]);
+
+    store.update((draft) => {
+      const window = draft.windows[WINDOW_ID];
+      if (window) window.kind = 'little';
+    });
+    await settle();
+    // In the corner of its bar, not set in as for a floating sidebar.
+    expect(controls.at(-1)).toEqual({ visible: true, inset: 0 });
+
+    // Not over a page that fills the window.
+    store.update((draft) => {
+      const window = draft.windows[WINDOW_ID];
+      if (window) window.pageFullscreen = true;
+    });
+    await settle();
+    expect(controls.at(-1)?.visible).toBe(false);
+  });
+
+  it('says where the field of a little window is, for the window to be moved by it', async () => {
+    openTab();
+    const { connection, pressDrag } = chromium();
+    followWindow(store, connection);
+    // An ordinary window has no such field.
+    expect(pressDrag).toEqual([[]]);
+
+    store.update((draft) => {
+      const window = draft.windows[WINDOW_ID];
+      if (window) window.kind = 'little';
+    });
+    await settle();
+    const width = store.state.windows[WINDOW_ID]?.width ?? 0;
+    expect(pressDrag.at(-1)).toEqual([littleFieldRect(width, true)]);
+
+    // A page that fills the window has no bar over it.
+    store.update((draft) => {
+      const window = draft.windows[WINDOW_ID];
+      if (window) window.pageFullscreen = true;
+    });
+    await settle();
+    expect(pressDrag.at(-1)).toEqual([]);
   });
 
   it('keeps which tab was in front in each space, and puts that back for tabs that are there', async () => {

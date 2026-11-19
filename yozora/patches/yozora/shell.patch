@@ -1010,10 +1010,10 @@ index 0000000000..8ca72e4bed
 +#endif  // CHROME_BROWSER_UI_VIEWS_FRAME_YOZORA_SCRIM_VIEW_H_
 diff --git a/chrome/browser/ui/views/frame/yozora_shell_view.cc b/chrome/browser/ui/views/frame/yozora_shell_view.cc
 new file mode 100644
-index 0000000000..a280f548b8
+index 0000000000..846d68fa6b
 --- /dev/null
 +++ b/chrome/browser/ui/views/frame/yozora_shell_view.cc
-@@ -0,0 +1,572 @@
+@@ -0,0 +1,592 @@
 +// Copyright 2026 The Yozora Authors
 +// Part of Yozora, which is free software under the GNU General Public
 +// License, version 3: see yozora/LICENSE in Yozora's repository.
@@ -1280,6 +1280,14 @@ index 0000000000..a280f548b8
 +  }
 +}
 +
++void YozoraShellView::SetPressDragAreas(const std::vector<gfx::Rect>& areas) {
++  if (press_drag_areas_ == areas) {
++    return;
++  }
++  press_drag_areas_ = areas;
++  UpdatePageDragAreas();
++}
++
 +void YozoraShellView::UpdatePageDragAreas() {
 +  if (!GetWidget()) {
 +    return;
@@ -1292,6 +1300,18 @@ index 0000000000..a280f548b8
 +  if (peek_bounds_) {
 +    region.op(gfx::RectToSkIRect(*peek_bounds_), SkRegion::kDifference_Op);
 +  }
++  // Parts of the shell itself where a press is held back the same way. Not
++  // where the overlay lies over them: a press there is the overlay's, and a
++  // drag in a field of its may be choosing text.
++  SkRegion on_shell;
++  for (const gfx::Rect& area : press_drag_areas_) {
++    on_shell.op(gfx::RectToSkIRect(gfx::IntersectRects(area, GetLocalBounds())),
++                SkRegion::kUnion_Op);
++  }
++  if (overlay_bounds_) {
++    on_shell.op(gfx::RectToSkIRect(*overlay_bounds_), SkRegion::kDifference_Op);
++  }
++  region.op(on_shell, SkRegion::kUnion_Op);
 +  // Drag regions of the overlay's page, moved to where the overlay is.
 +  SkRegion marked;
 +  if (overlay_view_ && overlay_bounds_) {
@@ -1588,10 +1608,10 @@ index 0000000000..a280f548b8
 +END_METADATA
 diff --git a/chrome/browser/ui/views/frame/yozora_shell_view.h b/chrome/browser/ui/views/frame/yozora_shell_view.h
 new file mode 100644
-index 0000000000..afbf4a9fb5
+index 0000000000..f159d2e699
 --- /dev/null
 +++ b/chrome/browser/ui/views/frame/yozora_shell_view.h
-@@ -0,0 +1,221 @@
+@@ -0,0 +1,224 @@
 +// Copyright 2026 The Yozora Authors
 +// Part of Yozora, which is free software under the GNU General Public
 +// License, version 3: see yozora/LICENSE in Yozora's repository.
@@ -1702,6 +1722,7 @@ index 0000000000..afbf4a9fb5
 +  bool IsPeeking() const override;
 +  std::string GetAccentColor() const override;
 +  void SetWindowControls(bool visible, int inset) override;
++  void SetPressDragAreas(const std::vector<gfx::Rect>& areas) override;
 +  std::vector<yozora::mojom::ExtensionButtonPtr> GetExtensionButtons()
 +      override;
 +  void PressExtensionButton(const std::string& id,
@@ -1750,7 +1771,8 @@ index 0000000000..afbf4a9fb5
 +  ExtensionsToolbarViewModel* ExtensionButtons();
 +
 +  // Tells the window where a drag on a page moves the window: the drag
-+  // regions the shell has under the web page, and those of the overlay.
++  // regions the shell has under the web page, the places the shell named
++  // on itself (see SetPressDragAreas), and the drag regions of the overlay.
 +  void UpdatePageDragAreas();
 +
 +  raw_ptr<YozoraOverlayView> overlay_view_ = nullptr;
@@ -1766,6 +1788,7 @@ index 0000000000..afbf4a9fb5
 +  bool window_controls_visible_ = true;
 +  int window_controls_inset_ = 0;
 +  SkRegion draggable_region_;
++  std::vector<gfx::Rect> press_drag_areas_;
 +
 +  // Tells the shell which extension's panel is open now, and why none is.
 +  void TellOpenExtension(yozora::mojom::ExtensionPanelGone gone);
@@ -2970,10 +2993,10 @@ index 0000000000..71555c94fc
 +#endif  // CHROME_BROWSER_UI_WEBUI_YOZORA_YOZORA_PROFILES_H_
 diff --git a/chrome/browser/ui/webui/yozora/yozora_shell.mojom b/chrome/browser/ui/webui/yozora/yozora_shell.mojom
 new file mode 100644
-index 0000000000..81fee396a9
+index 0000000000..398d0e4eae
 --- /dev/null
 +++ b/chrome/browser/ui/webui/yozora/yozora_shell.mojom
-@@ -0,0 +1,755 @@
+@@ -0,0 +1,762 @@
 +// Copyright 2026 The Yozora Authors
 +// Part of Yozora, which is free software under the GNU General Public
 +// License, version 3: see yozora/LICENSE in Yozora's repository.
@@ -3315,6 +3338,13 @@ index 0000000000..81fee396a9
 +  // ways, than a window has them: for a sidebar that is itself set in from
 +  // the window's edge.
 +  SetWindowControls(bool visible, int32 inset);
++
++  // Says where on the shell, in its own coordinates, a drag moves the window
++  // while a press that drags nowhere still goes to the shell: the field in
++  // the bar of a little window, which is pressed to type into it. What the
++  // shell marks as moving the window takes no press at all, so it cannot be
++  // marked that way.
++  SetPressDragAreas(array<gfx.mojom.Rect> areas);
 +
 +  CopyText(string text);
 +
@@ -3731,10 +3761,10 @@ index 0000000000..81fee396a9
 +};
 diff --git a/chrome/browser/ui/webui/yozora/yozora_shell_handler.cc b/chrome/browser/ui/webui/yozora/yozora_shell_handler.cc
 new file mode 100644
-index 0000000000..f837cdfd82
+index 0000000000..ce1f44d96a
 --- /dev/null
 +++ b/chrome/browser/ui/webui/yozora/yozora_shell_handler.cc
-@@ -0,0 +1,2512 @@
+@@ -0,0 +1,2520 @@
 +// Copyright 2026 The Yozora Authors
 +// Part of Yozora, which is free software under the GNU General Public
 +// License, version 3: see yozora/LICENSE in Yozora's repository.
@@ -4021,6 +4051,8 @@ index 0000000000..f837cdfd82
 +      return "page.reader";
 +    case IDC_YOZORA_PICTURE_IN_PICTURE:
 +      return "page.pictureInPicture";
++    case IDC_YOZORA_NEW_LITTLE_WINDOW:
++      return "window.newLittle";
 +    case IDC_YOZORA_NEW_SPACE:
 +      return "space.new";
 +    case IDC_YOZORA_EDIT_THEME:
@@ -5116,6 +5148,12 @@ index 0000000000..f837cdfd82
 +    // A sidebar is never set in by more than a few points; what the page
 +    // says is not taken further than that.
 +    host->SetWindowControls(visible, std::clamp(inset, 0, 64));
++  }
++}
++
++void ShellHandler::SetPressDragAreas(const std::vector<gfx::Rect>& areas) {
++  if (ShellHost* host = ShellHost::FromWebContents(shell_contents_)) {
++    host->SetPressDragAreas(areas);
 +  }
 +}
 +
@@ -6249,10 +6287,10 @@ index 0000000000..f837cdfd82
 +}  // namespace yozora
 diff --git a/chrome/browser/ui/webui/yozora/yozora_shell_handler.h b/chrome/browser/ui/webui/yozora/yozora_shell_handler.h
 new file mode 100644
-index 0000000000..ac2b48069a
+index 0000000000..0197fbc78c
 --- /dev/null
 +++ b/chrome/browser/ui/webui/yozora/yozora_shell_handler.h
-@@ -0,0 +1,479 @@
+@@ -0,0 +1,480 @@
 +// Copyright 2026 The Yozora Authors
 +// Part of Yozora, which is free software under the GNU General Public
 +// License, version 3: see yozora/LICENSE in Yozora's repository.
@@ -6346,6 +6384,7 @@ index 0000000000..ac2b48069a
 +  void Navigate(const GURL& url) override;
 +  void FocusPage() override;
 +  void SetWindowControls(bool visible, int32_t inset) override;
++  void SetPressDragAreas(const std::vector<gfx::Rect>& areas) override;
 +  void CopyText(const std::string& text) override;
 +  void GetStoredState(GetStoredStateCallback callback) override;
 +  void ShowMenu(std::vector<mojom::MenuItemPtr> items,
@@ -6784,10 +6823,10 @@ index 0000000000..253f10b8f1
 +}  // namespace yozora
 diff --git a/chrome/browser/ui/webui/yozora/yozora_shell_host.h b/chrome/browser/ui/webui/yozora/yozora_shell_host.h
 new file mode 100644
-index 0000000000..aff6b05288
+index 0000000000..5f33f0fd7a
 --- /dev/null
 +++ b/chrome/browser/ui/webui/yozora/yozora_shell_host.h
-@@ -0,0 +1,97 @@
+@@ -0,0 +1,101 @@
 +// Copyright 2026 The Yozora Authors
 +// Part of Yozora, which is free software under the GNU General Public
 +// License, version 3: see yozora/LICENSE in Yozora's repository.
@@ -6850,6 +6889,10 @@ index 0000000000..aff6b05288
 +  // Shows or hides the window's own buttons (close, minimise, zoom), and
 +  // moves them `inset` further in from the window's corner.
 +  virtual void SetWindowControls(bool visible, int inset) = 0;
++
++  // Where on the shell a drag moves the window while a press that drags
++  // nowhere still goes to the shell.
++  virtual void SetPressDragAreas(const std::vector<gfx::Rect>& areas) = 0;
 +
 +  // The buttons the browser's toolbar has for extensions, as they are for
 +  // the tab in front (see mojom::ExtensionButton).

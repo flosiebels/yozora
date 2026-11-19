@@ -8,9 +8,10 @@ import { WINDOW_ID } from './ids';
  * Little windows, and links from other programs.
  *
  * A little window is a window for one page: no sidebar, a thin bar across
- * the top that says what the page is, and one thing to do with it besides
- * closing it, which is to keep it as a tab of the space the window was
- * opened from. It is the browser's own kind of window underneath, so that
+ * the top with a field that says what the page is and takes an address or a
+ * search (a plain field, in place of the command bar), and one thing to do
+ * with the page besides closing it, which is to keep it as a tab of the space
+ * the window was opened from. It is the browser's own kind of window underneath, so that
  * the shell draws it; the browser says that it is a little one, and does not
  * bring it back with the next start.
  *

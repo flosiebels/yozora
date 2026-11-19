@@ -1,8 +1,8 @@
 diff --git a/chrome/app/chrome_command_ids.h b/chrome/app/chrome_command_ids.h
-index aedee37758..cd0435d81d 100644
+index aedee37758..5053e1610d 100644
 --- a/chrome/app/chrome_command_ids.h
 +++ b/chrome/app/chrome_command_ids.h
-@@ -104,6 +104,30 @@
+@@ -104,6 +104,32 @@
  #define IDC_TOGGLE_VERTICAL_TABS_EXPAND_ON_HOVER 34060
  #define IDC_TOGGLE_VERTICAL_TABS_COLLAPSE 34061
  
@@ -29,11 +29,13 @@ index aedee37758..cd0435d81d 100644
 +// window that floats over everything.
 +#define IDC_YOZORA_READER               34922
 +#define IDC_YOZORA_PICTURE_IN_PICTURE   34923
++// A little window: a window for one page, to look at and then keep or close.
++#define IDC_YOZORA_NEW_LITTLE_WINDOW    34924
 +
  // Web app window commands
  #define IDC_COPY_URL                    34071
  #define IDC_OPEN_IN_CHROME              34072
-@@ -330,6 +354,8 @@
+@@ -330,6 +356,8 @@
  #define IDC_CONTENT_CONTEXT_OPENLINKSPLITVIEW 50111
  #define IDC_CONTENT_CONTEXT_ADD_LINK_TO_READING_LIST 50112
  #define IDC_CONTENT_CONTEXT_OPENLINK_ISOLATED 50113
@@ -43,13 +45,16 @@ index aedee37758..cd0435d81d 100644
  #define IDC_CONTENT_CONTEXT_SAVEIMAGEAS 50120
  #define IDC_CONTENT_CONTEXT_COPYIMAGELOCATION 50121
 diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
-index c715c7046d..8f1d982772 100644
+index c715c7046d..bc624c6bd1 100644
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -16192,6 +16192,66 @@ Please help our engineers fix this problem. Tell us what happened right before y
+@@ -16192,6 +16192,69 @@ Please help our engineers fix this problem. Tell us what happened right before y
          <message name="IDS_SAVE_PAGE_MAC" desc="In Title Case: The Mac menu item to save a page in the file menu.">
            Save Page As...
          </message>
++        <message name="IDS_YOZORA_NEW_LITTLE_WINDOW_MAC" desc="In Title Case: The Mac menu item in the file menu that opens a little window: a small window for one page, to look at and then keep as a tab or close.">
++          New Little Window
++        </message>
 +        <message name="IDS_YOZORA_TOGGLE_SIDEBAR_MAC" desc="In Title Case: The Mac menu item in the view menu that hides the sidebar, or shows it again.">
 +          Toggle Sidebar
 +        </message>
@@ -135,7 +140,7 @@ index 1bbe4c5fab..5aaa7dafb7 100644
        {true,  false, false, true,  kVK_DownArrow,         IDC_FOCUS_NEXT_PANE},
        {true,  false, false, true,  kVK_UpArrow,           IDC_FOCUS_PREVIOUS_PANE},
 diff --git a/chrome/browser/ui/browser_command_controller.cc b/chrome/browser/ui/browser_command_controller.cc
-index 176ef608d7..b7296a6a0f 100644
+index 176ef608d7..8e80da0bea 100644
 --- a/chrome/browser/ui/browser_command_controller.cc
 +++ b/chrome/browser/ui/browser_command_controller.cc
 @@ -103,6 +103,7 @@
@@ -146,7 +151,7 @@ index 176ef608d7..b7296a6a0f 100644
  #include "chrome/browser/ui/window_feature_controller/window_feature_controller.h"
  #include "chrome/browser/web_applications/web_app_install_params.h"
  #include "chrome/browser/web_applications/web_app_utils.h"
-@@ -638,11 +639,26 @@ void BrowserCommandController::ShowCustomizeChromeSidePanel(
+@@ -638,11 +639,31 @@ void BrowserCommandController::ShowCustomizeChromeSidePanel(
  ////////////////////////////////////////////////////////////////////////////////
  // BrowserCommandController, CommandUpdater implementation:
  
@@ -155,7 +160,7 @@ index 176ef608d7..b7296a6a0f 100644
 +// and shortcuts. Answer for them here instead.
 +static bool IsYozoraCommand(int id) {
 +  return id >= IDC_YOZORA_TOGGLE_SIDEBAR &&
-+         id <= IDC_YOZORA_PICTURE_IN_PICTURE;
++         id <= IDC_YOZORA_NEW_LITTLE_WINDOW;
 +}
 +
  bool BrowserCommandController::SupportsCommand(int id) const {
@@ -167,13 +172,18 @@ index 176ef608d7..b7296a6a0f 100644
  
  bool BrowserCommandController::IsCommandEnabled(int id) const {
 +  if (IsYozoraCommand(id)) {
++    // A private window keeps to itself, and opens no little window.
++    if (id == IDC_YOZORA_NEW_LITTLE_WINDOW &&
++        browser_->GetProfile()->IsOffTheRecord()) {
++      return false;
++    }
 +    // Only ordinary windows have Yozora's interface.
 +    return browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL;
 +  }
    return command_updater_->IsCommandEnabled(id);
  }
  
-@@ -655,6 +671,11 @@ bool BrowserCommandController::ExecuteCommandWithDispositionAndContext(
+@@ -655,6 +676,11 @@ bool BrowserCommandController::ExecuteCommandWithDispositionAndContext(
      return false;
    }
  
@@ -186,10 +196,10 @@ index 176ef608d7..b7296a6a0f 100644
    // TODO(pkasting): It seems like we should not need this, because either
    // most/all commands should not have been enabled yet anyway or the ones that
 diff --git a/chrome/browser/ui/cocoa/accelerators_cocoa.mm b/chrome/browser/ui/cocoa/accelerators_cocoa.mm
-index 12d6be60e2..e666b551ed 100644
+index 12d6be60e2..b2068d49aa 100644
 --- a/chrome/browser/ui/cocoa/accelerators_cocoa.mm
 +++ b/chrome/browser/ui/cocoa/accelerators_cocoa.mm
-@@ -46,12 +46,45 @@ const struct AcceleratorMapping {
+@@ -46,12 +46,49 @@ const struct AcceleratorMapping {
      {IDC_PASTE, ui::EF_COMMAND_DOWN, ui::VKEY_V},
      {IDC_PRINT, ui::EF_COMMAND_DOWN, ui::VKEY_P},
      {IDC_RESTORE_TAB, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN, ui::VKEY_T},
@@ -234,10 +244,14 @@ index 12d6be60e2..e666b551ed 100644
 +    {IDC_YOZORA_READER, ui::EF_COMMAND_DOWN | ui::EF_ALT_DOWN, ui::VKEY_R},
 +    {IDC_YOZORA_PICTURE_IN_PICTURE, ui::EF_COMMAND_DOWN | ui::EF_ALT_DOWN,
 +     ui::VKEY_P},
++    // Command-Option-N opens a little window. The browser had the key for a
++    // split in its own row of tabs, which a Yozora window does not show.
++    {IDC_YOZORA_NEW_LITTLE_WINDOW, ui::EF_COMMAND_DOWN | ui::EF_ALT_DOWN,
++     ui::VKEY_N},
      {IDC_SHOW_DOWNLOADS, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN, ui::VKEY_J},
      {IDC_SHOW_HISTORY, ui::EF_COMMAND_DOWN, ui::VKEY_Y},
      {IDC_VIEW_SOURCE, ui::EF_COMMAND_DOWN | ui::EF_ALT_DOWN, ui::VKEY_U},
-@@ -77,7 +110,10 @@ const struct AcceleratorMapping {
+@@ -77,7 +114,10 @@ const struct AcceleratorMapping {
      {IDC_EMAIL_PAGE_LOCATION, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN,
       ui::VKEY_I},
  #if BUILDFLAG(ENABLE_PRINTING)
@@ -249,7 +263,7 @@ index 12d6be60e2..e666b551ed 100644
  #endif  // ENABLE_PRINTING
      {IDC_CONTENT_CONTEXT_UNDO, ui::EF_COMMAND_DOWN, ui::VKEY_Z},
      {IDC_CONTENT_CONTEXT_REDO, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN,
-@@ -99,8 +135,6 @@ const struct AcceleratorMapping {
+@@ -99,8 +139,6 @@ const struct AcceleratorMapping {
      {IDC_HOME, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN, ui::VKEY_H},
      {IDC_BACK, ui::EF_COMMAND_DOWN, ui::VKEY_OEM_4},
      {IDC_FORWARD, ui::EF_COMMAND_DOWN, ui::VKEY_OEM_6},
@@ -258,8 +272,16 @@ index 12d6be60e2..e666b551ed 100644
      {IDC_MINIMIZE_WINDOW, ui::EF_COMMAND_DOWN, ui::VKEY_M},
      {IDC_CYCLE_TO_NEXT_TAB, ui::EF_CONTROL_DOWN, ui::VKEY_TAB},
      {IDC_CYCLE_TO_PREV_TAB, ui::EF_CONTROL_DOWN | ui::EF_SHIFT_DOWN,
+@@ -116,7 +154,6 @@ const struct AcceleratorMapping {
+     {IDC_TAB_SEARCH, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN, ui::VKEY_A},
+     {IDC_TOGGLE_VERTICAL_TABS_COLLAPSE, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN,
+      ui::VKEY_L},
+-    {IDC_NEW_SPLIT_TAB, ui::EF_COMMAND_DOWN | ui::EF_ALT_DOWN, ui::VKEY_N},
+ };
+ 
+ ui::Accelerator AcceleratorForCloseWindow() {
 diff --git a/chrome/browser/ui/cocoa/main_menu_builder.mm b/chrome/browser/ui/cocoa/main_menu_builder.mm
-index 0476742487..cdada7eb22 100644
+index 0476742487..ad1eef7dc2 100644
 --- a/chrome/browser/ui/cocoa/main_menu_builder.mm
 +++ b/chrome/browser/ui/cocoa/main_menu_builder.mm
 @@ -6,6 +6,7 @@
@@ -291,7 +313,18 @@ index 0476742487..cdada7eb22 100644
                Item().is_separator(),
                Item(IDS_PREFERENCES)
                    .tag(IDC_OPTIONS)
-@@ -213,6 +221,11 @@ NSMenuItem* BuildEditMenu(NSApplication* nsapp,
+@@ -128,6 +136,10 @@ NSMenuItem* BuildFileMenu(NSApplication* nsapp,
+               Item(IDS_NEW_INCOGNITO_WINDOW_MAC)
+                   .command_id(IDC_NEW_INCOGNITO_WINDOW)
+                   .remove_if(is_pwa),
++              // Yozora: a small window for one page.
++              Item(IDS_YOZORA_NEW_LITTLE_WINDOW_MAC)
++                  .command_id(IDC_YOZORA_NEW_LITTLE_WINDOW)
++                  .remove_if(is_pwa),
+               Item(IDS_NEW_ISOLATED_WINDOW_MAC)
+                   .command_id(IDC_NEW_ISOLATED_WINDOW)
+                   .remove_if(is_pwa),
+@@ -213,6 +225,11 @@ NSMenuItem* BuildEditMenu(NSApplication* nsapp,
                    .tag(IDC_CONTENT_CONTEXT_SELECTALL)
                    .action(@selector(selectAll:)),
                Item().is_separator(),
@@ -303,7 +336,7 @@ index 0476742487..cdada7eb22 100644
                Item(IDS_EDIT_FIND_SUBMENU_MAC)
                    .tag(IDC_FIND_MENU)
                    .submenu({
-@@ -293,26 +306,15 @@ NSMenuItem* BuildViewMenu(NSApplication* nsapp,
+@@ -293,26 +310,15 @@ NSMenuItem* BuildViewMenu(NSApplication* nsapp,
        Item(IDS_VIEW_MENU_MAC)
            .tag(IDC_VIEW_MENU)
            .submenu({
@@ -339,7 +372,7 @@ index 0476742487..cdada7eb22 100644
                Item(IDS_CUSTOMIZE_TOUCH_BAR)
                    .tag(IDC_CUSTOMIZE_TOUCH_BAR)
                    .action(@selector(toggleTouchBarCustomizationPalette:))
-@@ -326,6 +328,15 @@ NSMenuItem* BuildViewMenu(NSApplication* nsapp,
+@@ -326,6 +332,15 @@ NSMenuItem* BuildViewMenu(NSApplication* nsapp,
                    .command_id(IDC_RELOAD_BYPASSING_CACHE)
                    .is_alternate(),
                Item().is_separator(),
@@ -355,7 +388,7 @@ index 0476742487..cdada7eb22 100644
                Item(IDS_ENTER_FULLSCREEN_MAC)
                    .tag(IDC_FULLSCREEN)
                    .action(@selector(toggleFullScreen:)),
-@@ -518,55 +529,71 @@ NSMenuItem* BuildTabMenu(NSApplication* nsapp,
+@@ -518,55 +533,71 @@ NSMenuItem* BuildTabMenu(NSApplication* nsapp,
        Item(IDS_TAB_MENU_MAC)
            .tag(IDC_TAB_MENU)
            .submenu({
@@ -469,7 +502,7 @@ index 0476742487..cdada7eb22 100644
            })
            .Build();
    // clang-format on
-@@ -628,6 +655,7 @@ NSMenu* BuildMainMenu(NSApplication* nsapp,
+@@ -628,6 +659,7 @@ NSMenu* BuildMainMenu(NSApplication* nsapp,
             &BuildBookmarksMenu,
             &BuildProfilesMenu,
             &BuildTabMenu,

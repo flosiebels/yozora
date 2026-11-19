@@ -8,6 +8,7 @@ import { CapturePicker } from './CapturePicker';
 import { CommandBar } from './CommandBar';
 import { FindBar } from './FindBar';
 import { FloatingSidebar } from './FloatingSidebar';
+import { LittleField } from './LittleField';
 import { Notices } from './Notices';
 import { QuitDialog } from './QuitDialog';
 import { ThemeEditor } from './ThemeEditor';
@@ -55,8 +56,14 @@ export function App() {
 
   return (
     <>
-      {/* Unmounting on close and keying on mode gives every opening a fresh state. */}
-      {commandBar && <CommandBar key={commandBar.mode} {...commandBar} />}
+      {/* Unmounting on close and keying on mode gives every opening a fresh state.
+          A little window has a plain field in its bar in the command bar's place. */}
+      {commandBar &&
+        (surfaces.littleField ? (
+          <LittleField key={commandBar.mode} rect={surfaces.littleField} {...commandBar} />
+        ) : (
+          <CommandBar key={commandBar.mode} {...commandBar} />
+        ))}
       {themeEditor && <ThemeEditor key={themeEditor} spaceId={themeEditor} />}
       {surfaces.quit && <QuitDialog />}
       {/* Surfaces are placed in window coordinates; the stage is shifted so
