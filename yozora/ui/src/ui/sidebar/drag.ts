@@ -14,12 +14,18 @@ import { getBrowserState } from '../common/state';
  * container that accepts drops carries `data-drop-list` (`favorites`, `pinned`
  * or `tabs`) plus `data-space-id` or `data-folder-id`. Dropping asks the host to
  * move the node; the sidebar re-renders from the resulting state.
+ *
+ * The row of tabs across the top of a private window (`shell/TabStrip.tsx`)
+ * is a list of tabs like the sidebar's, laid on its side: it says so with
+ * `data-drop-axis="x"`, and its tabs are dragged along it by the same means.
  */
 
 /** Pointer travel before a press becomes a drag, in pixels. */
 const DRAG_THRESHOLD = 5;
-/** Distance from the list's top or bottom edge at which it starts scrolling. */
+/** Distance from the list's top or bottom edge, or a row's ends, at which it starts scrolling. */
 const SCROLL_EDGE = 32;
+/** How far under a row of tabs the pointer may stray and still be dragging along it. */
+const ROW_REACH = 48;
 
 interface Drop {
   target: MoveTarget;
@@ -206,7 +212,10 @@ function entriesOf(list: HTMLElement, draggedId: string): Entry[] {
     } else if (child.classList.contains('folder')) {
       const header = child.querySelector<HTMLElement>(':scope > [data-node-id]');
       nodeIds = header?.dataset.nodeId ? [header.dataset.nodeId] : [];
-    } else if (child.classList.contains('split-row')) {
+    } else if (
+      child.classList.contains('split-row') ||
+      child.classList.contains('tab-strip-split')
+    ) {
       nodeIds = [...child.querySelectorAll<HTMLElement>(':scope > [data-node-id]')].map(
         (segment) => segment.dataset.nodeId ?? '',
       );
@@ -218,6 +227,14 @@ function entriesOf(list: HTMLElement, draggedId: string): Entry[] {
 }
 
 function findDrop(drag: Drag, x: number, y: number): Drop | null {
+  // A tab of a row across the top is dragged along that row and nowhere
+  // else. The row is thin, so the pointer need not stay on it.
+  const row = drag.source.closest<HTMLElement>('[data-drop-axis="x"]');
+  if (row) {
+    const bounds = row.getBoundingClientRect();
+    return y < bounds.bottom + ROW_REACH ? dropInRow(drag, row, x) : null;
+  }
+
   const under = document.elementFromPoint(x, y);
   if (!under) return null;
 
@@ -302,6 +319,40 @@ function dropInList(
   };
 }
 
+/** Where a tab dragged along a row of tabs would land: between the two tabs the pointer is nearest. */
+function dropInRow(drag: Drag, row: HTMLElement, x: number): Drop | null {
+  const spaceId = spaceOfList(row);
+  if (!spaceId) return null;
+
+  // Counted with the dragged tab taken out, as in a list: see `dropInList`.
+  const entries = entriesOf(row, drag.nodeId);
+  const bounds = row.getBoundingClientRect();
+  let index = 0;
+  let lineX = bounds.left;
+
+  for (const entry of entries) {
+    const rect = entry.element.getBoundingClientRect();
+    if (x < rect.left + rect.width / 2) {
+      lineX = rect.left - 3;
+      break;
+    }
+    index += entry.nodeIds.length;
+    lineX = rect.right + 1;
+  }
+
+  // The line stands in the gap between two tabs, as tall as they are.
+  const first = entries[0]?.element.getBoundingClientRect();
+  const top = first ? first.top : bounds.top;
+  const height = first ? first.height : bounds.height;
+  // Tabs scrolled out of the row are still counted, but the line stays in it.
+  lineX = Math.min(Math.max(lineX, bounds.left), bounds.right - 2);
+  return {
+    target: { list: 'tabs', spaceId, index },
+    line: { x: lineX, y: top + 2, length: height - 4, vertical: true },
+    into: null,
+  };
+}
+
 function dropInGrid(drag: Drag, grid: HTMLElement, x: number, y: number): Drop | null {
   const tiles = entriesOf(grid, drag.nodeId).map((entry) => entry.element);
   if (tiles.length === 0) {
@@ -370,18 +421,31 @@ function showDrop(drop: Drop | null): void {
   indicator.style.height = vertical ? `${length}px` : '2px';
 }
 
-/** Scrolls the tab list while the pointer rests near its top or bottom edge. */
+/**
+ * Scrolls the tab list while the pointer rests near its top or bottom edge,
+ * or a row of tabs while it rests near the row's left or right end.
+ */
 function autoScroll(drag: Drag, x: number, y: number): void {
   cancelAnimationFrame(drag.scrollFrame);
-  const scroller = document.elementFromPoint(x, y)?.closest<HTMLElement>('.tab-list');
+  const row = drag.source.closest<HTMLElement>('[data-drop-axis="x"]');
+  const scroller = row ?? document.elementFromPoint(x, y)?.closest<HTMLElement>('.tab-list');
   if (!scroller) return;
   const rect = scroller.getBoundingClientRect();
-  const speed = y < rect.top + SCROLL_EDGE ? -6 : y > rect.bottom - SCROLL_EDGE ? 6 : 0;
+  // A row scrolls only while the tab can be dropped on it: see `findDrop`.
+  if (row && y >= rect.bottom + ROW_REACH) return;
+  const at = row ? x : y;
+  const start = row ? rect.left : rect.top;
+  const end = row ? rect.right : rect.bottom;
+  const speed = at < start + SCROLL_EDGE ? -6 : at > end - SCROLL_EDGE ? 6 : 0;
   if (speed === 0) return;
 
   const step = () => {
     if (current !== drag) return;
-    scroller.scrollTop += speed;
+    if (row) scroller.scrollLeft += speed;
+    else scroller.scrollTop += speed;
+    // The pointer has not moved, but what is under it has.
+    drag.drop = findDrop(drag, x, y);
+    showDrop(drag.drop);
     drag.scrollFrame = requestAnimationFrame(step);
   };
   drag.scrollFrame = requestAnimationFrame(step);

@@ -4,6 +4,8 @@ import {
   computeLayout,
   LAYOUT,
   type LayoutInput,
+  LITTLE_FIELD,
+  littleFieldRect,
   resizePanes,
   splitPanes,
   unionRect,
@@ -157,5 +159,29 @@ describe('a little window', () => {
 
   it('is laid out like any other window without a bar', () => {
     expect(computeLayout({ ...input, topBar: 0 })).toEqual(computeLayout(input));
+  });
+});
+
+describe('the field in the bar of a little window', () => {
+  it('is in the middle of the bar, and moves aside for what the bar has at its end', () => {
+    const y = (LAYOUT.littleBarHeight - LITTLE_FIELD.height) / 2;
+    expect(littleFieldRect(1200, 0)).toEqual({
+      x: (1200 - LITTLE_FIELD.maxWidth) / 2,
+      y,
+      width: LITTLE_FIELD.maxWidth,
+      height: LITTLE_FIELD.height,
+    });
+    // Too narrow for the middle: as far aside as the button needs, no further.
+    const aside = LITTLE_FIELD.right + LITTLE_FIELD.keep + LITTLE_FIELD.gap;
+    expect(littleFieldRect(900, LITTLE_FIELD.keep)).toMatchObject({
+      x: 900 - aside - LITTLE_FIELD.maxWidth,
+      width: LITTLE_FIELD.maxWidth,
+    });
+  });
+
+  it('is as far down as its bar is, under the row of tabs of a private window', () => {
+    const little = littleFieldRect(1200, LITTLE_FIELD.badge);
+    const under = littleFieldRect(1200, LITTLE_FIELD.badge, LAYOUT.tabStripHeight);
+    expect(under).toEqual({ ...little, y: little.y + LAYOUT.tabStripHeight });
   });
 });

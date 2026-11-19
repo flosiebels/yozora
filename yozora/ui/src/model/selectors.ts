@@ -3,8 +3,15 @@
  * always give the same answer.
  */
 
-import { computeLayout, LAYOUT, type Layout, littleFieldRect, type Rect } from './layout';
-import type { BrowserState, Space, Tab, TabId, WindowId } from './types';
+import {
+  computeLayout,
+  LAYOUT,
+  type Layout,
+  LITTLE_FIELD,
+  littleFieldRect,
+  type Rect,
+} from './layout';
+import type { BrowserState, Space, Tab, TabId, WindowId, WindowState } from './types';
 import { OWN_PAGES, ownPageOf } from './url';
 
 /** The tabs on screen in a window: one, or every member of the active split. */
@@ -30,6 +37,25 @@ export function paneSizes(state: BrowserState, windowId: WindowId): number[] {
   return split ? split.sizes : ONE_PANE;
 }
 
+/**
+ * Whether a window has a sidebar. An ordinary window has; a little window
+ * and a private one have what `topBarOf` says across the top in its place.
+ */
+export function hasSidebar(window: WindowState | undefined): boolean {
+  return window?.kind === 'normal';
+}
+
+/**
+ * How much of a window's top is taken by what it has there in place of a
+ * sidebar: the bar of a little window, and in a private window that same bar
+ * under a row of tabs. Nothing in an ordinary window.
+ */
+export function topBarOf(window: WindowState): number {
+  if (window.kind === 'little') return LAYOUT.littleBarHeight;
+  if (window.kind === 'private') return LAYOUT.tabStripHeight + LAYOUT.littleBarHeight;
+  return 0;
+}
+
 export function layoutOf(state: BrowserState, windowId: WindowId): Layout | null {
   const window = state.windows[windowId];
   if (!window) return null;
@@ -37,11 +63,11 @@ export function layoutOf(state: BrowserState, windowId: WindowId): Layout | null
     width: window.width,
     height: window.height,
     sidebarWidth: window.sidebar.width,
-    // A little window has no sidebar, whatever was last chosen for windows.
-    sidebarHidden: window.sidebar.hidden || window.kind === 'little',
+    // A window without a sidebar has none, whatever was last chosen for windows.
+    sidebarHidden: window.sidebar.hidden || !hasSidebar(window),
     pageFullscreen: window.pageFullscreen,
     paneSizes: paneSizes(state, windowId),
-    topBar: window.kind === 'little' ? LAYOUT.littleBarHeight : 0,
+    topBar: topBarOf(window),
   });
 }
 
@@ -49,7 +75,8 @@ export function layoutOf(state: BrowserState, windowId: WindowId): Layout | null
 export function pageTopMovesWindow(state: BrowserState, windowId: WindowId): boolean {
   const window = state.windows[windowId];
   if (!window) return false;
-  if (window?.kind === 'little') return false;
+  // A window with a bar across the top is moved by that.
+  if (!hasSidebar(window)) return false;
   return !window.fullscreen && !window.pageFullscreen && !window.peek;
 }
 
@@ -59,14 +86,30 @@ export function activeTab(state: BrowserState, windowId: WindowId): Tab | undefi
 }
 
 /**
- * Where the address field is in the bar of a little window; `null` in a
- * window of any other kind. It makes room for the button that keeps the
- * page, which is there when there is a page to keep.
+ * Where the address field is in the bar across the top of a window; `null`
+ * in an ordinary window, which has no such bar. In a little window it makes
+ * room for the button that keeps the page, which is there when there is a
+ * page to keep; in a private one it is under the row of tabs, and makes room
+ * for the word that says the window is private.
+ */
+export function barFieldOf(state: BrowserState, windowId: WindowId): Rect | null {
+  const window = state.windows[windowId];
+  if (window?.kind === 'little') {
+    return littleFieldRect(window.width, activeTab(state, windowId) ? LITTLE_FIELD.keep : 0);
+  }
+  if (window?.kind === 'private') {
+    return littleFieldRect(window.width, LITTLE_FIELD.badge, LAYOUT.tabStripHeight);
+  }
+  return null;
+}
+
+/**
+ * Where the field is that a little window has in place of the command bar,
+ * to be typed into where it is; `null` in a window of any other kind. A
+ * private window's field opens the command bar, like the one in a sidebar.
  */
 export function littleFieldOf(state: BrowserState, windowId: WindowId): Rect | null {
-  const window = state.windows[windowId];
-  if (window?.kind !== 'little') return null;
-  return littleFieldRect(window.width, activeTab(state, windowId) !== undefined);
+  return state.windows[windowId]?.kind === 'little' ? barFieldOf(state, windowId) : null;
 }
 
 /**
@@ -76,7 +119,7 @@ export function littleFieldOf(state: BrowserState, windowId: WindowId): Rect | n
  */
 export function sidebarFloating(state: BrowserState, windowId: WindowId): boolean {
   const window = state.windows[windowId];
-  if (!window?.sidebar.hidden || window.kind === 'little') return false;
+  if (!window?.sidebar.hidden || !hasSidebar(window)) return false;
   return window.sidebar.floating || activeTab(state, windowId) === undefined;
 }
 

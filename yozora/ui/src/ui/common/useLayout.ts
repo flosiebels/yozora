@@ -1,5 +1,5 @@
-import { computeLayout, LAYOUT, type Layout } from '@model/layout';
-import { paneSizes } from '@model/selectors';
+import { computeLayout, type Layout } from '@model/layout';
+import { hasSidebar, paneSizes, topBarOf } from '@model/selectors';
 import { useMemo } from 'react';
 import { bridge } from './bridge';
 import { useBrowser, useWindow } from './state';
@@ -14,7 +14,8 @@ export function useLayout(): Layout {
   const sidebarWidth = useWindow((window) => window.sidebar.width);
   const sidebarHidden = useWindow((window) => window.sidebar.hidden);
   const pageFullscreen = useWindow((window) => window.pageFullscreen);
-  const little = useWindow((window) => window.kind === 'little');
+  const sidebar = useWindow(hasSidebar);
+  const topBar = useWindow(topBarOf);
   const panes = useBrowser((state) => paneSizes(state, bridge.windowId));
 
   return useMemo(
@@ -23,12 +24,12 @@ export function useLayout(): Layout {
         width,
         height,
         sidebarWidth,
-        // A little window has no sidebar: as `layoutOf` has it.
-        sidebarHidden: sidebarHidden || little,
+        // A little window and a private one have no sidebar: as `layoutOf` has it.
+        sidebarHidden: sidebarHidden || !sidebar,
         pageFullscreen,
         paneSizes: panes,
-        topBar: little ? LAYOUT.littleBarHeight : 0,
+        topBar,
       }),
-    [width, height, sidebarWidth, sidebarHidden, pageFullscreen, panes, little],
+    [width, height, sidebarWidth, sidebarHidden, pageFullscreen, panes, sidebar, topBar],
   );
 }

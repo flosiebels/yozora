@@ -129,7 +129,10 @@ without a page and gets one when it is gone to; a tab unpinned elsewhere
 becomes an ordinary tab here if it has a page here, and goes if it has not;
 the tabs of a space deleted elsewhere are closed. A private window is Chromium's own: the
 shell is told it is in one and shows a private window's one space, reading
-and writing nothing that is kept (`host/private.ts`).
+and writing nothing that is kept (`host/private.ts`). It has no sidebar: it
+looks like a little window, with the same bar across the top, and above
+that bar a row for its tabs (`ui/shell/PrivateBar.tsx`,
+`ui/shell/TabStrip.tsx`), where a new tab goes to the end.
 
 **The command bar** offers what was typed, the open tabs that match and the
 browser's commands by name (`src/model/omnibox-rows.ts`), then bookmarks

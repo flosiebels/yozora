@@ -126,6 +126,23 @@ describe('overlay geometry', () => {
     expect(overlayBounds(stateWith({ find }), 'w')?.y).toBe(0);
   });
 
+  it('has the command bar in a private window, and stays off its tabs and bar', () => {
+    const commandBar = { mode: 'new-tab', initialText: '' } as const;
+    const typing = overlaySurfaces(stateWith({ kind: 'private', commandBar }), 'w');
+    expect(typing).toMatchObject({ commandBar: true, littleField: null });
+
+    const top = LAYOUT.tabStripHeight + LAYOUT.littleBarHeight;
+    expect(overlayBounds(stateWith({ kind: 'private', find }), 'w')?.y).toBe(top);
+    // It has no sidebar to float in, though the sidebar was last hidden.
+    const hidden = stateWith({
+      kind: 'private',
+      activeTabId: null,
+      sidebar: { width: 240, hidden: true, floating: true },
+    });
+    expect(overlaySurfaces(hidden, 'w').sidebar).toBeNull();
+    expect(overlayBounds(hidden, 'w')).toBeNull();
+  });
+
   it('covers the window and takes the keys while it asks whether to quit', () => {
     const state = stateWith({ quitAsked: true });
     expect(overlayBounds(state, 'w')).toEqual({ x: 0, y: 0, width: 1200, height: 800 });

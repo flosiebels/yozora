@@ -1,6 +1,7 @@
 /* Across the top of a little window, above its page. The field is in the
    middle and the button that keeps the page at the right, each where it is
-   told to be; the rest of the bar is room to move the window by. */
+   told to be; the rest of the bar is room to move the window by. A private
+   window has the same under its row of tabs (`PrivateBar.tsx`). */
 .little-bar {
   position: absolute;
   top: 0;
@@ -44,8 +45,10 @@
   color: var(--yz-text-faint);
 }
 
-/* No wider than the room the field leaves it: a long name is cut short. */
-.little-bar-keep {
+/* What the bar has at its far end: in a little window the button that keeps
+   the page, in a private one the word that says so. No wider than the room
+   the field leaves it: a long name is cut short. */
+.little-bar-side {
   position: absolute;
   top: 50%;
   display: flex;
@@ -64,14 +67,19 @@
   background: var(--yz-selected);
 }
 
-.little-bar-keep svg {
+.little-bar-side svg {
   width: 13px;
   height: 13px;
   flex-shrink: 0;
 }
 
-.little-bar-keep span {
+.little-bar-side span {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* Says something, and does nothing: a step back from a button. */
+.little-bar-private {
+  color: var(--yz-text-muted);
 }

@@ -329,7 +329,15 @@ const kept = shell.handler.getWindowState().then(async ({ state }) => {
   });
 });
 
-followWindow(store, shell);
+// Resolved once the interface has been drawn for the first time.
+let firstDrawn: () => void = () => {};
+const whenDrawn = new Promise<void>((done) => {
+  firstDrawn = done;
+});
+/** Says that the interface has been drawn: the page is then put in its place. */
+export const drawn = (): void => firstDrawn();
+
+followWindow(store, shell, whenDrawn);
 
 // The browser lets go of the pages of tabs that have long been out of sight,
 // without saying so. The sidebar shows such a tab as asleep, so it asks: every

@@ -956,15 +956,19 @@ export class ChromiumTabs {
       const home =
         draft.spaces[window?.spaceId ?? ''] ?? draft.spaces[draft.spaceOrder[0] ?? SPACE_ID];
       // New tabs go to the top of the space the window is on; several that
-      // turn up together keep the order Chromium has them in.
-      for (const id of [...made].reverse()) {
+      // turn up together keep the order Chromium has them in. In a private
+      // window, whose tabs are a row across the top, they go to its end:
+      // a new tab is the last in the row, next to the button that opens one.
+      const atEnd = window?.kind === 'private';
+      for (const id of atEnd ? made : [...made].reverse()) {
         if (!home) continue;
         draft.tabs[id] = {
           ...createTabRecord(id, now),
           profileId: home.profileId,
           spaceId: home.id,
         };
-        insertTab(draft, id, home.id, null);
+        if (atEnd) home.tabs.push(id);
+        else insertTab(draft, id, home.id, null);
       }
       // Those that came back go where they were: into their space if it is
       // still there, in the order their numbers say.
