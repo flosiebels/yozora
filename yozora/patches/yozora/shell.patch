@@ -1010,10 +1010,10 @@ index 0000000000..8ca72e4bed
 +#endif  // CHROME_BROWSER_UI_VIEWS_FRAME_YOZORA_SCRIM_VIEW_H_
 diff --git a/chrome/browser/ui/views/frame/yozora_shell_view.cc b/chrome/browser/ui/views/frame/yozora_shell_view.cc
 new file mode 100644
-index 0000000000..53404b3127
+index 0000000000..a280f548b8
 --- /dev/null
 +++ b/chrome/browser/ui/views/frame/yozora_shell_view.cc
-@@ -0,0 +1,567 @@
+@@ -0,0 +1,572 @@
 +// Copyright 2026 The Yozora Authors
 +// Part of Yozora, which is free software under the GNU General Public
 +// License, version 3: see yozora/LICENSE in Yozora's repository.
@@ -1255,6 +1255,7 @@ index 0000000000..53404b3127
 +                     ? std::optional<gfx::Rect>(bounds)
 +                     : std::nullopt;
 +  browser_view()->InvalidateLayout();
++  UpdatePageDragAreas();
 +}
 +
 +std::string YozoraShellView::GetAccentColor() const {
@@ -1287,6 +1288,10 @@ index 0000000000..53404b3127
 +  SkRegion region = draggable_region_;
 +  region.op(gfx::RectToSkIRect(content_bounds_.value_or(gfx::Rect())),
 +            SkRegion::kIntersect_Op);
++  // A peek covers the page; presses on it belong to the peeked page.
++  if (peek_bounds_) {
++    region.op(gfx::RectToSkIRect(*peek_bounds_), SkRegion::kDifference_Op);
++  }
 +  // Drag regions of the overlay's page, moved to where the overlay is.
 +  SkRegion marked;
 +  if (overlay_view_ && overlay_bounds_) {
