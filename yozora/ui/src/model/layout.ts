@@ -34,6 +34,8 @@ export const LAYOUT = {
   minPaneFraction: 0.15,
   /** The bar across the top of a little window: its buttons, and where the page is from. */
   littleBarHeight: 40,
+  /** The row of tabs a private window has above that bar. */
+  tabStripHeight: 34,
   windowMinWidth: 520,
   windowMinHeight: 400,
 } as const;
@@ -49,7 +51,10 @@ export interface LayoutInput {
   pageFullscreen: boolean;
   /** Width fractions of the visible panes. One entry normally, several in a split. */
   paneSizes: number[];
-  /** Height of a bar across the top, above the page. A little window has one. */
+  /**
+   * Height of what is across the top, above the page. A little window has a
+   * bar there, and a private one a row of tabs and that bar.
+   */
   topBar?: number;
 }
 
@@ -71,9 +76,13 @@ export interface Layout {
 /**
  * The address field in the bar of a little window: in the middle of the
  * window and as wide as `maxWidth` where the window has the room. It keeps
- * clear of the window's own buttons (`left`) and of the button that keeps the
- * page, for which `keep` is set aside when there is a page to keep, with
- * `gap` between the two; `right` is what the bar leaves at the window's edge.
+ * clear of the window's own buttons (`left`) and of what the bar has at its
+ * other end, with `gap` between the two: the button that keeps the page, for
+ * which `keep` is set aside when there is a page to keep. `right` is what the
+ * bar leaves at the window's edge.
+ *
+ * A private window has the same bar under its row of tabs, with the word
+ * that says it is private where the button is: `badge` is set aside for it.
  */
 export const LITTLE_FIELD = {
   left: 84,
@@ -81,26 +90,29 @@ export const LITTLE_FIELD = {
   height: 28,
   maxWidth: 520,
   keep: 200,
+  badge: 92,
   gap: 10,
 } as const;
 
 /**
  * Where that field is. The shell draws the field at rest and the overlay
  * draws it while it has the keyboard, in the same place: both from these
- * numbers. `keep` is whether the bar has the button that keeps the page.
+ * numbers. `aside` is the room set aside at the bar's far end, none if it
+ * has nothing there; `top` is how far down the window the bar begins, which
+ * is under the row of tabs in a private window.
  *
  * In a window too narrow to have it in the middle, the field moves aside as
  * far as it must, and gets narrower only when that is not enough.
  */
-export function littleFieldRect(windowWidth: number, keep: boolean): Rect {
+export function littleFieldRect(windowWidth: number, aside: number, top = 0): Rect {
   const window = Math.round(windowWidth);
   const from = LITTLE_FIELD.left;
-  const to = window - LITTLE_FIELD.right - (keep ? LITTLE_FIELD.keep + LITTLE_FIELD.gap : 0);
+  const to = window - LITTLE_FIELD.right - (aside > 0 ? aside + LITTLE_FIELD.gap : 0);
   const width = Math.max(0, Math.min(LITTLE_FIELD.maxWidth, to - from));
   const middle = Math.round((window - width) / 2);
   return {
     x: Math.max(from, Math.min(middle, to - width)),
-    y: Math.round((LAYOUT.littleBarHeight - LITTLE_FIELD.height) / 2),
+    y: top + Math.round((LAYOUT.littleBarHeight - LITTLE_FIELD.height) / 2),
     width,
     height: LITTLE_FIELD.height,
   };
@@ -137,7 +149,7 @@ export function computeLayout(input: LayoutInput): Layout {
   // With the sidebar docked the card sits flush against it; the sidebar's own
   // padding provides the visual gap. Without it, the gap wraps all four sides.
   const left = input.sidebarHidden ? LAYOUT.gap : docked;
-  // A bar across the top is its own gap above the card.
+  // What is across the top is its own gap above the card.
   const top = input.topBar && input.topBar > 0 ? input.topBar : LAYOUT.gap;
   const content: Rect = {
     x: left,

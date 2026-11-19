@@ -188,7 +188,8 @@ export const MAX_FAVORITES = 12;
 
 /**
  * - `normal`:  an ordinary window, on the user's spaces
- * - `private`: on a profile and a space that exist only until it closes
+ * - `private`: on a profile and a space that exist only until it closes;
+ *              it has no sidebar, but a little window's bar under a row of tabs
  * - `little`:  a small window for one page that arrived from elsewhere, on a
  *              space of its own that goes with it; the page can be kept by
  *              sending it to the space the window was opened from

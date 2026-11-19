@@ -320,6 +320,31 @@ describe("the menus of what is Yozora's own", () => {
       expect(shown.at(-1)?.find((line) => line.label === 'Close Tabs Below')?.enabled).toBe(false);
     });
 
+    it('offers no pinning in a private window, whose tabs are in a row and not a sidebar', async () => {
+      store.update((draft) => {
+        const window = draft.windows[WINDOW_ID];
+        if (window) window.kind = 'private';
+      });
+      addTab('a');
+      addTab('b');
+      await showTabMenu(store, deeds, 'a');
+      // Nothing above the first dividing line, and so no such line.
+      expect((shown.at(-1) ?? []).map((line) => line.label)).toEqual([
+        'Reload',
+        'Duplicate',
+        'Mute',
+        '',
+        'Copy Link',
+        '',
+        'Close Tab',
+        'Close Other Tabs',
+        'Close Tabs to the Right',
+      ]);
+      pick = 'Close Tabs to the Right';
+      await showTabMenu(store, deeds, 'a');
+      expect(deeds.close).toHaveBeenCalledWith(['b']);
+    });
+
     it('puts a tab beside the one in front, and takes two apart again', async () => {
       addTab('a');
       addTab('b');

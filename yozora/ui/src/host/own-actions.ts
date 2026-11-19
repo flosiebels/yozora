@@ -1,5 +1,5 @@
 import type { ActionId } from '@model/actions';
-import { activeSpace, activeTab, tabsOfSpace } from '@model/selectors';
+import { activeSpace, activeTab, hasSidebar, tabsOfSpace } from '@model/selectors';
 import type { Store } from '@model/state/store';
 import type { BrowserState, TabId } from '@model/types';
 import { type OwnPage, shownUrl } from '@model/url';
@@ -83,18 +83,17 @@ export function runOwnAction(store: Store, id: ActionId, deeds: OwnActionDeeds):
       else deeds.closeWindow();
       return true;
     }
-    // Not in a little window: it has no sidebar for a pinned tab or a
-    // favorite to be in, and its page is no tab of a space until it is kept.
+    // Only in a window with a sidebar, for a pinned tab or a favorite to be
+    // in. A little window has none, and its page is no tab of a space until
+    // it is kept; a private window has none either.
     case 'tab.togglePin': {
       const window = store.state.windows[WINDOW_ID];
-      if (window?.activeTabId && window.kind !== 'little') togglePin(store, window.activeTabId);
+      if (window?.activeTabId && hasSidebar(window)) togglePin(store, window.activeTabId);
       return true;
     }
     case 'tab.toggleFavorite': {
       const window = store.state.windows[WINDOW_ID];
-      if (window?.activeTabId && window.kind !== 'little') {
-        toggleFavorite(store, window.activeTabId);
-      }
+      if (window?.activeTabId && hasSidebar(window)) toggleFavorite(store, window.activeTabId);
       return true;
     }
     case 'tab.toggleMute': {
@@ -109,9 +108,10 @@ export function runOwnAction(store: Store, id: ActionId, deeds: OwnActionDeeds):
       if (space && space.tabs.length > 0) deeds.close([...space.tabs]);
       return true;
     }
+    // A folder is of pinned tabs, in a sidebar: not in a window without one.
     case 'folder.new': {
-      const spaceId = store.state.windows[WINDOW_ID]?.spaceId;
-      const folderId = spaceId ? createFolder(store, spaceId) : null;
+      const window = store.state.windows[WINDOW_ID];
+      const folderId = window && hasSidebar(window) ? createFolder(store, window.spaceId) : null;
       if (folderId) {
         store.update((draft) => {
           const window = draft.windows[WINDOW_ID];
@@ -245,10 +245,11 @@ export function runOwnAction(store: Store, id: ActionId, deeds: OwnActionDeeds):
       if (spaceId) editTheme(store, spaceId);
       return true;
     }
+    // Nothing in a window that has no sidebar to hide: a little one, a private one.
     case 'sidebar.toggle':
       store.update((draft) => {
         const window = draft.windows[WINDOW_ID];
-        if (!window) return;
+        if (!window || !hasSidebar(window)) return;
         window.sidebar.hidden = !window.sidebar.hidden;
         window.sidebar.floating = false;
       });

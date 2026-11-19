@@ -11,10 +11,10 @@ import './TabList.css';
 
 const NONE: NodeId[] = [];
 
-type Row = { split: null; tabId: TabId } | { split: string; tabIds: TabId[] };
+export type Row = { split: null; tabId: TabId } | { split: string; tabIds: TabId[] };
 
 /** Runs of neighbouring tabs that share a split become one row. */
-function groupSplits(tabs: readonly TabId[], splitIds: readonly string[]): Row[] {
+export function groupSplits(tabs: readonly TabId[], splitIds: readonly string[]): Row[] {
   const rows: Row[] = [];
   tabs.forEach((tabId, index) => {
     const split = splitIds[index] || null;
