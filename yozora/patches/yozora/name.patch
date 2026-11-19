@@ -1,5 +1,5 @@
 diff --git a/chrome/app/theme/chromium/BRANDING b/chrome/app/theme/chromium/BRANDING
-index 6024d08e90..9705a863ad 100644
+index 6024d08e90..1536f657e5 100644
 --- a/chrome/app/theme/chromium/BRANDING
 +++ b/chrome/app/theme/chromium/BRANDING
 @@ -1,10 +1,10 @@
@@ -15,7 +15,8 @@ index 6024d08e90..9705a863ad 100644
 -MAC_BUNDLE_ID=io.ungoogled-software.ungoogled-chromium
 +MAC_BUNDLE_ID=com.siebels.yozora
  MAC_CREATOR_CODE=Cr24
- MAC_TEAM_ID=
+-MAC_TEAM_ID=
++MAC_TEAM_ID=DBCL8CPQ2L
 diff --git a/chrome/browser/browser_about_handler.cc b/chrome/browser/browser_about_handler.cc
 index 08949a6941..df69e37c9d 100644
 --- a/chrome/browser/browser_about_handler.cc
