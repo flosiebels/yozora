@@ -250,6 +250,20 @@ export interface Notice {
 }
 
 /**
+ * The id of the uBlock Origin that comes with the browser (in the browser's
+ * source: `yozora::kUBlockOriginId`).
+ */
+export const UBLOCK_ORIGIN_ID = 'ncmpilanfjcjfimkboaofipndnpjhnii';
+
+/**
+ * Why an extension's panel is not open any more: a button of the sidebar was
+ * pressed for it (`button`); the window was used, which puts a panel away,
+ * and a press that did that is heard of about then (`window`); or anything
+ * else (`other`: by itself, with a key, with its tab).
+ */
+export type PanelGone = 'button' | 'window' | 'other';
+
+/**
  * The button of an extension, as a toolbar would show it for the tab in
  * front. The browser draws it; the sidebar shows the picture.
  */
@@ -261,6 +275,10 @@ export interface ExtensionButton {
   icon: string;
   /** The extension has something to do on the page in front. */
   enabled: boolean;
+  /** Pressing the button opens a panel of the extension's. */
+  hasPanel: boolean;
+  /** That panel is open now. */
+  open: boolean;
 }
 
 /**
@@ -361,6 +379,8 @@ export interface WindowState {
   notices: Notice[];
   /** The buttons of extensions, as they are for the tab in front. */
   extensionButtons: ExtensionButton[];
+  /** Why the extension's panel that was open last is not open any more. */
+  extensionPanelGone: PanelGone;
   /** What an address bar would show about the page in front. */
   indicators: TabIndicators;
 }
@@ -398,6 +418,11 @@ export interface Settings {
    * its space.
    */
   littleWindows: boolean;
+  /**
+   * The extensions whose buttons are kept in a row under the address field,
+   * by id. The others are in the menu behind the puzzle piece in the field.
+   */
+  pinnedExtensions: string[];
   /**
    * ⌘Q asks first whether to quit or only close the tab in front. This is
    * the browser's own setting, read from it and written to it.
@@ -497,6 +522,7 @@ export const DEFAULT_SETTINGS: Settings = {
   // What is typed is not sent anywhere until the user says it may be.
   searchSuggestions: false,
   littleWindows: false,
+  pinnedExtensions: [],
   confirmToQuit: true,
   automaticUpdates: true,
   appIcon: DEFAULT_APP_ICON,

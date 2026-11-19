@@ -1,7 +1,13 @@
 import type { MenuItem, ShellHandlerRemote } from 'chromium:shell-interface';
 import type { ActionId } from '@model/actions';
 import type { Store } from '@model/state/store';
-import type { FolderId, ProfileId, SpaceId, TabId } from '@model/types';
+import {
+  type FolderId,
+  type ProfileId,
+  type SpaceId,
+  type TabId,
+  UBLOCK_ORIGIN_ID,
+} from '@model/types';
 import { shownUrl } from '@model/url';
 import { moveInSidebar, removeFolder, toggleFavorite, togglePin } from './arrange';
 import { WINDOW_ID } from './ids';
@@ -80,6 +86,19 @@ export async function showSiteMenu(store: Store, deeds: MenuDeeds): Promise<void
   const window = state.windows[WINDOW_ID];
   const tab = state.tabs[window?.activeTabId ?? ''];
   if (!tab?.url) return;
+  // Switched off among the extensions, the blocker has no button.
+  const blocker = window?.extensionButtons.some((button) => button.id === UBLOCK_ORIGIN_ID);
+  if (!blocker) {
+    return show(deeds.handler, [
+      {
+        label: 'Block Ads and Trackers (uBlock Origin is switched off)',
+        enabled: false,
+        run: () => {},
+      },
+      'separator',
+      { label: 'Connection and Permissions…', run: () => deeds.showSiteInfo() },
+    ]);
+  }
   const site = await deeds.blockingSite(tab.id).catch(() => '');
   const shown = site.length > MAX_SITE ? `${site.slice(0, MAX_SITE - 1)}…` : site;
   return show(deeds.handler, [

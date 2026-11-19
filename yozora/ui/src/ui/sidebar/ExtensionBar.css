@@ -26,9 +26,14 @@
   scale: 0.97;
 }
 
+/* Its panel is open: held down, as a toolbar's button is. */
+.extension-button[data-open] {
+  background: var(--yz-active);
+}
+
 /* The browser draws the picture as its toolbar would: the extension's icon in
    the middle of a square of 28 points, its badge over the lower edge. */
-.extension-button img {
+.extension-picture {
   width: 28px;
   height: 28px;
 }
@@ -50,4 +55,138 @@
   font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
+}
+
+/* In the address field: the button of the only extension, or the puzzle piece. */
+.address-field > .extension-button {
+  /* The size and corners of the lock, the star and the others beside it. */
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: var(--yz-radius-control);
+}
+
+.extensions {
+  display: flex;
+  flex-shrink: 0;
+}
+
+/* Open: the puzzle piece stays visible without the pointer near. */
+.extensions > [aria-expanded='true'] {
+  background: var(--yz-hover);
+  opacity: 0.9;
+}
+
+/* Its fill says it is open; a ring around it as well would be a second frame
+   right above the grid's own. */
+.extensions > [aria-expanded='true']:focus-visible {
+  outline: none;
+}
+
+/* The extensions, under the end of the field: their logos in a grid, four to
+   a row. Opaque: it lies over the rows below. Its corners are the field's,
+   and a tile's corner runs alongside them. */
+.extension-menu {
+  --tile: 42px;
+
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 5px);
+  right: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  /* As wide as its tiles, up to four of them, and never wider than the field
+     of a narrow sidebar. */
+  width: max-content;
+  max-width: min(100%, calc(4 * var(--tile) + 3 * 2px + 2 * 5px));
+  max-height: 60vh;
+  padding: 5px;
+  overflow-y: auto;
+  border-radius: var(--yz-radius);
+  corner-shape: var(--yz-squircle);
+  background: var(--yz-panel);
+  outline: 0.5px solid var(--yz-panel-outline);
+  outline-offset: -0.5px;
+  box-shadow:
+    0 6px 20px rgb(0 0 0 / 22%),
+    0 1px 3px rgb(0 0 0 / 12%);
+  scrollbar-width: none;
+  /* It grows out of the puzzle piece above it. */
+  transform-origin: calc(100% - 18px) 0;
+  animation: extension-menu-in 0.14s var(--yz-ease);
+}
+
+@keyframes extension-menu-in {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+}
+
+.extension-menu-tile {
+  position: relative;
+  width: var(--tile);
+  height: var(--tile);
+}
+
+.extension-menu-open {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--yz-radius-control);
+  transition: scale var(--yz-fast) ease;
+}
+
+.extension-menu-tile:hover .extension-menu-open,
+.extension-menu-open:focus-visible {
+  background: var(--yz-hover);
+}
+
+.extension-menu-open:active {
+  background: var(--yz-active);
+  scale: 0.95;
+}
+
+/* Its panel is open, hanging from this tile. */
+.extension-menu-tile[data-open] .extension-menu-open {
+  background: var(--yz-active);
+}
+
+.extension-menu-open[data-idle] > * {
+  opacity: 0.55;
+}
+
+/* The pin, in the tile's corner and clear of the logo: there when the pointer
+   is on the tile, and always, filled in, on a pinned one. */
+.extension-menu-pin {
+  position: absolute;
+  top: 0;
+  right: 0;
+  /* Room to hit around a small drawing, which is in the very corner. */
+  padding: 1px 1px 4px 4px;
+  color: var(--yz-text);
+  opacity: 0;
+  transition: opacity var(--yz-fast) ease;
+}
+
+.extension-menu-pin svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2;
+}
+
+.extension-menu-tile:hover .extension-menu-pin,
+.extension-menu-pin:focus-visible,
+.extension-menu-pin[aria-pressed='true'] {
+  opacity: 0.5;
+}
+
+.extension-menu-tile .extension-menu-pin:hover {
+  opacity: 1;
+}
+
+.extension-menu-pin[aria-pressed='true'] svg {
+  fill: currentcolor;
 }

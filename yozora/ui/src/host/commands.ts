@@ -15,6 +15,7 @@ import { Archive } from './archive';
 import { moveInSidebar, renameTab, updateFolder } from './arrange';
 import { closeCommandBar, openCommandBar } from './command-bar';
 import { showDownloadsMenu } from './downloads';
+import { readPinnedExtensions } from './extension-buttons';
 import { TabFinder } from './find';
 import { followLittle, keepLittle, type LittleDeeds, openFromOutside } from './little';
 import {
@@ -446,9 +447,9 @@ export function createHandlers(store: Store, chromium: Chromium): Handlers {
     'omnibox.suggest': (text) => omnibox.suggest(text),
     'omnibox.accept': (target, options) => omnibox.accept(target, options),
 
-    // The shield in the address field: blocking for the site of the page in
-    // front, and the browser's own bubble about what the site is allowed
-    // and how it is connected to.
+    // Blocking for the site of the page in front, and the browser's own
+    // bubble about what the site is allowed and how it is connected to (the
+    // lock in the address field).
     'site.showMenu': () => void showSiteMenu(store, menuDeeds),
     'site.showBlockedPopups': () => {
       if (active()) window.showBlockedPopups();
@@ -572,10 +573,9 @@ export function createHandlers(store: Store, chromium: Chromium): Handlers {
 
     // The buttons of extensions are the browser's: it opens an extension's
     // panel, and its own menu for one.
-    // Only with a tab in front: without one the browser's own tab in front
-    // is a page of another space, which is not what was pressed for.
+    // Also with no tab in front, where the browser's own tab in front is a
+    // page of another space: an extension's panel is of use without a page.
     'extensions.press': (id, button) => {
-      if (!active()) return;
       // Whole numbers of a place in the window, or none: the browser checks
       // that it lies in the window.
       const x = Math.round(Number(button?.x));
@@ -586,7 +586,15 @@ export function createHandlers(store: Store, chromium: Chromium): Handlers {
       window.pressExtensionButton(String(id), placed ? { x, y, width, height } : null);
     },
     'extensions.showMenu': (id) => {
-      if (active()) window.showExtensionButtonMenu(String(id));
+      window.showExtensionButtonMenu(String(id));
+    },
+    'extensions.setPinned': (id, pinned) => {
+      if (store.state.windows[WINDOW_ID]?.kind !== 'normal') return;
+      const others = store.state.settings.pinnedExtensions.filter((one) => one !== id);
+      const next = readPinnedExtensions(pinned ? [...others, id] : others);
+      store.update((draft) => {
+        draft.settings.pinnedExtensions = next;
+      });
     },
 
     'peek.close': () => closePeek(store),

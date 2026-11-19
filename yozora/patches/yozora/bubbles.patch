@@ -200,7 +200,7 @@ index c9a9e72e45..0960c8b9bd 100644
    int x_within_browser_view = browser_view->GetMirroredXInView(
        bubble_anchor_util::kNoToolbarLeftOffset);
 diff --git a/chrome/browser/ui/views/extensions/extension_popup.cc b/chrome/browser/ui/views/extensions/extension_popup.cc
-index f209fe05f1..994372fd08 100644
+index f209fe05f1..51f4386e04 100644
 --- a/chrome/browser/ui/views/extensions/extension_popup.cc
 +++ b/chrome/browser/ui/views/extensions/extension_popup.cc
 @@ -13,6 +13,7 @@
@@ -211,31 +211,42 @@ index f209fe05f1..994372fd08 100644
  #include "components/javascript_dialogs/app_modal_dialog_queue.h"
  #include "components/web_modal/web_modal_utils.h"
  #include "content/public/browser/browser_context.h"
-@@ -65,6 +66,17 @@ void ExtensionPopup::ShowPopup(
-     ShowPopupCallback callback) {
+@@ -20,6 +21,7 @@
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/base/mojom/dialog_button.mojom.h"
+ #include "ui/gfx/geometry/insets.h"
++#include "ui/display/screen.h"
+ #include "ui/gfx/geometry/rounded_corners_f.h"
+ #include "ui/views/border.h"
+ #include "ui/views/bubble/bubble_dialog_delegate_view.h"
+@@ -66,6 +68,11 @@ void ExtensionPopup::ShowPopup(
    auto* popup = new ExtensionPopup(browser, std::move(host), anchor, arrow,
                                     show_action, std::move(callback));
-+  // Yozora: a window drawn by the shell has no toolbar on screen for the
-+  // panel to hang from. The shell's view says where it hangs instead, and
-+  // it hangs below that, its leading edges in line.
-+  if (BrowserView* const browser_view =
-+          BrowserView::GetBrowserViewForBrowser(browser);
-+      browser_view && browser_view->yozora_shell_view() && popup->host_) {
-+    popup->yozora_anchor_ =
-+        browser_view->yozora_shell_view()->ExtensionPanelAnchor(
-+            popup->host_->extension_id());
-+    popup->SetArrow(views::BubbleBorder::TOP_LEFT);
-+  }
    views::BubbleDialogDelegateView::CreateBubble(popup);
++  // Yozora: a panel that hangs from a button in the sidebar has a little
++  // arrow that points at that button.
++  if (popup->yozora_at_button_) {
++    popup->GetBubbleFrameView()->SetDisplayVisibleArrow(true);
++  }
  
    // Check that the preferred adjustment is set to mirror to match
-@@ -123,11 +135,24 @@ void ExtensionPopup::AddedToWidget() {
+   // the assumption in the logic to calculate max bounds.
+@@ -123,11 +130,34 @@ void ExtensionPopup::AddedToWidget() {
        contents_has_rounded_corners ? 0 : radii.lower_left(), 0)));
  }
  
++YozoraShellView* ExtensionPopup::YozoraShell() const {
++  BrowserView* const browser_view =
++      browser_ ? BrowserView::GetBrowserViewForBrowser(browser_) : nullptr;
++  return browser_view ? browser_view->yozora_shell_view() : nullptr;
++}
++
 +gfx::Rect ExtensionPopup::GetAnchorRect() const {
-+  return yozora_anchor_ ? *yozora_anchor_
-+                        : BubbleDialogDelegateView::GetAnchorRect();
++  // Yozora: asked anew each time, so that the panel follows the window.
++  if (YozoraShellView* const shell = YozoraShell(); shell && host_) {
++    return shell->ExtensionPanelAnchor(host_->extension_id());
++  }
++  return BubbleDialogDelegateView::GetAnchorRect();
 +}
 +
  views::View* ExtensionPopup::GetInitiallyFocusedView() {
@@ -243,19 +254,117 @@ index f209fe05f1..994372fd08 100644
  }
  
  void ExtensionPopup::OnWidgetDestroying(views::Widget* widget) {
-+  // Yozora: the shell's view is told, so that the press that put the panel
-+  // away does not open it again (see YozoraShellView::PressExtensionButton).
-+  if (BrowserView* const browser_view =
-+          browser_ ? BrowserView::GetBrowserViewForBrowser(browser_) : nullptr;
-+      browser_view && browser_view->yozora_shell_view() && host_) {
-+    browser_view->yozora_shell_view()->ExtensionPanelClosed(
-+        host_->extension_id());
++  // Yozora: put away because its window was used. The shell's view is told
++  // before the host goes, which is what tells the toolbar that no panel is
++  // open: a press on the shell may be what used the window (see
++  // YozoraShellView::PressExtensionButton).
++  if (YozoraShellView* const shell = YozoraShell();
++      shell && host_ &&
++      widget->closed_reason() == views::Widget::ClosedReason::kLostFocus) {
++    shell->ExtensionPanelPutAwayByUse(host_->extension_id());
 +  }
    BubbleDialogDelegateView::OnWidgetDestroying(widget);
    anchor_widget_observation_.Reset();
    extension_registry_observation_.Reset();
+@@ -192,6 +222,24 @@ gfx::Size ExtensionPopup::GetMaxBounds() {
+ #endif
+ 
+   gfx::Size max_size = kMaxSize;
++  // Yozora: the room there is from where the panel hangs, which is not the
++  // toolbar's button: below it, and to whichever side has more (the panel
++  // is turned to that side when it would leave the screen).
++  if (YozoraShell() && host_) {
++    const gfx::Rect anchor = GetAnchorRect();
++    const gfx::Rect screen = display::Screen::Get()
++                                 ->GetDisplayNearestPoint(anchor.CenterPoint())
++                                 .work_area();
++    // The arrow, the gap before it, and the panel's shadow.
++    constexpr int kAround = views::BubbleBorder::kVisibleArrowLength +
++                            views::BubbleBorder::kVisibleArrowGap + 16;
++    max_size.SetToMin(gfx::Size(
++        std::max(screen.right() - anchor.x(), anchor.right() - screen.x()) -
++            kAround,
++        screen.bottom() - anchor.bottom() - kAround));
++    max_size.SetToMax(kMinSize);
++    return max_size;
++  }
+   max_size.SetToMin(
+       BubbleDialogDelegate::GetMaxAvailableScreenSpaceToPlaceBubble(
+           GetAnchor(), arrow(), adjust_if_offscreen(),
+@@ -222,11 +270,35 @@ void ExtensionPopup::OnExtensionUnloaded(
+ }
+ 
+ void ExtensionPopup::DocumentOnLoadCompletedInPrimaryMainFrame() {
++  // Yozora: a panel with an arrow goes on listening, for the colour of its
++  // page (OnBackgroundColorChanged). A page loaded again in it is one that
++  // is shown already.
++  if (yozora_at_button_) {
++    if (!GetWidget()->IsVisible() && !GetWidget()->IsClosed()) {
++      ShowBubble();
++    }
++    return;
++  }
+   // Show when the content finishes loading and its width is computed.
+   ShowBubble();
+   Observe(nullptr);
+ }
+ 
++void ExtensionPopup::OnBackgroundColorChanged() {
++  // Yozora: the arrow at the button is the bubble's, and the bubble has a
++  // colour of its own. It takes the page's, so that the arrow is a part of
++  // the panel to the eye.
++  if (!yozora_at_button_ || !host_ || !GetWidget() ||
++      GetWidget()->IsClosed()) {
++    return;
++  }
++  if (const std::optional<SkColor> colour =
++          host_->host_contents()->GetBackgroundColor();
++      colour && SkColorGetA(*colour) == SK_AlphaOPAQUE) {
++    SetBackgroundColor(*colour);
++  }
++}
++
+ void ExtensionPopup::OnTabStripModelChanged(
+     TabStripModel* tab_strip_model,
+     const TabStripModelChange& change,
+@@ -277,6 +349,15 @@ ExtensionPopup::ExtensionPopup(
+   // the correct value while calculating max bounds.
+   set_adjust_if_offscreen(views::PlatformStyle::kAdjustBubbleIfOffscreen);
+ 
++  // Yozora: a window drawn by the shell has no toolbar on screen for the
++  // panel to hang from. The shell's view says where it hangs instead: below
++  // the button the shell drew, if that was pressed for it. Asked before the
++  // view of the panel is made, which goes by it for the room there is.
++  if (YozoraShellView* const shell = YozoraShell()) {
++    yozora_at_button_ = shell->ExtensionPanelOpened(host_->extension_id());
++    SetArrow(views::BubbleBorder::TOP_LEFT);
++  }
++
+   // The popup is not shown until the page finishes its first load (see the
+   // has_loaded_once() branch below), so a user is waiting on a load that
+   // PerformanceManager would otherwise treat as a background load. Taken
+@@ -317,6 +398,10 @@ ExtensionPopup::ExtensionPopup(
+   // and not show.  This seems to happen in single-process mode.
+   if (host_->has_loaded_once()) {
+     ShowBubble();
++    // Yozora: see OnBackgroundColorChanged.
++    if (yozora_at_button_) {
++      Observe(host_->host_contents());
++    }
+   } else {
+     // Wait to show the popup until the contained host finishes loading.
+     Observe(host_->host_contents());
+@@ -335,6 +420,8 @@ void ExtensionPopup::ShowBubble() {
+ 
+   GetWidget()->Show();
+   withheld_from_view_.reset();
++  // Yozora: the colour of the page may be known by now.
++  OnBackgroundColorChanged();
+ 
+   // Focus on the host contents when the bubble is first shown.
+   host_->host_contents()->Focus();
 diff --git a/chrome/browser/ui/views/extensions/extension_popup.h b/chrome/browser/ui/views/extensions/extension_popup.h
-index 642dfef01b..f7859ba3bf 100644
+index 642dfef01b..d9b1969cf4 100644
 --- a/chrome/browser/ui/views/extensions/extension_popup.h
 +++ b/chrome/browser/ui/views/extensions/extension_popup.h
 @@ -5,6 +5,8 @@
@@ -267,7 +376,7 @@ index 642dfef01b..f7859ba3bf 100644
  #include "base/functional/callback.h"
  #include "base/memory/raw_ptr.h"
  #include "base/scoped_observation.h"
-@@ -19,6 +21,7 @@
+@@ -19,9 +21,11 @@
  #include "extensions/browser/extension_registry.h"
  #include "extensions/browser/extension_registry_observer.h"
  #include "ui/base/metadata/metadata_header_macros.h"
@@ -275,7 +384,11 @@ index 642dfef01b..f7859ba3bf 100644
  #include "ui/views/bubble/bubble_dialog_delegate_view.h"
  #include "ui/views/widget/widget_observer.h"
  
-@@ -77,6 +80,7 @@ class ExtensionPopup : public views::BubbleDialogDelegateView,
++class YozoraShellView;
+ class BrowserWindowInterface;
+ class ExtensionViewViews;
+ 
+@@ -77,6 +81,7 @@ class ExtensionPopup : public views::BubbleDialogDelegateView,
    gfx::Size CalculatePreferredSize(
        const views::SizeBounds& available_size) const override;
    void AddedToWidget() override;
@@ -283,20 +396,72 @@ index 642dfef01b..f7859ba3bf 100644
    views::View* GetInitiallyFocusedView() override;
  
    // views::WidgetObserver:
-@@ -115,6 +119,13 @@ class ExtensionPopup : public views::BubbleDialogDelegateView,
+@@ -95,6 +100,8 @@ class ExtensionPopup : public views::BubbleDialogDelegateView,
+ 
+   // content::WebContentsObserver:
+   void DocumentOnLoadCompletedInPrimaryMainFrame() override;
++  // Yozora: see the .cc file.
++  void OnBackgroundColorChanged() override;
+ 
+   // TabStripModelObserver:
+   void OnTabStripModelChanged(
+@@ -115,6 +122,17 @@ class ExtensionPopup : public views::BubbleDialogDelegateView,
    static ExtensionPopup* last_popup_for_testing();
  
   private:
-+  // Yozora: where the panel hangs from in a window whose toolbar is not
-+  // shown: the extension's button in the sidebar, or a corner of the page.
-+  // The toolbar's own button stays the view the panel is anchored to, for
-+  // everything else that goes by it (which window the panel belongs to,
-+  // closing when that window is used); only the place is this one.
-+  std::optional<gfx::Rect> yozora_anchor_;
++  // Yozora: the view of the shell that draws this panel's window, if a
++  // shell does. In such a window the toolbar is not shown, and the panel
++  // hangs where that view says: from the extension's button in the sidebar,
++  // or from a corner of the page. The toolbar's own button stays the view
++  // the panel is anchored to, for everything else that goes by it (which
++  // window the panel belongs to, closing when that window is used); only
++  // the place is the shell's.
++  YozoraShellView* YozoraShell() const;
++  // Whether it hangs from that button: then it has an arrow at it.
++  bool yozora_at_button_ = false;
 +
    ExtensionPopup(BrowserWindowInterface* browser,
                   std::unique_ptr<extensions::ExtensionViewHost> host,
                   views::BubbleAnchor anchor,
+diff --git a/chrome/browser/ui/views/extensions/extensions_toolbar_desktop.cc b/chrome/browser/ui/views/extensions/extensions_toolbar_desktop.cc
+index b554db6341..49ab992f59 100644
+--- a/chrome/browser/ui/views/extensions/extensions_toolbar_desktop.cc
++++ b/chrome/browser/ui/views/extensions/extensions_toolbar_desktop.cc
+@@ -42,6 +42,7 @@
+ #include "chrome/browser/ui/views/extensions/extensions_toolbar_desktop_view_controller.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
++#include "chrome/browser/ui/views/frame/yozora_shell_view.h"
+ #include "chrome/browser/ui/views/toolbar/toolbar_action_hover_card_controller.h"
+ #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+ #include "chrome/browser/user_education/user_education_service.h"
+@@ -632,6 +633,12 @@ void ExtensionsToolbarDesktop::SetPopupOwner(
+   // never unsetting one when one wasn't set.
+   DCHECK((popup_owner_ != nullptr) ^ (popup_owner != nullptr));
+   popup_owner_ = popup_owner;
++  // Yozora: the shell draws the buttons of extensions, and goes by which
++  // panel is open. Every panel is opened and put away through here.
++  if (YozoraShellView* const shell = YozoraShellView::For(browser_)) {
++    shell->SetOpenExtension(popup_owner ? popup_owner->GetId()
++                                        : std::string());
++  }
+ 
+   // Container should become visible if |popup_owner_| and may lose visibility
+   // if not |popup_owner_|. Visibility must be maintained during layout
+@@ -650,6 +657,13 @@ void ExtensionsToolbarDesktop::PopOutAction(
+   DCHECK(!popped_out_action_.has_value());
+   popped_out_action_ = action_id;
+   UpdateIconVisibility(action_id);
++  // Yozora: this toolbar is not shown in a window the shell draws, and
++  // there is no moving of its buttons to wait out. The panel is made now.
++  if (YozoraShellView::For(browser_)) {
++    UpdateContainerVisibility();
++    std::move(closure).Run();
++    return;
++  }
+   GetAnimatingLayoutManager()->PostOrQueueAction(std::move(closure));
+   UpdateContainerVisibility();
+ }
 diff --git a/chrome/browser/ui/views/passwords/password_bubble_view_base.cc b/chrome/browser/ui/views/passwords/password_bubble_view_base.cc
 index c38da74fe1..455a1c3953 100644
 --- a/chrome/browser/ui/views/passwords/password_bubble_view_base.cc

@@ -28,7 +28,11 @@ export function FloatingSidebar({ rect, instant }: { rect: Rect; instant: boolea
   const editing = useWindow((window) => window.editing !== null);
   const dragging = useDragging();
   const [resizing, setResizing] = useState(false);
-  const busy = editing || dragging || resizing;
+  // An extension's panel hangs from its button in the sidebar, and the
+  // pointer goes to the panel: the sidebar stays for as long as it is open.
+  const panelOpen = useWindow((window) => window.extensionButtons.some((button) => button.open));
+  const wasPanelOpen = useRef(panelOpen);
+  const busy = editing || dragging || resizing || panelOpen;
   // With no tab in front there is no page to make room for: the panel stays.
   const pinned = useBrowser((state) => activeTab(state, bridge.windowId) === undefined);
   const held = useWindow((window) => window.sidebar.floating);
@@ -77,6 +81,17 @@ export function FloatingSidebar({ rect, instant }: { rect: Rect; instant: boolea
     }
     wasPinned.current = pinned;
   }, [pinned, held]);
+
+  // The panel was put away with the pointer elsewhere: that is the pointer
+  // having left, which went unremarked while the panel was open.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only the panel's going matters
+  useEffect(() => {
+    // Opened while the sidebar was already on its way out (the pointer left
+    // for where the panel will be): it comes back.
+    if (panelOpen && !wasPanelOpen.current) stay();
+    if (wasPanelOpen.current && !panelOpen && !hovered.current) leave();
+    wasPanelOpen.current = panelOpen;
+  }, [panelOpen]);
 
   // Pending timers must not fire into a panel that is no longer there.
   useEffect(

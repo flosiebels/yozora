@@ -21,6 +21,15 @@ ublock  chrome/BUILD.gn
 ublock  chrome/browser/extensions/component_loader.cc
 ublock  chrome/browser/extensions/component_loader.h
 ublock  chrome/browser/extensions/yozora_ublock_origin.h
+ublock  chrome/browser/extensions/api/developer_private/extension_info_generator.cc
+ublock  chrome/browser/extensions/standard_management_policy_provider.cc
+ublock  chrome/browser/resources/extensions/item.css
+ublock  chrome/browser/resources/extensions/item.html.ts
+ublock  chrome/browser/resources/extensions/manager.ts
+ublock  extensions/browser/api/management/management_api.cc
+ublock  extensions/browser/extension_prefs.cc
+ublock  extensions/browser/ui_util.cc
+ublock  extensions/common/yozora_ublock_origin_id.h
 
 store  chrome/browser/extensions/chrome_content_browser_client_extensions_part.cc
 store  chrome/browser/extensions/updater/extension_updater.cc
@@ -72,7 +81,9 @@ wiring  tools/gritsettings/resource_ids.spec
 
 # The window: the shell's page under everything, the web page laid into it
 # where the shell says, the browser's own bars out of the way, the window's
-# buttons, what a window is dragged by.
+# buttons, what a window is dragged by, and a press on the shell while a
+# bubble has the keyboard.
+window  chrome/browser/renderer_host/chrome_render_widget_host_view_mac_delegate.mm
 window  chrome/browser/ui/views/frame/browser_frame_view_mac.mm
 window  chrome/browser/ui/views/frame/browser_native_widget_mac.h
 window  chrome/browser/ui/views/frame/browser_native_widget_mac.mm
@@ -126,5 +137,6 @@ bubbles  chrome/browser/ui/color/chrome_color_mixers.cc
 bubbles  chrome/browser/ui/views/bubble_anchor_util_views.cc
 bubbles  chrome/browser/ui/views/extensions/extension_popup.cc
 bubbles  chrome/browser/ui/views/extensions/extension_popup.h
+bubbles  chrome/browser/ui/views/extensions/extensions_toolbar_desktop.cc
 bubbles  chrome/browser/ui/views/passwords/password_bubble_view_base.cc
 bubbles  ui/views/layout/layout_provider.cc

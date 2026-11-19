@@ -1,6 +1,7 @@
 import { faviconSrc, isInternalUrl } from '@model/url';
 import { Globe, Moon } from 'lucide-react';
 import { useState } from 'react';
+import { PuzzlePiece } from './PuzzlePiece';
 import './Favicon.css';
 
 interface FaviconProps {
@@ -19,9 +20,15 @@ export function Favicon({ icon, pageUrl, dimmed }: FaviconProps) {
   // Remember which source failed rather than "failed": a new icon gets a fresh try.
   const [broken, setBroken] = useState<string | null>(null);
 
+  // The page of extensions: the browser's own icon for it is a small filled
+  // puzzle piece that is blurred at this size, so it gets the one drawn here.
+  const extensions = pageUrl?.startsWith('chrome://extensions') ?? false;
+
   return (
     <span className="favicon" data-dimmed={dimmed || undefined}>
-      {src && broken !== src ? (
+      {extensions ? (
+        <PuzzlePiece className="favicon-fallback" />
+      ) : src && broken !== src ? (
         <img src={src} alt="" draggable={false} onError={() => setBroken(src)} />
       ) : pageUrl && isInternalUrl(pageUrl) ? (
         <Moon className="favicon-fallback" />

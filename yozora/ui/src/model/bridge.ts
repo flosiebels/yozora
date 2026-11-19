@@ -240,6 +240,8 @@ export interface Commands {
   'extensions.press': (id: string, button?: Rect) => void;
   /** Opens the browser's menu for an extension (its options, removing it) at the pointer. */
   'extensions.showMenu': (id: string) => void;
+  /** Keeps an extension's button in the row under the address field, or takes it out. */
+  'extensions.setPinned': (id: string, pinned: boolean) => void;
 
   'peek.close': () => void;
 

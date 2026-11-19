@@ -30,6 +30,7 @@ function stateWith(patch: Partial<WindowState>): BrowserState {
     toasts: [],
     notices: [],
     extensionButtons: [],
+    extensionPanelGone: 'other',
     indicators: NO_INDICATORS,
     ...patch,
   };
