@@ -3,7 +3,7 @@
  * always give the same answer.
  */
 
-import { computeLayout, LAYOUT, type Layout } from './layout';
+import { computeLayout, LAYOUT, type Layout, littleFieldRect, type Rect } from './layout';
 import type { BrowserState, Space, Tab, TabId, WindowId } from './types';
 import { OWN_PAGES, ownPageOf } from './url';
 
@@ -56,6 +56,17 @@ export function pageTopMovesWindow(state: BrowserState, windowId: WindowId): boo
 export function activeTab(state: BrowserState, windowId: WindowId): Tab | undefined {
   const id = state.windows[windowId]?.activeTabId;
   return id ? state.tabs[id] : undefined;
+}
+
+/**
+ * Where the address field is in the bar of a little window; `null` in a
+ * window of any other kind. It makes room for the button that keeps the
+ * page, which is there when there is a page to keep.
+ */
+export function littleFieldOf(state: BrowserState, windowId: WindowId): Rect | null {
+  const window = state.windows[windowId];
+  if (window?.kind !== 'little') return null;
+  return littleFieldRect(window.width, activeTab(state, windowId) !== undefined);
 }
 
 /**

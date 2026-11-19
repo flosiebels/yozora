@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LAYOUT, LITTLE_FIELD } from './layout';
 import { overlayBounds, overlaySurfaces, overlayWantsKeyboard } from './overlay';
 import { layoutOf } from './selectors';
 import { addTab } from './state/fixtures';
@@ -72,6 +73,48 @@ describe('overlay geometry', () => {
     const state = stateWith({ commandBar: { mode: 'new-tab', initialText: '' } });
     expect(overlayBounds(state, 'w')).toEqual({ x: 0, y: 0, width: 1200, height: 800 });
     expect(overlayWantsKeyboard(state, 'w')).toBe(true);
+  });
+
+  it('has a plain field in the bar of a little window where other windows have the command bar', () => {
+    const commandBar = { mode: 'edit-url', initialText: 'example.com' } as const;
+    expect(overlaySurfaces(stateWith({ commandBar }), 'w').littleField).toBeNull();
+    expect(overlaySurfaces(stateWith({ kind: 'little' }), 'w').littleField).toBeNull();
+
+    const little = stateWith({ kind: 'little', commandBar });
+    const field = overlaySurfaces(little, 'w').littleField;
+    // In the bar, in the middle of the window, and no wider than it is meant to be.
+    expect(field).toEqual({
+      x: (1200 - LITTLE_FIELD.maxWidth) / 2,
+      y: (LAYOUT.littleBarHeight - LITTLE_FIELD.height) / 2,
+      width: LITTLE_FIELD.maxWidth,
+      height: LITTLE_FIELD.height,
+    });
+    // A press outside it puts it away, and it is typed into.
+    expect(overlayBounds(little, 'w')).toEqual({ x: 0, y: 0, width: 1200, height: 800 });
+    expect(overlayWantsKeyboard(little, 'w')).toBe(true);
+
+    // In a window too narrow for that, it moves aside for the button that
+    // keeps the page, and stops short of the window's own buttons.
+    const keep = LITTLE_FIELD.right + LITTLE_FIELD.keep + LITTLE_FIELD.gap;
+    const aside = stateWith({ kind: 'little', commandBar, width: 900 });
+    addTab(aside, 't');
+    expect(overlaySurfaces(aside, 'w').littleField).toMatchObject({
+      x: 900 - keep - LITTLE_FIELD.maxWidth,
+      width: LITTLE_FIELD.maxWidth,
+    });
+    const narrow = stateWith({ kind: 'little', commandBar, width: 520 });
+    addTab(narrow, 't');
+    expect(overlaySurfaces(narrow, 'w').littleField).toMatchObject({
+      x: LITTLE_FIELD.left,
+      width: 520 - LITTLE_FIELD.left - keep,
+    });
+
+    // Without a page there is no such button, and nothing set aside for one.
+    const empty = stateWith({ kind: 'little', commandBar, width: 520, activeTabId: null });
+    expect(overlaySurfaces(empty, 'w').littleField).toMatchObject({
+      x: LITTLE_FIELD.left,
+      width: 520 - LITTLE_FIELD.left - LITTLE_FIELD.right,
+    });
   });
 
   it('covers the window and takes the keys while it asks whether to quit', () => {

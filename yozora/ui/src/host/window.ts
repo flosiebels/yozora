@@ -5,7 +5,7 @@ import type {
 } from 'chromium:shell-interface';
 import { clampSidebarWidth, LAYOUT } from '@model/layout';
 import { overlayBounds, overlayWantsKeyboard } from '@model/overlay';
-import { activeTab, layoutOf, sidebarFloating } from '@model/selectors';
+import { activeTab, layoutOf, littleFieldOf, sidebarFloating } from '@model/selectors';
 import type { Store } from '@model/state/store';
 import type { BrowserState } from '@model/types';
 import { WINDOW_ID } from './state';
@@ -88,7 +88,7 @@ export function restoreFronts(store: Store, fronts: Record<string, string>): voi
 export interface WindowConnection {
   handler: Pick<
     ShellHandlerRemote,
-    'getWindowState' | 'setContentBounds' | 'setOverlay' | 'setWindowControls'
+    'getWindowState' | 'setContentBounds' | 'setOverlay' | 'setWindowControls' | 'setPressDragAreas'
   >;
   page: Pick<ShellPageCallbackRouter, 'onWindowStateChanged' | 'onLinkHovered'>;
 }
@@ -216,13 +216,17 @@ export function followWindow(store: Store, { handler, page }: WindowConnection):
   // corner. With the sidebar hidden they would sit on the web page, so they
   // go with it, and come back with it when it floats in: set in from the
   // window's edge as far as the floating sidebar is, to stay in its corner.
+  // A little window has no sidebar, but a bar across its top that leaves
+  // room for them: there they always show, whatever was last chosen for the
+  // sidebar of other windows.
   let controls = '';
   const showControls = () => {
     const window = store.state.windows[WINDOW_ID];
     if (!window) return;
+    const little = window.kind === 'little';
     const floating = sidebarFloating(store.state, WINDOW_ID);
-    const visible = !window.pageFullscreen && (!window.sidebar.hidden || floating);
-    const inset = window.sidebar.hidden ? LAYOUT.floatingInset : 0;
+    const visible = !window.pageFullscreen && (little || !window.sidebar.hidden || floating);
+    const inset = window.sidebar.hidden && !little ? LAYOUT.floatingInset : 0;
     const key = `${visible} ${inset}`;
     if (key === controls) return;
     controls = key;
@@ -230,4 +234,22 @@ export function followWindow(store: Store, { handler, page }: WindowConnection):
   };
   store.subscribe(showControls);
   showControls();
+
+  // The field in the bar of a little window takes most of the bar, so the
+  // window is moved by it too: a drag that begins on it moves the window,
+  // and a press that drags nowhere opens it. The shell cannot mark that
+  // itself (what it marks as moving the window takes no press at all), so
+  // Chromium is told where the field is.
+  let pressed = '';
+  const pressDrag = () => {
+    const window = store.state.windows[WINDOW_ID];
+    const field = window && !window.pageFullscreen ? littleFieldOf(store.state, WINDOW_ID) : null;
+    const areas = field ? [field] : [];
+    const key = JSON.stringify(areas);
+    if (key === pressed) return;
+    pressed = key;
+    handler.setPressDragAreas(areas);
+  };
+  store.subscribe(pressDrag);
+  pressDrag();
 }

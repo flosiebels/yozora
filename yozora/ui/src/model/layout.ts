@@ -68,6 +68,44 @@ export interface Layout {
   peek: Rect;
 }
 
+/**
+ * The address field in the bar of a little window: in the middle of the
+ * window and as wide as `maxWidth` where the window has the room. It keeps
+ * clear of the window's own buttons (`left`) and of the button that keeps the
+ * page, for which `keep` is set aside when there is a page to keep, with
+ * `gap` between the two; `right` is what the bar leaves at the window's edge.
+ */
+export const LITTLE_FIELD = {
+  left: 84,
+  right: 8,
+  height: 28,
+  maxWidth: 520,
+  keep: 200,
+  gap: 10,
+} as const;
+
+/**
+ * Where that field is. The shell draws the field at rest and the overlay
+ * draws it while it has the keyboard, in the same place: both from these
+ * numbers. `keep` is whether the bar has the button that keeps the page.
+ *
+ * In a window too narrow to have it in the middle, the field moves aside as
+ * far as it must, and gets narrower only when that is not enough.
+ */
+export function littleFieldRect(windowWidth: number, keep: boolean): Rect {
+  const window = Math.round(windowWidth);
+  const from = LITTLE_FIELD.left;
+  const to = window - LITTLE_FIELD.right - (keep ? LITTLE_FIELD.keep + LITTLE_FIELD.gap : 0);
+  const width = Math.max(0, Math.min(LITTLE_FIELD.maxWidth, to - from));
+  const middle = Math.round((window - width) / 2);
+  return {
+    x: Math.max(from, Math.min(middle, to - width)),
+    y: Math.round((LAYOUT.littleBarHeight - LITTLE_FIELD.height) / 2),
+    width,
+    height: LITTLE_FIELD.height,
+  };
+}
+
 export function clampSidebarWidth(width: number): number {
   return Math.round(Math.min(LAYOUT.sidebarMaxWidth, Math.max(LAYOUT.sidebarMinWidth, width)));
 }

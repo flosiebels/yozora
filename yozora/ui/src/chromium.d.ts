@@ -316,6 +316,11 @@ declare module 'chromium:shell-interface' {
      * moves them `inset` further in from the window's corner, both ways.
      */
     setWindowControls(visible: boolean, inset: number): void;
+    /**
+     * Where on the shell a drag moves the window while a press that drags
+     * nowhere still goes to the shell.
+     */
+    setPressDragAreas(areas: Rect[]): void;
     copyText(text: string): void;
     /** What the shell keeps between runs, as it last wrote it; empty before it has. */
     getStoredState(): Promise<{ state: string }>;
