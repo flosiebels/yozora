@@ -1,5 +1,5 @@
 import type { Rect, WindowState } from 'chromium:shell-interface';
-import { LAYOUT, littleFieldRect } from '@model/layout';
+import { LAYOUT, LITTLE_FIELD, littleFieldRect } from '@model/layout';
 import { Store } from '@model/state/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WindowConnection } from './window';
@@ -354,7 +354,7 @@ describe('followWindow', () => {
     });
     await settle();
     const width = store.state.windows[WINDOW_ID]?.width ?? 0;
-    expect(pressDrag.at(-1)).toEqual([littleFieldRect(width, true)]);
+    expect(pressDrag.at(-1)).toEqual([littleFieldRect(width, LITTLE_FIELD.keep)]);
 
     // A page that fills the window has no bar over it.
     store.update((draft) => {
@@ -362,6 +362,40 @@ describe('followWindow', () => {
       if (window) window.pageFullscreen = true;
     });
     await settle();
+    expect(pressDrag.at(-1)).toEqual([]);
+  });
+
+  it('lays a private window out like a little one, under a row for its tabs', async () => {
+    page.kept.set('yozora.window', JSON.stringify({ sidebarHidden: true }));
+    openTab();
+    const { connection, placed, controls, pressDrag } = chromium();
+    followWindow(store, connection);
+    store.update((draft) => {
+      const window = draft.windows[WINDOW_ID];
+      if (window) window.kind = 'private';
+    });
+    await settle();
+    // No sidebar beside the page: the row of tabs and the bar over it.
+    const top = LAYOUT.tabStripHeight + LAYOUT.littleBarHeight;
+    expect(placed.at(-1)?.bounds).toEqual({
+      x: LAYOUT.gap,
+      y: top,
+      width: page.width - LAYOUT.gap * 2,
+      height: page.height - top - LAYOUT.gap,
+    });
+    // The window's own buttons are at the head of the row, and the field
+    // in the bar moves the window when it is dragged.
+    expect(controls.at(-1)).toEqual({ visible: true, inset: 0 });
+    expect(pressDrag.at(-1)).toEqual([
+      littleFieldRect(page.width, LITTLE_FIELD.badge, LAYOUT.tabStripHeight),
+    ]);
+
+    store.update((draft) => {
+      const window = draft.windows[WINDOW_ID];
+      if (window) window.pageFullscreen = true;
+    });
+    await settle();
+    expect(controls.at(-1)?.visible).toBe(false);
     expect(pressDrag.at(-1)).toEqual([]);
   });
 

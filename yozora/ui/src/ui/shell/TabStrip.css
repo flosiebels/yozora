@@ -1,0 +1,235 @@
+/* The row of tabs across the top of a private window, above its bar. It is
+   as tall as the bar's field with the bar's gap over it, so that the tabs
+   and the field under them are one gap apart; and the window's own buttons,
+   which are where the row begins, are level with its tabs. */
+.tab-strip {
+  position: absolute;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 6px;
+  font-size: 13px;
+}
+
+/* The tabs themselves. As wide as they like while there is room, narrower
+   together when there is not, and scrolled along when they can get no
+   narrower. The room around them is for a tab's shadow, which would be cut
+   off at the edge of what scrolls. */
+.tab-strip-tabs {
+  display: flex;
+  flex: 0 1 auto;
+  gap: 4px;
+  min-width: 0;
+  margin: -3px -2px;
+  padding: 3px 2px;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+
+/* A tab has the looks of the field under it at rest, and of a tab of the
+   sidebar when it is the one in front. Its width is its own to say, whatever
+   is in it: what is in it then follows that width (see below). */
+.tab-strip-tab {
+  container-type: inline-size;
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  width: 200px;
+  gap: 8px;
+  min-width: 40px;
+  height: 28px;
+  padding: 0 4px 0 8px;
+  border-radius: var(--yz-radius-control);
+  transition: scale var(--yz-fast) ease;
+}
+
+.tab-strip-tab:hover {
+  background: var(--yz-hover);
+}
+
+.tab-strip-tab[data-selected] {
+  /* Never down to its icon: the tab in front says what it is. */
+  min-width: 120px;
+  background: var(--yz-selected);
+  box-shadow: var(--yz-selected-shadow);
+}
+
+.tab-strip-tab:active:not(:has(button:active)) {
+  scale: 0.985;
+}
+
+/* A tab that is loading breathes until its page arrives, as in the sidebar. */
+.tab-strip-tab[data-loading] .favicon {
+  animation: tab-row-loading 1s ease-in-out infinite alternate;
+}
+
+.tab-strip-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  /* Long titles fade out instead of ending in an ellipsis. */
+  mask-image: linear-gradient(to left, transparent, black 1.2em);
+}
+
+.tab-strip-button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: var(--yz-radius-button);
+  color: inherit;
+}
+
+.tab-strip-button:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.tab-strip-button:active {
+  background: color-mix(in srgb, currentColor 20%, transparent);
+  scale: 0.97;
+}
+
+.tab-strip-button svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.7;
+}
+
+.tab-strip-audio {
+  margin: 0 -4px;
+}
+
+.tab-strip-audio svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* Closing takes up room only while the pointer is on the tab. */
+.tab-strip-close {
+  display: none;
+}
+
+.tab-strip-tab:hover .tab-strip-close {
+  display: grid;
+}
+
+/* A tab too narrow for a name is its icon, in the middle of it, and is
+   closed by its menu, the middle button or the key. */
+@container (max-width: 72px) {
+  .tab-strip-title,
+  .tab-strip-audio,
+  .tab-strip-tab:hover .tab-strip-close {
+    display: none;
+  }
+
+  .tab-strip-tab .favicon {
+    margin: 0 auto;
+    /* The tab's padding is not the same on both sides. */
+    translate: -2px 0;
+  }
+}
+
+/* Pages side by side are one tab with a part for each, as they are one row
+   in the sidebar. A line around them says so while another tab is in front. */
+.tab-strip-split {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  border-radius: var(--yz-radius-control);
+  box-shadow: inset 0 0 0 1px var(--yz-separator);
+}
+
+.tab-strip-split[data-selected] {
+  background: var(--yz-selected);
+  box-shadow: var(--yz-selected-shadow);
+}
+
+/* Within it, the page that has the keyboard stands out a little. */
+.tab-strip-split .tab-strip-tab[data-selected] {
+  min-width: 40px;
+  background: color-mix(in srgb, var(--yz-reverse) 9%, transparent);
+  box-shadow: none;
+}
+
+/* A hairline between its parts. */
+.tab-strip-split .tab-strip-tab + .tab-strip-tab::before {
+  content: '';
+  position: absolute;
+  left: -0.5px;
+  width: 1px;
+  height: 16px;
+  background: var(--yz-separator);
+}
+
+/* The button that opens a tab, after the last one. */
+.tab-strip-new {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: var(--yz-radius-control);
+  color: var(--yz-text-muted);
+  transition: scale var(--yz-fast) ease;
+}
+
+.tab-strip-new svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.8;
+  /* Solid strokes, faded together: see the sidebar's New Tab row. */
+  stroke: rgb(from currentColor r g b);
+  opacity: 0.6;
+}
+
+.tab-strip-new:hover {
+  background: var(--yz-hover);
+}
+
+.tab-strip-new:active {
+  background: var(--yz-active);
+  scale: 0.97;
+}
+
+/* While the command bar is open for a new tab, the button reads as that tab. */
+.tab-strip-new[data-open] {
+  background: var(--yz-selected);
+  box-shadow: var(--yz-selected-shadow);
+  color: var(--yz-text);
+}
+
+/* What is left of the row, to move the window by. */
+.tab-strip-room {
+  flex: 1;
+  min-width: 12px;
+  align-self: stretch;
+}
+
+/* What was downloaded, at the end of the row once there is something: the
+   sidebar's button, no taller than a tab. */
+.tab-strip .downloads-button {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+/* A tab being dragged along the row: as in the sidebar (`sidebar/drag.css`). */
+.tab-strip [data-dragging='true'] {
+  opacity: 0.3;
+}
+
+html[data-dragging='true'] .tab-strip-tab:not([data-selected]):hover {
+  background: none;
+}
+
+html[data-dragging='true'] .tab-strip-tab:hover .tab-strip-close {
+  display: none;
+}
+
+html[data-dragging='true'] .tab-strip * {
+  cursor: grabbing;
+}

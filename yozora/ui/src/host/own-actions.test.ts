@@ -283,6 +283,24 @@ describe("the shell's own actions", () => {
     expect(window()?.toasts).toEqual([]);
   });
 
+  it('pins nothing and hides no sidebar in a window that has none', () => {
+    openTab('https://example.com/');
+    for (const kind of ['private', 'little'] as const) {
+      store.update((draft) => {
+        const state = draft.windows[WINDOW_ID];
+        if (state) state.kind = kind;
+      });
+      for (const id of ['tab.togglePin', 'tab.toggleFavorite', 'folder.new'] as const) {
+        expect(run(id)).toBe(true);
+      }
+      expect(store.state.tabs.t_front).toMatchObject({ placement: 'tab', home: null });
+      expect(store.state.spaces[SPACE_ID]).toMatchObject({ pinned: [], tabs: ['t_front'] });
+      expect(store.state.folders).toEqual({});
+      expect(run('sidebar.toggle')).toBe(true);
+      expect(window()?.sidebar.hidden).toBe(false);
+    }
+  });
+
   it('says why the default browser is not asked for from a private window', () => {
     store.update((draft) => {
       const state = draft.windows[WINDOW_ID];

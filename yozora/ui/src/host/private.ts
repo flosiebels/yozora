@@ -9,6 +9,11 @@ import { SPACE_ID, WINDOW_ID } from './ids';
  * The space cannot be renamed, themed or left, and is deliberately dark and
  * uncoloured, so that a private window is unmistakable. What makes the window
  * private in fact (that what is done in it is not kept) is the browser's doing.
+ *
+ * With one space and nothing kept there is little for a sidebar to hold, so
+ * a private window has none. It looks like a little window, with the same
+ * bar across its top, and has a row for its tabs above that bar
+ * (`ui/shell/PrivateBar.tsx`); a new tab goes to the end of the row.
  */
 export function becomePrivate(store: Store): void {
   store.update((draft) => {

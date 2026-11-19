@@ -1,5 +1,6 @@
 import type { Rect } from '@model/layout';
 import { overlayBounds } from '@model/overlay';
+import { hasSidebar } from '@model/selectors';
 import { useMemo } from 'react';
 import { Background } from '../common/Background';
 import { bridge, send } from '../common/bridge';
@@ -9,6 +10,7 @@ import { useLayout } from '../common/useLayout';
 import { Sidebar } from '../sidebar/Sidebar';
 import { ContentFrame } from './ContentFrame';
 import { LittleBar } from './LittleBar';
+import { PrivateBar } from './PrivateBar';
 import { SidebarResizer } from './SidebarResizer';
 import './App.css';
 
@@ -28,8 +30,10 @@ export function App() {
   const theme = useResolvedTheme();
   useThemeVariables(theme);
   const focused = useWindow((window) => window.focused);
-  const compact = useWindow((window) => window.sidebar.hidden && window.kind !== 'little');
-  const little = useWindow((window) => window.kind === 'little' && !window.pageFullscreen);
+  const compact = useWindow((window) => window.sidebar.hidden && hasSidebar(window));
+  // What a window without a sidebar has across the top: nothing over a page
+  // that fills the window.
+  const bar = useWindow((window) => (window.pageFullscreen ? null : window.kind));
   const docked = layout.sidebar.width > 0;
   const covered = useOverlayBounds();
 
@@ -41,7 +45,8 @@ export function App() {
           <Sidebar />
         </aside>
       )}
-      {little && <LittleBar />}
+      {bar === 'little' && <LittleBar />}
+      {bar === 'private' && <PrivateBar />}
       <ContentFrame layout={layout} />
       {docked && <SidebarResizer sidebarWidth={layout.sidebar.width} />}
       {/* Compact mode: touching the window's left edge brings the sidebar back, floating. */}

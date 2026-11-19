@@ -1,5 +1,6 @@
 import type { MenuItem, ShellHandlerRemote } from 'chromium:shell-interface';
 import type { ActionId } from '@model/actions';
+import { hasSidebar } from '@model/selectors';
 import type { Store } from '@model/state/store';
 import {
   type FolderId,
@@ -238,6 +239,10 @@ export function showFolderMenu(store: Store, deeds: MenuDeeds, folderId: FolderI
  * The right-click menu for a tab in the sidebar. Yozora's own, because what
  * can be done with a tab here is Yozora's: pinning it, making it a favorite,
  * sending it to another space.
+ *
+ * A private window has its tabs in a row across the top and no sidebar, so
+ * a tab there is not pinned or made a favorite (there is nowhere for it to
+ * be shown), and the tabs after it are to its right.
  */
 export function showTabMenu(store: Store, deeds: MenuDeeds, tabId: TabId): Promise<void> {
   const { state } = store;
@@ -266,17 +271,20 @@ export function showTabMenu(store: Store, deeds: MenuDeeds, tabId: TabId): Promi
       if (state) state.editing = { type: 'tab', id: tabId };
     });
 
+  const sidebar = hasSidebar(window);
   const lines: Line[] = [];
-  if (tab.placement !== 'favorite') {
+  if (sidebar && tab.placement !== 'favorite') {
     lines.push({
       label: tab.placement === 'pinned' ? 'Unpin Tab' : 'Pin Tab',
       run: () => togglePin(store, tabId),
     });
   }
-  lines.push({
-    label: tab.placement === 'favorite' ? 'Remove from Favorites' : 'Add to Favorites',
-    run: () => toggleFavorite(store, tabId),
-  });
+  if (sidebar) {
+    lines.push({
+      label: tab.placement === 'favorite' ? 'Remove from Favorites' : 'Add to Favorites',
+      run: () => toggleFavorite(store, tabId),
+    });
+  }
   if (kept) lines.push({ label: 'Rename…', run: rename });
   // A menu here has one level: each space the tab could go to is a line.
   if (tab.placement !== 'favorite') {
@@ -314,8 +322,9 @@ export function showTabMenu(store: Store, deeds: MenuDeeds, tabId: TabId): Promi
   if (tab.splitId) {
     lines.push({ label: 'Separate Split View', run: () => deeds.unsplit(tabId) });
   }
+  // Nothing above it in a private window with a single tab: no line to begin with.
+  if (lines.length > 0) lines.push('separator');
   lines.push(
-    'separator',
     { label: 'Reload', run: () => deeds.reload(tabId) },
     { label: 'Duplicate', run: () => deeds.duplicate(tabId) },
     { label: tab.muted ? 'Unmute' : 'Mute', run: () => deeds.setMuted(tabId, !tab.muted) },
@@ -343,7 +352,11 @@ export function showTabMenu(store: Store, deeds: MenuDeeds, tabId: TabId): Promi
           deeds.close(others);
         },
       },
-      { label: 'Close Tabs Below', enabled: below.length > 0, run: () => deeds.close(below) },
+      {
+        label: sidebar ? 'Close Tabs Below' : 'Close Tabs to the Right',
+        enabled: below.length > 0,
+        run: () => deeds.close(below),
+      },
     );
   }
   return show(deeds.handler, lines);

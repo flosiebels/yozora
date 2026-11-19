@@ -272,6 +272,27 @@ describe('ChromiumTabs', () => {
     });
   });
 
+  it('puts a new tab at the end in a private window, whose tabs are a row across the top', async () => {
+    const { connect, state } = browser(strip([], [tab('a', { isActive: true }), tab('b')]));
+    await new ChromiumTabs(store, connect, deeds).start();
+    // In an ordinary window a new tab goes to the top of the sidebar.
+    state.now = strip([], [tab('a'), tab('b'), tab('c', { isActive: true })]);
+    events(created);
+    await settle();
+    expect(spaceTabs()).toEqual(['y_c', 'y_a', 'y_b']);
+
+    store.update((draft) => {
+      const state = draft.windows[WINDOW_ID];
+      if (state) state.kind = 'private';
+    });
+    // Several that turn up together keep the order Chromium has them in.
+    state.now = strip([], [tab('a'), tab('b'), tab('c'), tab('d'), tab('e', { isActive: true })]);
+    events(created);
+    await settle();
+    expect(spaceTabs()).toEqual(['y_c', 'y_a', 'y_b', 'y_d', 'y_e']);
+    expect(active()).toBe('y_e');
+  });
+
   it('gives every tab an id of its own and has the browser keep it with the tab', async () => {
     const { connect } = browser(strip([], [tab('a', { isActive: true }), tab('b')]));
     const tabs = new ChromiumTabs(store, connect, deeds);
