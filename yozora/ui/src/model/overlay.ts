@@ -170,9 +170,12 @@ export function overlayBounds(state: BrowserState, windowId: WindowId): Rect | n
   const union = unionRect(rects);
   if (!union) return null;
 
-  // Grow for shadows, without leaving the window.
+  // Grow for shadows, without leaving the window. In a little window, not
+  // into the bar above the page either: the view takes every press inside
+  // it, and the foot of the bar's field and button would be deaf under it.
+  const bar = window.kind === 'little' ? (layoutOf(state, windowId)?.content.y ?? 0) : 0;
   const x = Math.max(0, union.x - SHADOW_MARGIN);
-  const y = Math.max(0, union.y - SHADOW_MARGIN);
+  const y = Math.max(bar, union.y - SHADOW_MARGIN);
   return {
     x,
     y,

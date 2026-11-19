@@ -117,6 +117,15 @@ describe('overlay geometry', () => {
     });
   });
 
+  it('stays off the bar of a little window, whose field and button take presses', () => {
+    // The find bar is at the top of the page, and room for its shadow would
+    // reach into the bar above it.
+    const bounds = overlayBounds(stateWith({ kind: 'little', find }), 'w');
+    expect(bounds?.y).toBe(LAYOUT.littleBarHeight);
+    // In any other window the room for the shadow is taken.
+    expect(overlayBounds(stateWith({ find }), 'w')?.y).toBe(0);
+  });
+
   it('covers the window and takes the keys while it asks whether to quit', () => {
     const state = stateWith({ quitAsked: true });
     expect(overlayBounds(state, 'w')).toEqual({ x: 0, y: 0, width: 1200, height: 800 });
