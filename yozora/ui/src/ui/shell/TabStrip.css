@@ -134,11 +134,13 @@
 }
 
 /* Pages side by side are one tab with a part for each, as they are one row
-   in the sidebar. A line around them says so while another tab is in front. */
+   in the sidebar. A line around them says so while another tab is in front.
+   It narrows as far as its parts do and no further: narrower than that, they
+   would lie over the tabs next to it. */
 .tab-strip-split {
   display: flex;
   flex: 0 1 auto;
-  min-width: 0;
+  min-width: calc(var(--tab-strip-parts, 2) * 40px);
   border-radius: var(--yz-radius-control);
   box-shadow: inset 0 0 0 1px var(--yz-separator);
 }

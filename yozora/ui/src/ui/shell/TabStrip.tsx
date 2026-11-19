@@ -3,6 +3,7 @@ import { tabTitle } from '@model/selectors';
 import type { TabId } from '@model/types';
 import { Plus, Volume2, VolumeX, X } from 'lucide-react';
 import {
+  type CSSProperties,
   type MouseEvent,
   type PointerEvent,
   useLayoutEffect,
@@ -88,6 +89,8 @@ export function TabStrip() {
               key={row.split}
               className="tab-strip-split"
               data-selected={(front !== null && row.tabIds.includes(front)) || undefined}
+              // How many tabs it stands for, so that it gets no narrower than they can.
+              style={{ '--tab-strip-parts': row.tabIds.length } as CSSProperties}
             >
               {row.tabIds.map((tabId) => (
                 <StripTab key={tabId} tabId={tabId} />
