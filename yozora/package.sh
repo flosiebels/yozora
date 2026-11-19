@@ -33,6 +33,22 @@
 #                          "yozora-notary". No credentials are kept here.
 #   YOZORA_NOTARIZE=0      sign, but send nothing to Apple.
 #
+# Passkeys kept on this Mac and used with Touch ID need one more thing: a
+# provisioning profile, yozora/Yozora.provisionprofile. The browser keeps
+# those passkeys in a keychain group of its own, and offers them only when
+# its signature claims that group. macOS lets an app claim a keychain group
+# only when a profile from the developer's account says it may; an app that
+# claims one without a profile is ended as it starts. The profile is made
+# once at developer.apple.com: an App ID with the app's bundle identifier,
+# then a profile of the kind "Developer ID" for that App ID and the
+# certificate the app is signed with. The file is not kept in the repository;
+# it can be downloaded there again at any time. Its team must be the one the browser
+# was built with (MAC_TEAM_ID in chrome/app/theme/chromium/BRANDING). Without
+# the file, or signed ad hoc, the app is signed without the group, and a site
+# that asks for a passkey is told that this device cannot be used.
+#
+#   YOZORA_PROVISIONING_PROFILE  another place for that file.
+#
 # The signing itself follows upstream's sign_and_package_app.sh: every bundle
 # under its own identifier, with upstream's entitlements.
 
@@ -65,6 +81,10 @@ profile="${YOZORA_NOTARY_PROFILE:-yozora-notary}"
 updates="${YOZORA_UPDATES:-1}"
 (( ad_hoc )) && updates=0
 [[ -f "$root/yozora/update-key.pub" ]] || updates=0
+provisioning="${YOZORA_PROVISIONING_PROFILE:-$root/yozora/Yozora.provisionprofile}"
+passkeys=1
+(( ad_hoc )) && passkeys=0
+[[ -f "$provisioning" ]] || passkeys=0
 # Where an installed browser asks for newer versions: a file of the newest
 # release, which yozora/release.sh uploads with it.
 feed="https://github.com/${YOZORA_REPO:-flosiebels/yozora}/releases/latest/download/appcast.xml"
@@ -167,12 +187,48 @@ if (( updates )); then
   sign "$sparkle"
 fi
 
+app_entitlements="$entitlements/app-entitlements.plist"
+if (( passkeys )); then
+  echo "==> passkeys"
+  allowed="$stage/profile.plist"
+  security cms -D -i "$provisioning" > "$allowed"
+  team="$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$allowed")"
+  app_id="$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.application-identifier' "$allowed")"
+  every_mac="$(/usr/libexec/PlistBuddy -c 'Print :ProvisionsAllDevices' "$allowed" 2> /dev/null || true)"
+  rm -f "$allowed"
+  [[ "$app_id" == "$team.$bundle_id" || "$app_id" == "$team.*" ]] || {
+    echo "$provisioning is for $app_id, but this app is $team.$bundle_id" >&2
+    exit 1
+  }
+  [[ "$every_mac" == true ]] || {
+    echo "$provisioning is not of the kind \"Developer ID\": it would only work on the Macs it lists" >&2
+    exit 1
+  }
+  # The group's name is compiled into the browser, with the team in it.
+  group="$team.$bundle_id.webauthn"
+  grep -a -q -F "$group" "$framework/$name Framework" || {
+    echo "This build does not look for its passkeys in $group:" >&2
+    echo "it was built with another MAC_TEAM_ID in chrome/app/theme/chromium/BRANDING than $team." >&2
+    exit 1
+  }
+  ditto --noextattr "$provisioning" "$app/Contents/embedded.provisionprofile"
+  app_entitlements="$stage/app-entitlements.plist"
+  cp "$entitlements/app-entitlements.plist" "$app_entitlements"
+  /usr/libexec/PlistBuddy \
+    -c "Add :com.apple.application-identifier string $team.$bundle_id" \
+    -c "Add :keychain-access-groups array" \
+    -c "Add :keychain-access-groups:0 string $group" \
+    "$app_entitlements"
+else
+  echo "==> no passkeys on this Mac: no provisioning profile, or signed ad hoc"
+fi
+
 if (( ad_hoc )); then
   sign --identifier "$bundle_id" --options restrict,library,runtime,kill \
-    --entitlements "$entitlements/app-entitlements.plist" "$app"
+    --entitlements "$app_entitlements" "$app"
 else
   sign --identifier "$bundle_id" --options restrict,library,runtime,kill \
-    --entitlements "$entitlements/app-entitlements.plist" \
+    --entitlements "$app_entitlements" \
     --requirements "=designated => identifier \"$bundle_id\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */" \
     "$app"
 fi
@@ -187,6 +243,16 @@ for bundle in "$app" "$helpers"/*.app; do
     exit 1
   }
 done
+if (( passkeys )); then
+  rm -f "$app_entitlements"
+  # macOS ends an app whose signature claims what its profile does not
+  # allow. Asking the app its version starts it far enough to find out.
+  "$app/Contents/MacOS/$name" --version > /dev/null || {
+    echo "macOS does not start the app as signed: $provisioning does not allow" >&2
+    echo "what the signature claims, or is not for the certificate it was signed with." >&2
+    exit 1
+  }
+fi
 if (( ! ad_hoc )); then
   for signed in "$app" "$libraries"/*.dylib; do
     [[ -e "$signed" ]] || continue
