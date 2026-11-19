@@ -1,7 +1,8 @@
 import type { ExtensionButton } from '@model/types';
-import { Pin, PinOff, Puzzle } from 'lucide-react';
+import { Pin, PinOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { send } from '../common/bridge';
+import { PuzzlePiece } from '../common/PuzzlePiece';
 import { useBrowser, useWindow } from '../common/state';
 import './ExtensionBar.css';
 
@@ -117,7 +118,7 @@ export function ExtensionsInField() {
           setOpen(!open);
         }}
       >
-        <Puzzle />
+        <PuzzlePiece />
       </button>
       {open && (
         <div className="extension-menu" role="menu" aria-label="Extensions">

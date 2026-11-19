@@ -1,5 +1,5 @@
 import type { Store } from '@model/state/store';
-import type { ExtensionButton } from '@model/types';
+import { type ExtensionButton, UBLOCK_ORIGIN_ID } from '@model/types';
 import { WINDOW_ID } from './ids';
 
 /** What following the buttons of extensions needs of the browser. */
@@ -44,6 +44,9 @@ export function readExtensionButtons(given: readonly ExtensionButton[]): Extensi
       enabled: one.enabled !== false,
     });
   }
+  // uBlock Origin comes with Yozora: it is first, the others as the browser has them.
+  const own = buttons.findIndex((button) => button.id === UBLOCK_ORIGIN_ID);
+  if (own > 0) buttons.unshift(...buttons.splice(own, 1));
   return buttons.slice(0, MAX_BUTTONS);
 }
 

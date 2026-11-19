@@ -23,6 +23,9 @@ ublock  chrome/browser/extensions/component_loader.h
 ublock  chrome/browser/extensions/yozora_ublock_origin.h
 ublock  chrome/browser/extensions/api/developer_private/extension_info_generator.cc
 ublock  chrome/browser/extensions/standard_management_policy_provider.cc
+ublock  chrome/browser/resources/extensions/item.css
+ublock  chrome/browser/resources/extensions/item.html.ts
+ublock  chrome/browser/resources/extensions/manager.ts
 ublock  extensions/browser/api/management/management_api.cc
 ublock  extensions/browser/extension_prefs.cc
 ublock  extensions/browser/ui_util.cc

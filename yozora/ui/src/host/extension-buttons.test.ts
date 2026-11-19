@@ -25,6 +25,10 @@ describe('readExtensionButtons', () => {
     expect(readExtensionButtons([blocker, other])).toEqual([blocker, other]);
   });
 
+  it('puts uBlock Origin first', () => {
+    expect(readExtensionButtons([other, blocker])).toEqual([blocker, other]);
+  });
+
   it('leaves out what is not an extension, and one named twice', () => {
     const odd = { ...blocker, id: 'javascript:alert(1)' };
     expect(readExtensionButtons([odd, blocker, { ...blocker, title: 'Again' }])).toEqual([blocker]);
