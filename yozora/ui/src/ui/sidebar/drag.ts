@@ -22,7 +22,7 @@ import { getBrowserState } from '../common/state';
 
 /** Pointer travel before a press becomes a drag, in pixels. */
 const DRAG_THRESHOLD = 5;
-/** Distance from the list's top or bottom edge at which it starts scrolling. */
+/** Distance from the list's top or bottom edge, or a row's ends, at which it starts scrolling. */
 const SCROLL_EDGE = 32;
 /** How far under a row of tabs the pointer may stray and still be dragging along it. */
 const ROW_REACH = 48;
@@ -344,6 +344,8 @@ function dropInRow(drag: Drag, row: HTMLElement, x: number): Drop | null {
   const first = entries[0]?.element.getBoundingClientRect();
   const top = first ? first.top : bounds.top;
   const height = first ? first.height : bounds.height;
+  // Tabs scrolled out of the row are still counted, but the line stays in it.
+  lineX = Math.min(Math.max(lineX, bounds.left), bounds.right - 2);
   return {
     target: { list: 'tabs', spaceId, index },
     line: { x: lineX, y: top + 2, length: height - 4, vertical: true },
@@ -419,18 +421,31 @@ function showDrop(drop: Drop | null): void {
   indicator.style.height = vertical ? `${length}px` : '2px';
 }
 
-/** Scrolls the tab list while the pointer rests near its top or bottom edge. */
+/**
+ * Scrolls the tab list while the pointer rests near its top or bottom edge,
+ * or a row of tabs while it rests near the row's left or right end.
+ */
 function autoScroll(drag: Drag, x: number, y: number): void {
   cancelAnimationFrame(drag.scrollFrame);
-  const scroller = document.elementFromPoint(x, y)?.closest<HTMLElement>('.tab-list');
+  const row = drag.source.closest<HTMLElement>('[data-drop-axis="x"]');
+  const scroller = row ?? document.elementFromPoint(x, y)?.closest<HTMLElement>('.tab-list');
   if (!scroller) return;
   const rect = scroller.getBoundingClientRect();
-  const speed = y < rect.top + SCROLL_EDGE ? -6 : y > rect.bottom - SCROLL_EDGE ? 6 : 0;
+  // A row scrolls only while the tab can be dropped on it: see `findDrop`.
+  if (row && y >= rect.bottom + ROW_REACH) return;
+  const at = row ? x : y;
+  const start = row ? rect.left : rect.top;
+  const end = row ? rect.right : rect.bottom;
+  const speed = at < start + SCROLL_EDGE ? -6 : at > end - SCROLL_EDGE ? 6 : 0;
   if (speed === 0) return;
 
   const step = () => {
     if (current !== drag) return;
-    scroller.scrollTop += speed;
+    if (row) scroller.scrollLeft += speed;
+    else scroller.scrollTop += speed;
+    // The pointer has not moved, but what is under it has.
+    drag.drop = findDrop(drag, x, y);
+    showDrop(drag.drop);
     drag.scrollFrame = requestAnimationFrame(step);
   };
   drag.scrollFrame = requestAnimationFrame(step);
