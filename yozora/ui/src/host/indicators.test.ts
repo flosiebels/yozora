@@ -22,7 +22,7 @@ const plain: BrowserIndicators = {
 };
 
 describe('readIndicators', () => {
-  it('takes what the browser says', () => {
+  it('reads what the browser reports', () => {
     expect(
       readIndicators({ ...plain, popupsBlocked: true, zoomPercent: 125, zoomed: true }),
     ).toEqual({
@@ -34,7 +34,7 @@ describe('readIndicators', () => {
     });
   });
 
-  it('goes by the usual size, which need not be the size the site made', () => {
+  it('treats the default zoom as unzoomed, even when it is not 100 percent', () => {
     // Pages are usually shown at 110 percent here: that is not zoomed.
     expect(readIndicators({ ...plain, zoomPercent: 110, zoomed: false })).toMatchObject({
       zoom: 110,
@@ -44,7 +44,7 @@ describe('readIndicators', () => {
     expect(readIndicators({ ...plain, zoomPercent: 100, zoomed: true }).zoomed).toBe(true);
   });
 
-  it('takes a size that cannot be for the size a site made', () => {
+  it('falls back to 100 percent for an invalid zoom', () => {
     expect(readIndicators({ ...plain, zoomPercent: 0 }).zoom).toBe(100);
     expect(readIndicators({ ...plain, zoomPercent: Number.NaN }).zoom).toBe(100);
     expect(readIndicators(undefined)).toEqual(NO_INDICATORS);
@@ -75,7 +75,7 @@ describe('followIndicators', () => {
     };
   };
 
-  it('shows what the browser says about the tab in front, and follows the tab in front', async () => {
+  it("shows the active tab's indicators and follows tab switches", async () => {
     const { store, shown } = setUp({ a: { ...plain, camera: true }, b: plain });
     await settle();
     expect(shown()).toMatchObject({ camera: true });
@@ -93,7 +93,7 @@ describe('followIndicators', () => {
     expect(shown()).toEqual(NO_INDICATORS);
   });
 
-  it('asks again when the browser says something changed', async () => {
+  it('asks again when the browser reports a change', async () => {
     const pages = { a: { ...plain } };
     const { shown, changed } = setUp(pages);
     await settle();

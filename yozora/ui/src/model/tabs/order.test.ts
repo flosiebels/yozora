@@ -7,13 +7,13 @@ const grows = (list: string[], keys: Map<string, number>) =>
   );
 
 describe('orderKeys', () => {
-  it('numbers a list that has no numbers, growing down it', () => {
+  it('numbers an unnumbered list in increasing order down the list', () => {
     const keys = new Map<string, number>();
     orderKeys(['a', 'b', 'c'], keys);
     expect(grows(['a', 'b', 'c'], keys)).toBe(true);
   });
 
-  it('gives a tab added at the top a number of its own and changes no other', () => {
+  it('numbers a tab added at the top without changing any other', () => {
     const keys = new Map([
       ['a', 0],
       ['b', 1],
@@ -24,7 +24,7 @@ describe('orderKeys', () => {
     expect(keys.get('new')).toBeLessThan(0);
   });
 
-  it('changes only the number of a tab that was moved, wherever it went', () => {
+  it('renumbers only the moved tab, wherever it went', () => {
     const start = (): Map<string, number> =>
       new Map(['a', 'b', 'c', 'd', 'e'].map((id, at) => [id, at]));
     for (const moved of [
@@ -40,7 +40,7 @@ describe('orderKeys', () => {
     }
   });
 
-  it('numbers the list anew when there is no room left between two numbers', () => {
+  it('renumbers the whole list when there is no room between two numbers', () => {
     const keys = new Map([
       ['a', 1],
       ['b', 1 + Number.EPSILON],
@@ -49,7 +49,7 @@ describe('orderKeys', () => {
     expect(grows(['a', 'new', 'b'], keys)).toBe(true);
   });
 
-  it('leaves tabs that are not in the list alone', () => {
+  it('ignores tabs that are not in the list', () => {
     const keys = new Map([['elsewhere', 42]]);
     orderKeys(['a'], keys);
     expect(keys.get('elsewhere')).toBe(42);
@@ -57,7 +57,7 @@ describe('orderKeys', () => {
 });
 
 describe('placeFor', () => {
-  it('is before the first tab that is further down, or at the end', () => {
+  it('is before the first tab further down, or at the end', () => {
     const keys = new Map([
       ['a', 0],
       ['b', 10],

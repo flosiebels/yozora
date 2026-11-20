@@ -66,7 +66,7 @@ function setUp(notices: Record<string, BrowserNotice[]>) {
 }
 
 describe('readNotices', () => {
-  it('takes what the browser says, as the interface shows it', () => {
+  it('reads what the browser reports, in the form the interface shows', () => {
     expect(readNotices('t_a', [reload])).toEqual([
       {
         id: '7',
@@ -81,7 +81,7 @@ describe('readNotices', () => {
     ]);
   });
 
-  it('leaves out a notice named twice, and shows one with nothing to say for its buttons', () => {
+  it('drops duplicate notices and shows one with empty button labels', () => {
     const empty = { ...reload, id: 8, message: '  ' };
     const again = { ...reload, message: 'Another' };
     const read = readNotices('t_a', [empty, reload, again]);
@@ -92,7 +92,7 @@ describe('readNotices', () => {
     expect(read[0]?.accept).toBe(reload.acceptLabel);
   });
 
-  it("shows what the browser says by itself whole, a flag's name and all", () => {
+  it("shows the browser's own messages in full, including a flag name", () => {
     const flag =
       'You are using an unsupported command-line flag: --disable-blink-features=AutomationControlled. Stability and security will suffer.';
     const [told] = readNotices('t_a', [{ ...reload, message: flag }]);
@@ -100,7 +100,7 @@ describe('readNotices', () => {
     expect(told?.full).toBe(flag);
   });
 
-  it('keeps what a page or an extension had a say in to a length', () => {
+  it('shortens text supplied by a page or extension', () => {
     const [long] = readNotices('t_a', [
       { ...reload, message: `"${'x'.repeat(5000)}" started debugging this browser` },
     ]);
@@ -116,13 +116,13 @@ describe('readNotices', () => {
 });
 
 describe('followNotices', () => {
-  it('shows what the browser has to say about the tab in front', async () => {
+  it("shows the browser's notices for the active tab", async () => {
     const { shown, settle } = setUp({ a: [reload] });
     await settle();
     expect(shown().map((notice) => notice.message)).toEqual([reload.message]);
   });
 
-  it('keeps every notice, however many, and what is shown when the browser cannot be asked', async () => {
+  it('keeps every notice however many there are, and what is shown when the browser cannot be asked', async () => {
     const five = [1, 2, 3, 4, 5].map((id) => ({ ...reload, id }));
     const { shown, changed, settle, deeds } = setUp({ a: five });
     await settle();
@@ -134,7 +134,7 @@ describe('followNotices', () => {
     expect(shown()).toHaveLength(5);
   });
 
-  it('follows the tab in front, and shows nothing of the tab that was', async () => {
+  it("follows the active tab and drops the previous tab's notices", async () => {
     const { shown, front, settle } = setUp({ a: [reload], b: [] });
     await settle();
     front('t_b');
@@ -148,7 +148,7 @@ describe('followNotices', () => {
     expect(shown()).toEqual([]);
   });
 
-  it('reads again when the browser says the notices of the tab in front changed', async () => {
+  it('reads again when the browser reports a change for the active tab', async () => {
     const { shown, notices, changed, settle, deeds } = setUp({ a: [reload] });
     await settle();
     notices.a = [];
@@ -163,7 +163,7 @@ describe('followNotices', () => {
     expect(vi.mocked(deeds.read).mock.calls.length).toBe(asked);
   });
 
-  it('asks again when the tab in front is given a page', async () => {
+  it('asks again when the active tab loads a page', async () => {
     const { shown, pages, store, settle } = setUp({ a: [reload] });
     pages.t_a = null;
     // Any change of the state has the follower look again.
@@ -182,7 +182,7 @@ describe('followNotices', () => {
     expect(shown()).toHaveLength(1);
   });
 
-  it('does not let a slow answer about one tab be shown for another', async () => {
+  it('does not show a slow answer about one tab on another', async () => {
     const { shown, front, settle, deeds } = setUp({ a: [reload], b: [] });
     await settle();
     let late: (notices: BrowserNotice[]) => void = () => {};
@@ -201,7 +201,7 @@ describe('followNotices', () => {
     expect(shown().map((notice) => notice.id)).toEqual(['7']);
   });
 
-  it('passes an answer on to the browser, for the tab the notice is about', async () => {
+  it('passes a response to the browser for the tab the notice belongs to', async () => {
     const { answer, answered, settle } = setUp({ a: [reload] });
     await settle();
     answer('7', 'accept');
@@ -212,7 +212,7 @@ describe('followNotices', () => {
     ]);
   });
 
-  it('gives no answer the notice does not offer, and none for a notice that is not shown', async () => {
+  it('sends no response the notice does not offer, and none for a notice that is not shown', async () => {
     const { answer, answered, settle } = setUp({ a: [reload] });
     await settle();
     answer('7', 'cancel');
@@ -221,7 +221,7 @@ describe('followNotices', () => {
     expect(answered).toEqual([]);
   });
 
-  it('does not put away a notice that has to be answered', async () => {
+  it('does not dismiss a notice that requires a response', async () => {
     const { answer, answered, settle } = setUp({ a: [{ ...reload, closeable: false }] });
     await settle();
     answer('7', 'dismiss');

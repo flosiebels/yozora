@@ -11,7 +11,7 @@ Object.defineProperties(globalThis, {
 const { createStartingState, createTabRecord, SPACE_ID, WINDOW_ID } = await import('./state');
 const { runOwnAction } = await import('./own-actions');
 
-describe("the shell's own actions", () => {
+describe('shell actions', () => {
   let store: Store;
   const copyText = vi.fn();
   const activate = vi.fn();
@@ -68,12 +68,12 @@ describe("the shell's own actions", () => {
     vi.useRealTimers();
   });
 
-  it('leaves to the browser what is not its own', () => {
+  it('leaves actions it does not own to the browser', () => {
     expect(run('page.reload')).toBe(false);
     expect(run('window.new')).toBe(false);
   });
 
-  it('opens the command bar for a new tab, and on the address to change it', () => {
+  it('opens the command bar for a new tab, or with the address to edit', () => {
     openTab('https://example.com/page');
     expect(run('tab.new')).toBe(true);
     expect(window()?.commandBar).toEqual({ mode: 'new-tab', initialText: '' });
@@ -81,7 +81,7 @@ describe("the shell's own actions", () => {
     expect(window()?.commandBar).toEqual({ mode: 'edit-url', initialText: 'example.com/page' });
   });
 
-  it('opens the bar for a page to go beside the one in front, and takes two apart', () => {
+  it('opens the bar to pick a page for a split, and unsplits', () => {
     // With no tab to put a page beside, it is simply a new tab.
     expect(run('split.new')).toBe(true);
     expect(window()?.commandBar?.mode).toBe('new-tab');
@@ -96,14 +96,14 @@ describe("the shell's own actions", () => {
     expect(unsplit).toHaveBeenCalledWith(window()?.activeTabId);
   });
 
-  it('hides the sidebar and shows it again', () => {
+  it('hides and shows the sidebar', () => {
     expect(run('sidebar.toggle')).toBe(true);
     expect(window()?.sidebar).toMatchObject({ hidden: true, floating: false });
     run('sidebar.toggle');
     expect(window()?.sidebar).toMatchObject({ hidden: false, floating: false });
   });
 
-  it('floats the hidden sidebar in and puts it away, and docks it for good from there', () => {
+  it('floats the hidden sidebar in and out, and docks it from there', () => {
     // Shown, there is nothing to float in.
     expect(run('sidebar.peek')).toBe(true);
     expect(window()?.sidebar.floating).toBe(false);
@@ -119,7 +119,7 @@ describe("the shell's own actions", () => {
     expect(window()?.sidebar).toMatchObject({ hidden: false, floating: false });
   });
 
-  it('copies the address of the page in front, and says so for a moment', () => {
+  it("copies the active page's address and briefly confirms it", () => {
     openTab('https://example.com/page?q=1');
     expect(run('address.copy')).toBe(true);
     expect(copyText).toHaveBeenCalledWith('https://example.com/page?q=1');
@@ -129,13 +129,13 @@ describe("the shell's own actions", () => {
     expect(window()?.toasts).toEqual([]);
   });
 
-  it("opens the theme editor on the window's space, in place of the command bar", () => {
+  it("opens the theme editor for the window's space in place of the command bar", () => {
     run('tab.new');
     expect(run('space.editTheme')).toBe(true);
     expect(window()).toMatchObject({ themeEditor: SPACE_ID, commandBar: null });
   });
 
-  it('makes a space, goes to it and asks for its name', () => {
+  it('creates a space, switches to it and asks for its name', () => {
     openTab('https://example.com/');
     expect(run('space.new')).toBe(true);
     const made = store.state.spaceOrder[1] ?? '';
@@ -151,7 +151,7 @@ describe("the shell's own actions", () => {
     });
   });
 
-  it('steps through the spaces and goes to one by its place', () => {
+  it('cycles through spaces and switches to one by position', () => {
     openTab('https://example.com/');
     run('space.new');
     const [first, second] = store.state.spaceOrder;
@@ -173,7 +173,7 @@ describe("the shell's own actions", () => {
     expect(window()?.spaceId).toBe(second);
   });
 
-  it('closes the tab in front, and the window when there is none', () => {
+  it('closes the active tab, or the window when there is none', () => {
     openTab('https://example.com/');
     expect(run('tab.close')).toBe(true);
     expect(close).toHaveBeenCalledWith(['t_front']);
@@ -188,7 +188,7 @@ describe("the shell's own actions", () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
-  it('pins the tab in front and unpins it, and makes it a favorite and not', () => {
+  it('pins and unpins the active tab and toggles it as a favorite', () => {
     openTab('https://example.com/');
     expect(run('tab.togglePin')).toBe(true);
     expect(store.state.tabs.t_front).toMatchObject({
@@ -209,7 +209,7 @@ describe("the shell's own actions", () => {
     expect(store.state.tabs.t_front).toMatchObject({ placement: 'tab', spaceId: SPACE_ID });
   });
 
-  it('mutes the tab in front, and clears the space of its ordinary tabs', () => {
+  it("mutes the active tab and clears the space's ordinary tabs", () => {
     openTab('https://example.com/');
     run('tab.toggleMute');
     expect(setMuted).toHaveBeenCalledWith('t_front', true);
@@ -226,14 +226,14 @@ describe("the shell's own actions", () => {
     expect(close).toHaveBeenCalledWith(['t_1', 't_2']);
   });
 
-  it('makes a folder among the pinned tabs and asks for its name', () => {
+  it('creates a folder among the pinned tabs and asks for its name', () => {
     expect(run('folder.new')).toBe(true);
     const [folderId] = store.state.spaces[SPACE_ID]?.pinned ?? [];
     expect(store.state.folders[folderId ?? '']).toMatchObject({ name: 'New Folder', children: [] });
     expect(window()?.editing).toEqual({ type: 'folder', id: folderId });
   });
 
-  it('goes to the next and the previous tab as the sidebar has them, and to one by its place', () => {
+  it('goes to the next and previous tab in sidebar order, and to one by position', () => {
     openTab('https://example.com/');
     store.update((draft) => {
       for (const id of ['t_2', 't_3']) {
@@ -283,7 +283,7 @@ describe("the shell's own actions", () => {
     expect(window()?.toasts).toEqual([]);
   });
 
-  it('pins nothing and hides no sidebar in a window that has none', () => {
+  it('does not pin or hide the sidebar in a window without one', () => {
     openTab('https://example.com/');
     for (const kind of ['private', 'little'] as const) {
       store.update((draft) => {
@@ -301,7 +301,7 @@ describe("the shell's own actions", () => {
     }
   });
 
-  it('says why the default browser is not asked for from a private window', () => {
+  it('explains why setting the default browser is unavailable in a private window', () => {
     store.update((draft) => {
       const state = draft.windows[WINDOW_ID];
       if (state) state.kind = 'private';

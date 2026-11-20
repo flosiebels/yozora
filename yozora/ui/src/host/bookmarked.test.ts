@@ -49,7 +49,7 @@ function storeWith(...urls: string[]) {
 }
 
 describe('followBookmarks', () => {
-  it('says which tabs are on a bookmarked page', async () => {
+  it('marks tabs whose page is bookmarked', async () => {
     const store = storeWith(
       'https://kept.example/',
       'https://other.example/',
@@ -64,7 +64,7 @@ describe('followBookmarks', () => {
     expect(asked).toEqual([['https://kept.example/', 'https://other.example/']]);
   });
 
-  it('asks again about a tab that goes to another address, and only about that one', async () => {
+  it('checks again only the tab that navigated to a new address', async () => {
     const store = storeWith('https://kept.example/', 'https://other.example/');
     const { connection, asked } = browser(new Set(['https://kept.example/']));
     followBookmarks(store, connection);
@@ -86,7 +86,7 @@ describe('followBookmarks', () => {
     expect(asked).toHaveLength(before);
   });
 
-  it('asks about every tab when the bookmarks change', async () => {
+  it('checks every tab when the bookmarks change', async () => {
     const bookmarks = new Set<string>();
     const store = storeWith('https://a.example/', 'https://b.example/');
     const { connection, changed } = browser(bookmarks);

@@ -12,7 +12,7 @@ const { createStartingState, createTabRecord } = await import('./state');
 const { followBlocked } = await import('./blocked');
 
 describe('followBlocked', () => {
-  it("takes the content blocker's count for a tab of Yozora's, and for no other", () => {
+  it('reads the blocked count for Yozora tabs only', () => {
     const store = new Store(createStartingState());
     store.update((draft) => {
       draft.tabs.t_a = createTabRecord('t_a', 0);
@@ -37,7 +37,7 @@ describe('followBlocked', () => {
     expect(store.state.tabs.t_a?.blockedCount).toBe(0);
   });
 
-  it('takes whether the content blocker is at work on the page', () => {
+  it('reads whether the content blocker is active on the page', () => {
     const store = new Store(createStartingState());
     store.update((draft) => {
       draft.tabs.t_a = createTabRecord('t_a', 0);

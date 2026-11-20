@@ -11,8 +11,8 @@ const { createStartingState, SPACE_ID, WINDOW_ID } = await import('./state');
 const { becomePrivate } = await import('./private');
 const { runOwnAction } = await import('./own-actions');
 
-describe('a private window', () => {
-  it('has one space of its own, dark and not to be renamed or left', () => {
+describe('private window', () => {
+  it('has one dark space of its own that cannot be renamed or left', () => {
     const store = new Store(createStartingState());
     becomePrivate(store);
     const { state } = store;
@@ -27,7 +27,7 @@ describe('a private window', () => {
     expect(Object.values(state.profiles).every((profile) => profile.ephemeral)).toBe(true);
   });
 
-  it('is given no second space', () => {
+  it('gets no second space', () => {
     const store = new Store(createStartingState());
     becomePrivate(store);
     const deeds = {

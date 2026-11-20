@@ -20,7 +20,7 @@ function stateWith(...ids: string[]) {
 }
 
 describe('syncSplits', () => {
-  it('takes on a split Chromium has, and brings the two together in the sidebar', () => {
+  it('adopts a split from Chromium and puts its tabs together in the sidebar', () => {
     const state = stateWith('a', 'b', 'c', 'd');
     expect(syncSplits(state, [{ id: 'x_1', tabIds: ['a', 'd'], ratio: 0.3 }])).toEqual([]);
     expect(state.splits.x_1).toEqual({ id: 'x_1', tabIds: ['a', 'd'], sizes: [0.3, 0.7] });
@@ -29,20 +29,20 @@ describe('syncSplits', () => {
     expect(state.spaces[SPACE_ID]?.tabs).toEqual(['a', 'd', 'b', 'c']);
   });
 
-  it('puts the second after the first, wherever it was', () => {
+  it('puts the second tab after the first, wherever it was', () => {
     const state = stateWith('a', 'b', 'c', 'd');
     syncSplits(state, [{ id: 'x_1', tabIds: ['c', 'a'], ratio: 0.5 }]);
     expect(state.spaces[SPACE_ID]?.tabs).toEqual(['b', 'c', 'a', 'd']);
   });
 
-  it('follows the width being shared anew', () => {
+  it('follows a new width ratio', () => {
     const state = stateWith('a', 'b');
     syncSplits(state, [{ id: 'x_1', tabIds: ['a', 'b'], ratio: 0.5 }]);
     syncSplits(state, [{ id: 'x_1', tabIds: ['a', 'b'], ratio: 0.75 }]);
     expect(state.splits.x_1?.sizes).toEqual([0.75, 0.25]);
   });
 
-  it('ends a split Chromium no longer has', () => {
+  it('ends a split that Chromium no longer has', () => {
     const state = stateWith('a', 'b');
     syncSplits(state, [{ id: 'x_1', tabIds: ['a', 'b'], ratio: 0.5 }]);
     syncSplits(state, []);
@@ -51,7 +51,7 @@ describe('syncSplits', () => {
     expect(state.tabs.b?.splitId).toBeNull();
   });
 
-  it('leaves out a split that cannot be one row of the sidebar, and says so', () => {
+  it('rejects a split that cannot be one sidebar row and reports it', () => {
     const state = stateWith('a', 'b', 'c');
     const pinned = state.tabs.b;
     if (pinned) pinned.placement = 'pinned';
@@ -67,7 +67,7 @@ describe('syncSplits', () => {
 });
 
 describe('sizesFor', () => {
-  it('never lets a pane all but vanish', () => {
+  it('never lets a pane shrink to almost nothing', () => {
     expect(sizesFor(0.5)).toEqual([0.5, 0.5]);
     expect(sizesFor(0.01)).toEqual([0.1, 0.9]);
     expect(sizesFor(0.999)[0]).toBeCloseTo(0.9);

@@ -20,13 +20,13 @@ const folder = (title: string, ...children: ReturnType<typeof bookmark>[]) => ({
   children,
 });
 
-describe('a first start', () => {
+describe('first start', () => {
   let store: Store;
   beforeEach(() => {
     store = new Store(createStartingState());
   });
 
-  it('opens the welcome page in a window that begins with nothing, once', () => {
+  it('opens the welcome page in a window that starts empty, once', () => {
     expect(shouldWelcome(store.state)).toBe(true);
     store.update((draft) => {
       draft.settings.welcomed = true;
@@ -34,7 +34,7 @@ describe('a first start', () => {
     expect(shouldWelcome(store.state)).toBe(false);
   });
 
-  it('leaves a window that begins with a page to show that page', () => {
+  it('leaves a window that starts with a page on that page', () => {
     store.update((draft) => {
       draft.tabs.t_a = { ...createTabRecord('t_a', 0), url: 'https://a.example/' };
       draft.spaces[SPACE_ID]?.tabs.push('t_a');
@@ -48,7 +48,7 @@ describe('a first start', () => {
     expect(shouldWelcome(store.state)).toBe(true);
   });
 
-  it('is not for a private window or a little one', () => {
+  it('does not apply to private or little windows', () => {
     for (const kind of ['private', 'little'] as const) {
       store.update((draft) => {
         const window = draft.windows[WINDOW_ID];
@@ -58,7 +58,7 @@ describe('a first start', () => {
     }
   });
 
-  it('is kept as shown, and another window does not bring it back', () => {
+  it('is remembered as shown, so another window does not show it again', () => {
     expect(JSON.parse(serializeKept(store.state)).settings.welcomed).toBeUndefined();
     const fresh = serializeKept(store.state);
     store.update((draft) => {
@@ -76,7 +76,7 @@ describe('a first start', () => {
   });
 });
 
-describe('pinning what is on the bookmarks bar', () => {
+describe('pinning the bookmarks bar', () => {
   let store: Store;
   let next = 0;
   const newId = () => {
@@ -97,7 +97,7 @@ describe('pinning what is on the bookmarks bar', () => {
     return state.spaces[SPACE_ID]?.pinned.map(name);
   };
 
-  it('makes a pinned tab of a bookmark and a folder of a folder, nested ones flattened', () => {
+  it('pins bookmarks as tabs and folders as folders, flattening nested ones', () => {
     const count = pinBookmarks(
       store,
       [
@@ -128,7 +128,7 @@ describe('pinning what is on the bookmarks bar', () => {
     expect(JSON.parse(serializeKept(store.state)).spaces[0].pinned).toHaveLength(2);
   });
 
-  it('leaves out what is pinned already, what is not a web page, and the same page twice', () => {
+  it('skips pages already pinned, non-web pages and duplicates', () => {
     pinBookmarks(store, [bookmark('Mail', 'https://mail.example/')], newId);
     const count = pinBookmarks(
       store,
@@ -146,7 +146,7 @@ describe('pinning what is on the bookmarks bar', () => {
     expect(pinnedNames()).toEqual(['Mail', 'News', 'untitled.example']);
   });
 
-  it('pins no more than a sidebar can hold', () => {
+  it('pins no more than the sidebar can hold', () => {
     const many = Array.from({ length: MAX_PINNED_FROM_BAR + 20 }, (_, index) =>
       bookmark(`Page ${index}`, `https://site${index}.example/`),
     );
@@ -154,7 +154,7 @@ describe('pinning what is on the bookmarks bar', () => {
     expect(store.state.spaces[SPACE_ID]?.pinned).toHaveLength(MAX_PINNED_FROM_BAR);
   });
 
-  it('says what is on the bar before pinning, and pins only the folders that are wanted', () => {
+  it("lists the bar's contents before pinning and pins only the chosen folders", () => {
     // What an import leaves: the other browser's bar on the bar, and all
     // the rest in a folder of the import's own.
     const bar = [
@@ -206,8 +206,8 @@ describe('pinning what is on the bookmarks bar', () => {
   });
 });
 
-describe("the blocker's own setting for newer lists", () => {
-  it('is read, asking again while the blocker is still starting', async () => {
+describe("the blocker's auto-update filter lists setting", () => {
+  it('is read, retrying while the blocker is still starting', async () => {
     const store = new Store(createStartingState());
     const answers = [
       { known: false, on: false },
@@ -223,7 +223,7 @@ describe("the blocker's own setting for newer lists", () => {
     expect(get).toHaveBeenCalledTimes(3);
   });
 
-  it('is known once the blocker has said, also when it is as was thought', async () => {
+  it('is known once the blocker answers, even when it matches the default', async () => {
     const store = new Store(createStartingState());
     followBlockerUpdates(
       store,
@@ -234,7 +234,7 @@ describe("the blocker's own setting for newer lists", () => {
     expect(store.state.settings.shields.updateLists).toBe(true);
   });
 
-  it('is switched by the blocker, and the state follows only if it was', async () => {
+  it('is toggled by the blocker, and the state changes only if that worked', async () => {
     const store = new Store(createStartingState());
     // A blocker that can be switched off, and not on again.
     let has = true;
@@ -258,7 +258,7 @@ describe("the blocker's own setting for newer lists", () => {
     expect(store.state.settings.shields.updateLists).toBe(false);
   });
 
-  it('is not switched while the blocker is still starting, and is read again after', async () => {
+  it('is not toggled while the blocker is still starting, and is read again afterwards', async () => {
     const store = new Store(createStartingState());
     let ready = false;
     const get = vi.fn(async () => ({ known: ready, on: false }));
@@ -277,7 +277,7 @@ describe("the blocker's own setting for newer lists", () => {
     expect(store.state.settings.shields.updateLists).toBe(false);
   });
 
-  it('is asked for again when a page wants it: it may have been switched elsewhere', async () => {
+  it('is read again when a page needs it, as it may have changed elsewhere', async () => {
     const store = new Store(createStartingState());
     let has = true;
     const get = vi.fn(async () => ({ known: true, on: has }));
@@ -289,7 +289,7 @@ describe("the blocker's own setting for newer lists", () => {
     await vi.waitFor(() => expect(store.state.settings.shields.updateLists).toBe(false));
   });
 
-  it('is asked for again after the blocker took longer than is waited for', async () => {
+  it('is read again after the blocker took longer than the timeout', async () => {
     const store = new Store(createStartingState());
     let ready = false;
     const get = vi.fn(async () => ({ known: ready, on: false }));

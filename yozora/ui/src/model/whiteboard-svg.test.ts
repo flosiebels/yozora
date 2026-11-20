@@ -15,18 +15,18 @@ const wrap = (text: string) => text.split('\n').flatMap((line) => line.match(/.{
 const picture = (items: BoardItem[], images: Record<string, string> = {}) =>
   boardSvg(items, { look, images, wrap });
 
-describe('the shapes that take reckoning', () => {
-  it('draws a line by hand through its points, and a single point as a dot', () => {
+describe('shapes that need computing', () => {
+  it('draws a freehand line through its points, and a single point as a dot', () => {
     expect(strokePath([1, 2, 3, 4, 5, 6])).toBe('M1 2L3 4L5 6');
     expect(strokePath([1, 2, 3, 4], 10, 20)).toBe('M11 22L13 24');
     expect(strokePath([7, 8])).toBe('M7 8L7 8');
   });
 
-  it('puts the corners of a diamond in the middle of each side', () => {
+  it("puts the diamond's corners at the middle of each side", () => {
     expect(diamondPoints({ x: 0, y: 0, width: 100, height: 60 })).toBe('50,0 100,30 50,60 0,30');
   });
 
-  it('gives an arrow a head at its end, and none to a line with no length', () => {
+  it('gives an arrow a head at its end, and none to a zero-length line', () => {
     const head = arrowHead({ x1: 0, y1: 0, x2: 100, y2: 0, size: 4 });
     // Two strokes that meet at the point of the arrow.
     expect(head).toMatch(/^M\S+ \S+L100 0L\S+ \S+$/);
@@ -37,12 +37,12 @@ describe('the shapes that take reckoning', () => {
   });
 });
 
-describe('a board as a picture', () => {
-  it('is nothing when there is nothing to draw', () => {
+describe('board as an image', () => {
+  it('is empty when there is nothing to draw', () => {
     expect(picture([])).toBeNull();
   });
 
-  it('is just large enough for what is on it, with a margin, on the ground of the board', () => {
+  it('fits its content with a margin, on the board background', () => {
     const made = picture([
       {
         id: 'r',
@@ -63,7 +63,7 @@ describe('a board as a picture', () => {
     expect(made?.svg).toContain('stroke="#111111"');
   });
 
-  it('draws every kind of thing', () => {
+  it('draws every item type', () => {
     const made = picture(
       [
         { id: 's', kind: 'stroke', points: [0, 0, 10, 10], color: '#ff6b6b', size: 4 },
@@ -145,7 +145,7 @@ describe('a board as a picture', () => {
     expect(made).toContain('href="data:image/png;base64,AAAA"');
   });
 
-  it('writes text as text, whatever is in it', () => {
+  it('writes text as text, whatever it contains', () => {
     const made = picture([
       {
         id: 't',
@@ -163,7 +163,7 @@ describe('a board as a picture', () => {
     expect(made).not.toContain('<script>');
   });
 
-  it('leaves out of text what a file of XML cannot hold, and keeps the rest', () => {
+  it('drops characters XML cannot hold and keeps the rest', () => {
     const made = picture([
       {
         id: 't',
@@ -196,7 +196,7 @@ describe('a board as a picture', () => {
     expect(made).not.toMatch(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uD800-\uDFFF\uFFFE\uFFFF]/u);
   });
 
-  it('marks the place of a picture that could not be read', () => {
+  it('marks where an unreadable image was', () => {
     const made = picture([
       {
         id: 'c',
@@ -214,7 +214,7 @@ describe('a board as a picture', () => {
     expect(made).toContain('stroke-dasharray');
   });
 
-  it('leaves the ground out when asked to', () => {
+  it('leaves out the background on request', () => {
     const made = boardSvg(
       [{ id: 's', kind: 'stroke', points: [0, 0, 10, 10], color: 'ink', size: 4 }],
       { look, images: {}, wrap, background: false },
@@ -223,20 +223,20 @@ describe('a board as a picture', () => {
   });
 });
 
-describe('text broken into lines', () => {
+describe('text line breaking', () => {
   /** Every unit of a text ten wide: what a line holds is then easy to count. */
   const measure = (part: string) => part.length * 10;
 
-  it('is broken at spaces, and a line that ends in one loses it', () => {
+  it('breaks at spaces and drops the trailing space of a line', () => {
     expect(wrapLines('one two three', 80, measure)).toEqual(['one two', 'three']);
     expect(wrapLines('one\ntwo', 200, measure)).toEqual(['one', 'two']);
   });
 
-  it('breaks a word wider than the line where the line ends', () => {
+  it("breaks a word wider than the line at the line's end", () => {
     expect(wrapLines('abcdefghij', 40, measure)).toEqual(['abcd', 'efgh', 'ij']);
   });
 
-  it('never breaks in the middle of a letter that is several numbers', () => {
+  it('never breaks inside a character made of several code points', () => {
     // Each face is two units, so a line of fifty holds two of them and half
     // of a third: the half goes to the next line with the rest of it.
     const lines = wrapLines('😀😀😀😀😀', 50, measure);
@@ -247,7 +247,7 @@ describe('text broken into lines', () => {
     expect(wrapLines('😀😀', 10, measure)).toEqual(['😀', '😀']);
   });
 
-  it('takes a letter as it is read: a family, a flag, a letter with its accent', () => {
+  it('treats a grapheme as one character: a family emoji, a flag, a letter with its accent', () => {
     expect(lettersOf('a👨‍👩‍👧🇩🇪e\u0301')).toEqual(['a', '👨‍👩‍👧', '🇩🇪', 'e\u0301']);
     expect(lettersOf('')).toEqual([]);
   });

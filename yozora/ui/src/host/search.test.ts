@@ -25,7 +25,7 @@ const fallback = searchEngine('duckduckgo');
 const answered = () => new Promise((done) => setTimeout(done));
 
 describe('followSearchEngine', () => {
-  it("is ours until the browser has said, then the browser's", async () => {
+  it("uses ours until the browser reports one, then the browser's", async () => {
     const { connection } = browser({ name: 'Findit', searchUrl: 'https://findit.example/?q=%s' });
     const engine = followSearchEngine(connection, fallback);
     expect(engine()).toBe(fallback);
@@ -33,7 +33,7 @@ describe('followSearchEngine', () => {
     expect(engine()).toMatchObject({ name: 'Findit', searchUrl: 'https://findit.example/?q=%s' });
   });
 
-  it('follows the user choosing another', async () => {
+  it('follows the user picking another engine', async () => {
     const { connection, change } = browser({
       name: 'Findit',
       searchUrl: 'https://findit.example/?q=%s',
@@ -47,7 +47,7 @@ describe('followSearchEngine', () => {
     });
   });
 
-  it('keeps ours when the browser has none to search with', async () => {
+  it('keeps ours when the browser has no engine', async () => {
     const { connection, change } = browser({ name: '', searchUrl: '' });
     const engine = followSearchEngine(connection, fallback);
     await answered();

@@ -39,7 +39,7 @@ describe('little windows', () => {
     store = new Store(createStartingState());
   });
 
-  it('is on a space of its own, with the looks of the space it was opened from', () => {
+  it('gets its own space with the theme of the space it was opened from', () => {
     const theme = { colors: ['#3f9b6c'], opacity: 0.6, grain: 0 };
     store.update((draft) => {
       const space = draft.spaces[SPACE_ID];
@@ -53,12 +53,12 @@ describe('little windows', () => {
     expect(JSON.parse(serializeKept(store.state)).spaces).toHaveLength(1);
   });
 
-  it('has no origin when the space it was opened from is not there', () => {
+  it('has no origin when the space it was opened from is gone', () => {
     becomeLittle(store, 's_gone');
     expect(window()).toMatchObject({ kind: 'little', origin: null });
   });
 
-  it('has no sidebar, docked or floating, and a bar across the top', () => {
+  it('has a bar across the top instead of a sidebar, docked or floating', () => {
     becomeLittle(store, SPACE_ID);
     const layout = layoutOf(store.state, WINDOW_ID);
     expect(layout?.sidebar.width).toBe(0);
@@ -66,7 +66,7 @@ describe('little windows', () => {
     expect(sidebarFloating(store.state, WINDOW_ID)).toBe(false);
   });
 
-  it('stays as it is when another window writes the sidebar, and writes nothing of its own', () => {
+  it('ignores sidebar changes saved by other windows and saves none of its own', () => {
     becomeLittle(store, SPACE_ID);
     openTab('t_a');
     const other = new Store(createStartingState());
@@ -91,7 +91,7 @@ describe('little windows', () => {
       deeds.keep.mockClear();
     });
 
-    it('sends the tab to the space the window was opened from', () => {
+    it('moves the tab to the space the window was opened from', () => {
       becomeLittle(store, SPACE_ID);
       openTab('t_a');
       keepLittle(store, deeds);
@@ -99,7 +99,7 @@ describe('little windows', () => {
       expect(deeds.keep).toHaveBeenCalledWith('c1');
     });
 
-    it('sends it to wherever the other window is when that space has been deleted', () => {
+    it("moves it to the other window's current space when that space was deleted", () => {
       becomeLittle(store, SPACE_ID);
       openTab('t_a');
       store.update((draft) => {
@@ -110,7 +110,7 @@ describe('little windows', () => {
       expect(deeds.keep).toHaveBeenCalledWith('c1');
     });
 
-    it('does nothing in an ordinary window, or without a page', () => {
+    it('does nothing in an ordinary window or without a page', () => {
       keepLittle(store, deeds);
       becomeLittle(store, SPACE_ID);
       keepLittle(store, deeds);
@@ -122,7 +122,7 @@ describe('little windows', () => {
       expect(deeds.keep).not.toHaveBeenCalled();
     });
 
-    it('keeps at once a second tab its page opens: the window is for one page', async () => {
+    it('keeps a second tab opened by its page at once, because the window holds one page', async () => {
       becomeLittle(store, SPACE_ID);
       followLittle(store, deeds);
       openTab('t_a');
@@ -140,7 +140,7 @@ describe('little windows', () => {
       expect(deeds.sendOff).toHaveBeenCalledTimes(1);
     });
 
-    it('closes the window when its page has left and something else kept it open', async () => {
+    it('closes the window when its page has gone and something else kept it open', async () => {
       const close = vi.fn();
       becomeLittle(store, SPACE_ID);
       followLittle(store, { ...deeds, close });
@@ -185,7 +185,7 @@ describe('little windows', () => {
     });
   });
 
-  describe('keys in a little window', () => {
+  describe('shortcuts in a little window', () => {
     const deeds = {
       activate: vi.fn(),
       close: vi.fn(),
@@ -210,27 +210,27 @@ describe('little windows', () => {
       openTab('t_a');
     });
 
-    it('closes the window with its page', () => {
+    it('closes the window along with its page', () => {
       runOwnAction(store, 'tab.close', deeds);
       expect(deeds.closeWindow).toHaveBeenCalledTimes(1);
       expect(deeds.close).not.toHaveBeenCalled();
     });
 
-    it('neither pins its page nor makes a favorite of it: it has no sidebar for them', () => {
+    it('does not pin or favorite its page, since there is no sidebar', () => {
       runOwnAction(store, 'tab.togglePin', deeds);
       runOwnAction(store, 'tab.toggleFavorite', deeds);
       expect(store.state.tabs.t_a?.placement).toBe('tab');
       expect(store.state.spaces[LITTLE_SPACE_ID]?.tabs).toEqual(['t_a']);
     });
 
-    it('stays on its own space, whatever key asks for another', () => {
+    it('stays on its own space whatever shortcut asks for another', () => {
       runOwnAction(store, 'space.next', deeds);
       runOwnAction(store, 'space.previous', deeds);
       expect(window()?.spaceId).toBe(LITTLE_SPACE_ID);
       expect(window()?.activeTabId).toBe('t_a');
     });
 
-    it('takes a new address for the page it has, and keeps the page with the key for a peek', () => {
+    it('navigates its page to a new address, and keeps the page with the peek shortcut', () => {
       runOwnAction(store, 'tab.new', deeds);
       expect(window()?.commandBar?.mode).toBe('edit-url');
       runOwnAction(store, 'peek.expand', deeds);
@@ -240,7 +240,7 @@ describe('little windows', () => {
       expect(deeds.keepLittle).toHaveBeenCalledTimes(2);
     });
 
-    it('opens another little window, but none from a private window', () => {
+    it('opens another little window, but not from a private window', () => {
       runOwnAction(store, 'window.newLittle', deeds);
       expect(deeds.newLittle).toHaveBeenCalledTimes(1);
       store.update((draft) => {
@@ -253,7 +253,7 @@ describe('little windows', () => {
   });
 });
 
-describe('a link from another program', () => {
+describe('links from other apps', () => {
   let store: Store;
   const deeds = {
     open: vi.fn(),
@@ -281,14 +281,14 @@ describe('a link from another program', () => {
     store = new Store(createStartingState());
   });
 
-  it('opens as a tab where the window is, when nothing else is set', () => {
+  it('open as a tab in the current space by default', () => {
     openFromOutside(store, deeds, 'https://example.com/page');
     expect(deeds.open).toHaveBeenCalledWith('https://example.com/page');
     expect(deeds.goToSpace).not.toHaveBeenCalled();
     expect(deeds.little).not.toHaveBeenCalled();
   });
 
-  it('opens in a little window when that is switched on', () => {
+  it('open in a little window when that setting is on', () => {
     store.update((draft) => {
       draft.settings.littleWindows = true;
     });
@@ -297,7 +297,7 @@ describe('a link from another program', () => {
     expect(deeds.open).not.toHaveBeenCalled();
   });
 
-  it('opens in the space its site was given, little windows or not', () => {
+  it('open in the space assigned to the site, little windows or not', () => {
     work();
     store.update((draft) => {
       draft.settings.littleWindows = true;
@@ -308,7 +308,7 @@ describe('a link from another program', () => {
     expect(deeds.little).not.toHaveBeenCalled();
   });
 
-  it("has a window of another profile open it when the site's space belongs to that profile", async () => {
+  it("ask a window of another profile to open them when the site's space belongs to that profile", async () => {
     work();
     openFromOutside(store, deeds, 'https://jira.example/browse/YZ-1');
     expect(deeds.elsewhere).toHaveBeenCalledWith('s_job', 'https://jira.example/browse/YZ-1');
@@ -317,7 +317,7 @@ describe('a link from another program', () => {
     expect(deeds.little).not.toHaveBeenCalled();
   });
 
-  it('opens where the window is when no window of that profile can be had', async () => {
+  it('open in the current space when no window of that profile is available', async () => {
     work();
     // The profile was deleted in the browser; the space is still there.
     deeds.elsewhere.mockResolvedValueOnce(false);
@@ -344,13 +344,13 @@ describe('a link from another program', () => {
     expect(deeds.little).toHaveBeenCalledWith('https://jira.example/browse/YZ-3', SPACE_ID);
   });
 
-  it('opens where the window is when the space of its site is gone', () => {
+  it("open in the current space when the site's space is gone", () => {
     work();
     openFromOutside(store, deeds, 'https://gone.example/');
     expect(deeds.open).toHaveBeenCalledWith('https://gone.example/');
   });
 
-  it('is left alone if it is not a web page, or the window is not an ordinary one', () => {
+  it('are ignored if not a web page, or if the window is not an ordinary one', () => {
     openFromOutside(store, deeds, 'file:///etc/passwd');
     openFromOutside(store, deeds, 'javascript:alert(1)');
     store.update((draft) => {

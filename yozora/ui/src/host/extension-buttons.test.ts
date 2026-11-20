@@ -23,7 +23,7 @@ const blocker: ExtensionButton = {
 const other: ExtensionButton = { ...blocker, id: 'a'.repeat(32), title: 'Another' };
 
 describe('readExtensionButtons', () => {
-  it('takes the buttons as the browser gives them', () => {
+  it('reads the buttons from the browser', () => {
     expect(readExtensionButtons([blocker, other])).toEqual([blocker, other]);
   });
 
@@ -31,17 +31,17 @@ describe('readExtensionButtons', () => {
     expect(readExtensionButtons([other, blocker])).toEqual([blocker, other]);
   });
 
-  it('leaves out what is not an extension, and one named twice', () => {
+  it('drops non-extensions and duplicates', () => {
     const odd = { ...blocker, id: 'javascript:alert(1)' };
     expect(readExtensionButtons([odd, blocker, { ...blocker, title: 'Again' }])).toEqual([blocker]);
   });
 
-  it('shows no picture that is not one the browser drew', () => {
+  it('drops icons that the browser did not render', () => {
     const [button] = readExtensionButtons([{ ...blocker, icon: 'https://example.com/pixel.png' }]);
     expect(button?.icon).toBe('');
   });
 
-  it('keeps a name to a length', () => {
+  it('shortens long names', () => {
     const [button] = readExtensionButtons([{ ...blocker, title: 'x'.repeat(900) }]);
     expect(button?.title.length).toBe(200);
   });
@@ -86,7 +86,7 @@ describe('followExtensionButtons', () => {
     };
   };
 
-  it('marks the button whose panel the browser says is open, without asking again', async () => {
+  it('marks the button whose popup the browser reports open, without asking again', async () => {
     const { read, open, panelChanged } = setUp([blocker, other]);
     await settle();
     const asked = read.mock.calls.length;
@@ -99,7 +99,7 @@ describe('followExtensionButtons', () => {
     expect(read.mock.calls.length).toBe(asked);
   });
 
-  it('says why a panel went, with its going', async () => {
+  it('reports why a popup closed when it closes', async () => {
     const { open, gone, panelChanged } = setUp([blocker, other]);
     await settle();
     panelChanged(other.id);
@@ -116,7 +116,7 @@ describe('followExtensionButtons', () => {
     expect(gone()).toBe('other');
   });
 
-  it('waits to be told that a panel went, and why, when an answer is ahead of it', async () => {
+  it('waits for the close reason when a newer response arrives first', async () => {
     const { open, gone, buttons, changed, panelChanged } = setUp([blocker, other]);
     await settle();
     panelChanged(other.id);
@@ -130,13 +130,13 @@ describe('followExtensionButtons', () => {
     expect(gone()).toBe('window');
   });
 
-  it('takes a panel that is open already from the buttons themselves', async () => {
+  it('reads an already open popup from the buttons', async () => {
     const { open } = setUp([blocker, { ...other, open: true }]);
     await settle();
     expect(open()).toEqual([other.id]);
   });
 
-  it('keeps a panel open over buttons that are drawn again', async () => {
+  it('keeps a popup open when the buttons are redrawn', async () => {
     const { open, buttons, changed, panelChanged } = setUp([blocker, other]);
     await settle();
     panelChanged(other.id);
@@ -147,7 +147,7 @@ describe('followExtensionButtons', () => {
     expect(open()).toEqual([other.id]);
   });
 
-  it('believes what it heard last over an answer from before', async () => {
+  it('trusts the latest event over an older response', async () => {
     const { open, buttons, changed, panelChanged } = setUp([blocker, other]);
     await settle();
     panelChanged(other.id);
@@ -160,7 +160,7 @@ describe('followExtensionButtons', () => {
     expect(open()).toEqual([]);
   });
 
-  it('ignores a panel of something that is not an extension', async () => {
+  it('ignores popups that do not belong to an extension', async () => {
     const { open, panelChanged } = setUp([blocker]);
     await settle();
     panelChanged(blocker.id);
@@ -168,13 +168,13 @@ describe('followExtensionButtons', () => {
     expect(open()).toEqual([]);
   });
 
-  it('shows the buttons the browser has', async () => {
+  it("shows the browser's buttons", async () => {
     const { shown } = setUp([blocker]);
     await settle();
     expect(shown()).toEqual([blocker]);
   });
 
-  it('shows them with no tab in front too', async () => {
+  it('shows them with no active tab too', async () => {
     const { store, shown, buttons, changed } = setUp([blocker]);
     await settle();
     expect(shown()).toEqual([blocker]);
@@ -191,7 +191,7 @@ describe('followExtensionButtons', () => {
     expect(shown()).toEqual([blocker, other]);
   });
 
-  it('asks again when the browser says they changed', async () => {
+  it('asks again when the browser reports a change', async () => {
     const { shown, buttons, changed } = setUp([blocker]);
     await settle();
     buttons.push(other);
@@ -200,7 +200,7 @@ describe('followExtensionButtons', () => {
     expect(shown().map((button) => button.title)).toEqual(['uBlock Origin (3)', 'Another']);
   });
 
-  it('asks again for another tab in front, and for another page in the same tab', async () => {
+  it('asks again when the active tab changes or navigates', async () => {
     const { store, read } = setUp([blocker]);
     await settle();
     const before = read.mock.calls.length;

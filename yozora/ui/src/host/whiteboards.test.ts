@@ -74,7 +74,7 @@ describe('whiteboards', () => {
     store = new Store(createStartingState());
   });
 
-  it('reads what is kept, lists it last changed first, and leaves out what is no whiteboard', async () => {
+  it('reads saved boards, newest first, and skips files that are not whiteboards', async () => {
     const kept = browser({
       a: JSON.stringify({ id: 'a', profileId: 'default', name: 'Trip', items: [], updatedAt: 5 }),
       b: JSON.stringify({ id: 'b', profileId: 'default', name: 'Work', items: [], updatedAt: 9 }),
@@ -91,7 +91,7 @@ describe('whiteboards', () => {
     expect(whiteboards.get('c')).toBeNull();
   });
 
-  it('makes a whiteboard, keeps it, and tells the other windows', async () => {
+  it('creates a whiteboard, saves it and notifies the other windows', async () => {
     const kept = browser();
     const whiteboards = new Whiteboards(store, kept);
     await whiteboards.start();
@@ -103,7 +103,7 @@ describe('whiteboards', () => {
     expect(store.state.whiteboards.map((one) => one.name)).toEqual(['Reading list']);
   });
 
-  it('keeps what its page sends, with what a whiteboard may not hold left out', async () => {
+  it('saves what its page sends, dropping what a whiteboard may not contain', async () => {
     const kept = browser();
     const whiteboards = new Whiteboards(store, kept);
     await whiteboards.start();
@@ -150,7 +150,7 @@ describe('whiteboards', () => {
     expect(whiteboards.save('nowhere', { items: [] })).toEqual({ updatedAt: 0, items: null });
   });
 
-  it('takes a whiteboard away, with its file', async () => {
+  it('deletes a whiteboard along with its file', async () => {
     const kept = browser();
     const whiteboards = new Whiteboards(store, kept);
     await whiteboards.start();
@@ -163,7 +163,7 @@ describe('whiteboards', () => {
     expect(whiteboards.get('n1')).toBeNull();
   });
 
-  it('puts a page on the whiteboard changed last, as a card, below what is there', async () => {
+  it('adds a page as a card below the content of the last changed whiteboard', async () => {
     const kept = browser();
     const whiteboards = new Whiteboards(store, kept);
     await whiteboards.start();
@@ -180,7 +180,7 @@ describe('whiteboards', () => {
     expect(whiteboards.get('n1')?.items).toHaveLength(2);
   });
 
-  it('takes a picture of a part of a page and puts it on the whiteboard, at the size it was taken', async () => {
+  it('adds a screenshot of part of a page at the size it was taken', async () => {
     const kept = browser();
     const whiteboards = new Whiteboards(store, kept);
     await whiteboards.start();
@@ -200,7 +200,7 @@ describe('whiteboards', () => {
     });
   });
 
-  it('puts a very wide picture on the board smaller, in the same shape', async () => {
+  it('scales down a very wide image, keeping its proportions', async () => {
     const kept = browser();
     kept.size = { width: 1280, height: 800 };
     const whiteboards = new Whiteboards(store, kept);
@@ -209,7 +209,7 @@ describe('whiteboards', () => {
     expect(whiteboards.get('n1')?.items.at(-1)).toMatchObject({ width: 640, height: 400 });
   });
 
-  it('adds nothing when no picture could be taken', async () => {
+  it('adds nothing when no screenshot could be taken', async () => {
     const kept = browser();
     kept.size = { width: 0, height: 0 };
     const whiteboards = new Whiteboards(store, kept);
@@ -219,7 +219,7 @@ describe('whiteboards', () => {
     expect(whiteboards.get('n1')?.items).toEqual([]);
   });
 
-  it('does not bring back a whiteboard deleted while a picture of a page was taken', async () => {
+  it('does not restore a whiteboard deleted while a screenshot was being taken', async () => {
     const kept = browser();
     let taken: (size: { width: number; height: number }) => void = () => {};
     kept.capture.mockImplementationOnce(() => new Promise((resolve) => (taken = resolve)));
@@ -234,7 +234,7 @@ describe('whiteboards', () => {
     expect(whiteboards.get('n1')).toBeNull();
   });
 
-  it('reads the whiteboards again when another window says they have changed', async () => {
+  it('reloads the whiteboards when another window reports a change', async () => {
     const kept = browser();
     const whiteboards = new Whiteboards(store, kept);
     await whiteboards.start();
@@ -250,7 +250,7 @@ describe('whiteboards', () => {
     expect(store.state.whiteboards.map((one) => one.name)).toEqual(['Elsewhere']);
   });
 
-  it('takes no picture for a whiteboard that is full, and puts no card on it', async () => {
+  it('takes no screenshot for a full whiteboard and adds no card to it', async () => {
     const kept = browser();
     const whiteboards = new Whiteboards(store, kept);
     await whiteboards.start();
@@ -266,7 +266,7 @@ describe('whiteboards', () => {
     expect(whiteboards.get('n1')?.items).toHaveLength(MAX_ITEMS);
   });
 
-  it('keeps what was put on a whiteboard while its page had a change of its own waiting', async () => {
+  it('keeps what was added while its page had an unsaved change of its own', async () => {
     const kept = browser();
     const whiteboards = new Whiteboards(store, kept);
     await whiteboards.start();
@@ -298,7 +298,7 @@ describe('whiteboards', () => {
     expect(whiteboards.get(id)?.items.map((item) => item.id)).toEqual(['a']);
   });
 
-  it('answers a page that sends only a name with what was put on the board meanwhile', async () => {
+  it('answers a page that sends only a name with what was added meanwhile', async () => {
     const kept = browser();
     const whiteboards = new Whiteboards(store, kept);
     await whiteboards.start();
@@ -313,7 +313,7 @@ describe('whiteboards', () => {
     expect(whiteboards.get(id)?.items).toHaveLength(2);
   });
 
-  it('never says a whiteboard was changed before the time it had', async () => {
+  it('never reports a change time earlier than the board already had', async () => {
     const kept = browser();
     // A clock that is behind the one the whiteboard was last changed by.
     kept.now = () => 500;
@@ -333,7 +333,7 @@ describe('whiteboards', () => {
     expect(whiteboards.save('a', { name: 'Journey' }).updatedAt).toBe(9003);
   });
 
-  it('says once that a whiteboard could not be written, and again only after it could', async () => {
+  it('reports a save failure once, and again only after a save succeeds', async () => {
     const kept = browser();
     const whiteboards = new Whiteboards(store, kept);
     await whiteboards.start();
@@ -382,7 +382,7 @@ describe('whiteboards', () => {
     expect(said()).toHaveLength(1);
   });
 
-  it('keeps its own newer change when the files are read while it is being written', async () => {
+  it('keeps its own newer change when the files are read during a save', async () => {
     const board = (updatedAt: number, name: string) =>
       JSON.stringify({ id: 'a', profileId: 'default', name, items: [], updatedAt });
     const kept = browser({ a: board(5, 'Trip') });
@@ -406,7 +406,7 @@ describe('whiteboards', () => {
     expect(whiteboards.get('a')).toMatchObject({ name: 'Elsewhere' });
   });
 
-  it('keeps a whiteboard it has just made, and not one it is taking away, when the files are read meanwhile', async () => {
+  it('keeps a board it just created, and not one it is deleting, when the files are read meanwhile', async () => {
     const old = JSON.stringify({ id: 'z', profileId: 'default', name: 'Old', items: [] });
     const kept = browser({ z: old });
     const whiteboards = new Whiteboards(store, kept);
@@ -435,7 +435,7 @@ describe('whiteboards', () => {
     expect(store.state.whiteboards).toEqual([]);
   });
 
-  it('keeps nothing in a private window', async () => {
+  it('saves nothing in a private window', async () => {
     store.update((draft) => {
       const window = draft.windows[WINDOW_ID];
       if (window) window.kind = 'private';

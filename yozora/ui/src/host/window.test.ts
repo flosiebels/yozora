@@ -125,7 +125,7 @@ describe('followWindow', () => {
     expect(shown).toEqual([false, true]);
   });
 
-  it('tells the browser where the page goes: beside the sidebar, inset from the window', () => {
+  it('tells the browser where the page goes: next to the sidebar, inset from the window edge', () => {
     const { connection, placed } = chromium();
     followWindow(store, connection);
 
@@ -143,7 +143,7 @@ describe('followWindow', () => {
     ]);
   });
 
-  it('has no page shown while the window has no tab in front, and one once it has', async () => {
+  it('shows no page while there is no active tab, and one once there is', async () => {
     const { connection, shown } = chromium();
     followWindow(store, connection);
     expect(shown).toEqual([false]);
@@ -166,7 +166,7 @@ describe('followWindow', () => {
     expect(shown).toEqual([false, true, false]);
   });
 
-  it('says so again when the sidebar is resized or hidden, and not when nothing moved', async () => {
+  it('reports again when the sidebar is resized or hidden, but not when nothing moved', async () => {
     const { connection, placed } = chromium();
     followWindow(store, connection);
 
@@ -215,7 +215,7 @@ describe('followWindow', () => {
     });
   });
 
-  it('keeps the sidebar as it was left, and never wider or narrower than a sidebar can be', async () => {
+  it('restores the sidebar width and keeps it within its limits', async () => {
     page.kept.set('yozora.window', JSON.stringify({ sidebarWidth: 312, sidebarHidden: true }));
     followWindow(store, chromium().connection);
     expect(sidebar()).toMatchObject({ width: 312, hidden: true });
@@ -248,7 +248,7 @@ describe('followWindow', () => {
     expect(sidebar()?.width).toBe(LAYOUT.sidebarDefaultWidth);
   });
 
-  it('tells the browser where the overlay is, and whether it is typed into', async () => {
+  it('tells the browser where the overlay is and whether it has focus', async () => {
     const { connection, overlaid } = chromium();
     followWindow(store, connection);
     // Nothing is shown over the page to begin with.
@@ -282,7 +282,7 @@ describe('followWindow', () => {
     expect(overlaid.at(-1)).toEqual({ bounds: null, keyboard: false });
   });
 
-  it('shows the sidebar over the page when it floats in, without taking the keyboard', async () => {
+  it('shows the floating sidebar over the page without taking focus', async () => {
     const { connection, overlaid } = chromium();
     followWindow(store, connection);
     store.update((draft) => {
@@ -299,7 +299,7 @@ describe('followWindow', () => {
     expect(last?.bounds?.width).toBeLessThan(400);
   });
 
-  it("hides the window's own buttons with the sidebar, and brings them back with it", async () => {
+  it('hides the window buttons with the sidebar and shows them again with it', async () => {
     openTab();
     const { connection, controls } = chromium();
     followWindow(store, connection);
@@ -333,7 +333,7 @@ describe('followWindow', () => {
     expect(controls.at(-1)?.visible).toBe(false);
   });
 
-  it("shows the window's own buttons in a little window, though the sidebar was last hidden", async () => {
+  it('shows the window buttons in a little window even if the sidebar was last hidden', async () => {
     // What the last ordinary window chose: no sidebar.
     page.kept.set('yozora.window', JSON.stringify({ sidebarHidden: true }));
     openTab();
@@ -358,7 +358,7 @@ describe('followWindow', () => {
     expect(controls.at(-1)?.visible).toBe(false);
   });
 
-  it('says where the field of a little window is, for the window to be moved by it', async () => {
+  it("reports where a little window's field is, so the window can be dragged by it", async () => {
     openTab();
     const { connection, pressDrag } = chromium();
     followWindow(store, connection);
@@ -382,7 +382,7 @@ describe('followWindow', () => {
     expect(pressDrag.at(-1)).toEqual([]);
   });
 
-  it('lays a private window out like a little one, under a row for its tabs', async () => {
+  it('lays out a private window like a little one, below a tab strip', async () => {
     page.kept.set('yozora.window', JSON.stringify({ sidebarHidden: true }));
     openTab();
     const { connection, placed, controls, pressDrag } = chromium();
@@ -416,7 +416,7 @@ describe('followWindow', () => {
     expect(pressDrag.at(-1)).toEqual([]);
   });
 
-  it('keeps which tab was in front in each space, and puts that back for tabs that are there', async () => {
+  it('remembers the active tab of each space and restores it for tabs that still exist', async () => {
     followWindow(store, chromium().connection);
     store.update((draft) => {
       for (const id of ['t_a', 't_w']) draft.tabs[id] = createTabRecord(id, 0);
@@ -446,7 +446,7 @@ describe('followWindow', () => {
     expect(next.state.windows[WINDOW_ID]?.lastActiveBySpace).toEqual({ [SPACE_ID]: 't_a' });
   });
 
-  it('knows whether the window is in front and whether it fills the screen', async () => {
+  it('knows whether the window has focus and whether it is fullscreen', async () => {
     const browser = chromium({
       active: false,
       fullscreen: false,
@@ -478,7 +478,7 @@ describe('followWindow', () => {
     expect(store.state.windows[WINDOW_ID]).toMatchObject({ focused: true, fullscreen: true });
   });
 
-  it('says where the link under the pointer leads, and no longer when the pointer has left it', async () => {
+  it('shows the target of the hovered link, and hides it when the pointer leaves', async () => {
     const browser = chromium();
     followWindow(store, browser.connection);
     await settle();
@@ -491,7 +491,7 @@ describe('followWindow', () => {
     expect(store.state.windows[WINDOW_ID]?.hoveredUrl).toHaveLength(2001);
   });
 
-  it("takes the system's accent colour for its own, when it is given one", async () => {
+  it('uses the system accent colour when one is given', async () => {
     const browser = chromium();
     followWindow(store, browser.connection);
     await settle();
@@ -525,7 +525,7 @@ describe('followWindow', () => {
     expect(store.state.system.accentColor).toBeNull();
   });
 
-  it('gives a page that fills the screen the whole window, and takes the buttons away', async () => {
+  it('gives a fullscreen page the whole window and hides the buttons', async () => {
     const browser = chromium();
     followWindow(store, browser.connection);
     await settle();

@@ -187,7 +187,7 @@ const deeds = {
 const WORK = 's_work';
 
 describe('tabsIn', () => {
-  it('lists the tabs top to bottom, whatever they are grouped in', () => {
+  it('lists the tabs top to bottom, whatever group they are in', () => {
     const tree = strip([tab('p')], [tab('a'), tab('b')], [tab('g1'), tab('g2')]);
     expect(tabsIn(tree).map((entry) => entry.id)).toEqual(['p', 'a', 'b', 'g1', 'g2']);
   });
@@ -255,7 +255,7 @@ describe('ChromiumTabs', () => {
     });
   };
 
-  it('fills the state with the tabs of the window, in order, and says which is in front', async () => {
+  it("fills the state with the window's tabs in order and marks the active one", async () => {
     const { connect } = browser(
       strip([], [tab('a'), tab('b', { isActive: true, title: 'Second' })]),
     );
@@ -272,7 +272,7 @@ describe('ChromiumTabs', () => {
     });
   });
 
-  it('puts a new tab at the end in a private window, whose tabs are a row across the top', async () => {
+  it('adds a new tab at the end in a private window, whose tabs are a strip across the top', async () => {
     const { connect, state } = browser(strip([], [tab('a', { isActive: true }), tab('b')]));
     await new ChromiumTabs(store, connect, deeds).start();
     // In an ordinary window a new tab goes to the top of the sidebar.
@@ -293,7 +293,7 @@ describe('ChromiumTabs', () => {
     expect(active()).toBe('y_e');
   });
 
-  it('gives every tab an id of its own and has the browser keep it with the tab', async () => {
+  it('gives every tab its own id and has the browser store it with the tab', async () => {
     const { connect } = browser(strip([], [tab('a', { isActive: true }), tab('b')]));
     const tabs = new ChromiumTabs(store, connect, deeds);
     await tabs.start();
@@ -310,7 +310,7 @@ describe('ChromiumTabs', () => {
     expect(tabs.chromiumId('y_nowhere')).toBeNull();
   });
 
-  it('applies a change to one tab as it comes, without reading everything again', async () => {
+  it('applies a single-tab change as it arrives without reloading everything', async () => {
     const { connect, state } = browser(strip([], [tab('a', { isActive: true }), tab('b')]));
     await new ChromiumTabs(store, connect, deeds).start();
 
@@ -336,7 +336,7 @@ describe('ChromiumTabs', () => {
     expect(state.connections).toBe(1);
   });
 
-  it('follows the tab in front as it changes', async () => {
+  it('follows the active tab as it changes', async () => {
     const { connect } = browser(strip([], [tab('a', { isActive: true }), tab('b')]));
     await new ChromiumTabs(store, connect, deeds).start();
 
@@ -344,7 +344,7 @@ describe('ChromiumTabs', () => {
     expect(active()).toBe('y_b');
   });
 
-  it('reads the tabs again when one is opened or closed, on a connection of its own', async () => {
+  it('reloads the tabs when one opens or closes, on its own connection', async () => {
     const { connect, state } = browser(strip([], [tab('a', { isActive: true })]));
     await new ChromiumTabs(store, connect, deeds).start();
     const first = streams.at(-1);
@@ -368,7 +368,7 @@ describe('ChromiumTabs', () => {
     expect(store.state.tabs.y_a).toBeUndefined();
   });
 
-  it('reads once more, not once per event, when several things change at once', async () => {
+  it('reloads once, not once per event, when several things change at once', async () => {
     const { connect, state } = browser(strip([], [tab('a', { isActive: true })]));
     await new ChromiumTabs(store, connect, deeds).start();
 
@@ -379,7 +379,7 @@ describe('ChromiumTabs', () => {
     expect(state.connections).toBeLessThanOrEqual(3);
   });
 
-  it('takes an archived tab off the archive when the browser opens that very tab again', async () => {
+  it('removes an archived tab from the archive when the browser reopens that same tab', async () => {
     const { Archive } = await import('./archive');
     const { connect, state } = browser(strip([], [tab('a', { isActive: true }), tab('b')]));
     const tabs = new ChromiumTabs(store, connect, deeds);
@@ -413,8 +413,8 @@ describe('ChromiumTabs', () => {
     expect(store.state.archived).toEqual([]);
   });
 
-  describe('with more than one space', () => {
-    it('puts a new tab into the space the window is on, and leaves every other where it is', async () => {
+  describe('with several spaces', () => {
+    it('puts a new tab in the current space and leaves every other tab where it is', async () => {
       const { connect, state } = browser(strip([], [tab('a', { isActive: true }), tab('b')]));
       await new ChromiumTabs(store, connect, deeds).start();
       addWork();
@@ -433,7 +433,7 @@ describe('ChromiumTabs', () => {
       expect(tabsOf(SPACE_ID)).toEqual(['y_a', 'y_b']);
     });
 
-    it('shows no tab in front on a space that has none, whatever Chromium has in front', async () => {
+    it('shows no active tab in a space without one, whatever Chromium has active', async () => {
       const { connect, state } = browser(strip([], [tab('a', { isActive: true }), tab('b')]));
       await new ChromiumTabs(store, connect, deeds).start();
       addWork();
@@ -445,7 +445,7 @@ describe('ChromiumTabs', () => {
       expect(window()).toMatchObject({ spaceId: WORK, activeTabId: null });
     });
 
-    it('shows a tab that is asked for while Chromium already has it in front, out of sight', async () => {
+    it('shows a requested tab that Chromium already has active out of view', async () => {
       const { connect, state } = browser(strip([], [tab('a', { isActive: true }), tab('b')]));
       const tabs = new ChromiumTabs(store, connect, deeds);
       await tabs.start();
@@ -462,7 +462,7 @@ describe('ChromiumTabs', () => {
       expect(window()).toMatchObject({ spaceId: SPACE_ID, activeTabId: 'y_a' });
     });
 
-    it('is not taken to a space it cannot show by a tab there that is asked for', async () => {
+    it('does not switch to a space it cannot show because a tab there was requested', async () => {
       const { connect } = browser(strip([], [tab('a', { isActive: true }), tab('b')]));
       const tabs = new ChromiumTabs(store, connect, deeds);
       await tabs.start();
@@ -476,7 +476,7 @@ describe('ChromiumTabs', () => {
       expect(window()).toMatchObject({ spaceId: WORK, activeTabId: null });
     });
 
-    it('shows a closed tab that is opened again, in its space, also from a space with no tab in front', async () => {
+    it('shows a reopened closed tab in its space, also from a space with no active tab', async () => {
       const { connect, state } = browser(strip([], [tab('a', { isActive: true }), tab('b')]));
       const tabs = new ChromiumTabs(store, connect, deeds);
       await tabs.start();
@@ -496,7 +496,7 @@ describe('ChromiumTabs', () => {
       expect(window()).toMatchObject({ spaceId: SPACE_ID, activeTabId: 'y_back' });
     });
 
-    it('takes a tab sent from another window into its space, at the top, and goes there', async () => {
+    it('adds a tab sent from another window to its space, at the top, and switches there', async () => {
       const { connect, state } = browser(strip([], [tab('a', { isActive: true }), tab('b')]));
       const tabs = new ChromiumTabs(store, connect, deeds);
       await tabs.start();
@@ -521,7 +521,7 @@ describe('ChromiumTabs', () => {
       expect(tabsOf(SPACE_ID)).toEqual(['y_more', 'y_kept', 'y_a', 'y_b']);
     });
 
-    it('has the browser keep with a tab that is sent off the space it is to be in', async () => {
+    it('has the browser store the target space with a tab sent from another space', async () => {
       const { connect } = browser(strip([], [tab('a', { isActive: true })]));
       const tabs = new ChromiumTabs(store, connect, deeds);
       await tabs.start();
@@ -535,7 +535,7 @@ describe('ChromiumTabs', () => {
       expect(tabs.sendOff('y_nowhere', 's_origin')).toBeNull();
     });
 
-    it('does not write over what was sent with a tab while it is still here', async () => {
+    it('does not overwrite the data sent with a tab while the tab is still here', async () => {
       const { connect, state } = browser(strip([], [tab('a', { isActive: true })]));
       const tabs = new ChromiumTabs(store, connect, deeds);
       await tabs.start();
@@ -563,7 +563,7 @@ describe('ChromiumTabs', () => {
       expect(deeds.told.find((one) => one.id === 'b')?.data).not.toHaveProperty('at');
     });
 
-    it('goes to the space of a tab that is asked for by name', async () => {
+    it('switches to the space of a tab requested by id', async () => {
       const { connect, state } = browser(strip([], [tab('a', { isActive: true }), tab('b')]));
       await new ChromiumTabs(store, connect, deeds).start();
       addWork();
@@ -579,7 +579,7 @@ describe('ChromiumTabs', () => {
       expect(window()?.lastActiveBySpace[WORK]).toBe('y_w');
     });
 
-    it('stays in its space when the tab in front is closed, and brings its neighbour forward', async () => {
+    it('stays in its space when the active tab closes and activates its neighbour', async () => {
       const { connect, state } = browser(strip([], [tab('a', { isActive: true })]));
       await new ChromiumTabs(store, connect, deeds).start();
       addWork();
@@ -610,7 +610,7 @@ describe('ChromiumTabs', () => {
       expect(state.activated).toEqual(['w3', 'w1']);
     });
 
-    it("takes Chromium's own choice when that is a tab of the same space", async () => {
+    it("accepts Chromium's choice when it is a tab in the same space", async () => {
       const { connect, state } = browser(
         strip([], [tab('a'), tab('b', { isActive: true }), tab('c')]),
       );
@@ -623,7 +623,7 @@ describe('ChromiumTabs', () => {
       expect(state.activated).toEqual([]);
     });
 
-    it('is not taken to another space by word of its tab in front that comes before word of the closing', async () => {
+    it('does not switch spaces when the new active tab is reported before the close', async () => {
       const { connect, state } = browser(strip([], [tab('a', { isActive: true })]));
       await new ChromiumTabs(store, connect, deeds).start();
       addWork();
@@ -664,7 +664,7 @@ describe('ChromiumTabs', () => {
       });
     };
 
-    it('fits the tabs that come back to the sidebar that was kept, each in its place', async () => {
+    it('matches the restored tabs to the saved sidebar, each in its place', async () => {
       keptSidebar();
       deeds.kept = {
         1: JSON.stringify({ id: 'y_a', seen: 5 }),
@@ -688,7 +688,7 @@ describe('ChromiumTabs', () => {
       expect(JSON.parse(deeds.kept['3'] ?? '{}')).toMatchObject({ id: 'y_w', space: WORK });
     });
 
-    it('puts an ordinary tab back where it was, by what the browser kept with it', async () => {
+    it('puts an ordinary tab back where it was, using what the browser stored with it', async () => {
       addWork(false);
       // No list of the sidebar names these: where each was came with the tab.
       deeds.kept = {
@@ -713,7 +713,7 @@ describe('ChromiumTabs', () => {
       expect(deeds.told.map((entry) => entry.id).sort()).toEqual(['1', '4']);
     });
 
-    it('tells the browser of one tab when one tab is moved', async () => {
+    it('tells the browser about one tab when one tab moves', async () => {
       deeds.kept = {
         1: JSON.stringify({ id: 'y_a', space: SPACE_ID, at: 0, seen: 5 }),
         2: JSON.stringify({ id: 'y_b', space: SPACE_ID, at: 1, seen: 6 }),
@@ -733,7 +733,7 @@ describe('ChromiumTabs', () => {
       expect((deeds.told[0]?.data as { at: number } | undefined)?.at).toBeLessThan(0);
     });
 
-    it('goes to the space of its own tab in front when it has none where it begins', async () => {
+    it('switches to the space of its active tab when the starting space has none', async () => {
       addWork(false);
       deeds.kept = {
         1: JSON.stringify({ id: 'y_w', space: WORK, at: 0, seen: 5 }),
@@ -744,7 +744,7 @@ describe('ChromiumTabs', () => {
       expect(active()).toBe('y_w');
     });
 
-    it('closes the page that comes back for a pinned tab of a space given to another profile, and stays where it is', async () => {
+    it('closes the restored page of a pinned tab whose space moved to another profile, and stays put', async () => {
       keptSidebar();
       pin('y_w', 'https://docs.example/');
       // While this profile had no window open, the space was given away.
@@ -773,7 +773,7 @@ describe('ChromiumTabs', () => {
       expect(store.state.tabs.y_w).toMatchObject({ placement: 'pinned', profileId: 'Profile 1' });
     });
 
-    it('leaves the page of a pinned tab of a space it can show', async () => {
+    it('keeps the page of a pinned tab in a space it can show', async () => {
       keptSidebar();
       pin('y_w', 'https://docs.example/');
       deeds.kept = {
@@ -788,7 +788,7 @@ describe('ChromiumTabs', () => {
       expect(window()).toMatchObject({ spaceId: WORK, activeTabId: 'y_w' });
     });
 
-    it('closes the pages of tabs whose place is gone, whatever kind of tab each was', async () => {
+    it('closes pages whose place is gone, whatever kind of tab they were', async () => {
       keptSidebar();
       pin('y_a', 'https://docs.example/');
       deeds.kept = { 1: JSON.stringify({ id: 'y_a' }), 2: JSON.stringify({ id: 'y_b' }) };
@@ -799,7 +799,7 @@ describe('ChromiumTabs', () => {
       expect(state.closedTabs).toEqual([['1']]);
     });
 
-    it('knows when a tab was last looked at, which the browser kept with it', async () => {
+    it('restores when a tab was last viewed from what the browser stored', async () => {
       keptSidebar();
       deeds.kept = {
         1: JSON.stringify({ id: 'y_a', seen: 1000 }),
@@ -815,7 +815,7 @@ describe('ChromiumTabs', () => {
       expect(store.state.tabs.y_b?.lastActiveAt).toBeGreaterThanOrEqual(before);
     });
 
-    it('notes when a tab comes to the front and when it leaves it, and has the browser keep that', async () => {
+    it('records when a tab becomes active and inactive, and has the browser store it', async () => {
       keptSidebar();
       deeds.kept = {
         1: JSON.stringify({ id: 'y_a', seen: 1000 }),
@@ -845,7 +845,7 @@ describe('ChromiumTabs', () => {
       expect((told['1'] as { seen: number }).seen).toBeGreaterThanOrEqual(before);
     });
 
-    it('takes a tab on nothing that it knows nothing about for the spare, not for a tab', async () => {
+    it('treats an unknown blank tab as the placeholder, not as a tab', async () => {
       keptSidebar();
       // As when a window closed just as its spare was asked for, and is opened again.
       deeds.kept = { 1: JSON.stringify({ id: 'y_a', seen: 1000 }) };
@@ -859,7 +859,7 @@ describe('ChromiumTabs', () => {
       expect(deeds.told.find((entry) => entry.id === '2')?.data).toEqual({ spare: true });
     });
 
-    it('takes a tab it is told nothing true about for a new one', async () => {
+    it('treats a tab with invalid stored data as new', async () => {
       keptSidebar();
       deeds.kept = { 1: 'not json', 2: JSON.stringify({ id: 'not an id!' }), 3: '[]' };
       const { connect } = browser(strip([], [tab('1', { isActive: true }), tab('2'), tab('3')]));
@@ -872,7 +872,7 @@ describe('ChromiumTabs', () => {
       ]);
     });
 
-    it('knows a tab whose record is gone for the tab it was: its id, and its time', async () => {
+    it('recognises a tab whose record is gone by its stored id and time', async () => {
       keptSidebar();
       // As a tab of another window after a restart, which the sidebar that
       // was kept does not list; or a closed tab the browser opened again.
@@ -895,7 +895,7 @@ describe('ChromiumTabs', () => {
       }
     });
 
-    it('keeps a time with a tab that has its id from before times were kept', async () => {
+    it('adds a time to a tab whose id was stored before times were', async () => {
       keptSidebar();
       deeds.kept = { 1: JSON.stringify({ id: 'y_a' }), 2: JSON.stringify({ id: 'y_b', seen: 6 }) };
       const before = Date.now();
@@ -907,7 +907,7 @@ describe('ChromiumTabs', () => {
       );
     });
 
-    it('has the browser keep the time with a new tab from the start, looked at or not', async () => {
+    it('has the browser store the time with a new tab from the start, viewed or not', async () => {
       keptSidebar();
       const before = Date.now();
       const { connect } = browser(strip([], [tab('1', { isActive: true }), tab('2')]));
@@ -918,7 +918,7 @@ describe('ChromiumTabs', () => {
       expect(behind.seen).toBeGreaterThanOrEqual(before);
     });
 
-    it('counts the tab beside the one in front in a split as looked at too', async () => {
+    it('counts the other tab of a split with the active one as viewed too', async () => {
       keptSidebar();
       deeds.kept = {
         1: JSON.stringify({ id: 'y_a', seen: 1000 }),
@@ -958,7 +958,7 @@ describe('ChromiumTabs', () => {
       expect(deeds.told.map((entry) => entry.id).sort()).toEqual(['1', '2', '3']);
     });
 
-    it("does not give one of its tabs to two of Chromium's", async () => {
+    it('never assigns one of its tabs to two Chromium tabs', async () => {
       keptSidebar();
       deeds.kept = { 1: JSON.stringify({ id: 'y_a' }), 2: JSON.stringify({ id: 'y_a' }) };
       const { connect } = browser(strip([], [tab('1', { isActive: true }), tab('2')]));
@@ -968,7 +968,7 @@ describe('ChromiumTabs', () => {
       expect(tabs.chromiumId('y_2')).toBe('2');
     });
 
-    it('keeps a pinned tab that did not come back, and gives it a tab when it is wanted', async () => {
+    it('keeps a pinned tab that was not restored and opens it when needed', async () => {
       keptSidebar();
       pin('y_lost', 'https://docs.example/');
       const { connect, state } = browser(strip([], [tab('1', { isActive: true })]));
@@ -988,7 +988,7 @@ describe('ChromiumTabs', () => {
       expect(JSON.parse(deeds.kept['9'] ?? '')).toMatchObject({ id: 'y_lost' });
     });
 
-    it('knows a tab that has no page loaded', async () => {
+    it('recognises a tab with no page loaded', async () => {
       deeds.noPage = new Set(['b']);
       const { connect } = browser(strip([], [tab('a', { isActive: true }), tab('b')]));
       await new ChromiumTabs(store, connect, deeds).start();
@@ -999,8 +999,8 @@ describe('ChromiumTabs', () => {
     });
   });
 
-  describe('a pinned tab', () => {
-    it('is not removed by closing it: it goes back to its page and is unloaded', async () => {
+  describe('pinned tabs', () => {
+    it('are not removed when closed: they go back to their page and unload', async () => {
       const { connect, state } = browser(
         strip([], [tab('a', { isActive: true }), tab('p', { url: 'https://elsewhere.example/' })]),
       );
@@ -1022,7 +1022,7 @@ describe('ChromiumTabs', () => {
       expect(active()).toBe('y_a');
     });
 
-    it('leaves the view when it is closed in front, for the tab next to it', async () => {
+    it('leave the view when closed while active, for the tab next to them', async () => {
       const { connect, state } = browser(
         strip([], [tab('a'), tab('p', { isActive: true, url: 'https://pinned.example/' })]),
       );
@@ -1038,7 +1038,7 @@ describe('ChromiumTabs', () => {
       expect(deeds.unloads).toEqual(['p']);
     });
 
-    it('has Chromium bring a blank tab forward when there is nothing else to show', async () => {
+    it('make Chromium activate a blank tab when there is nothing else to show', async () => {
       const { connect, state } = browser(
         strip([], [tab('p', { isActive: true, url: 'https://pinned.example/' })]),
       );
@@ -1080,7 +1080,7 @@ describe('ChromiumTabs', () => {
       expect(state.closedTabs).toEqual([['blank']]);
     });
 
-    it('can be had in front from any space when it is a favorite', async () => {
+    it('can be active from any space when they are favorites', async () => {
       const { connect, state } = browser(strip([], [tab('a', { isActive: true }), tab('f')]));
       await new ChromiumTabs(store, connect, deeds).start();
       store.update((draft) => {
@@ -1104,7 +1104,7 @@ describe('ChromiumTabs', () => {
   });
 
   describe('unloading', () => {
-    it("lets a tab's page go and says so, until it loads again", async () => {
+    it("releases a tab's page and marks it unloaded until it loads again", async () => {
       const { connect } = browser(strip([], [tab('a', { isActive: true }), tab('b')]));
       const tabs = new ChromiumTabs(store, connect, deeds);
       await tabs.start();
@@ -1120,7 +1120,7 @@ describe('ChromiumTabs', () => {
   });
 
   describe('a window that keeps no tab', () => {
-    it('opens a tab on nothing before closing its last, and keeps that tab out of sight', async () => {
+    it('opens a blank tab before closing its last tab, and keeps that tab hidden', async () => {
       const { connect, state } = browser(strip([], [tab('a', { isActive: true })]));
       const tabs = new ChromiumTabs(store, connect, deeds);
       await tabs.start();
@@ -1140,7 +1140,7 @@ describe('ChromiumTabs', () => {
       expect(deeds.told.at(-1)).toEqual({ id: 'blank', data: { spare: true } });
     });
 
-    it('closes other tabs as they are, while one is left', async () => {
+    it('closes other tabs normally while one is left', async () => {
       const { connect, state } = browser(strip([], [tab('a', { isActive: true }), tab('b')]));
       const tabs = new ChromiumTabs(store, connect, deeds);
       await tabs.start();
@@ -1149,7 +1149,7 @@ describe('ChromiumTabs', () => {
       expect(state.closedTabs).toEqual([['b']]);
     });
 
-    it('lets the blank tab go once a real tab is in front again', async () => {
+    it('releases the blank tab once a real tab is active again', async () => {
       deeds.kept = { blank: JSON.stringify({ spare: true }) };
       const { connect, state } = browser(
         strip([], [tab('blank', { isActive: true, url: 'about:blank', title: '' })]),
@@ -1175,7 +1175,7 @@ describe('ChromiumTabs', () => {
       expect(state.opened).toEqual(['about:blank']);
     });
 
-    it("takes the tab a new window comes with, on the browser's new tab page, for the spare", async () => {
+    it('treats the new tab page a new window starts with as the placeholder', async () => {
       const { connect, state } = browser(
         strip([], [tab('ntp', { isActive: true, url: 'chrome://newtab/', title: 'New Tab' })]),
       );
@@ -1197,7 +1197,7 @@ describe('ChromiumTabs', () => {
       expect(state.closedTabs).toEqual([['ntp']]);
     });
 
-    it('makes the spare a tab when the browser takes it somewhere itself', async () => {
+    it('turns the placeholder into a tab when the browser navigates it', async () => {
       // An empty window: its one tab is the spare, out of sight.
       const { connect, state } = browser(
         strip([], [tab('ntp', { isActive: true, url: 'chrome://newtab/', title: 'New Tab' })]),
@@ -1219,7 +1219,7 @@ describe('ChromiumTabs', () => {
       expect(state.closedTabs).toEqual([]);
     });
 
-    it('does not take a tab kept as the spare for one when it comes back somewhere', async () => {
+    it('treats a stored placeholder as a real tab when it comes back on a page', async () => {
       // Kept as the spare, and then taken somewhere before the browser was quit.
       deeds.kept = { old: JSON.stringify({ spare: true }) };
       const { connect } = browser(
@@ -1230,7 +1230,7 @@ describe('ChromiumTabs', () => {
       expect(active()).toBe('y_old');
     });
 
-    it('takes it for the spare also when its address is only known later', async () => {
+    it('recognises the placeholder even when its address arrives later', async () => {
       // As a new window starts: its one tab is there before it is anywhere.
       const { connect } = browser(
         strip([], [tab('ntp', { isActive: true, url: 'about:blank', title: '' })]),
@@ -1257,7 +1257,7 @@ describe('ChromiumTabs', () => {
       expect(Object.keys(store2.state.tabs)).toEqual(['y_a']);
     });
 
-    it('does not take a page the user opened on nothing for its own', async () => {
+    it('does not claim a blank page the user opened', async () => {
       const { connect, state } = browser(strip([], [tab('a', { isActive: true })]));
       await new ChromiumTabs(store, connect, deeds).start();
       state.now = strip([], [tab('a'), tab('u', { isActive: true, url: 'about:blank' })]);
@@ -1267,8 +1267,8 @@ describe('ChromiumTabs', () => {
     });
   });
 
-  describe('two pages side by side', () => {
-    it('reads a split Chromium has, as one row of the sidebar', async () => {
+  describe('split view', () => {
+    it('reads a Chromium split as one sidebar row', async () => {
       const { connect } = browser(
         stripWithSplit([tab('a'), tab('b')], [tab('c', { isActive: true }), tab('d')], 0.3),
       );
@@ -1285,7 +1285,7 @@ describe('ChromiumTabs', () => {
       expect(store.state.tabs.y_a?.splitId).toBeNull();
     });
 
-    it('asks Chromium for a split, on the side named, and takes it on when it is there', async () => {
+    it('asks Chromium for a split on the given side and adopts it once it exists', async () => {
       const { connect, state } = browser(strip([], [tab('a', { isActive: true }), tab('b')]));
       const tabs = new ChromiumTabs(store, connect, deeds);
       await tabs.start();
@@ -1310,7 +1310,7 @@ describe('ChromiumTabs', () => {
       expect(store.state.splits.x_7?.tabIds).toEqual(['y_a', 'y_b']);
     });
 
-    it('does not ask for what cannot be: a tab beside itself, a pinned tab, a third page', async () => {
+    it('rejects impossible splits: a tab with itself, a pinned tab, a third page', async () => {
       const { connect } = browser(
         stripWithSplit([tab('a'), tab('p')], [tab('c', { isActive: true }), tab('d')]),
       );
@@ -1325,7 +1325,7 @@ describe('ChromiumTabs', () => {
       expect(deeds.splits).toEqual([]);
     });
 
-    it('follows the divider being dragged in Chromium, and asks for a width itself', async () => {
+    it('follows the divider being dragged in Chromium and requests widths itself', async () => {
       const { connect } = browser(stripWithSplit([], [tab('c', { isActive: true }), tab('d')]));
       const tabs = new ChromiumTabs(store, connect, deeds);
       await tabs.start();
@@ -1342,7 +1342,7 @@ describe('ChromiumTabs', () => {
       expect(deeds.ratios).toHaveLength(1);
     });
 
-    it('ends a split in Chromium when asked, and when the sidebar takes it apart', async () => {
+    it('ends a split in Chromium on request and when the sidebar separates it', async () => {
       const { connect, state } = browser(
         stripWithSplit([tab('a')], [tab('c', { isActive: true }), tab('d')]),
       );
@@ -1375,7 +1375,7 @@ describe('ChromiumTabs', () => {
       expect(deeds.unsplits).toEqual([]);
     });
 
-    it('ends a split Chromium brings back that is no row of the sidebar', async () => {
+    it('ends a restored Chromium split that is not a sidebar row', async () => {
       const { connect } = browser(strip([], [tab('a', { isActive: true }), tab('b')]));
       const tabs = new ChromiumTabs(store, connect, deeds);
       await tabs.start();
@@ -1388,7 +1388,7 @@ describe('ChromiumTabs', () => {
       expect(deeds.unsplits).toEqual(['a']);
     });
 
-    it('opens an address beside a tab', async () => {
+    it('opens an address next to a tab', async () => {
       const { connect, state } = browser(strip([], [tab('a', { isActive: true })]));
       const tabs = new ChromiumTabs(store, connect, deeds);
       await tabs.start();
@@ -1398,7 +1398,7 @@ describe('ChromiumTabs', () => {
     });
   });
 
-  describe('a page for a peek', () => {
+  describe('peek pages', () => {
     /** A record for a page being peeked at, as `openPeek` makes it. */
     const peekRecord = (id: string) => {
       store.update((draft) => {
@@ -1410,7 +1410,7 @@ describe('ChromiumTabs', () => {
       });
     };
 
-    it('opens it behind, known for its record when it turns up, and in no list', async () => {
+    it('opens it in the background, matches it to its record when it appears, and lists it nowhere', async () => {
       const { connect, state } = browser(strip([], [tab('a', { isActive: true })]));
       const tabs = new ChromiumTabs(store, connect, deeds);
       await tabs.start();
@@ -1435,7 +1435,7 @@ describe('ChromiumTabs', () => {
       expect(deeds.went).toEqual([{ id: 'peeked', url: 'https://elsewhere.example/' }]);
     });
 
-    it('closes one that was put away before its tab had turned up', async () => {
+    it('closes one dismissed before its tab appeared', async () => {
       const { connect, state } = browser(strip([], [tab('a', { isActive: true })]));
       const tabs = new ChromiumTabs(store, connect, deeds);
       await tabs.start();
@@ -1451,10 +1451,10 @@ describe('ChromiumTabs', () => {
     });
   });
 
-  describe('a tab that plays', () => {
+  describe('tabs playing media', () => {
     const SOUND = 3;
 
-    it('is a media tab once it sounds, paused when it stops, and none on another page', async () => {
+    it('is a media tab once it plays sound, paused when it stops, and not after navigating', async () => {
       const { connect } = browser(strip([], [tab('a', { isActive: true }), tab('m')]));
       await new ChromiumTabs(store, connect, deeds).start();
       expect(store.state.tabs.y_m?.media).toBeNull();
@@ -1473,7 +1473,7 @@ describe('ChromiumTabs', () => {
       expect(store.state.tabs.y_m?.media).toBeNull();
     });
 
-    it('pauses and plays on from the player, and is not thrown by the sound mark lagging', async () => {
+    it('pauses and resumes from the player, unaffected by the lagging sound indicator', async () => {
       vi.useFakeTimers();
       try {
         const { connect } = browser(strip([], [tab('a', { isActive: true }), tab('m')]));
@@ -1501,8 +1501,8 @@ describe('ChromiumTabs', () => {
     });
   });
 
-  describe('a tab the browser lets go of by itself', () => {
-    it('is shown as asleep once the browser is asked, and awake again when it loads', async () => {
+  describe('tabs the browser discards by itself', () => {
+    it('shows as asleep once the browser is asked, and awake again when it loads', async () => {
       const { connect } = browser(strip([], [tab('a', { isActive: true }), tab('b'), tab('c')]));
       const tabs = new ChromiumTabs(store, connect, deeds);
       await tabs.start();
@@ -1521,10 +1521,10 @@ describe('ChromiumTabs', () => {
     });
   });
 
-  describe('a page as its article alone', () => {
+  describe('reader mode', () => {
     const LOADING = 2;
 
-    it('asks a page that is all there whether it is an article, once, and again for the next page', async () => {
+    it('checks a fully loaded page once for an article, and again for the next page', async () => {
       deeds.answers.readable = 'true';
       const { connect } = browser(
         strip([], [tab('a', { isActive: true }), tab('s', { url: 'chrome://settings/' })]),
@@ -1551,7 +1551,7 @@ describe('ChromiumTabs', () => {
       expect(store.state.tabs.y_a?.readable).toBe(false);
     });
 
-    it('enters the view and leaves it, and says when a page has no article', async () => {
+    it('enters and leaves reader mode, and reports when a page has no article', async () => {
       const { connect } = browser(strip([], [tab('a', { isActive: true })]));
       const tabs = new ChromiumTabs(store, connect, deeds);
       await tabs.start();
@@ -1573,7 +1573,7 @@ describe('ChromiumTabs', () => {
       expect(store.state.tabs.y_a?.reading).toBe(false);
     });
 
-    it('floats a video, and says when there is none', async () => {
+    it('pops out a video, and reports when there is none', async () => {
       const { connect } = browser(strip([], [tab('a', { isActive: true })]));
       const tabs = new ChromiumTabs(store, connect, deeds);
       await tabs.start();

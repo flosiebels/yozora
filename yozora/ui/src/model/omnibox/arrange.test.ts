@@ -20,7 +20,7 @@ const kept = (url: string) => row('bookmark', url);
 const order = (rows: Suggestion[]) => rows.map((entry) => `${entry.kind} ${entry.url}`);
 
 describe('arrangeRows', () => {
-  it('lists what was typed, then open tabs, then history', () => {
+  it('lists the input, then open tabs, then history', () => {
     const rows = arrangeRows({
       top: null,
       typed: search,
@@ -36,7 +36,7 @@ describe('arrangeRows', () => {
     ]);
   });
 
-  it('puts the best match for a half-typed address above what was typed', () => {
+  it('puts the best match for a partial address above the input', () => {
     const site = page('https://github.com/');
     const rows = arrangeRows({
       top: site,
@@ -53,7 +53,7 @@ describe('arrangeRows', () => {
     ]);
   });
 
-  it('lists a tab that is on top only once', () => {
+  it('lists the top tab only once', () => {
     const open = tab('https://github.com/', 't1');
     const rows = arrangeRows({
       top: { ...open, completion: 'github.com' },
@@ -69,7 +69,7 @@ describe('arrangeRows', () => {
     ]);
   });
 
-  it('does not offer a page from history that already has a row', () => {
+  it('does not offer a history page that already has a row', () => {
     const rows = arrangeRows({
       top: page('https://github.com/'),
       typed: row('url', 'https://example.com/typed'),
@@ -91,7 +91,7 @@ describe('arrangeRows', () => {
     ]);
   });
 
-  it('drops "open what was typed" when the site on top is exactly that', () => {
+  it('drops "open what was typed" when the top site is exactly that', () => {
     const rows = arrangeRows({
       top: page('https://github.com/'),
       typed: row('url', 'https://github.com'),
@@ -102,7 +102,7 @@ describe('arrangeRows', () => {
     expect(order(rows)).toEqual(['history https://github.com/']);
   });
 
-  it('keeps "open what was typed" beside a tab on the same page', () => {
+  it('keeps "open what was typed" next to a tab on the same page', () => {
     const open = tab('https://github.com/', 't1');
     const rows = arrangeRows({
       top: open,
@@ -114,7 +114,7 @@ describe('arrangeRows', () => {
     expect(order(rows)).toEqual(['tab https://github.com/', 'url https://github.com']);
   });
 
-  it('keeps two tabs on the same page: they are different tabs', () => {
+  it('keeps two tabs on the same page, since they are different tabs', () => {
     const rows = arrangeRows({
       top: null,
       typed: search,
@@ -125,7 +125,7 @@ describe('arrangeRows', () => {
     expect(rows.map((entry) => entry.tabId)).toEqual([null, 't1', 't2']);
   });
 
-  it('fills up with history only as far as the limit', () => {
+  it('fills up with history only up to the limit', () => {
     const history = Array.from({ length: 20 }, (_, index) => page(`https://example.com/${index}`));
     const tabs = [tab('https://a.example/', 't1'), tab('https://b.example/', 't2')];
 
@@ -158,7 +158,7 @@ describe('arrangeRows', () => {
     ]);
   });
 
-  it('keeps the best match for a half-typed address above bookmarks too', () => {
+  it('keeps the best match for a partial address above bookmarks too', () => {
     const site = page('https://github.com/');
     const rows = arrangeRows({
       top: site,
@@ -174,7 +174,7 @@ describe('arrangeRows', () => {
     ]);
   });
 
-  it('shows a bookmarked page as the bookmark, not as history as well', () => {
+  it('shows a bookmarked page as the bookmark only, not also as history', () => {
     const rows = arrangeRows({
       top: null,
       typed: search,
@@ -193,7 +193,7 @@ describe('arrangeRows', () => {
     ]);
   });
 
-  it('offers a bookmarked page that is open as the tab, and one on top only there', () => {
+  it('shows an open bookmarked page as the tab, and only once when it is on top', () => {
     const rows = arrangeRows({
       top: page('https://github.com/'),
       typed: search,
@@ -213,7 +213,7 @@ describe('arrangeRows', () => {
     ]);
   });
 
-  it('gives bookmarks only a few rows, so that history keeps its place', () => {
+  it('gives bookmarks only a few rows so history keeps its place', () => {
     const bookmarks = Array.from({ length: 10 }, (_, index) =>
       kept(`https://kept.example/${index}`),
     );
@@ -234,7 +234,7 @@ describe('arrangeRows', () => {
     ]);
   });
 
-  it('does not let a duplicate bookmark use up one of the rows', () => {
+  it('does not let a duplicate bookmark take up a row', () => {
     const rows = arrangeRows({
       top: null,
       typed: search,
@@ -249,7 +249,7 @@ describe('arrangeRows', () => {
     ]);
   });
 
-  it('leaves bookmarks out when open tabs have taken every row', () => {
+  it('leaves bookmarks out when open tabs fill every row', () => {
     const tabs = Array.from({ length: 3 }, (_, index) =>
       tab(`https://open.example/${index}`, `t${index}`),
     );

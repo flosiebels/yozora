@@ -33,7 +33,7 @@ describe('TabFinder', () => {
     find = new TabFinder(store, deeds);
   });
 
-  it('opens for the tab in front, and asks for the keyboard again when asked again', () => {
+  it('opens for the active tab and focuses the field again when opened again', () => {
     find.open();
     expect(bar()).toEqual({
       tabId: 't_a',
@@ -66,7 +66,7 @@ describe('TabFinder', () => {
     return { state, looked };
   };
 
-  it('starts with what the machine is looking for, when that is news', async () => {
+  it('starts with the system find text when it has changed', async () => {
     const { state, looked } = machine('moon');
     find.open();
     await settle();
@@ -93,7 +93,7 @@ describe('TabFinder', () => {
     expect(bar()?.replaced).toBe(1);
   });
 
-  it('reads what the machine is looking for before it looks for anything itself', async () => {
+  it('reads the system find text before searching for anything itself', async () => {
     const { state, looked } = machine('');
     find.open();
     find.search('sun');
@@ -110,7 +110,7 @@ describe('TabFinder', () => {
     expect(state.text).toBe('moon');
   });
 
-  it('takes the same text again when it was picked out anew after the bar looked for another', async () => {
+  it('uses the same text again when it is selected again after the bar searched for something else', async () => {
     const { state } = machine('moon');
     find.open();
     await settle();
@@ -124,7 +124,7 @@ describe('TabFinder', () => {
     expect(bar()?.query).toBe('moon');
   });
 
-  it('goes on with text that was picked out while the bar is open, when asked for the next place', async () => {
+  it('continues with text selected while the bar is open when finding the next match', async () => {
     const { state, looked } = machine('');
     find.open();
     find.search('sun');
@@ -142,7 +142,7 @@ describe('TabFinder', () => {
     expect(looked).toHaveBeenLastCalledWith('t_a', 'moon', false);
   });
 
-  it('looks backwards for text that was picked out, when asked for the place before', async () => {
+  it('searches backwards for selected text when finding the previous match', async () => {
     const { state, looked } = machine('');
     find.open();
     find.search('sun');
@@ -153,7 +153,7 @@ describe('TabFinder', () => {
     expect(looked).toHaveBeenLastCalledWith('t_a', 'moon', false);
   });
 
-  it('looks backwards from a closed bar too, when it is opened by the key for the place before', async () => {
+  it('searches backwards from a closed bar when opened with the find-previous shortcut', async () => {
     const { state, looked } = machine('');
     find.open();
     find.search('sun');
@@ -173,7 +173,7 @@ describe('TabFinder', () => {
     expect(looked.mock.calls).toEqual([['t_a', 'moon', false]]);
   });
 
-  it('does not look a second time for what was typed while the machine was asked', async () => {
+  it('does not search twice for text typed while the system find text was being read', async () => {
     const { looked } = machine('');
     find.open();
     find.search('sun');
@@ -194,7 +194,7 @@ describe('TabFinder', () => {
     expect(looked.mock.calls.map((call) => call[1])).toEqual(['sunny']);
   });
 
-  it("does not put the machine's text over what is being typed", async () => {
+  it('does not replace what is being typed with the system find text', async () => {
     machine('moon');
     find.open();
     // Typed before the machine's text was read.
@@ -203,7 +203,7 @@ describe('TabFinder', () => {
     expect(bar()).toMatchObject({ query: 's', replaced: 0 });
   });
 
-  it('keeps to itself in a private window, and still takes what was picked out', async () => {
+  it('ignores the system find text in a private window but still uses selected text', async () => {
     const { state } = machine('', true);
     find.open();
     find.search('sun');
@@ -215,7 +215,7 @@ describe('TabFinder', () => {
     expect(bar()?.query).toBe('moon');
   });
 
-  it('keeps what it was looking for when the machine has nothing new', async () => {
+  it('keeps its search when the system find text has not changed', async () => {
     find = new TabFinder(store, { ...deeds, sharedText: async () => '' });
     find.open();
     find.search('sun');
@@ -225,7 +225,7 @@ describe('TabFinder', () => {
     expect(bar()?.query).toBe('sun');
   });
 
-  it('does not open with no tab in front', () => {
+  it('does not open without an active tab', () => {
     store.update((draft) => {
       const window = draft.windows[WINDOW_ID];
       if (window) window.activeTabId = null;
@@ -234,7 +234,7 @@ describe('TabFinder', () => {
     expect(bar()).toBeNull();
   });
 
-  it('searches as the user types, and takes the marks away when nothing is typed', () => {
+  it('searches while typing and clears highlights when the field is emptied', () => {
     find.open();
     find.search('sun');
     expect(bar()?.query).toBe('sun');
@@ -247,7 +247,7 @@ describe('TabFinder', () => {
     expect(bar()).toMatchObject({ query: '', matches: 0, current: 0 });
   });
 
-  it('steps forward and back through what was found', () => {
+  it('steps forward and back through the matches', () => {
     find.open();
     find.search('sun');
     find.step(true);
@@ -256,7 +256,7 @@ describe('TabFinder', () => {
     expect(deeds.find).toHaveBeenLastCalledWith('t_a', 'sun', false);
   });
 
-  it('opens the bar when asked to step with none open, offering what was searched for last', () => {
+  it('opens the bar with the last search when stepping while it is closed', () => {
     find.open();
     find.search('sun');
     find.close();
@@ -269,14 +269,14 @@ describe('TabFinder', () => {
     expect(deeds.find).toHaveBeenLastCalledWith('t_a', 'sun', true);
   });
 
-  it('takes no word of a search of another tab', () => {
+  it("ignores results from another tab's search", () => {
     find.open();
     find.search('sun');
     find.result('t_b', 3, 1);
     expect(bar()).toMatchObject({ matches: 0, current: 0 });
   });
 
-  it('goes when the window moves to another tab', async () => {
+  it('closes when the window switches to another tab', async () => {
     find.open();
     find.search('sun');
     store.update((draft) => {
