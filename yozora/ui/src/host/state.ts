@@ -36,6 +36,7 @@ export function createStartingState(): BrowserState {
     profileId: DEFAULT_PROFILE_ID,
     spaceId: SPACE_ID,
     activeTabId: null,
+    tabsRead: false,
     lastActiveBySpace: {},
     sidebar: { width: LAYOUT.sidebarDefaultWidth, hidden: false, floating: false },
     width: globalThis.innerWidth,
