@@ -80,6 +80,7 @@ export function addWindow(state: BrowserState, id: string, activeTabId: string |
     profileId: 'default',
     spaceId: state.spaceOrder[0] as string,
     activeTabId,
+    tabsRead: true,
     lastActiveBySpace: {},
     sidebar: { width: 240, hidden: false, floating: false },
     width: 1200,

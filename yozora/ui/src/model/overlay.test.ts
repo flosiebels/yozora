@@ -13,6 +13,7 @@ function stateWith(patch: Partial<WindowState>): BrowserState {
     profileId: 'default',
     spaceId: 's',
     activeTabId: 't',
+    tabsRead: true,
     lastActiveBySpace: {},
     sidebar: { width: 240, hidden: false, floating: false },
     width: 1200,

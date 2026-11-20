@@ -351,6 +351,7 @@ export interface WindowState {
   spaceId: SpaceId;
   /** The tab on screen (the focused pane, when it is part of a split). */
   activeTabId: TabId | null;
+  tabsRead: boolean;
   /** The last active tab of each space, restored when switching back. */
   lastActiveBySpace: Record<SpaceId, TabId>;
   sidebar: SidebarState;
