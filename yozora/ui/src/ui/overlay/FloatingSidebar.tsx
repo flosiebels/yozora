@@ -34,7 +34,10 @@ export function FloatingSidebar({ rect, instant }: { rect: Rect; instant: boolea
   const wasPanelOpen = useRef(panelOpen);
   const busy = editing || dragging || resizing || panelOpen;
   // With no tab in front there is no page to make room for: the panel stays.
-  const pinned = useBrowser((state) => activeTab(state, bridge.windowId) === undefined);
+  const pinned = useBrowser((state) => {
+    const window = state.windows[bridge.windowId];
+    return Boolean(window?.tabsRead) && activeTab(state, bridge.windowId) === undefined;
+  });
   const held = useWindow((window) => window.sidebar.floating);
   const wasPinned = useRef(pinned);
   const hovered = useRef(false);

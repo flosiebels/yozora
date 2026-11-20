@@ -423,5 +423,11 @@ serveBridge(bridge, windowChannel());
  */
 export const ready: Promise<void> = kept
   .then(() => chromiumTabs.start())
-  .then(tabsRead)
+  .then(() => {
+    store.update((draft) => {
+      const window = draft.windows[WINDOW_ID];
+      if (window) window.tabsRead = true;
+    });
+    tabsRead();
+  })
   .then(readNavigation);

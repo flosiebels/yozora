@@ -120,7 +120,7 @@ export function littleFieldOf(state: BrowserState, windowId: WindowId): Rect | n
 export function sidebarFloating(state: BrowserState, windowId: WindowId): boolean {
   const window = state.windows[windowId];
   if (!window?.sidebar.hidden || !hasSidebar(window)) return false;
-  return window.sidebar.floating || activeTab(state, windowId) === undefined;
+  return window.sidebar.floating || (window.tabsRead && activeTab(state, windowId) === undefined);
 }
 
 export function activeSpace(state: BrowserState, windowId: WindowId): Space | undefined {
