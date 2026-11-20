@@ -30,7 +30,27 @@ describe('sidebarFloating', () => {
     expect(sidebarFloating(state, 'w')).toBe(true);
   });
 
-  it('floats none in a window that has no sidebar', () => {
+  it('does not float while the tabs are still being read', () => {
+    const state = makeState();
+    const window = addWindow(state, 'w');
+    window.sidebar.hidden = true;
+    window.tabsRead = false;
+    expect(sidebarFloating(state, 'w')).toBe(false);
+
+    window.tabsRead = true;
+    expect(sidebarFloating(state, 'w')).toBe(true);
+  });
+
+  it('floats when the pointer asks for it, even before the tabs are read', () => {
+    const state = makeState();
+    const window = addWindow(state, 'w');
+    window.sidebar.hidden = true;
+    window.tabsRead = false;
+    window.sidebar.floating = true;
+    expect(sidebarFloating(state, 'w')).toBe(true);
+  });
+
+  it('does not float in a window that has no sidebar', () => {
     const state = makeState();
     const window = addWindow(state, 'w');
     window.sidebar = { ...window.sidebar, hidden: true, floating: true };
