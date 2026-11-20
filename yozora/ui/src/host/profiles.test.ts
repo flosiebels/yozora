@@ -85,14 +85,14 @@ describe('profiles', () => {
     store = new Store(createStartingState());
   });
 
-  it('knows the first profile by the id everything had before, and the others by their folder', () => {
+  it('identifies the first profile by the legacy id and others by their folder', () => {
     expect(profileIdOf('Default')).toBe('default');
     expect(profileKeyOf('default')).toBe('Default');
     expect(profileIdOf(WORK)).toBe(WORK);
     expect(profileKeyOf(WORK)).toBe(WORK);
   });
 
-  it('has a window show the spaces of its own profile, and a private window its one space', () => {
+  it("shows a window its own profile's spaces, and a private window its single space", () => {
     const work = workSpace();
     expect(showsSpace(store.state, WINDOW_ID, SPACE_ID)).toBe(true);
     expect(showsSpace(store.state, WINDOW_ID, work)).toBe(false);
@@ -105,7 +105,7 @@ describe('profiles', () => {
     expect(showsSpace(store.state, WINDOW_ID, work)).toBe(true);
   });
 
-  it('does not go to a space of another profile, and asks for a window of that profile', () => {
+  it("does not switch to another profile's space and asks for a window of that profile instead", () => {
     const work = workSpace();
     openTab('t_a');
     switchSpace(store, deeds, work);
@@ -119,7 +119,7 @@ describe('profiles', () => {
     expect(deeds.elsewhere).toHaveBeenCalledWith(WORK, work);
   });
 
-  it('makes a space for the profile of the window it is made in', () => {
+  it('creates a space in the profile of the window it was created in', () => {
     store.update((draft) => {
       const state = draft.windows[WINDOW_ID];
       if (state) state.profileId = WORK;
@@ -139,8 +139,8 @@ describe('profiles', () => {
     expect(store.state.spaces[work]?.tabs).toEqual([]);
   });
 
-  describe('giving a space to another profile', () => {
-    it('closes the pages the window has for it, keeps what is pinned, and hands over', () => {
+  describe('moving a space to another profile', () => {
+    it("closes the window's pages for it, keeps pinned tabs and hands it over", () => {
       const other = createSpace(store);
       openTab('t_a');
       pin('t_p', SPACE_ID);
@@ -165,7 +165,7 @@ describe('profiles', () => {
       expect(deeds.closeWindow).not.toHaveBeenCalled();
     });
 
-    it('closes the window when the space was the last of its profile', async () => {
+    it("closes the window when it was its profile's last space", async () => {
       openTab('t_a');
       moveSpaceToProfile(store, deeds, SPACE_ID, WORK);
       expect(store.state.spaces[SPACE_ID]?.profileId).toBe(WORK);
@@ -177,7 +177,7 @@ describe('profiles', () => {
       expect(deeds.closeWindow).toHaveBeenCalledTimes(1);
     });
 
-    it('keeps the window when its profile has got a space before the other window is there', async () => {
+    it('keeps the window when its profile got a new space before the other window opened', async () => {
       openTab('t_a');
       let answer: (shown: boolean) => void = () => {};
       deeds.elsewhere.mockImplementationOnce(
@@ -196,7 +196,7 @@ describe('profiles', () => {
       expect(window()?.spaceId).toBe(made);
     });
 
-    it('has told of the change before it asks for the other window', () => {
+    it('announces the change before asking for the other window', () => {
       createSpace(store);
       openTab('t_a');
       store.flush();
@@ -214,7 +214,7 @@ describe('profiles', () => {
       expect(said).toEqual([`written: ${WORK}`, 'asked']);
     });
 
-    it('keeps its window, and takes the space back, when no window could be had for it', async () => {
+    it('keeps its window and takes the space back when no window could be opened', async () => {
       openTab('t_a');
       pin('t_p', SPACE_ID);
       deeds.elsewhere.mockResolvedValueOnce(false);
@@ -230,7 +230,7 @@ describe('profiles', () => {
       expect(deeds.elsewhere).toHaveBeenCalledTimes(1);
     });
 
-    it('takes a space of another profile for its own without closing anything', () => {
+    it('adopts a space from another profile without closing anything', () => {
       const work = workSpace();
       openTab('t_a');
       moveSpaceToProfile(store, deeds, work, 'default');
@@ -244,7 +244,7 @@ describe('profiles', () => {
       expect(window()?.spaceId).toBe(work);
     });
 
-    it('does nothing for the profile the space has already, or in a private window', () => {
+    it("does nothing for the space's current profile or in a private window", () => {
       const before = store.state;
       moveSpaceToProfile(store, deeds, SPACE_ID, 'default');
       expect(store.state).toBe(before);
@@ -258,7 +258,7 @@ describe('profiles', () => {
   });
 
   describe('deleting a space', () => {
-    it('goes to the nearest space of the same profile, past one of another', () => {
+    it('switches to the nearest space of the same profile, skipping other profiles', () => {
       const work = workSpace();
       const later = createSpace(store);
       expect(store.state.spaceOrder).toEqual([SPACE_ID, work, later]);
@@ -268,7 +268,7 @@ describe('profiles', () => {
       expect(deeds.closeWindow).not.toHaveBeenCalled();
     });
 
-    it("hands over and closes the window when it was the last of the window's profile", async () => {
+    it("hands over and closes the window when it was its profile's last space", async () => {
       const work = workSpace();
       openTab('t_a');
       const drop = vi.fn();
@@ -285,7 +285,7 @@ describe('profiles', () => {
       expect(deeds.closeWindow).toHaveBeenCalledTimes(1);
     });
 
-    it('deletes the space but keeps the window when its profile has got a space in the meantime', async () => {
+    it('deletes the space but keeps the window when its profile got a space meanwhile', async () => {
       workSpace();
       openTab('t_a');
       const drop = vi.fn();
@@ -307,7 +307,7 @@ describe('profiles', () => {
       expect(window()?.spaceId).toBe(made);
     });
 
-    it('keeps the space, its tabs and the window when no window could be had for the other profile', async () => {
+    it('keeps the space, its tabs and the window when no window could be opened for the other profile', async () => {
       const work = workSpace();
       openTab('t_a');
       const drop = vi.fn();
@@ -322,8 +322,8 @@ describe('profiles', () => {
     });
   });
 
-  describe('a window that is on a space it cannot show', () => {
-    it('goes to the first space of its profile, to the tab that was in front there', () => {
+  describe('a window on a space it cannot show', () => {
+    it("switches to its profile's first space and that space's active tab", () => {
       const work = workSpace();
       openTab('t_a');
       store.update((draft) => {
@@ -338,7 +338,7 @@ describe('profiles', () => {
       expect(deeds.activate).toHaveBeenCalledWith('t_a');
     });
 
-    it('says so when its profile has no space', () => {
+    it('reports when its profile has no space', () => {
       workSpace();
       store.update((draft) => {
         const state = draft.windows[WINDOW_ID];
@@ -348,8 +348,8 @@ describe('profiles', () => {
     });
   });
 
-  describe('what is kept', () => {
-    it('says which profile a space belongs to, and leaves it out for the first', () => {
+  describe('saved state', () => {
+    it("stores each space's profile, omitting it for the first profile", () => {
       const work = workSpace();
       const kept = JSON.parse(serializeKept(store.state));
       expect(kept.spaces.map((space: { profile?: string }) => space.profile)).toEqual([
@@ -366,7 +366,7 @@ describe('profiles', () => {
       expect(serializeKept(other.state)).toBe(serializeKept(store.state));
     });
 
-    it('keeps the favorites of each profile apart', () => {
+    it("keeps each profile's favorites separate", () => {
       const work = workSpace();
       const favorite = (id: string, profileId: string) =>
         store.update((draft) => {
@@ -399,7 +399,7 @@ describe('profiles', () => {
       expect(serializeKept(other.state)).toBe(text);
     });
 
-    it("starts a window on a space of its profile: the one it remembers, or the profile's first", () => {
+    it("opens a window on a space of its profile: the remembered one or the profile's first", () => {
       const work = workSpace();
       const text = serializeKept(store.state);
       const start = (profileId: string, spaceId: string | null) => {
@@ -417,7 +417,7 @@ describe('profiles', () => {
       expect(start('default', SPACE_ID)).toBe(SPACE_ID);
     });
 
-    it('closes the pages a window has for a space that another window gave to another profile', () => {
+    it("closes a window's pages for a space another window moved to another profile", () => {
       const second = createSpace(store);
       openTab('t_a');
       openTab('t_b', second);
@@ -441,7 +441,7 @@ describe('profiles', () => {
       expect(window()).toMatchObject({ spaceId: SPACE_ID, activeTabId: 't_a' });
     });
 
-    it('leaves a window where it is when its last space was given away, for it to be closed', () => {
+    it('leaves a window in place when its last space was moved away, so it can be closed', () => {
       openTab('t_a');
       const other = new Store(createStartingState());
       restoreKept(other, serializeKept(store.state), { spaceId: null });
@@ -503,7 +503,7 @@ describe('profiles', () => {
       };
     };
 
-    it('learns the profiles and their names', async () => {
+    it('loads the profiles and their names', async () => {
       const { profiles } = browser();
       await profiles.start();
       expect(profiles.list()).toEqual([
@@ -515,7 +515,7 @@ describe('profiles', () => {
       expect(store.state.spaceOrder).toEqual([SPACE_ID]);
     });
 
-    it('follows a profile being renamed', async () => {
+    it('follows a profile rename', async () => {
       const { profiles, listeners, list } = browser();
       await profiles.start();
       list[1] = { key: WORK, name: 'Job' };
@@ -524,7 +524,7 @@ describe('profiles', () => {
       expect(store.state.profiles[WORK]?.name).toBe('Job');
     });
 
-    it('gives a window of a profile without a space a space of its own, named for the profile', async () => {
+    it('gives a window whose profile has no space a new space named after the profile', async () => {
       const { profiles } = browser(WORK);
       await profiles.start();
       const space = store.state.spaces[window()?.spaceId ?? ''];
@@ -532,7 +532,7 @@ describe('profiles', () => {
       expect(store.state.spaceOrder).toEqual([SPACE_ID, space?.id]);
     });
 
-    it('goes to the space the window was opened to show once its tabs are read, and opens the address there', async () => {
+    it('switches to the space the window was opened for once its tabs are read, and opens the address there', async () => {
       const first = workSpace('s_first');
       const second = workSpace('s_second');
       const { profiles } = browser(WORK, { spaceId: second, url: 'https://jira.example/' });
@@ -557,7 +557,7 @@ describe('profiles', () => {
       expect(deeds.open).toHaveBeenCalledWith('https://jira.example/');
     });
 
-    it('keeps a space that is asked for while the window starts until its tabs are read', async () => {
+    it('holds a space requested during startup until the tabs are read', async () => {
       const first = workSpace('s_first');
       const second = workSpace('s_second');
       const { profiles, listeners } = browser(WORK);
@@ -578,7 +578,7 @@ describe('profiles', () => {
       expect(window()?.spaceId).toBe(second);
     });
 
-    it('shows a space, and opens an address there, when another window asks', async () => {
+    it('shows a space and opens an address there when another window asks', async () => {
       const first = workSpace('s_first');
       const second = workSpace('s_second');
       const { profiles, listeners } = browser(WORK);
@@ -597,7 +597,7 @@ describe('profiles', () => {
       expect(window()?.spaceId).toBe(second);
     });
 
-    it('asks the browser for the window of another profile, by the name of its folder', async () => {
+    it("asks the browser for another profile's window by its folder name", async () => {
       const { profiles, handler } = browser();
       await profiles.start();
       const first = profiles.elsewhere('default', 's_x');
@@ -609,7 +609,7 @@ describe('profiles', () => {
       expect(handler.showSpaceInProfile).toHaveBeenCalledWith(WORK, 's_y', 'https://jira.example/');
     });
 
-    it('says so when the profile of a space is gone', async () => {
+    it("reports when a space's profile is gone", async () => {
       const { profiles, handler } = browser();
       await profiles.start();
       handler.showSpaceInProfile.mockResolvedValueOnce({ shown: false });
@@ -619,14 +619,14 @@ describe('profiles', () => {
       expect(window()?.toasts[0]?.message).toMatch(/profile of that space is gone/);
     });
 
-    it('makes a profile and knows it at once', async () => {
+    it('creates a profile and knows it immediately', async () => {
       const { profiles } = browser();
       await profiles.start();
       expect(await profiles.create('Side Project')).toBe('Profile 2');
       expect(profiles.nameOf('Profile 2')).toBe('Side Project');
     });
 
-    it('closes a window that has no space left after another window wrote', async () => {
+    it('closes a window left with no space after another window saved', async () => {
       const { profiles } = browser();
       await profiles.start();
       profiles.settle();
@@ -639,7 +639,7 @@ describe('profiles', () => {
       expect(deeds.closeWindow).toHaveBeenCalledTimes(1);
     });
 
-    it('does not close a window that has not started, whatever another window wrote', () => {
+    it('does not close a window that has not started, whatever another window saved', () => {
       const { profiles } = browser(WORK);
       // Nothing of the profile "Work" has a space yet, and `start` has not
       // made one: another window's writing comes in between.
@@ -647,7 +647,7 @@ describe('profiles', () => {
       expect(deeds.closeWindow).not.toHaveBeenCalled();
     });
 
-    it('makes its first space again when another window wrote before hearing of it', async () => {
+    it('recreates its first space when another window saved without knowing about it', async () => {
       const { profiles } = browser(WORK);
       await profiles.start();
       const made = window()?.spaceId ?? '';
@@ -665,7 +665,7 @@ describe('profiles', () => {
       expect(store.state.spaces[again]?.profileId).toBe(WORK);
     });
 
-    it('closes for want of its first space once another window has had it', async () => {
+    it('closes when its first space is removed after another window has seen it', async () => {
       const { profiles } = browser(WORK);
       await profiles.start();
       const made = window()?.spaceId ?? '';
@@ -680,7 +680,7 @@ describe('profiles', () => {
       expect(deeds.closeWindow).toHaveBeenCalledTimes(1);
     });
 
-    it('closes for want of its first space once it has written that space itself', async () => {
+    it('closes when its first space is removed after it saved that space itself', async () => {
       const { profiles } = browser(WORK);
       await profiles.start();
       const made = window()?.spaceId ?? '';

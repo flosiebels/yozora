@@ -38,8 +38,8 @@ function setUp(now = 30 * HOUR) {
   return { store, deeds, archive };
 }
 
-describe('the archive', () => {
-  it('closes a tab left alone for the time that is set, and keeps what it showed', () => {
+describe('tab archive', () => {
+  it('archives a tab that has been idle for the set time and saves its page', () => {
     const { store, deeds, archive } = setUp();
     expect(archive.sweep()).toEqual(['old']);
     expect(deeds.close).toHaveBeenCalledWith(['old']);
@@ -55,14 +55,14 @@ describe('the archive', () => {
     ]);
   });
 
-  it('closes nothing when nothing is due', () => {
+  it('archives nothing when no tab is due', () => {
     const { store, deeds, archive } = setUp(10 * HOUR);
     expect(archive.sweep()).toEqual([]);
     expect(deeds.close).not.toHaveBeenCalled();
     expect(store.state.archived).toEqual([]);
   });
 
-  it('closes nothing in a private window', () => {
+  it('archives nothing in a private window', () => {
     const { store, deeds, archive } = setUp();
     becomePrivate(store);
     store.update((draft) => {
@@ -77,7 +77,7 @@ describe('the archive', () => {
     expect(deeds.close).not.toHaveBeenCalled();
   });
 
-  it('archives a tab that is asked for by hand, due or not, but no pinned tab', () => {
+  it('archives a tab on request even if it is not due, but never a pinned tab', () => {
     const { store, deeds, archive } = setUp();
     archive.archive('fresh');
     expect(deeds.close).toHaveBeenCalledWith(['fresh']);
@@ -91,7 +91,7 @@ describe('the archive', () => {
     expect(deeds.close).toHaveBeenCalledTimes(1);
   });
 
-  it('opens an archived tab again in the space it was in, and takes it off the list', () => {
+  it('restores an archived tab in its original space and removes it from the list', () => {
     const { store, deeds, archive } = setUp();
     archive.sweep();
     archive.restore('old');
@@ -100,7 +100,7 @@ describe('the archive', () => {
     expect(store.state.archived).toEqual([]);
   });
 
-  it('opens it where the window is when its space is gone', () => {
+  it('restores into the current space when the original space is gone', () => {
     const { store, deeds, archive } = setUp();
     archive.sweep();
     store.update((draft) => {
@@ -112,7 +112,7 @@ describe('the archive', () => {
     expect(deeds.open).toHaveBeenCalledWith('https://example.com/old');
   });
 
-  it("has a window of the space's profile open it, and takes it off the list once one has", async () => {
+  it("asks a window of the space's profile to restore it, and removes it once that window has", async () => {
     const { store, deeds, archive: own } = setUp();
     own.sweep();
     let answer: (shown: boolean) => void = () => {};
@@ -144,13 +144,13 @@ describe('the archive', () => {
     expect(deeds.open).not.toHaveBeenCalled();
   });
 
-  it('does nothing for an entry that is not there', () => {
+  it('ignores an entry that does not exist', () => {
     const { deeds, archive } = setUp();
     archive.restore('nothing');
     expect(deeds.open).not.toHaveBeenCalled();
   });
 
-  it('takes one off the list, or all', () => {
+  it('removes one entry, or all of them', () => {
     const { store, archive } = setUp();
     archive.archive('old');
     archive.archive('fresh');
@@ -161,7 +161,7 @@ describe('the archive', () => {
     expect(store.state.archived).toEqual([]);
   });
 
-  it("empties the archive of the window's own profile, and leaves what other profiles closed", () => {
+  it("clears only the current profile's entries and keeps other profiles' entries", () => {
     const { store, archive } = setUp();
     archive.archive('old');
     // The list is one for all profiles: this is another's.
@@ -183,7 +183,7 @@ describe('the archive', () => {
     expect(store.state).toBe(before);
   });
 
-  it('takes a tab off the list when the browser opens that very tab again', async () => {
+  it('removes an entry when the browser reopens that same tab', async () => {
     const { store, archive } = setUp();
     // What follows the state is told of a change a moment after it.
     const told = async () => {
@@ -211,7 +211,7 @@ describe('the archive', () => {
     expect(store.state.archived).toEqual([]);
   });
 
-  it('keeps the window id it looks over', () => {
+  it('keeps the id of the window it watches', () => {
     expect(WINDOW_ID).toBeTruthy();
   });
 });

@@ -12,7 +12,7 @@ const { closePeek, expandPeek, followPeek, openPeek, splitPeek } = await import(
 
 const settle = () => new Promise((done) => setTimeout(done, 0));
 
-describe('a peek', () => {
+describe('peek', () => {
   let store: Store;
   /** Chromium's tab for each of Yozora's that has one. */
   let chromium: Record<string, string>;
@@ -47,7 +47,7 @@ describe('a peek', () => {
     });
   });
 
-  it('opens over the tab the link was pressed in, as a page that is in no list', async () => {
+  it('opens over the tab where the link was clicked, as a page in no tab list', async () => {
     await openPeek(store, deeds, 't_a', 'https://look.example/');
     expect(window()?.peek).toEqual({ tabId: 't_peek', parentId: 't_a' });
     expect(store.state.tabs.t_peek).toMatchObject({
@@ -60,7 +60,7 @@ describe('a peek', () => {
     expect(deeds.openBehind).toHaveBeenCalledWith('t_peek', 'https://look.example/');
   });
 
-  it('is a tab of the profile the link was pressed in', async () => {
+  it('uses the profile of the tab where the link was clicked', async () => {
     store.update((draft) => {
       const from = draft.tabs.t_a;
       if (from) from.profileId = 'Profile 1';
@@ -72,7 +72,7 @@ describe('a peek', () => {
     expect(store.state.tabs.t_peek).toMatchObject({ placement: 'tab', profileId: 'Profile 1' });
   });
 
-  it('is only for a page of the web, and only over the page being looked at', async () => {
+  it('only opens web pages, and only over the visible page', async () => {
     await openPeek(store, deeds, 't_a', 'chrome://settings/');
     await openPeek(store, deeds, 't_b', 'https://look.example/');
     await openPeek(store, deeds, 't_gone', 'https://look.example/');
@@ -80,14 +80,14 @@ describe('a peek', () => {
     expect(deeds.openBehind).not.toHaveBeenCalled();
   });
 
-  it('leaves nothing behind when no tab came of it', async () => {
+  it('leaves nothing behind when it closes without becoming a tab', async () => {
     opens = false;
     await openPeek(store, deeds, 't_a', 'https://look.example/');
     expect(window()?.peek).toBeNull();
     expect(store.state.tabs.t_peek).toBeUndefined();
   });
 
-  it('goes where a link pressed in it leads, and stays one peek', async () => {
+  it('follows links clicked inside it and stays a single peek', async () => {
     await openPeek(store, deeds, 't_a', 'https://look.example/');
     await openPeek(store, deeds, 't_peek', 'https://further.example/');
     expect(deeds.navigate).toHaveBeenCalledWith('t_peek', 'https://further.example/');
@@ -97,7 +97,7 @@ describe('a peek', () => {
     expect(window()?.peek?.tabId).toBe('t_peek');
   });
 
-  it('becomes a tab right below the one it came from, in front', async () => {
+  it('becomes an active tab right below the tab it came from', async () => {
     await openPeek(store, deeds, 't_a', 'https://look.example/');
     expect(expandPeek(store, deeds)).toEqual({ tabId: 't_peek', parentId: 't_a' });
     expect(window()?.peek).toBeNull();
@@ -108,15 +108,15 @@ describe('a peek', () => {
     expect(expandPeek(store, deeds)).toBeNull();
   });
 
-  it('becomes a tab beside the one it came from', async () => {
+  it('becomes a tab split with the tab it came from', async () => {
     await openPeek(store, deeds, 't_a', 'https://look.example/');
     splitPeek(store, deeds);
     expect(store.state.tabs.t_peek?.placement).toBe('tab');
     expect(deeds.split).toHaveBeenCalledWith('t_a', 't_peek');
   });
 
-  describe('followed', () => {
-    it('tells Chromium which tab to show over the page, once it has one, and where', async () => {
+  describe('synced with Chromium', () => {
+    it('tells Chromium which tab to show over the page once it has one, and where', async () => {
       followPeek(store, deeds, handler);
       await openPeek(store, deeds, 't_a', 'https://look.example/');
       await settle();
@@ -142,7 +142,7 @@ describe('a peek', () => {
       expect(handler.setPeek).toHaveBeenLastCalledWith(null, expect.anything(), 0);
     });
 
-    it('closes the page of a peek that was put away', async () => {
+    it('closes the page of a dismissed peek', async () => {
       followPeek(store, deeds, handler);
       await openPeek(store, deeds, 't_a', 'https://look.example/');
       closePeek(store);
@@ -157,7 +157,7 @@ describe('a peek', () => {
       expect(deeds.close).toHaveBeenCalledTimes(1);
     });
 
-    it('puts the peek away when the window goes to another tab', async () => {
+    it('dismisses the peek when the window switches tabs', async () => {
       followPeek(store, deeds, handler);
       await openPeek(store, deeds, 't_a', 'https://look.example/');
       store.update((draft) => {
@@ -170,7 +170,7 @@ describe('a peek', () => {
       expect(deeds.close).toHaveBeenCalledWith(['t_peek']);
     });
 
-    it('does not close a page that was made a tab', async () => {
+    it('does not close a page that became a tab', async () => {
       followPeek(store, deeds, handler);
       await openPeek(store, deeds, 't_a', 'https://look.example/');
       expandPeek(store, deeds);

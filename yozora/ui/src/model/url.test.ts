@@ -114,7 +114,7 @@ describe('display helpers', () => {
 });
 
 describe("Yozora's own pages", () => {
-  it('have an address, and are known by it', () => {
+  it('have an address and are recognised by it', () => {
     expect(ownPageUrl('settings')).toBe('chrome://yozora-shell/tab.html?page=settings');
     expect(ownPageOf(ownPageUrl('settings'))).toBe('settings');
   });

@@ -31,7 +31,7 @@ function keeper(holds = '') {
   };
 }
 
-describe('what is kept between runs', () => {
+describe('saved state', () => {
   let store: Store;
   const space = () => store.state.spaces[SPACE_ID];
 
@@ -43,7 +43,7 @@ describe('what is kept between runs', () => {
     vi.useRealTimers();
   });
 
-  it('writes a space as it is, and reads it back the same', () => {
+  it('saves a space and reads it back unchanged', () => {
     updateSpace(store, SPACE_ID, { name: 'Work', icon: '🪐', theme: ocean });
     const text = serializeKept(store.state);
 
@@ -53,7 +53,7 @@ describe('what is kept between runs', () => {
     expect(serializeKept(again.state)).toBe(text);
   });
 
-  it('brings back spaces that are not there yet, in their order', () => {
+  it('restores missing spaces in their order', () => {
     restoreKept(
       store,
       JSON.stringify({
@@ -69,7 +69,7 @@ describe('what is kept between runs', () => {
     expect(space()?.name).toBe('Home');
   });
 
-  it('changes nothing for text it cannot read, and takes of a damaged file what is sound', () => {
+  it('ignores unreadable data and keeps the valid parts of a damaged file', () => {
     const before = serializeKept(store.state);
     for (const text of ['', 'not json', '[]', '{"version":2,"spaces":[]}', '{"version":1}']) {
       restoreKept(store, text);
@@ -98,7 +98,7 @@ describe('what is kept between runs', () => {
     });
   });
 
-  it('begins a window on the space it remembers, or the first, and with the kept spaces only', async () => {
+  it('opens a window on its remembered space or the first one, with saved spaces only', async () => {
     const text = JSON.stringify({
       version: 1,
       spaces: [
@@ -121,7 +121,7 @@ describe('what is kept between runs', () => {
     expect(fresh.state.windows[WINDOW_ID]?.spaceId).toBe('s_home');
   });
 
-  it('later has the spaces another window wrote, and leaves a space that is gone', async () => {
+  it('picks up spaces saved by another window and drops deleted ones', async () => {
     const kept = keeper();
     await keepState(store, kept, { spaceId: null });
     kept.elsewhere(
@@ -149,7 +149,7 @@ describe('what is kept between runs', () => {
     expect(store.state.windows[WINDOW_ID]?.spaceId).toBe('s_work');
   });
 
-  it('starts from what was kept, and writes nothing while that is what there is', async () => {
+  it('starts from saved state and writes nothing until something changes', async () => {
     updateSpace(store, SPACE_ID, { name: 'Work', icon: '🪐', theme: ocean });
     const text = serializeKept(store.state);
     const fresh = new Store(createStartingState());
@@ -160,7 +160,7 @@ describe('what is kept between runs', () => {
     expect(kept.written).toEqual([]);
   });
 
-  it('writes an older kind of text out again in its own, once the tabs are read', async () => {
+  it('rewrites an old format in the current one once the tabs are read', async () => {
     const old = JSON.stringify({
       version: 1,
       spaces: [{ id: SPACE_ID, name: 'Work', icon: '🪐', theme: ocean }],
@@ -186,7 +186,7 @@ describe('what is kept between runs', () => {
     });
   });
 
-  it("reads the lists of ordinary tabs that an earlier Yozora kept with the sidebar, at a window's start", () => {
+  it('reads the ordinary-tab lists that older versions saved with the sidebar, at window start', () => {
     restoreKept(
       store,
       JSON.stringify({
@@ -210,7 +210,7 @@ describe('what is kept between runs', () => {
     expect(JSON.parse(serializeKept(store.state)).spaces[0].tabs).toBeUndefined();
   });
 
-  it('keeps the sidebar as it is arranged: folders, favorites, and what is pinned to what', () => {
+  it('saves the sidebar layout: folders, favorites and pinned tabs', () => {
     const home = (url: string) => ({ url, title: null, pageTitle: 'Page', favicon: null });
     store.update((draft) => {
       const space = draft.spaces[SPACE_ID];
@@ -273,7 +273,7 @@ describe('what is kept between runs', () => {
     expect(serializeKept(state)).toBe(text);
   });
 
-  it('takes of a damaged sidebar what is sound, each thing in one place only', () => {
+  it('keeps the valid parts of a damaged sidebar, each item in one place only', () => {
     const home = { url: 'https://p.example/', title: null, pageTitle: '', favicon: null };
     restoreKept(
       store,
@@ -314,7 +314,7 @@ describe('what is kept between runs', () => {
     expect(state.profiles[DEFAULT_PROFILE_ID]?.favorites).toEqual(['t_f']);
   });
 
-  it("keeps the archive and Yozora's own settings, and reads them back", () => {
+  it("saves and reads back the archive and Yozora's settings", () => {
     const entry = {
       id: 'a_1',
       profileId: DEFAULT_PROFILE_ID,
@@ -335,7 +335,7 @@ describe('what is kept between runs', () => {
     expect(other.state.settings.tabs.archiveAfterHours).toBe(168);
   });
 
-  it('does not lose what it archived a moment ago when another window writes its own archive', async () => {
+  it('does not lose a fresh archive entry when another window saves its archive', async () => {
     vi.useFakeTimers();
     try {
       const at = (id: string, archivedAt: number) => ({
@@ -379,7 +379,7 @@ describe('what is kept between runs', () => {
     }
   });
 
-  it('keeps where links from other programs open, and says nothing of it while it is as it begins', () => {
+  it('saves where external links open, and writes nothing while it is the default', () => {
     expect(JSON.parse(serializeKept(store.state)).settings).toEqual({ archiveAfterHours: 24 });
     store.update((draft) => {
       draft.settings.littleWindows = true;
@@ -410,7 +410,7 @@ describe('what is kept between runs', () => {
     expect(other.state.settings.linkRoutes).toEqual([]);
   });
 
-  it('keeps which extensions are pinned, and leaves out what is not an extension', () => {
+  it('saves which extensions are pinned and drops non-extensions', () => {
     const id = 'ncmpilanfjcjfimkboaofipndnpjhnii';
     store.update((draft) => {
       draft.settings.pinnedExtensions = [id];
@@ -434,7 +434,7 @@ describe('what is kept between runs', () => {
     expect(other.state.settings.pinnedExtensions).toEqual([]);
   });
 
-  it('takes of a damaged archive what is sound, and of a time that is not offered, never', () => {
+  it('keeps the valid parts of a damaged archive and treats an unsupported time as never', () => {
     const text = JSON.stringify({
       ...JSON.parse(serializeKept(store.state)),
       settings: { archiveAfterHours: 7 },
@@ -449,13 +449,13 @@ describe('what is kept between runs', () => {
     expect(store.state.settings.tabs.archiveAfterHours).toBe(0);
   });
 
-  it('leaves the setting as it is for text that says nothing of it', () => {
+  it('leaves a setting unchanged when the saved data does not mention it', () => {
     const { settings: _settings, ...older } = JSON.parse(serializeKept(store.state));
     restoreKept(store, JSON.stringify(older), { spaceId: null });
     expect(store.state.settings.tabs.archiveAfterHours).toBe(24);
   });
 
-  it("writes a space's look once it has been still, however many steps it took", async () => {
+  it("saves a space's theme once it stops changing, however many steps it took", async () => {
     const kept = keeper();
     await keepState(store, kept, { spaceId: null });
     // What a first start begins with is written at once.
@@ -480,7 +480,7 @@ describe('what is kept between runs', () => {
     expect(kept.written).toHaveLength(1);
   });
 
-  it("does not put off writing a look because the window's pages are busy", async () => {
+  it("does not delay saving a theme because the window's pages are busy", async () => {
     const kept = keeper();
     await keepState(store, kept, { spaceId: null });
     await vi.advanceTimersByTimeAsync(0);
@@ -498,7 +498,7 @@ describe('what is kept between runs', () => {
     expect(kept.written).toHaveLength(1);
   });
 
-  it('keeps a look that is being dragged through when another window writes meanwhile', async () => {
+  it('keeps a theme being dragged when another window saves meanwhile', async () => {
     const kept = keeper();
     await keepState(store, kept, { spaceId: null });
     await vi.advanceTimersByTimeAsync(0);
@@ -524,7 +524,7 @@ describe('what is kept between runs', () => {
     expect(text.settings.archiveAfterHours).toBe(168);
   });
 
-  it('writes any other change to the sidebar at once', async () => {
+  it('saves any other sidebar change immediately', async () => {
     const kept = keeper();
     await keepState(store, kept, { spaceId: null });
     await vi.advanceTimersByTimeAsync(0);
@@ -548,7 +548,7 @@ describe('what is kept between runs', () => {
     expect(kept.written).toHaveLength(1);
   });
 
-  it('takes what another window wrote, and does not write it back', async () => {
+  it('applies what another window saved without saving it back', async () => {
     const kept = keeper();
     await keepState(store, kept, { spaceId: null });
     await vi.advanceTimersByTimeAsync(0);
@@ -564,7 +564,7 @@ describe('what is kept between runs', () => {
     expect(kept.written).toEqual([]);
   });
 
-  describe('what another window wrote', () => {
+  describe('changes saved by another window', () => {
     const home = (url: string) => ({ url, title: null, pageTitle: 'Page', favicon: null });
     /** The sidebar as another window has it, to be written from there. */
     const elsewhere = (change: (other: Store) => void) => {
@@ -584,7 +584,7 @@ describe('what is kept between runs', () => {
         draft.spaces[SPACE_ID]?.pinned.push(id);
       });
 
-    it('shows a tab pinned in another window, without a page until it is gone to', () => {
+    it('shows a tab pinned in another window, without loading it until it is opened', () => {
       const closed = restoreKept(
         store,
         elsewhere((other) => pinIn(other, 't_p', 'https://docs.example/')),
@@ -599,7 +599,7 @@ describe('what is kept between runs', () => {
       });
     });
 
-    it("leaves this window's ordinary tabs as they are", () => {
+    it("leaves this window's ordinary tabs unchanged", () => {
       store.update((draft) => {
         draft.tabs.t_mine = createTabRecord('t_mine', 0);
         draft.spaces[SPACE_ID]?.tabs.push('t_mine');
@@ -612,7 +612,7 @@ describe('what is kept between runs', () => {
       expect(store.state.tabs.t_mine).toBeDefined();
     });
 
-    it('makes a tab that was unpinned elsewhere an ordinary tab here, if it has a page here', () => {
+    it('turns a tab unpinned elsewhere into an ordinary tab if it is open here', () => {
       const pinned = elsewhere((other) => pinIn(other, 't_p', 'https://docs.example/'));
       restoreKept(store, pinned);
       // This window goes to it: it has a page here.
@@ -634,7 +634,7 @@ describe('what is kept between runs', () => {
       expect(store.state.tabs.t_p).toMatchObject({ placement: 'tab', home: null });
     });
 
-    it('takes away a tab that was unpinned elsewhere and has no page here', () => {
+    it('removes a tab unpinned elsewhere if it is not open here', () => {
       restoreKept(
         store,
         elsewhere((other) => pinIn(other, 't_p', 'https://docs.example/')),
@@ -654,7 +654,7 @@ describe('what is kept between runs', () => {
       expect(store.state.spaces[SPACE_ID]?.pinned).toEqual([]);
     });
 
-    it('lets what is pinned in a deleted space go with it, once, and never puts it elsewhere', () => {
+    it('drops pinned tabs of a deleted space once and never moves them elsewhere', () => {
       // Two spaces; in the second a pinned tab with a page here, and one without.
       const two = elsewhere((other) =>
         other.update((draft) => {
@@ -697,7 +697,7 @@ describe('what is kept between runs', () => {
       expect(store.state.spaces[SPACE_ID]?.tabs).toEqual([]);
     });
 
-    it('does not bring back, as a tab, what was pinned in a space this window deleted', () => {
+    it('does not restore pinned tabs of a space this window deleted as ordinary tabs', () => {
       // As `removeSpace` once left it: the record of a pinned tab with a
       // page, in a space that is gone, and in no list.
       store.update((draft) => {
@@ -718,7 +718,7 @@ describe('what is kept between runs', () => {
       expect(store.state.spaces[SPACE_ID]?.tabs).toEqual([]);
     });
 
-    it('brings the next tab to the front when the tab in front was moved to another space elsewhere', async () => {
+    it('activates the next tab when the active tab was moved to another space elsewhere', async () => {
       // Two spaces. The window is on the first, with a pinned tab in front and a tab beside it.
       const two = elsewhere((other) => {
         other.update((draft) => {
@@ -763,7 +763,7 @@ describe('what is kept between runs', () => {
       expect(activated).toEqual(['t_mine']);
     });
 
-    it('follows a folder being made, filled and renamed elsewhere', () => {
+    it('follows a folder being created, filled and renamed elsewhere', () => {
       const text = elsewhere((other) => {
         pinIn(other, 't_p', 'https://docs.example/');
         other.update((draft) => {
@@ -786,7 +786,7 @@ describe('what is kept between runs', () => {
       expect(serializeKept(store.state)).toBe(text);
     });
 
-    it('follows the favorites', () => {
+    it('follows favorite changes', () => {
       const text = elsewhere((other) =>
         other.update((draft) => {
           draft.tabs.t_f = {
@@ -804,7 +804,7 @@ describe('what is kept between runs', () => {
       expect(serializeKept(store.state)).toBe(text);
     });
 
-    it('closes the tabs of a space that was deleted elsewhere, and has the pages closed', async () => {
+    it('closes the tabs of a space deleted elsewhere', async () => {
       // Two spaces, the window on the second, with a tab there.
       const two = elsewhere((other) =>
         other.update((draft) => {

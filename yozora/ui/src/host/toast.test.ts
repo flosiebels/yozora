@@ -9,11 +9,11 @@ vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {} }
 const shown = (store: Store) =>
   (store.state.windows[WINDOW_ID]?.toasts ?? []).map((notice) => notice.message);
 
-describe('a notice over the page', () => {
+describe('toast', () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());
 
-  it('shows, gives way to the next, and goes by itself', () => {
+  it('shows, gives way to the next one, and hides by itself', () => {
     const store = new Store(createStartingState());
     toast(store, 'Copied');
     expect(shown(store)).toEqual(['Copied']);

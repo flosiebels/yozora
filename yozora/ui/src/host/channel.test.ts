@@ -42,15 +42,15 @@ function shellBridge() {
 
 const overlay = { windowId: 'w_this', surface: 'overlay', platform: 'darwin' } as const;
 
-describe('the bridge between the two pages of a window', () => {
-  it('finds the shell when the shell was there first', async () => {
+describe('channel between the shell and overlay pages of a window', () => {
+  it('connects when the shell loads first', async () => {
     windows += 1;
     serveBridge(shellBridge().bridge, channelOf(windows));
     const bridge = await remoteBridge(channelOf(windows), overlay);
     expect(bridge).toMatchObject(overlay);
   });
 
-  it('finds the shell when the overlay was there first', async () => {
+  it('connects when the overlay loads first', async () => {
     windows += 1;
     const waiting = remoteBridge(channelOf(windows), overlay);
     let found = false;
@@ -64,7 +64,7 @@ describe('the bridge between the two pages of a window', () => {
     await waiting;
   });
 
-  it('carries a call to the shell, and its answer back', async () => {
+  it('sends a call to the shell and returns the result', async () => {
     windows += 1;
     const shell = shellBridge();
     serveBridge(shell.bridge, channelOf(windows));
@@ -75,7 +75,7 @@ describe('the bridge between the two pages of a window', () => {
     expect(answer).toEqual({ name: 'tabs.activate', args: ['t_1'] });
   });
 
-  it('gives each page that asks its own answers, when several ask at once', async () => {
+  it('returns each caller its own result when several call at once', async () => {
     windows += 1;
     const shell = shellBridge();
     serveBridge(shell.bridge, channelOf(windows));
@@ -92,14 +92,14 @@ describe('the bridge between the two pages of a window', () => {
     expect(two).toEqual({ name: 'tabs.activate', args: ['t_2'] });
   });
 
-  it('carries a failure back as one', async () => {
+  it('passes errors back as errors', async () => {
     windows += 1;
     serveBridge(shellBridge().bridge, channelOf(windows));
     const bridge = await remoteBridge(channelOf(windows), overlay);
     await expect(bridge.invoke('tabs.close', 't_gone')).rejects.toThrow('no such tab');
   });
 
-  it("passes on the state's changes, for as long as somebody listens", async () => {
+  it('forwards state changes while someone is subscribed', async () => {
     windows += 1;
     const shell = shellBridge();
     serveBridge(shell.bridge, channelOf(windows));
@@ -119,7 +119,7 @@ describe('the bridge between the two pages of a window', () => {
     expect(heard).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps windows apart', async () => {
+  it('keeps windows separate', async () => {
     windows += 2;
     const here = shellBridge();
     const there = shellBridge();

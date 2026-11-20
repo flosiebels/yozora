@@ -31,7 +31,7 @@ const running: BrowserDownload = {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('readDownloads', () => {
-  it('takes downloads as the browser gives them, in plain numbers', () => {
+  it('reads downloads from the browser as plain numbers', () => {
     expect(readDownloads([done, running])).toEqual([
       {
         id: 'a',
@@ -52,7 +52,7 @@ describe('readDownloads', () => {
     ]);
   });
 
-  it('keeps a name to a length, and gives one to a file that has none', () => {
+  it('shortens long names and names files that have none', () => {
     const [long, none] = readDownloads([
       { ...done, name: 'x'.repeat(500) },
       { ...done, id: 'c', name: '' },
@@ -61,7 +61,7 @@ describe('readDownloads', () => {
     expect(none?.filename).toBe('Download');
   });
 
-  it('leaves out one named twice, and takes a state it does not know for a failure', () => {
+  it('drops duplicates and treats an unknown state as failed', () => {
     const read = readDownloads([done, { ...done, name: 'again' }, { ...done, id: 'z', state: 9 }]);
     expect(read.map((download) => [download.id, download.status])).toEqual([
       ['a', 'completed'],
@@ -71,7 +71,7 @@ describe('readDownloads', () => {
 });
 
 describe('followDownloads', () => {
-  it('keeps the list the browser has, newest first, and follows it', async () => {
+  it("keeps the browser's list newest first and keeps it up to date", async () => {
     const store = new Store(createStartingState());
     const list = [running, done];
     let changed: () => void = () => {};
@@ -99,7 +99,7 @@ describe('followDownloads', () => {
   });
 });
 
-describe('the menu of the downloads button', () => {
+describe('downloads button menu', () => {
   const setUp = async (pick: string | null, now: BrowserDownload[] = [running, done]) => {
     const store = new Store(createStartingState());
     followDownloads(store, { read: async () => [running, done], onChanged: () => {} });
@@ -129,7 +129,7 @@ describe('the menu of the downloads button', () => {
     return { shown, handler, showAll, steps };
   };
 
-  it('has the browser look for the files first, and lists what it then says', async () => {
+  it('asks the browser to check the files first, then lists what it reports', async () => {
     // Deleted in the Finder since: the state does not know, the browser does
     // once it has looked.
     const { shown, steps } = await setUp(null, [running, { ...done, canOpen: false }]);
@@ -142,12 +142,12 @@ describe('the menu of the downloads button', () => {
     ]);
   });
 
-  it('writes a name with an "&" in it so that the menu shows it', async () => {
+  it('escapes "&" in names so the menu shows it', async () => {
     const { shown } = await setUp(null, [{ ...done, name: 'R&D.pdf' }]);
     expect(shown[0]?.[0]?.label).toBe('R&&D.pdf');
   });
 
-  it('lists the latest by name, and says how far a running one has come', async () => {
+  it('lists the latest downloads by name with the progress of running ones', async () => {
     const { shown } = await setUp(null);
     expect(shown[0]?.map((item) => [item.label, item.enabled])).toEqual([
       ['film.mp4 (25%)', false],
@@ -158,17 +158,17 @@ describe('the menu of the downloads button', () => {
     ]);
   });
 
-  it('opens a file that is all there', async () => {
+  it('opens a completed file', async () => {
     const { handler } = await setUp('report.pdf');
     expect(handler.openDownload).toHaveBeenCalledWith('a');
   });
 
-  it('shows the latest finished file in the Finder', async () => {
+  it('shows the latest completed file in Finder', async () => {
     const { handler } = await setUp('Show Latest in Finder');
     expect(handler.showDownloadInFolder).toHaveBeenCalledWith('a');
   });
 
-  it("goes to the browser's page of all of them", async () => {
+  it("opens the browser's downloads page", async () => {
     const { showAll, handler } = await setUp('Show All Downloads');
     expect(showAll).toHaveBeenCalled();
     expect(handler.openDownload).not.toHaveBeenCalled();

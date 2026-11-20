@@ -9,7 +9,7 @@ const was = (media: 'playing' | 'paused' | null, sounding: boolean, url = page) 
 });
 
 describe('mediaAfter', () => {
-  it('makes a media tab of one that begins to sound, and keeps it one, paused, when it stops', () => {
+  it('marks a tab as media when it starts playing sound and keeps it, paused, when it stops', () => {
     expect(mediaAfter(was(null, false), { url: page, sounding: false })).toBeNull();
     expect(mediaAfter(was(null, false), { url: page, sounding: true })).toBe('playing');
     expect(mediaAfter(was('playing', true), { url: page, sounding: true })).toBe('playing');
@@ -18,14 +18,14 @@ describe('mediaAfter', () => {
     expect(mediaAfter(was('paused', false), { url: page, sounding: true })).toBe('playing');
   });
 
-  it('leaves a player that was put away put away while the tab goes on sounding', () => {
+  it('keeps a dismissed player dismissed while the tab keeps playing', () => {
     expect(mediaAfter(was(null, true), { url: page, sounding: true })).toBeNull();
     // Until it stops and begins again.
     expect(mediaAfter(was(null, true), { url: page, sounding: false })).toBeNull();
     expect(mediaAfter(was(null, false), { url: page, sounding: true })).toBe('playing');
   });
 
-  it('forgets what played on a page the tab has left', () => {
+  it('forgets the media when the tab navigates away', () => {
     expect(
       mediaAfter(was('paused', false), { url: 'https://other.example/', sounding: false }),
     ).toBeNull();

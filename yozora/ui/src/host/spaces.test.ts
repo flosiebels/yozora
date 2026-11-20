@@ -39,7 +39,7 @@ describe('spaces', () => {
     store = new Store(createStartingState());
   });
 
-  it('gives a space another name, icon and theme, and ignores a space that is not there', () => {
+  it('renames a space, changes its icon and theme, and ignores a missing space', () => {
     const theme = { colors: ['#3f9b6c', '#a3d977'], opacity: 0.6, grain: 0.1 };
     updateSpace(store, SPACE_ID, { name: 'Garden', icon: '🌿', theme });
     expect(store.state.spaces[SPACE_ID]).toMatchObject({ name: 'Garden', icon: '🌿', theme });
@@ -49,7 +49,7 @@ describe('spaces', () => {
     expect(store.state.spaces).toEqual(before.spaces);
   });
 
-  it('opens the theme editor on a space that exists, and closes it', () => {
+  it('opens the theme editor for an existing space and closes it', () => {
     editTheme(store, 's_nowhere');
     expect(window()?.themeEditor).toBeNull();
 
@@ -59,7 +59,7 @@ describe('spaces', () => {
     expect(window()?.themeEditor).toBeNull();
   });
 
-  it('makes spaces with no colour and an icon each, after those there are', () => {
+  it('creates spaces without colour and with a new icon each, after the existing ones', () => {
     const second = createSpace(store);
     const third = createSpace(store);
     expect(store.state.spaceOrder).toEqual([SPACE_ID, second, third]);
@@ -73,7 +73,7 @@ describe('spaces', () => {
     expect(store.state.spaces[second]?.icon).not.toBe(store.state.spaces[third]?.icon);
   });
 
-  it('shows a space with no tab in front when it has none to return to', () => {
+  it('shows no active tab in a space with no tab to return to', () => {
     openTab('a');
     const work = createSpace(store);
     switchSpace(store, deeds, work);
@@ -84,7 +84,7 @@ describe('spaces', () => {
     expect(deeds.activate).not.toHaveBeenCalled();
   });
 
-  it('returns to the tab that was in front in a space, in Chromium too', () => {
+  it("returns to a space's last active tab, in Chromium too", () => {
     openTab('a');
     openTab('b');
     const work = createSpace(store);
@@ -100,7 +100,7 @@ describe('spaces', () => {
     expect(deeds.activate).toHaveBeenLastCalledWith('w');
   });
 
-  it('forgets a remembered tab that has gone, and closes what belonged to the space left', () => {
+  it('forgets a remembered tab that is gone and closes the tabs of the space it left', () => {
     openTab('a');
     const work = createSpace(store);
     editTheme(store, SPACE_ID);
@@ -117,14 +117,14 @@ describe('spaces', () => {
     expect(window()?.activeTabId).toBeNull();
   });
 
-  it('does nothing for the space the window is on, or one that is not there', () => {
+  it('does nothing for the current space or one that does not exist', () => {
     openTab('a');
     switchSpace(store, deeds, SPACE_ID);
     switchSpace(store, deeds, 's_nowhere');
     expect(window()).toMatchObject({ spaceId: SPACE_ID, activeTabId: 'a' });
   });
 
-  it('steps round the spaces, and goes to one by its place', () => {
+  it('cycles through spaces and switches to one by position', () => {
     const second = createSpace(store);
     const third = createSpace(store);
     stepSpace(store, deeds, 1);
@@ -141,7 +141,7 @@ describe('spaces', () => {
     expect(window()?.spaceId).toBe(second);
   });
 
-  it('deletes a space: the window moves next door and its tabs are closed', () => {
+  it("deletes a space: the window moves to a neighbour and the space's tabs are closed", () => {
     openTab('a');
     const work = createSpace(store);
     switchSpace(store, deeds, work);
@@ -155,7 +155,7 @@ describe('spaces', () => {
     expect(deeds.close).toHaveBeenCalledWith(['w1', 'w2']);
   });
 
-  it('takes what is pinned in a deleted space with it: the pages, the records and the folders', () => {
+  it("removes a deleted space's pinned pages, records and folders along with it", () => {
     const drop = vi.fn();
     const work = createSpace(store);
     store.update((draft) => {

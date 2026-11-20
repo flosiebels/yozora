@@ -103,7 +103,7 @@ describe('the registry', () => {
 describe('shortcuts on symbol keys', () => {
   const match = createReservedMatcher(true);
 
-  it('matches Shift and a symbol however the key is reported', () => {
+  it('matches Shift plus a symbol however the key is reported', () => {
     // ⌃⇧= arrives as "=" with Shift held, or as the "+" that Shift makes of it.
     expect(match(press('=', { control: true, shift: true }))).toBe('split.new');
     expect(match(press('+', { control: true, shift: true }))).toBe('split.new');
@@ -122,25 +122,25 @@ describe('shortcuts on symbol keys', () => {
 });
 
 describe('matchActions', () => {
-  it('finds actions by the beginning of a word of their title', () => {
+  it('finds actions by the start of any word in their title', () => {
     expect(matchActions('find')).toContain('find.open');
     expect(matchActions('sett')).toEqual(['settings.open']);
     expect(matchActions('new w')).toEqual(['window.new', 'window.newLittle', 'window.newPrivate']);
     expect(matchActions('private')).toEqual(['window.newPrivate']);
   });
 
-  it('puts a title that starts with the text before one that only contains it', () => {
+  it('ranks titles that start with the text above titles that only contain it', () => {
     expect(matchActions('page', 1)).toEqual(['page.reload']);
     expect(matchActions('reload')[0]).toBe('page.reload');
   });
 
-  it('wants two letters, and offers nothing for what is not a command', () => {
+  it('needs two letters and offers nothing for non-commands', () => {
     expect(matchActions('f')).toEqual([]);
     expect(matchActions('   ')).toEqual([]);
     expect(matchActions('github')).toEqual([]);
   });
 
-  it('leaves out what cannot sensibly be run from the bar', () => {
+  it('leaves out actions that make no sense from the bar', () => {
     expect(matchActions('new tab', 10)).not.toContain('tab.new');
     expect(matchActions('go to', 20).some((id) => id.startsWith('tab.select'))).toBe(false);
     expect(matchActions('open location', 10)).not.toContain('address.edit');
@@ -148,7 +148,7 @@ describe('matchActions', () => {
     expect(matchActions('keep page', 10)).toEqual([]);
   });
 
-  it('offers by name everything else that has one', () => {
+  it('offers every other action that has a name', () => {
     expect(matchActions('whiteboard', 10)).toEqual(
       expect.arrayContaining(['whiteboards.open', 'whiteboards.addPage']),
     );
@@ -157,7 +157,7 @@ describe('matchActions', () => {
 });
 
 describe('formatAccelerator', () => {
-  it('writes shortcuts the way macOS does', () => {
+  it('formats shortcuts the macOS way', () => {
     expect(formatAccelerator('CmdOrCtrl+F', true)).toBe('⌘F');
     expect(formatAccelerator('CmdOrCtrl+Shift+T', true)).toBe('⇧⌘T');
     expect(formatAccelerator('CmdOrCtrl+Alt+Right', true)).toBe('⌥⌘→');
@@ -166,7 +166,7 @@ describe('formatAccelerator', () => {
     expect(formatAccelerator('CmdOrCtrl+,', true)).toBe('⌘,');
   });
 
-  it('and the way everything else does', () => {
+  it('and the way other platforms do', () => {
     expect(formatAccelerator('CmdOrCtrl+Shift+T', false)).toBe('Ctrl+Shift+T');
   });
 });

@@ -62,7 +62,7 @@ describe('sidebarFloating', () => {
 });
 
 describe('a window without a sidebar', () => {
-  it('is a little one or a private one, with a bar across the top instead', () => {
+  it('is a little or private window, with a bar across the top instead', () => {
     const state = makeState();
     const window = addWindow(state, 'w');
     expect(hasSidebar(window)).toBe(true);
@@ -87,7 +87,7 @@ describe('a window without a sidebar', () => {
     });
   });
 
-  it('has a field in its bar: typed into where it is in a little window only', () => {
+  it('has a field in its bar that can be typed into in a little window only', () => {
     const state = makeState();
     const window = addWindow(state, 'w');
     expect(barFieldOf(state, 'w')).toBeNull();
@@ -113,7 +113,7 @@ describe('a window without a sidebar', () => {
 });
 
 describe('pageTopMovesWindow', () => {
-  it('is so, but not under a peek or in a window with a bar across the top', () => {
+  it('is true, but not under a peek or in a window with a top bar', () => {
     const state = makeState();
     const window = addWindow(state, 'w');
     expect(pageTopMovesWindow(state, 'w')).toBe(true);
@@ -132,7 +132,7 @@ describe('pageTopMovesWindow', () => {
 });
 
 describe('tabTitle', () => {
-  it("is the page's own title, or the name a pinned tab was given", () => {
+  it('is the page title, or the custom name of a pinned tab', () => {
     const state = makeState();
     expect(tabTitle(addTab(state, 'a', { title: 'News' }))).toBe('News');
     const pinned = addTab(state, 'p', {
@@ -143,7 +143,7 @@ describe('tabTitle', () => {
     expect(tabTitle(pinned)).toBe('Morning');
   });
 
-  it("is the name of one of Yozora's own pages, whatever its tab says", () => {
+  it('is the name of a Yozora page, whatever its tab says', () => {
     const state = makeState();
     const url = 'chrome://yozora-shell/tab.html?page=archive';
     expect(tabTitle(addTab(state, 'a', { url, title: url }))).toBe('Archived Tabs');

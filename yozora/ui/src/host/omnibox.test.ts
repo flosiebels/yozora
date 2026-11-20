@@ -79,14 +79,14 @@ describe('OmniboxSuggestions', () => {
     addTab('t_moon', 'https://en.wikipedia.org/wiki/Moon', 'Moon - Wikipedia');
   });
 
-  it('offers nothing for nothing', async () => {
+  it('suggests nothing for empty input', async () => {
     expect(await omnibox.query('')).toEqual([]);
     expect(await omnibox.query('   ')).toEqual([]);
     expect(await omnibox.suggest('')).toEqual([]);
     expect(await omnibox.suggest('moon')).toEqual([]);
   });
 
-  it("searches with the browser's search engine, whichever that is now", async () => {
+  it("searches with the browser's current search engine", async () => {
     expect((await omnibox.query('how far is the sun'))[0]).toMatchObject({
       kind: 'search',
       detail: 'Search with Findit',
@@ -103,7 +103,7 @@ describe('OmniboxSuggestions', () => {
     });
   });
 
-  it('offers what the search engine suggests searching for', async () => {
+  it("shows the search engine's suggestions", async () => {
     searches = ['moon phases', 'Moon', 'moon landing', 'moon phases', 'a', 'b', 'c', 'd'];
     const rows = await omnibox.suggest(' moon ');
     expect(pages.searches).toHaveBeenCalledWith('moon');
@@ -115,7 +115,7 @@ describe('OmniboxSuggestions', () => {
     });
   });
 
-  it('asks the search engine nothing about an address', async () => {
+  it('does not ask the search engine about an address', async () => {
     searches = ['example.org login'];
     expect(await omnibox.suggest('example.org/account')).toEqual([]);
     expect(await omnibox.suggest('https://example.org')).toEqual([]);
@@ -126,7 +126,7 @@ describe('OmniboxSuggestions', () => {
     expect(await omnibox.suggest('moon')).toEqual([]);
   });
 
-  it('offers what was typed, as an address or as a search', async () => {
+  it('offers the input as an address or as a search', async () => {
     expect((await omnibox.query('example.org/page'))[0]).toMatchObject({
       kind: 'url',
       url: 'https://example.org/page',
@@ -137,13 +137,13 @@ describe('OmniboxSuggestions', () => {
     });
   });
 
-  it('offers the open tabs that match, but not the one in front', async () => {
+  it('offers matching open tabs except the active one', async () => {
     const rows = await omnibox.query('moon');
     expect(rows.filter((row) => row.kind === 'tab').map((row) => row.tabId)).toEqual(['t_moon']);
     expect((await omnibox.query('example')).some((row) => row.kind === 'tab')).toBe(false);
   });
 
-  it('puts an open tab whose address is being typed first, and completes the field', async () => {
+  it('puts an open tab whose address is being typed first and autocompletes the field', async () => {
     expect((await omnibox.query('git'))[0]).toMatchObject({
       kind: 'tab',
       tabId: 't_git',
@@ -155,13 +155,13 @@ describe('OmniboxSuggestions', () => {
     });
   });
 
-  it("names the browser's own commands, right under the first row", async () => {
+  it('shows browser commands right below the first row', async () => {
     const rows = await omnibox.query('new window');
     expect(rows[0]?.kind).toBe('search');
     expect(rows[1]).toMatchObject({ kind: 'action', actionId: 'window.new' });
   });
 
-  it('offers the pages the browser knows of: bookmarks first, then history', async () => {
+  it('offers known pages: bookmarks first, then history', async () => {
     known = [
       { url: 'https://nasa.gov/moon/artemis', title: 'Artemis', bookmarked: false },
       { url: 'https://astro.example/moon-phases', title: 'Phases of the Moon', bookmarked: true },
@@ -181,13 +181,13 @@ describe('OmniboxSuggestions', () => {
     expect(rows[2]?.favicon).toBe(iconOf('https://astro.example/moon-phases'));
   });
 
-  it('does not offer a page twice that is open in a tab', async () => {
+  it('does not offer a page twice when it is open in a tab', async () => {
     known = [{ url: 'https://en.wikipedia.org/wiki/Moon', title: 'Moon', bookmarked: false }];
     const rows = await omnibox.query('moon');
     expect(rows.filter((row) => row.url === 'https://en.wikipedia.org/wiki/Moon')).toHaveLength(1);
   });
 
-  it('puts a site the user has been to first when its address is being typed', async () => {
+  it('puts a visited site first when its address is being typed', async () => {
     known = [
       { url: 'https://news.ycombinator.com/item?id=1', title: 'A thread', bookmarked: false },
       { url: 'https://news.ycombinator.com/', title: 'Hacker News', bookmarked: false },
@@ -215,7 +215,7 @@ describe('OmniboxSuggestions', () => {
     expect((await omnibox.query('news of the day'))[0]?.kind).toBe('search');
   });
 
-  it('names a site it knows no title for by its address', async () => {
+  it('shows a site without a known title by its address', async () => {
     known = [
       { url: 'https://news.ycombinator.com/item?id=1', title: 'A thread', bookmarked: false },
     ];
@@ -226,7 +226,7 @@ describe('OmniboxSuggestions', () => {
     });
   });
 
-  it('offers the sites used most before anything is typed, in a new tab only', async () => {
+  it('shows the most visited sites before anything is typed, in a new tab only', async () => {
     most = [
       { url: 'https://github.com/', title: 'GitHub', bookmarked: false },
       { url: 'chrome://settings/', title: 'Settings', bookmarked: false },
@@ -254,7 +254,7 @@ describe('OmniboxSuggestions', () => {
     expect(await omnibox.query('')).toEqual([]);
   });
 
-  it('still offers what the page can, when the browser does not answer', async () => {
+  it('still offers its own suggestions when the browser does not respond', async () => {
     pages.matching.mockRejectedValueOnce(new Error('gone'));
     const rows = await omnibox.query('moon');
     expect(rows.map((row) => row.kind)).toEqual(['search', 'tab']);
@@ -264,7 +264,7 @@ describe('OmniboxSuggestions', () => {
     expect(await omnibox.query('')).toEqual([]);
   });
 
-  it('asks the browser for the icon it has kept for a page, and nobody else', () => {
+  it("asks only the browser for a page's cached icon", () => {
     const address = iconOf('https://example.org/a page?q=1&r=2');
     expect(address.startsWith('chrome://favicon2/?')).toBe(true);
     const icon = new URL(address);
@@ -273,7 +273,7 @@ describe('OmniboxSuggestions', () => {
     expect(icon.searchParams.get('forceEmptyDefaultFavicon')).toBe('1');
   });
 
-  it('switches to a tab that is picked', () => {
+  it('switches to a picked tab', () => {
     openBar('new-tab');
     omnibox.accept({ tabId: 't_moon' });
     expect(deeds.activate).toHaveBeenCalledWith('t_moon');
@@ -281,21 +281,21 @@ describe('OmniboxSuggestions', () => {
     expect(deeds.open).not.toHaveBeenCalled();
   });
 
-  it('runs a command that is picked', () => {
+  it('runs a picked command', () => {
     openBar('new-tab');
     omnibox.accept({ actionId: 'window.new' });
     expect(deeds.run).toHaveBeenCalledWith('window.new');
     expect(deeds.close).toHaveBeenCalled();
   });
 
-  it('opens what was typed in a tab of its own, when asked for a new tab', () => {
+  it('opens the input in its own tab when a new tab was asked for', () => {
     openBar('new-tab');
     omnibox.accept({ input: 'example.org' });
     expect(deeds.open).toHaveBeenCalledWith('https://example.org');
     expect(deeds.navigate).not.toHaveBeenCalled();
   });
 
-  it('takes the tab in front there, when its address was being edited', () => {
+  it('navigates the active tab when its address was being edited', () => {
     openBar('edit-url');
     omnibox.accept({ input: 'example.org' });
     expect(deeds.navigate).toHaveBeenCalledWith('https://example.org');
@@ -316,7 +316,7 @@ describe('OmniboxSuggestions', () => {
     expect(deeds.navigate).toHaveBeenCalledTimes(1);
   });
 
-  it('puts what is picked beside the tab in front, when asked for from a split', () => {
+  it('opens the pick next to the active tab when opened from a split', () => {
     openBar('split');
     omnibox.accept({ tabId: 't_moon' });
     expect(deeds.beside).toHaveBeenCalledWith('t_front', 't_moon');
@@ -334,7 +334,7 @@ describe('OmniboxSuggestions', () => {
     expect(deeds.activate).toHaveBeenCalledWith('t_front');
   });
 
-  it('searches for what is not an address', () => {
+  it('searches for input that is not an address', () => {
     openBar('new-tab');
     omnibox.accept({ input: 'how far is the sun' });
     expect(deeds.open).toHaveBeenCalledTimes(1);

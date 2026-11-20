@@ -38,7 +38,7 @@ describe('arranging the sidebar', () => {
     for (const id of ['a', 'b', 'c']) addTab(id);
   });
 
-  it('pins a tab to the page it is on, and unpins it to the top of the tabs', () => {
+  it('pins a tab to its current page, and unpinning moves it to the top of the tabs', () => {
     togglePin(store, 'b');
     expect(space()).toMatchObject({ pinned: ['b'], tabs: ['a', 'c'] });
     expect(store.state.tabs.b).toMatchObject({
@@ -50,7 +50,7 @@ describe('arranging the sidebar', () => {
     expect(store.state.tabs.b).toMatchObject({ placement: 'tab', home: null });
   });
 
-  it('makes a tab a favorite, which belongs to no one space, and takes it back', () => {
+  it('makes a tab a favorite that belongs to no space, and removes it again', () => {
     toggleFavorite(store, 'c');
     expect(store.state.profiles[DEFAULT_PROFILE_ID]?.favorites).toEqual(['c']);
     expect(store.state.tabs.c).toMatchObject({ placement: 'favorite', spaceId: null });
@@ -60,7 +60,7 @@ describe('arranging the sidebar', () => {
     expect(space()?.tabs).toEqual(['c', 'a', 'b']);
   });
 
-  it('gives a pinned tab a name of its own, and takes it away again', () => {
+  it('renames a pinned tab and clears the custom name', () => {
     togglePin(store, 'a');
     renameTab(store, 'a', '  Mail ');
     expect(store.state.tabs.a?.home?.title).toBe('Mail');
@@ -71,13 +71,13 @@ describe('arranging the sidebar', () => {
     expect(store.state.tabs.b?.home).toBeNull();
   });
 
-  it('reorders the tabs, and says nothing of the tab in front when it stays where the window is', () => {
+  it('reorders tabs without reporting a new active tab when the active tab stays put', () => {
     expect(moveInSidebar(store, 'c', { list: 'tabs', spaceId: SPACE_ID, index: 0 })).toBeNull();
     expect(space()?.tabs).toEqual(['c', 'a', 'b']);
     expect(moveInSidebar(store, 'nowhere', { list: 'tabs', spaceId: SPACE_ID })).toBeNull();
   });
 
-  it('says which tab the window has in front once the one that was has left for another space', () => {
+  it('reports the new active tab after the active tab moves to another space', () => {
     const work = createSpace(store);
     expect(moveInSidebar(store, 'a', { list: 'tabs', spaceId: work, index: 0 })).toEqual({
       front: 'b',
@@ -88,7 +88,7 @@ describe('arranging the sidebar', () => {
     expect(moveInSidebar(store, 'c', { list: 'tabs', spaceId: work })).toBeNull();
   });
 
-  it('makes a folder, files pinned tabs in it, folds it, and takes it away leaving them', () => {
+  it('creates a folder, adds pinned tabs, collapses it, and removes it while keeping the tabs', () => {
     const folderId = createFolder(store, SPACE_ID) ?? '';
     expect(store.state.folders[folderId]).toMatchObject({ name: 'New Folder', children: [] });
     expect(createFolder(store, 's_nowhere')).toBeNull();

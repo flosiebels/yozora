@@ -76,7 +76,7 @@ describe('overlay geometry', () => {
     expect(overlayWantsKeyboard(state, 'w')).toBe(true);
   });
 
-  it('has a plain field in the bar of a little window where other windows have the command bar', () => {
+  it('has a plain field in the little window bar where other windows have the command bar', () => {
     const commandBar = { mode: 'edit-url', initialText: 'example.com' } as const;
     expect(overlaySurfaces(stateWith({ commandBar }), 'w').littleField).toBeNull();
     expect(overlaySurfaces(stateWith({ kind: 'little' }), 'w').littleField).toBeNull();
@@ -118,7 +118,7 @@ describe('overlay geometry', () => {
     });
   });
 
-  it('stays off the bar of a little window, whose field and button take presses', () => {
+  it('keeps clear of the little window bar, whose field and button take clicks', () => {
     // The find bar is at the top of the page, and room for its shadow would
     // reach into the bar above it.
     const bounds = overlayBounds(stateWith({ kind: 'little', find }), 'w');
@@ -127,7 +127,7 @@ describe('overlay geometry', () => {
     expect(overlayBounds(stateWith({ find }), 'w')?.y).toBe(0);
   });
 
-  it('has the command bar in a private window, and stays off its tabs and bar', () => {
+  it('has the command bar in a private window and keeps clear of its tabs and bar', () => {
     const commandBar = { mode: 'new-tab', initialText: '' } as const;
     const typing = overlaySurfaces(stateWith({ kind: 'private', commandBar }), 'w');
     expect(typing).toMatchObject({ commandBar: true, littleField: null });
@@ -144,14 +144,14 @@ describe('overlay geometry', () => {
     expect(overlayBounds(hidden, 'w')).toBeNull();
   });
 
-  it('covers the window and takes the keys while it asks whether to quit', () => {
+  it('covers the window and takes keyboard input while asking whether to quit', () => {
     const state = stateWith({ quitAsked: true });
     expect(overlayBounds(state, 'w')).toEqual({ x: 0, y: 0, width: 1200, height: 800 });
     expect(overlayWantsKeyboard(state, 'w')).toBe(true);
     expect(overlaySurfaces(state, 'w').quit).toBe(true);
   });
 
-  it('covers the window while a part of the page is picked out, and says where the page is', () => {
+  it('covers the window while picking part of the page, and reports where the page is', () => {
     const state = stateWith({ capture: 't' });
     // The tab has to exist for there to be a page to pick from.
     state.tabs.t = { id: 't', splitId: null } as never;
@@ -162,7 +162,7 @@ describe('overlay geometry', () => {
     expect((capture?.width ?? 0) + 240).toBeLessThanOrEqual(1200);
   });
 
-  it('has nowhere to pick from when the tab is not the one on screen', () => {
+  it('has nothing to pick from when the tab is not visible', () => {
     const state = stateWith({ capture: 'another' });
     state.tabs.t = { id: 't', splitId: null } as never;
     expect(overlaySurfaces(state, 'w').capture).toBeNull();
@@ -181,7 +181,7 @@ describe('overlay geometry', () => {
     expect(overlayWantsKeyboard(state, 'w')).toBe(true);
   });
 
-  it('puts toasts at the bottom of the page and does not ask for the keyboard', () => {
+  it('puts toasts at the bottom of the page without taking focus', () => {
     const state = stateWith({ toasts: [toast] });
     const strip = overlaySurfaces(state, 'w').toasts;
     expect(strip?.y).toBeGreaterThan(600);
@@ -200,7 +200,7 @@ describe('overlay geometry', () => {
     expect(bounds?.width).toBeLessThan(520);
   });
 
-  it('shows the sidebar floating only when it is hidden and asked for', () => {
+  it('shows the floating sidebar only when it is hidden and requested', () => {
     const docked = stateWith({ sidebar: { width: 240, hidden: false, floating: true } });
     expect(overlaySurfaces(docked, 'w').sidebar).toBeNull();
 
@@ -228,7 +228,7 @@ describe('overlay geometry', () => {
     expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(400);
   });
 
-  it('puts what the browser has to say at the top of the page, in the middle', () => {
+  it('puts browser notices at the top centre of the page', () => {
     const notice = (id: string) => ({
       id,
       tabId: 't',

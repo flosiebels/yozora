@@ -14,13 +14,13 @@ const space = (): Space => ({
 });
 
 describe('sanitizeTheme', () => {
-  it('keeps a theme that is one', () => {
+  it('keeps a valid theme', () => {
     const theme = { colors: ['#2563eb', '#2dd4bf'], opacity: 0.6, grain: 0.2 };
     expect(sanitizeTheme(theme)).toEqual(theme);
     expect(sanitizeTheme({ colors: [], opacity: 0.5, grain: 0 })).toEqual(DEFAULT_THEME);
   });
 
-  it('holds a theme to three colours that are colours, and its amounts to their ranges', () => {
+  it('limits a theme to three valid colours and clamps its values', () => {
     expect(
       sanitizeTheme({
         colors: ['#111111', 'red', '#222222', 7, '#333333', '#444444'],
@@ -35,7 +35,7 @@ describe('sanitizeTheme', () => {
     });
   });
 
-  it('is not fooled by what is not a theme', () => {
+  it('rejects anything that is not a theme', () => {
     expect(sanitizeTheme(null)).toBeNull();
     expect(sanitizeTheme('dusk')).toBeNull();
     expect(sanitizeTheme({ opacity: 1 })).toBeNull();
@@ -43,7 +43,7 @@ describe('sanitizeTheme', () => {
 });
 
 describe('applySpaceChanges', () => {
-  it('renames, gives another icon and another theme', () => {
+  it('renames and changes the icon and theme', () => {
     const changed = space();
     applySpaceChanges(changed, {
       name: '  Work ',
@@ -57,7 +57,7 @@ describe('applySpaceChanges', () => {
     });
   });
 
-  it('leaves alone what was not given, or was given empty', () => {
+  it('leaves fields alone that are missing or empty', () => {
     const changed = space();
     applySpaceChanges(changed, { name: '   ', icon: '' });
     expect(changed).toEqual(space());

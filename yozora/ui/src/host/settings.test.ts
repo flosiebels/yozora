@@ -47,21 +47,21 @@ function setUp(browser: { suggestions: boolean; isDefault: boolean }) {
 }
 
 describe('followSettings', () => {
-  it('starts with suggestions off, and takes what the browser has', async () => {
+  it("starts with suggestions off and reads the browser's values", async () => {
     const { store } = setUp({ suggestions: true, isDefault: false });
     expect(store.state.settings.searchSuggestions).toBe(false);
     await settle();
     expect(store.state.settings.searchSuggestions).toBe(true);
   });
 
-  it("follows a switch made in the browser's own settings", async () => {
+  it("follows a toggle changed in the browser's own settings", async () => {
     const { store, changed } = setUp({ suggestions: false, isDefault: false });
     await settle();
     changed(true);
     expect(store.state.settings.searchSuggestions).toBe(true);
   });
 
-  it('switches by telling the browser, and shows what the browser then says', async () => {
+  it('toggles by telling the browser, then shows what the browser reports', async () => {
     const { store, deeds, set } = setUp({ suggestions: false, isDefault: false });
     await settle();
     set({ searchSuggestions: true });
@@ -69,7 +69,7 @@ describe('followSettings', () => {
     expect(store.state.settings.searchSuggestions).toBe(true);
   });
 
-  it('tells the browser nothing for what is not a switch', async () => {
+  it('tells the browser nothing for a setting that is not a toggle', async () => {
     const { deeds, set } = setUp({ suggestions: false, isDefault: false });
     await settle();
     set({ searchSuggestions: 'yes' as unknown as boolean });
@@ -77,7 +77,7 @@ describe('followSettings', () => {
     expect(deeds.set).not.toHaveBeenCalled();
   });
 
-  it('asks whether the browser is the default one, and again when the window is come back to', async () => {
+  it('checks whether this is the default browser, and again when the window regains focus', async () => {
     const browser = { suggestions: false, isDefault: false };
     const { store } = setUp(browser);
     await settle();
@@ -88,7 +88,7 @@ describe('followSettings', () => {
     expect(store.state.system.defaultBrowser).toBe(true);
   });
 
-  it('asks again when the window becomes the one in use, with a page of its own in front', async () => {
+  it('checks again when the window gains focus with a page of its own active', async () => {
     const browser = { suggestions: false, isDefault: false };
     const { store, active } = setUp(browser);
     await settle();

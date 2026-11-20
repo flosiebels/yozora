@@ -15,7 +15,7 @@ const { showAddMenu, showFolderMenu, showSiteMenu, showSpaceMenu, showTabMenu } 
 );
 const { createSpace } = await import('./spaces');
 
-describe("the menus of what is Yozora's own", () => {
+describe("Yozora's own context menus", () => {
   let store: Store;
   /** The line the user will pick, by its label; `null` to put the menu away. */
   let pick: string | null = null;
@@ -63,7 +63,7 @@ describe("the menus of what is Yozora's own", () => {
     store = new Store(createStartingState());
   });
 
-  it("offers a space's own things, and cannot delete the only space", async () => {
+  it('offers space actions and cannot delete the only space', async () => {
     await showSpaceMenu(store, deeds, SPACE_ID);
     const lines = shown[0] ?? [];
     expect(lines.map((line) => line.label)).toEqual([
@@ -81,12 +81,12 @@ describe("the menus of what is Yozora's own", () => {
     expect(store.state.windows[WINDOW_ID]).toMatchObject({ editing: null, themeEditor: null });
   });
 
-  it('shows nothing for a space that is not there', async () => {
+  it('shows nothing for a space that does not exist', async () => {
     await showSpaceMenu(store, deeds, 's_nowhere');
     expect(shown).toEqual([]);
   });
 
-  it('starts renaming, opens the theme editor, and makes a space', async () => {
+  it('starts renaming, opens the theme editor and creates a space', async () => {
     pick = 'Rename…';
     await showSpaceMenu(store, deeds, SPACE_ID);
     expect(store.state.windows[WINDOW_ID]?.editing).toEqual({ type: 'space', id: SPACE_ID });
@@ -100,7 +100,7 @@ describe("the menus of what is Yozora's own", () => {
     expect(deeds.run).toHaveBeenCalledWith('space.new');
   });
 
-  it('asks before deleting a space that is empty here too: another window may have tabs in it', async () => {
+  it('confirms before deleting an empty space, since another window may have tabs in it', async () => {
     const work = createSpace(store);
     pick = 'Delete Space';
     answer = false;
@@ -121,7 +121,7 @@ describe("the menus of what is Yozora's own", () => {
     expect(store.state.spaces[work]).toBeUndefined();
   });
 
-  it('asks before deleting a space with tabs, and keeps it on a no', async () => {
+  it('confirms before deleting a space with tabs and keeps it on cancel', async () => {
     const work = createSpace(store);
     store.update((draft) => {
       for (const id of ['w1', 'w2']) {
@@ -152,7 +152,7 @@ describe("the menus of what is Yozora's own", () => {
     expect(deeds.close).toHaveBeenCalledWith(['w1', 'w2']);
   });
 
-  describe("a space's profile", () => {
+  describe('space profile submenu', () => {
     const WORK = 'Profile 1';
     const profiles = {
       list: () => [
@@ -169,7 +169,7 @@ describe("the menus of what is Yozora's own", () => {
       withProfiles.drop.mockClear();
     });
 
-    it('lists the profiles, with a tick at the one the space has, and offers a new one', async () => {
+    it("lists the profiles, checks the space's profile and offers a new one", async () => {
       await showSpaceMenu(store, withProfiles, SPACE_ID);
       const lines = shown[0] ?? [];
       const at = lines.findIndex((line) => line.label === 'Profile');
@@ -190,7 +190,7 @@ describe("the menus of what is Yozora's own", () => {
       expect(shown[0]?.map((line) => line.label)).not.toContain('Profile');
     });
 
-    it('gives the space to the profile that is chosen, after asking about its open tabs', async () => {
+    it('moves the space to the chosen profile after confirming about its open tabs', async () => {
       const other = createSpace(store);
       store.update((draft) => {
         draft.tabs.t_a = { ...createTabRecord('t_a', 0), url: 'https://a.example/' };
@@ -213,7 +213,7 @@ describe("the menus of what is Yozora's own", () => {
       expect(store.state.windows[WINDOW_ID]?.spaceId).toBe(other);
     });
 
-    it('does nothing for the profile the space has already, and asks nothing', async () => {
+    it("does nothing and asks nothing for the space's current profile", async () => {
       store.update((draft) => {
         draft.tabs.t_a = { ...createTabRecord('t_a', 0), url: 'https://a.example/' };
         draft.spaces[SPACE_ID]?.tabs.push('t_a');
@@ -228,7 +228,7 @@ describe("the menus of what is Yozora's own", () => {
       expect(withProfiles.elsewhere).not.toHaveBeenCalled();
     });
 
-    it('makes a profile named for the space, and gives the space to it', async () => {
+    it('creates a profile named after the space and moves the space to it', async () => {
       createSpace(store);
       pick = 'New Profile “Personal”';
       await showSpaceMenu(store, withProfiles, SPACE_ID);
@@ -237,7 +237,7 @@ describe("the menus of what is Yozora's own", () => {
       expect(store.state.spaces[SPACE_ID]?.profileId).toBe('Profile 2');
     });
 
-    it('says so, and changes nothing, when the browser makes no profile', async () => {
+    it('reports an error and changes nothing when the browser cannot create the profile', async () => {
       profiles.create.mockResolvedValueOnce(null);
       pick = 'New Profile “Personal”';
       await showSpaceMenu(store, withProfiles, SPACE_ID);
@@ -248,7 +248,7 @@ describe("the menus of what is Yozora's own", () => {
       );
     });
 
-    it("offers a tab the spaces of its own profile to move to, and no other profile's", async () => {
+    it('offers moving a tab only to spaces of its own profile', async () => {
       const mine = createSpace(store);
       store.update((draft) => {
         const space = draft.spaces[mine];
@@ -271,14 +271,14 @@ describe("the menus of what is Yozora's own", () => {
     });
   });
 
-  it("offers a new tab and a new space behind the sidebar's + button", async () => {
+  it("offers a new tab and a new space from the sidebar's + button", async () => {
     pick = 'New Space';
     await showAddMenu(deeds);
     expect(shown[0]?.map((line) => line.label)).toEqual(['New Tab', 'New Folder', '', 'New Space']);
     expect(deeds.run).toHaveBeenCalledWith('space.new');
   });
 
-  describe('of a tab', () => {
+  describe('tab menu', () => {
     const labels = () => (shown.at(-1) ?? []).map((line) => line.label).filter(Boolean);
     const addTab = (id: string, spaceId: string = SPACE_ID) => {
       store.update((draft) => {
@@ -294,7 +294,7 @@ describe("the menus of what is Yozora's own", () => {
       });
     };
 
-    it('offers what can be done with an ordinary tab, and what cannot is not there', async () => {
+    it('offers the actions that apply to an ordinary tab and hides the rest', async () => {
       addTab('a');
       addTab('b');
       addTab('c');
@@ -320,7 +320,7 @@ describe("the menus of what is Yozora's own", () => {
       expect(shown.at(-1)?.find((line) => line.label === 'Close Tabs Below')?.enabled).toBe(false);
     });
 
-    it('offers no pinning in a private window, whose tabs are in a row and not a sidebar', async () => {
+    it('offers no pinning in a private window, whose tabs are in a strip, not a sidebar', async () => {
       store.update((draft) => {
         const window = draft.windows[WINDOW_ID];
         if (window) window.kind = 'private';
@@ -345,7 +345,7 @@ describe("the menus of what is Yozora's own", () => {
       expect(deeds.close).toHaveBeenCalledWith(['b']);
     });
 
-    it('puts a tab beside the one in front, and takes two apart again', async () => {
+    it('splits a tab with the active one and unsplits two tabs', async () => {
       addTab('a');
       addTab('b');
       addTab('c');
@@ -415,7 +415,7 @@ describe("the menus of what is Yozora's own", () => {
       expect(deeds.duplicate).toHaveBeenCalledWith('b');
     });
 
-    it('sends a tab to another space, and closes the others or those below', async () => {
+    it('moves a tab to another space and closes other tabs or tabs below', async () => {
       const work = createSpace(store);
       store.update((draft) => {
         const space = draft.spaces[work];
@@ -441,13 +441,13 @@ describe("the menus of what is Yozora's own", () => {
       expect(deeds.close).toHaveBeenLastCalledWith(['b']);
     });
 
-    it('shows nothing for a tab that is not there', async () => {
+    it('shows nothing for a tab that does not exist', async () => {
       await showTabMenu(store, deeds, 'nowhere');
       expect(shown).toEqual([]);
     });
   });
 
-  it('renames a folder or takes the grouping away, leaving its tabs', async () => {
+  it('renames a folder or ungroups it, keeping its tabs', async () => {
     store.update((draft) => {
       draft.tabs.p = { ...createTabRecord('p', 0), placement: 'pinned' };
       draft.folders.f_1 = {
@@ -469,7 +469,7 @@ describe("the menus of what is Yozora's own", () => {
     expect(store.state.spaces[SPACE_ID]?.pinned).toEqual(['p']);
   });
 
-  describe('of the site of the page in front', () => {
+  describe('site menu of the active page', () => {
     const front = (url: string, blocking: boolean) =>
       store.update((draft) => {
         draft.tabs.a = { ...createTabRecord('a', 0), url, blocking };
@@ -489,7 +489,7 @@ describe("the menus of what is Yozora's own", () => {
         ];
       });
 
-    it('says that the blocker is switched off, and offers no switch', async () => {
+    it('says the blocker is off and offers no toggle', async () => {
       front('https://example.com/', true);
       store.update((draft) => {
         const window = draft.windows[WINDOW_ID];
@@ -503,7 +503,7 @@ describe("the menus of what is Yozora's own", () => {
       expect(deeds.blockingSite).not.toHaveBeenCalled();
     });
 
-    it('names the site the browser says blocking is switched for, and switches that site', async () => {
+    it('names the site the browser reports blocking for and toggles that site', async () => {
       front('https://www.example.com/story', true);
       site = 'example.com';
       pick = 'Block Ads and Trackers on example.com';
@@ -518,7 +518,7 @@ describe("the menus of what is Yozora's own", () => {
       expect(deeds.setBlocking).toHaveBeenLastCalledWith('a', 'example.com', true);
     });
 
-    it('offers no switch where the browser has none, and says how blocking stands', async () => {
+    it('offers no toggle where the browser has none and shows the blocking state', async () => {
       front('https://example.com/', true);
       site = '';
       pick = 'Block Ads and Trackers';
@@ -537,14 +537,14 @@ describe("the menus of what is Yozora's own", () => {
       );
     });
 
-    it('shows a long name of a site only so far', async () => {
+    it('shortens long site names', async () => {
       front('https://example.com/', true);
       site = `${'a'.repeat(100)}.example.com`;
       await showSiteMenu(store, deeds);
       expect(shown[0]?.[0]?.label.length).toBe('Block Ads and Trackers on '.length + 60);
     });
 
-    it("opens the browser's own account of the site", async () => {
+    it("opens the browser's site info", async () => {
       front('https://example.com/', true);
       site = 'example.com';
       pick = 'Connection and Permissions…';
@@ -553,7 +553,7 @@ describe("the menus of what is Yozora's own", () => {
       expect(deeds.setBlocking).not.toHaveBeenCalled();
     });
 
-    it('shows nothing with no page in front', async () => {
+    it('shows nothing without an active page', async () => {
       await showSiteMenu(store, deeds);
       front('', true);
       await showSiteMenu(store, deeds);

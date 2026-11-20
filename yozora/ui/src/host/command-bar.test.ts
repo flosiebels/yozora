@@ -11,7 +11,7 @@ Object.defineProperties(globalThis, {
 const { createStartingState, createTabRecord, SPACE_ID, WINDOW_ID } = await import('./state');
 const { closeCommandBar, openCommandBar } = await import('./command-bar');
 
-describe('the command bar, opened and put away', () => {
+describe('opening and closing the command bar', () => {
   let store: Store;
   const bar = () => store.state.windows[WINDOW_ID]?.commandBar;
   const openTab = (url: string) => {
@@ -33,18 +33,18 @@ describe('the command bar, opened and put away', () => {
     expect(bar()).toEqual({ mode: 'new-tab', initialText: '' });
   });
 
-  it('opens on the address of the tab in front, to change it', () => {
+  it("opens with the active tab's address so it can be edited", () => {
     openTab('https://example.com/some/page');
     openCommandBar(store, 'edit-url');
     expect(bar()).toEqual({ mode: 'edit-url', initialText: 'example.com/some/page' });
   });
 
-  it('is a new tab when there is no tab whose address could be changed', () => {
+  it('opens as a new tab when there is no tab address to edit', () => {
     openCommandBar(store, 'edit-url');
     expect(bar()).toEqual({ mode: 'new-tab', initialText: '' });
   });
 
-  it('is put away by what opened it, and changes over when asked for the other way', () => {
+  it('closes when the same command is used again, and switches mode when the other one is used', () => {
     openTab('https://example.com/');
     openCommandBar(store, 'new-tab');
     openCommandBar(store, 'new-tab');
@@ -58,7 +58,7 @@ describe('the command bar, opened and put away', () => {
     expect(bar()).toBeNull();
   });
 
-  it('takes the place of the theme editor', () => {
+  it('replaces the theme editor', () => {
     store.update((draft) => {
       const window = draft.windows[WINDOW_ID];
       if (window) window.themeEditor = SPACE_ID;

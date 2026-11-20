@@ -65,8 +65,8 @@ const line = (id: string, more: object = {}): BoardItem =>
     ...more,
   }) as BoardItem;
 
-describe('items from a page or a file', () => {
-  it('keeps every kind of item as it is when it is in order', () => {
+describe('items from a page or file', () => {
+  it('keeps every valid item type unchanged', () => {
     const items = [
       text('t1'),
       rect('r1', { fill: 'tint' }),
@@ -101,7 +101,7 @@ describe('items from a page or a file', () => {
     expect(readItems(items)).toEqual(items);
   });
 
-  it('leaves out what is not an item', () => {
+  it('drops anything that is not an item', () => {
     expect(
       readItems([
         null,
@@ -118,7 +118,7 @@ describe('items from a page or a file', () => {
     expect(readItems('nothing')).toEqual([]);
   });
 
-  it('never keeps a card or a picture that leads anywhere but a web page', () => {
+  it('never keeps a card or image that links anywhere but a web page', () => {
     for (const url of ['javascript:alert(1)', 'file:///etc/passwd', 'chrome://settings', 'nope']) {
       expect(
         readItems([{ id: 'k', kind: 'link', x: 0, y: 0, width: 280, url, title: '' }]),
@@ -127,7 +127,7 @@ describe('items from a page or a file', () => {
     expect(boardUrl('https://example.com/a b')).toBe('https://example.com/a%20b');
   });
 
-  it('never keeps a picture whose file is a path', () => {
+  it('never keeps an image whose source is a file path', () => {
     for (const image of ['../x.png', 'a/b.png', 'x.jpg', '.png', 'x.png/../../y']) {
       expect(
         readItems([
@@ -147,7 +147,7 @@ describe('items from a page or a file', () => {
     }
   });
 
-  it('brings what is out of bounds back onto the board, and odd looks to the usual ones', () => {
+  it('moves out-of-bounds items back onto the board and resets unknown styles', () => {
     const [tidy] = readItems([
       text('t1', { x: -50, y: 1e9, width: 5, color: 'url(evil)', scale: 'huge' }),
     ]);
@@ -158,14 +158,14 @@ describe('items from a page or a file', () => {
     expect(note).toMatchObject({ color: NOTE_COLOR, width: 200, height: 160 });
   });
 
-  it('keeps one item per id, and no more items than a board may hold', () => {
+  it('keeps one item per id and no more than a board can hold', () => {
     expect(readItems([text('same'), text('same', { text: 'again' })])).toHaveLength(1);
     const many = Array.from({ length: MAX_ITEMS + 50 }, (_, index) => text(`t${index}`));
     expect(readItems(many)).toHaveLength(MAX_ITEMS);
   });
 });
 
-describe("a page's items kept over a board that was changed meanwhile", () => {
+describe("merging a page's items with a board changed meanwhile", () => {
   const [a, b, c, d] = readItems([text('a'), text('b'), text('c'), text('d')]) as [
     BoardItem,
     BoardItem,
@@ -173,36 +173,36 @@ describe("a page's items kept over a board that was changed meanwhile", () => {
     BoardItem,
   ];
 
-  it('keeps what was put on the board from elsewhere, after what the page sends', () => {
+  it("keeps items added elsewhere, after the page's items", () => {
     // The page had a and b, and sends them with one more; a card came meanwhile.
     expect(withAddedSince([a, b, d], [a, b, c], new Set(['a', 'b', 'd']))).toEqual([a, b, d, c]);
   });
 
-  it('leaves off what the page took off', () => {
+  it('drops what the page removed', () => {
     // The page had b and does not send it: it took it away, and that stays so.
     expect(withAddedSince([a], [a, b, c], new Set(['a', 'b']))).toEqual([a, c]);
     expect(withAddedSince([a], [a, b], new Set(['a', 'b']))).toBeNull();
   });
 
-  it("takes the page's own for what both have", () => {
+  it("prefers the page's version of items both have", () => {
     const moved = { ...a, x: 500 } as BoardItem;
     expect(withAddedSince([moved], [a, c], new Set(['a']))).toEqual([moved, c]);
   });
 
-  it('is nothing more when nothing was put on meanwhile', () => {
+  it('adds nothing when nothing was added meanwhile', () => {
     expect(withAddedSince([a, b], [a, b], new Set(['a', 'b']))).toBeNull();
     expect(withAddedSince([], [], new Set())).toBeNull();
   });
 
-  it('holds no more than a board may', () => {
+  it('holds no more than a board can', () => {
     const full = readItems(Array.from({ length: MAX_ITEMS }, (_, index) => text(`i${index}`)));
     expect(withAddedSince(full, [c], new Set())).toBeNull();
     expect(withAddedSince(full.slice(1), [c, d], new Set())).toHaveLength(MAX_ITEMS);
   });
 });
 
-describe('a whiteboard from its file', () => {
-  it('is read with its items tidied and its name made fit', () => {
+describe('whiteboard from its file', () => {
+  it('is read with its items cleaned up and its name made valid', () => {
     const board = readWhiteboard({
       id: 'b1',
       profileId: 'default',
@@ -215,7 +215,7 @@ describe('a whiteboard from its file', () => {
     expect(board?.items).toHaveLength(1);
   });
 
-  it('is nothing when the file is not a whiteboard', () => {
+  it('is empty when the file is not a whiteboard', () => {
     expect(readWhiteboard(null)).toBeNull();
     expect(readWhiteboard({ id: '../x', profileId: 'default' })).toBeNull();
     expect(readWhiteboard({ id: 'b1' })).toBeNull();
@@ -228,8 +228,8 @@ describe('a whiteboard from its file', () => {
   });
 });
 
-describe('where things are', () => {
-  it('is the rectangle each takes up, whatever kind it is', () => {
+describe('bounds', () => {
+  it('is the rectangle each item type covers', () => {
     expect(boundsOf(rect('r'))).toEqual({ x: 100, y: 100, width: 200, height: 100 });
     expect(boundsOf(line('l', { x1: 110, y1: 60, x2: 10, y2: 10 }))).toEqual({
       x: 10,
@@ -264,7 +264,7 @@ describe('where things are', () => {
     expect(boundsOfAll([])).toBeNull();
   });
 
-  it('tells whether two rectangles have anything in common', () => {
+  it('tells whether two rectangles overlap', () => {
     const box = { x: 0, y: 0, width: 10, height: 10 };
     expect(overlaps(box, { x: 5, y: 5, width: 10, height: 10 })).toBe(true);
     expect(overlaps(box, { x: 11, y: 0, width: 5, height: 5 })).toBe(false);
@@ -273,7 +273,7 @@ describe('where things are', () => {
 });
 
 describe('moving', () => {
-  it('moves every kind of item by a distance', () => {
+  it('moves every item type by an offset', () => {
     expect(moved(rect('r'), 10, -20)).toMatchObject({ x: 110, y: 80 });
     expect(moved(line('l'), 5, 5)).toMatchObject({ x1: 15, y1: 15, x2: 115, y2: 65 });
     expect(
@@ -282,14 +282,14 @@ describe('moving', () => {
     ).toEqual([11, 22, 13, 24]);
   });
 
-  it('stops things that are moved together at the edge of the board, together', () => {
+  it('stops items moved together at the board edge, together', () => {
     const pair = [rect('a', { x: 10, y: 10 }), rect('b', { x: 300, y: 10 })];
     expect(allowedMove(pair, -50, -50)).toEqual({ dx: -10, dy: -10 });
     expect(allowedMove(pair, 1e9, 0).dx).toBe(BOARD.width - 500);
     expect(allowedMove([], 5, 5)).toEqual({ dx: 0, dy: 0 });
   });
 
-  it('makes copies a little way off, each under a new name', () => {
+  it('places copies slightly offset, each with a new id', () => {
     let next = 0;
     const copies = copiesOf([rect('a'), line('l')], () => `new${++next}`);
     expect(copies.map((item) => item.id)).toEqual(['new1', 'new2']);
@@ -301,7 +301,7 @@ describe('moving', () => {
 describe('resizing', () => {
   const from = { x: 100, y: 100, width: 200, height: 100 };
 
-  it('takes the rectangle a dragged handle makes, and never turns inside out', () => {
+  it('uses the rectangle from the dragged handle and never flips', () => {
     expect(dragHandle(from, 'se', 400, 300)).toEqual({ x: 100, y: 100, width: 300, height: 200 });
     expect(dragHandle(from, 'nw', 50, 80)).toEqual({ x: 50, y: 80, width: 250, height: 120 });
     expect(dragHandle(from, 'e', 250, 999)).toEqual({ x: 100, y: 100, width: 150, height: 100 });
@@ -310,13 +310,13 @@ describe('resizing', () => {
     expect(dragHandle(from, 'n', 0, 900).height).toBe(4);
   });
 
-  it('keeps the shape of what is resized when asked to, as for a picture', () => {
+  it('keeps the aspect ratio when asked to, as for an image', () => {
     const to = dragHandle(from, 'se', 500, 110, true);
     expect(to.width / to.height).toBeCloseTo(2, 1);
     expect(to).toMatchObject({ x: 100, y: 100, width: 400 });
   });
 
-  it('fits a shape, a line and a drawn line into the new rectangle', () => {
+  it('fits a shape, a line and a freehand line into the new rectangle', () => {
     const to = { x: 100, y: 100, width: 400, height: 300 };
     expect(resized(rect('r'), from, to)).toMatchObject(to);
     expect(resized(line('l', { x1: 100, y1: 100, x2: 300, y2: 200 }), from, to)).toMatchObject({
@@ -334,7 +334,7 @@ describe('resizing', () => {
     ).toEqual([100, 100, 300, 250]);
   });
 
-  it('gives text and a card the new width only', () => {
+  it('changes only the width of text and cards', () => {
     const to = { x: 100, y: 100, width: 400, height: 300 };
     const wide = resized(
       text('t', { x: 100, y: 100, width: 200, height: 100 }) as BoardItem,
@@ -348,15 +348,15 @@ describe('resizing', () => {
   });
 });
 
-describe('where something added from outside goes', () => {
-  it('is the middle of an empty board, which is where an empty board is looked at', () => {
+describe('where items added from outside go', () => {
+  it('in the middle of an empty board, where an empty board is viewed', () => {
     const spot = nextFreeSpot([]);
     expect(spot.x).toBeGreaterThan(BOARD.width / 3);
     expect(spot.x).toBeLessThan(BOARD.width / 2);
     expect(spot.y).toBeLessThan(BOARD.height / 2);
   });
 
-  it('is below everything that is there, at its left', () => {
+  it('below all existing items, at their left', () => {
     expect(nextFreeSpot([rect('a'), rect('b', { x: 400, y: 800 })])).toEqual({ x: 100, y: 932 });
   });
 
@@ -367,7 +367,7 @@ describe('where something added from outside goes', () => {
   });
 });
 
-describe('the part of a page to take a picture of', () => {
+describe('the part of a page to screenshot', () => {
   it('is a rectangle in whole numbers', () => {
     expect(captureRect({ x: 10.4, y: 20.6, width: 300.2, height: 200 })).toEqual({
       x: 10,
@@ -377,7 +377,7 @@ describe('the part of a page to take a picture of', () => {
     });
   });
 
-  it('is nothing when too small to have been meant, or not a rectangle at all', () => {
+  it('is none when too small to be intended, or not a rectangle at all', () => {
     expect(captureRect({ x: 0, y: 0, width: 5, height: 500 })).toBeNull();
     expect(captureRect({ x: -1, y: 0, width: 50, height: 50 })).toBeNull();
     expect(captureRect({ x: 0, y: 0, width: Number.POSITIVE_INFINITY, height: 50 })).toBeNull();
@@ -385,8 +385,8 @@ describe('the part of a page to take a picture of', () => {
   });
 });
 
-describe('how near the board is looked at', () => {
-  it('goes by steps, and stops at the nearest and the farthest', () => {
+describe('zoom', () => {
+  it('goes in steps and stops at the closest and farthest', () => {
     expect(zoomStep(1, 1)).toBe(1.5);
     expect(zoomStep(1, -1)).toBe(0.75);
     expect(zoomStep(0.6, 1)).toBe(0.75);
@@ -394,7 +394,7 @@ describe('how near the board is looked at', () => {
     expect(zoomStep(0.1, -1)).toBe(0.1);
   });
 
-  it('shows all of a rectangle, and never nearer than its real size', () => {
+  it('fits a whole rectangle and never zooms in past real size', () => {
     expect(zoomToFit({ x: 0, y: 0, width: 2000, height: 500 }, 1120, 800)).toBeCloseTo(0.5);
     expect(zoomToFit({ x: 0, y: 0, width: 100, height: 100 }, 1120, 800)).toBe(1);
   });

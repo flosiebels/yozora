@@ -126,7 +126,7 @@ describe('unionRect', () => {
   });
 });
 
-describe('a little window', () => {
+describe('little window layout', () => {
   const input = {
     width: 980,
     height: 700,
@@ -136,7 +136,7 @@ describe('a little window', () => {
     paneSizes: [1],
   };
 
-  it('has its page under a bar across the top, and the usual gap elsewhere', () => {
+  it('puts the page under a bar across the top with the usual gap elsewhere', () => {
     const { content, panes, sidebar } = computeLayout({ ...input, topBar: LAYOUT.littleBarHeight });
     expect(sidebar.width).toBe(0);
     expect(content).toEqual({
@@ -148,7 +148,7 @@ describe('a little window', () => {
     expect(panes).toEqual([content]);
   });
 
-  it('gives the bar up when its page goes fullscreen', () => {
+  it('drops the bar when the page goes fullscreen', () => {
     const { content } = computeLayout({
       ...input,
       pageFullscreen: true,
@@ -157,13 +157,13 @@ describe('a little window', () => {
     expect(content).toEqual({ x: 0, y: 0, width: 980, height: 700 });
   });
 
-  it('is laid out like any other window without a bar', () => {
+  it('is laid out like any other window without the bar', () => {
     expect(computeLayout({ ...input, topBar: 0 })).toEqual(computeLayout(input));
   });
 });
 
-describe('the field in the bar of a little window', () => {
-  it('is in the middle of the bar, and moves aside for what the bar has at its end', () => {
+describe('field in the little window bar', () => {
+  it('is centred in the bar and moves aside for the buttons at its end', () => {
     const y = (LAYOUT.littleBarHeight - LITTLE_FIELD.height) / 2;
     expect(littleFieldRect(1200, 0)).toEqual({
       x: (1200 - LITTLE_FIELD.maxWidth) / 2,
@@ -179,7 +179,7 @@ describe('the field in the bar of a little window', () => {
     });
   });
 
-  it('is as far down as its bar is, under the row of tabs of a private window', () => {
+  it('sits as low as its bar, under the tab strip of a private window', () => {
     const little = littleFieldRect(1200, LITTLE_FIELD.badge);
     const under = littleFieldRect(1200, LITTLE_FIELD.badge, LAYOUT.tabStripHeight);
     expect(under).toEqual({ ...little, y: little.y + LAYOUT.tabStripHeight });
