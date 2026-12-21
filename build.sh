@@ -105,6 +105,6 @@ if [[ -n "$_sdk_path" ]]; then
   unset SDKROOT
 fi
 
-ninja -C out/Default chrome chromedriver
+python3 "$_root_dir/devutils/run_ninja.py" -C out/Default chrome chromedriver
 
 CHROMIUM_SRC_DIR="$_src_dir" "$_root_dir/sign_and_package_app.sh"

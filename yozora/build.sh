@@ -35,6 +35,9 @@
 # Each configuration has its own output directory (out/Release, out/Dev), so
 # both can exist side by side.
 #
+# The compile stage runs one Ninja job per 8 GiB of memory, at least one.
+# To resume with a single job, run YOZORA_BUILD_JOBS=1 ./yozora/build.sh -m release compile
+#
 # Upstream builds with the macOS SDK of the Xcode its CI uses. With a newer
 # Xcode installed, pass that older SDK with -s.
 # A configuration remembers the SDK it was given: -s is needed once for each.
@@ -312,7 +315,7 @@ stage_compile() {
     { echo "Run the icon stage first: the picture of Yozora's icons is not in the source." >&2; exit 1; }
   # Only the browser. Upstream also builds chromedriver, which it ships and
   # Yozora does not.
-  ninja -C "$out" chrome
+  python3 "$root/devutils/run_ninja.py" -C "$out" chrome
 }
 
 stage_run() {
