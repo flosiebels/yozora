@@ -64,6 +64,7 @@ name  components/webui/chrome_urls/resources/chrome_urls.html
 wiring  chrome/browser/BUILD.gn
 wiring  chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
 wiring  chrome/browser/chrome_browser_main_mac.mm
+wiring  chrome/browser/content_settings/BUILD.gn
 wiring  chrome/browser/prefs/BUILD.gn
 wiring  chrome/browser/prefs/browser_prefs.cc
 wiring  chrome/browser/renderer_context_menu/BUILD.gn
@@ -72,9 +73,13 @@ wiring  chrome/browser/resources/BUILD.gn
 wiring  chrome/browser/sessions/BUILD.gn
 wiring  chrome/browser/ui/BUILD.gn
 wiring  chrome/browser/ui/browser_web_contents_delegate/BUILD.gn
+wiring  chrome/browser/ui/cocoa/BUILD.gn
+wiring  chrome/browser/ui/views/BUILD.gn
+wiring  chrome/browser/ui/views/extensions/BUILD.gn
 wiring  chrome/browser/ui/views/frame/BUILD.gn
 wiring  chrome/browser/ui/webui/BUILD.gn
 wiring  chrome/browser/ui/webui/chrome_web_ui_configs.cc
+wiring  chrome/browser/ui/webui/version/BUILD.gn
 wiring  chrome/common/webui_url_constants.h
 wiring  components/browser_apis/tab_strip/BUILD.gn
 wiring  tools/gritsettings/resource_ids.spec

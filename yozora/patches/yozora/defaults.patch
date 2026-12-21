@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/chrome_browser_main.cc b/chrome/browser/chrome_browser_main.cc
-index 89c7179a93..fcab0159cf 100644
+index 34607f29df..c658975b85 100644
 --- a/chrome/browser/chrome_browser_main.cc
 +++ b/chrome/browser/chrome_browser_main.cc
-@@ -1331,7 +1331,9 @@ int ChromeBrowserMainParts::PreCreateThreadsImpl() {
+@@ -1363,7 +1363,9 @@ int ChromeBrowserMainParts::PreCreateThreadsImpl() {
    if (first_run::IsChromeFirstRun()) {
      if (!base::CommandLine::ForCurrentProcess()->HasSwitch(switches::kApp) &&
          !base::CommandLine::ForCurrentProcess()->HasSwitch(switches::kAppId)) {
@@ -44,7 +44,7 @@ index f9e756e95d..4618857a36 100644
  #if BUILDFLAG(IS_LINUX)
  #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
 diff --git a/chrome/browser/prefs/session_startup_pref.cc b/chrome/browser/prefs/session_startup_pref.cc
-index 72fc94f516..0623693192 100644
+index ebf99a645d..41ac68dd94 100644
 --- a/chrome/browser/prefs/session_startup_pref.cc
 +++ b/chrome/browser/prefs/session_startup_pref.cc
 @@ -82,7 +82,9 @@ SessionStartupPref::Type SessionStartupPref::GetDefaultStartupType() {
@@ -59,10 +59,10 @@ index 72fc94f516..0623693192 100644
  }
  
 diff --git a/chrome/browser/profiles/profiles_state.cc b/chrome/browser/profiles/profiles_state.cc
-index 9d8db797b9..0a7911568b 100644
+index e3b6867c45..b772a8ab96 100644
 --- a/chrome/browser/profiles/profiles_state.cc
 +++ b/chrome/browser/profiles/profiles_state.cc
-@@ -82,8 +82,12 @@ void RegisterPrefs(PrefRegistrySimple* registry) {
+@@ -116,8 +116,12 @@ void RegisterPrefs(PrefRegistrySimple* registry) {
    registry->RegisterBooleanPref(prefs::kBrowserGuestModeEnforced, false);
    registry->RegisterBooleanPref(prefs::kBrowserAddPersonEnabled, true);
    registry->RegisterBooleanPref(prefs::kForceBrowserSignin, false);
@@ -77,7 +77,7 @@ index 9d8db797b9..0a7911568b 100644
        prefs::kBrowserProfilePickerAvailabilityOnStartup,
        static_cast<int>(ProfilePicker::AvailabilityOnStartup::kEnabled));
 diff --git a/chrome/browser/ui/startup/infobar_utils.cc b/chrome/browser/ui/startup/infobar_utils.cc
-index 8167c5a053..72ee7e97b9 100644
+index 1604b96400..99434d8b7c 100644
 --- a/chrome/browser/ui/startup/infobar_utils.cc
 +++ b/chrome/browser/ui/startup/infobar_utils.cc
 @@ -306,8 +306,14 @@ void AddInfoBarsIfNecessary(BrowserWindowInterface* browser,
@@ -113,7 +113,7 @@ index fc912662bb..f49da25659 100644
        HostContentSettingsMapFactory::GetForProfile(&profile);
    if (host_content_settings_map->GetDefaultContentSetting(
 diff --git a/components/autofill/core/common/autofill_prefs.cc b/components/autofill/core/common/autofill_prefs.cc
-index c5a48e9ee7..98d7b483e7 100644
+index 3d8f4cd8a4..999b82a61a 100644
 --- a/components/autofill/core/common/autofill_prefs.cc
 +++ b/components/autofill/core/common/autofill_prefs.cc
 @@ -41,8 +41,12 @@ constexpr char kAutofillAiSyncedOptInStatusDeprecated[] =
@@ -140,7 +140,7 @@ index c5a48e9ee7..98d7b483e7 100644
    registry->RegisterBooleanPref(
        kAutofillPaymentCvcStorage, true,
 diff --git a/components/password_manager/core/browser/password_manager.cc b/components/password_manager/core/browser/password_manager.cc
-index 1091ca4200..20fa7ea391 100644
+index fb65aa48fa..5038fa6f9c 100644
 --- a/components/password_manager/core/browser/password_manager.cc
 +++ b/components/password_manager/core/browser/password_manager.cc
 @@ -546,8 +546,11 @@ PasswordForm CreateFormForLeakCheck(const PasswordForm& pending_credentials,
@@ -174,10 +174,10 @@ index 8effd2c5e0..e10d05ac59 100644
        kMemorySaverModeAggressiveness,
        static_cast<int>(MemorySaverModeAggressiveness::kMedium));
 diff --git a/components/search_engines/template_url_prepopulate_data.cc b/components/search_engines/template_url_prepopulate_data.cc
-index 85b0c96053..87d2711242 100644
+index a59731efaa..107d26d577 100644
 --- a/components/search_engines/template_url_prepopulate_data.cc
 +++ b/components/search_engines/template_url_prepopulate_data.cc
-@@ -317,9 +317,16 @@ std::unique_ptr<TemplateURLData> GetPrepopulatedFallbackSearch(
+@@ -354,9 +354,16 @@ std::unique_ptr<TemplateURLData> GetPrepopulatedFallbackSearch(
      PrefService& prefs,
      const std::vector<raw_ptr<const PrepopulatedEngine>>&
          regional_prepopulated_engines) {

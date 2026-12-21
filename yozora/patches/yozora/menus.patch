@@ -1,10 +1,10 @@
 diff --git a/chrome/app/chrome_command_ids.h b/chrome/app/chrome_command_ids.h
-index aedee37758..5053e1610d 100644
+index 0756115e09..46353f00fa 100644
 --- a/chrome/app/chrome_command_ids.h
 +++ b/chrome/app/chrome_command_ids.h
-@@ -104,6 +104,32 @@
- #define IDC_TOGGLE_VERTICAL_TABS_EXPAND_ON_HOVER 34060
- #define IDC_TOGGLE_VERTICAL_TABS_COLLAPSE 34061
+@@ -94,6 +94,32 @@
+ #define IDC_REORDER_TAB_STRIP_ITEM_RIGHT 34067
+ #endif  // BUILDFLAG(IS_ANDROID)
  
 +// Yozora: what its own interface does, when asked for by a key or from the
 +// menu bar. The browser hands these to the window's shell.
@@ -35,7 +35,7 @@ index aedee37758..5053e1610d 100644
  // Web app window commands
  #define IDC_COPY_URL                    34071
  #define IDC_OPEN_IN_CHROME              34072
-@@ -330,6 +356,8 @@
+@@ -322,6 +348,8 @@
  #define IDC_CONTENT_CONTEXT_OPENLINKSPLITVIEW 50111
  #define IDC_CONTENT_CONTEXT_ADD_LINK_TO_READING_LIST 50112
  #define IDC_CONTENT_CONTEXT_OPENLINK_ISOLATED 50113
@@ -45,10 +45,10 @@ index aedee37758..5053e1610d 100644
  #define IDC_CONTENT_CONTEXT_SAVEIMAGEAS 50120
  #define IDC_CONTENT_CONTEXT_COPYIMAGELOCATION 50121
 diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
-index c715c7046d..bc624c6bd1 100644
+index 49ae288c45..ed5af40ed1 100644
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -16192,6 +16192,69 @@ Please help our engineers fix this problem. Tell us what happened right before y
+@@ -14802,6 +14802,69 @@ Please help our engineers fix this problem. Tell us what happened right before y
          <message name="IDS_SAVE_PAGE_MAC" desc="In Title Case: The Mac menu item to save a page in the file menu.">
            Save Page As...
          </message>
@@ -119,10 +119,10 @@ index c715c7046d..bc624c6bd1 100644
            Email Link
          </message>
 diff --git a/chrome/browser/global_keyboard_shortcuts_mac.mm b/chrome/browser/global_keyboard_shortcuts_mac.mm
-index 1bbe4c5fab..5aaa7dafb7 100644
+index 4e41528d09..c676146a40 100644
 --- a/chrome/browser/global_keyboard_shortcuts_mac.mm
 +++ b/chrome/browser/global_keyboard_shortcuts_mac.mm
-@@ -118,8 +118,6 @@ const std::vector<KeyboardShortcutData>& GetShortcutsNotPresentInMainMenu() {
+@@ -118,8 +118,6 @@ CommandForKeyEventResult ShortcutCommand(int cmd) {
        {true,  true,  false, false, kVK_ANSI_LeftBracket,  IDC_SELECT_PREVIOUS_TAB},
        {false, false, true,  false, kVK_PageDown,          IDC_SELECT_NEXT_TAB},
        {false, false, true,  false, kVK_PageUp,            IDC_SELECT_PREVIOUS_TAB},
@@ -131,7 +131,7 @@ index 1bbe4c5fab..5aaa7dafb7 100644
        {false, true,  true,  false, kVK_PageDown,          IDC_MOVE_TAB_NEXT},
        {false, true,  true,  false, kVK_PageUp,            IDC_MOVE_TAB_PREVIOUS},
  
-@@ -145,7 +143,6 @@ const std::vector<KeyboardShortcutData>& GetShortcutsNotPresentInMainMenu() {
+@@ -145,7 +143,6 @@ CommandForKeyEventResult ShortcutCommand(int cmd) {
  
        {true,  true,  false, false, kVK_ANSI_M,            IDC_SHOW_AVATAR_MENU},
        {true,  false, false, true,  kVK_ANSI_L,            IDC_SHOW_DOWNLOADS},
@@ -140,10 +140,10 @@ index 1bbe4c5fab..5aaa7dafb7 100644
        {true,  false, false, true,  kVK_DownArrow,         IDC_FOCUS_NEXT_PANE},
        {true,  false, false, true,  kVK_UpArrow,           IDC_FOCUS_PREVIOUS_PANE},
 diff --git a/chrome/browser/ui/browser_command_controller.cc b/chrome/browser/ui/browser_command_controller.cc
-index 176ef608d7..8e80da0bea 100644
+index 89a1731e90..af1499cfea 100644
 --- a/chrome/browser/ui/browser_command_controller.cc
 +++ b/chrome/browser/ui/browser_command_controller.cc
-@@ -103,6 +103,7 @@
+@@ -106,6 +106,7 @@
  #include "chrome/browser/ui/webui/inspect/inspect_ui.h"
  #include "chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_section.h"
  #include "chrome/browser/ui/webui/util/webui_util_desktop.h"
@@ -151,7 +151,7 @@ index 176ef608d7..8e80da0bea 100644
  #include "chrome/browser/ui/window_feature_controller/window_feature_controller.h"
  #include "chrome/browser/web_applications/web_app_install_params.h"
  #include "chrome/browser/web_applications/web_app_utils.h"
-@@ -638,11 +639,31 @@ void BrowserCommandController::ShowCustomizeChromeSidePanel(
+@@ -647,11 +648,31 @@ void BrowserCommandController::ShowCustomizeChromeSidePanel(
  ////////////////////////////////////////////////////////////////////////////////
  // BrowserCommandController, CommandUpdater implementation:
  
@@ -183,7 +183,7 @@ index 176ef608d7..8e80da0bea 100644
    return command_updater_->IsCommandEnabled(id);
  }
  
-@@ -655,6 +676,11 @@ bool BrowserCommandController::ExecuteCommandWithDispositionAndContext(
+@@ -664,6 +685,11 @@ bool BrowserCommandController::ExecuteCommandWithDispositionAndContext(
      return false;
    }
  
@@ -196,10 +196,10 @@ index 176ef608d7..8e80da0bea 100644
    // TODO(pkasting): It seems like we should not need this, because either
    // most/all commands should not have been enabled yet anyway or the ones that
 diff --git a/chrome/browser/ui/cocoa/accelerators_cocoa.mm b/chrome/browser/ui/cocoa/accelerators_cocoa.mm
-index 12d6be60e2..b2068d49aa 100644
+index 7182077016..a701b20145 100644
 --- a/chrome/browser/ui/cocoa/accelerators_cocoa.mm
 +++ b/chrome/browser/ui/cocoa/accelerators_cocoa.mm
-@@ -46,12 +46,49 @@ const struct AcceleratorMapping {
+@@ -46,12 +46,49 @@
      {IDC_PASTE, ui::EF_COMMAND_DOWN, ui::VKEY_V},
      {IDC_PRINT, ui::EF_COMMAND_DOWN, ui::VKEY_P},
      {IDC_RESTORE_TAB, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN, ui::VKEY_T},
@@ -251,7 +251,7 @@ index 12d6be60e2..b2068d49aa 100644
      {IDC_SHOW_DOWNLOADS, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN, ui::VKEY_J},
      {IDC_SHOW_HISTORY, ui::EF_COMMAND_DOWN, ui::VKEY_Y},
      {IDC_VIEW_SOURCE, ui::EF_COMMAND_DOWN | ui::EF_ALT_DOWN, ui::VKEY_U},
-@@ -77,7 +114,10 @@ const struct AcceleratorMapping {
+@@ -77,7 +114,10 @@
      {IDC_EMAIL_PAGE_LOCATION, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN,
       ui::VKEY_I},
  #if BUILDFLAG(ENABLE_PRINTING)
@@ -263,7 +263,7 @@ index 12d6be60e2..b2068d49aa 100644
  #endif  // ENABLE_PRINTING
      {IDC_CONTENT_CONTEXT_UNDO, ui::EF_COMMAND_DOWN, ui::VKEY_Z},
      {IDC_CONTENT_CONTEXT_REDO, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN,
-@@ -99,8 +139,6 @@ const struct AcceleratorMapping {
+@@ -99,8 +139,6 @@
      {IDC_HOME, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN, ui::VKEY_H},
      {IDC_BACK, ui::EF_COMMAND_DOWN, ui::VKEY_OEM_4},
      {IDC_FORWARD, ui::EF_COMMAND_DOWN, ui::VKEY_OEM_6},
@@ -272,7 +272,7 @@ index 12d6be60e2..b2068d49aa 100644
      {IDC_MINIMIZE_WINDOW, ui::EF_COMMAND_DOWN, ui::VKEY_M},
      {IDC_CYCLE_TO_NEXT_TAB, ui::EF_CONTROL_DOWN, ui::VKEY_TAB},
      {IDC_CYCLE_TO_PREV_TAB, ui::EF_CONTROL_DOWN | ui::EF_SHIFT_DOWN,
-@@ -116,7 +154,6 @@ const struct AcceleratorMapping {
+@@ -116,7 +154,6 @@
      {IDC_TAB_SEARCH, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN, ui::VKEY_A},
      {IDC_TOGGLE_VERTICAL_TABS_COLLAPSE, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN,
       ui::VKEY_L},
@@ -281,7 +281,7 @@ index 12d6be60e2..b2068d49aa 100644
  
  ui::Accelerator AcceleratorForCloseWindow() {
 diff --git a/chrome/browser/ui/cocoa/main_menu_builder.mm b/chrome/browser/ui/cocoa/main_menu_builder.mm
-index 0476742487..ad1eef7dc2 100644
+index 5e507eb268..9715724f1a 100644
 --- a/chrome/browser/ui/cocoa/main_menu_builder.mm
 +++ b/chrome/browser/ui/cocoa/main_menu_builder.mm
 @@ -6,6 +6,7 @@
@@ -300,7 +300,7 @@ index 0476742487..ad1eef7dc2 100644
  #include "chrome/common/chrome_features.h"
  #include "chrome/grit/branded_strings.h"
  #include "chrome/grit/generated_resources.h"
-@@ -56,6 +58,12 @@ NSMenuItem* BuildAppMenu(NSApplication* nsapp,
+@@ -56,6 +58,12 @@
                    .tag(IDC_ABOUT)
                    .target(app_delegate)
                    .action(@selector(orderFrontStandardAboutPanel:)),
@@ -313,7 +313,7 @@ index 0476742487..ad1eef7dc2 100644
                Item().is_separator(),
                Item(IDS_PREFERENCES)
                    .tag(IDC_OPTIONS)
-@@ -128,6 +136,10 @@ NSMenuItem* BuildFileMenu(NSApplication* nsapp,
+@@ -128,6 +136,10 @@
                Item(IDS_NEW_INCOGNITO_WINDOW_MAC)
                    .command_id(IDC_NEW_INCOGNITO_WINDOW)
                    .remove_if(is_pwa),
@@ -324,7 +324,7 @@ index 0476742487..ad1eef7dc2 100644
                Item(IDS_NEW_ISOLATED_WINDOW_MAC)
                    .command_id(IDC_NEW_ISOLATED_WINDOW)
                    .remove_if(is_pwa),
-@@ -213,6 +225,11 @@ NSMenuItem* BuildEditMenu(NSApplication* nsapp,
+@@ -213,6 +225,11 @@
                    .tag(IDC_CONTENT_CONTEXT_SELECTALL)
                    .action(@selector(selectAll:)),
                Item().is_separator(),
@@ -336,7 +336,7 @@ index 0476742487..ad1eef7dc2 100644
                Item(IDS_EDIT_FIND_SUBMENU_MAC)
                    .tag(IDC_FIND_MENU)
                    .submenu({
-@@ -293,26 +310,15 @@ NSMenuItem* BuildViewMenu(NSApplication* nsapp,
+@@ -293,26 +310,15 @@
        Item(IDS_VIEW_MENU_MAC)
            .tag(IDC_VIEW_MENU)
            .submenu({
@@ -372,7 +372,7 @@ index 0476742487..ad1eef7dc2 100644
                Item(IDS_CUSTOMIZE_TOUCH_BAR)
                    .tag(IDC_CUSTOMIZE_TOUCH_BAR)
                    .action(@selector(toggleTouchBarCustomizationPalette:))
-@@ -326,6 +332,15 @@ NSMenuItem* BuildViewMenu(NSApplication* nsapp,
+@@ -326,6 +332,15 @@
                    .command_id(IDC_RELOAD_BYPASSING_CACHE)
                    .is_alternate(),
                Item().is_separator(),
@@ -388,7 +388,7 @@ index 0476742487..ad1eef7dc2 100644
                Item(IDS_ENTER_FULLSCREEN_MAC)
                    .tag(IDC_FULLSCREEN)
                    .action(@selector(toggleFullScreen:)),
-@@ -518,55 +533,71 @@ NSMenuItem* BuildTabMenu(NSApplication* nsapp,
+@@ -518,55 +533,71 @@
        Item(IDS_TAB_MENU_MAC)
            .tag(IDC_TAB_MENU)
            .submenu({
@@ -502,7 +502,7 @@ index 0476742487..ad1eef7dc2 100644
            })
            .Build();
    // clang-format on
-@@ -628,6 +659,7 @@ NSMenu* BuildMainMenu(NSApplication* nsapp,
+@@ -628,6 +659,7 @@
             &BuildBookmarksMenu,
             &BuildProfilesMenu,
             &BuildTabMenu,

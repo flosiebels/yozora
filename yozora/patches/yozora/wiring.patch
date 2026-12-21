@@ -1,47 +1,60 @@
 diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
-index 9bb1d99786..0da3a02f00 100644
+index c3f3c373b0..a5cbac6dbf 100644
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -2034,6 +2034,10 @@ source_set("core") {
-     deps += [ "//chrome/browser/ui/webui/tab_strip_internals" ]
-   }
+@@ -593,6 +593,7 @@ if (!is_android) {
+       "//chrome/browser/ui/webui/web_app_internals:mojo_bindings",
+       "//chrome/browser/ui/webui/webui_gallery",
+       "//chrome/browser/ui/webui/webui_toolbar",
++      "//chrome/browser/ui/webui/yozora",
+       "//chrome/browser/ui/webui_browser",
+       "//chrome/browser/ui/webui_browser:headers",
+       "//chrome/common:chrome_features",
+@@ -1624,6 +1625,7 @@ source_set("core") {
+       "//chrome/browser/ui/webui/webnn_internals",
+       "//chrome/browser/ui/webui/webnn_internals:mojo_bindings",
+       "//chrome/browser/ui/webui/whats_new",
++      "//chrome/browser/ui/webui/yozora",
+       "//chrome/browser/ui/webui_browser",
+       "//chrome/browser/web_applications",
+       "//chrome/browser/web_applications:features",
+@@ -1856,6 +1858,7 @@ source_set("core") {
+       "//sandbox/policy",
+       "//services/video_capture/public/mojom:constants",
+       "//third_party/crashpad/crashpad/client",
++      "//third_party/zlib/google:zip",
+     ]
  
-+  if (!is_android) {
-+    deps += [ "//chrome/browser/ui/webui/yozora" ]
-+  }
-+
-   if (enable_webui_ntp) {
-     deps += [
-       "//chrome/browser/new_tab_page",
-@@ -5245,6 +5249,15 @@ source_set("browser") {
-     deps += [ "//chrome/browser/ui/webui/tab_strip_internals:impl" ]
-   }
- 
-+  # Yozora: the views of its window, and what its pages talk to.
-+  if (!is_android) {
-+    deps += [
-+      "//chrome/browser/ui/views/frame:yozora",
-+      "//chrome/browser/ui/webui/yozora:impl",
-+      "//chrome/browser/ui/webui/yozora:tab_data",
-+    ]
-+  }
-+
-   # This target intentionally has no sources of its own and no
-   # allow_circular_includes_from; it only aggregates dependencies. Do NOT add
-   # sources here -- new code belongs in a dedicated, properly-scoped target.
-@@ -5495,6 +5508,7 @@ group("browser_generated_files") {
+     frameworks = [
+@@ -2972,6 +2975,7 @@ source_set("browser") {
        "//chrome/browser/ui/webui/web_app_internals:mojo_bindings",
        "//chrome/browser/ui/webui/webnn_internals:mojo_bindings",
        "//chrome/browser/ui/webui/whats_new:mojo_bindings",
 +      "//chrome/browser/ui/webui/yozora:mojo_bindings",
        "//chrome/browser/ui/webui_browser:browser_mojo_bindings",
        "//chrome/browser/webauthn/proto",
-       "//components/autofill/core/browser/ml_model/logging:mojo_bindings",
+       "//components/browser_apis/tab_drag:mojom",
+@@ -3161,6 +3165,7 @@ source_set("browser") {
+       "//chrome/browser/ui/views/drive_picker_host",
+       "//chrome/browser/ui/views/frame:browser_view_header",
+       "//chrome/browser/ui/views/frame:glass_frame_service",
++      "//chrome/browser/ui/views/frame:yozora",
+       "//chrome/browser/ui/views/glic",
+       "//chrome/browser/ui/views/hats",
+       "//chrome/browser/ui/views/hats:impl",
+@@ -3284,6 +3289,7 @@ source_set("browser") {
+       "//chrome/browser/ui/webui/webui_toolbar/adapters:impl",
+       "//chrome/browser/ui/webui/whats_new",
+       "//chrome/browser/ui/webui/whats_new:impl",
++      "//chrome/browser/ui/webui/yozora:impl",
+       "//chrome/browser/ui/webui_browser",
+       "//chrome/browser/ui/webui_browser:impl",
+       "//chrome/browser/ui/window_feature_controller",
 diff --git a/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc b/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
-index b20e9e9db3..7e140cd540 100644
+index 7c99506854..742d50ad46 100644
 --- a/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
 +++ b/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
-@@ -93,6 +93,8 @@
+@@ -95,6 +95,8 @@
  #include "chrome/browser/ui/webui/webui_gallery/webui_gallery_ui.h"
  #include "chrome/browser/ui/webui/webui_toolbar/webui_toolbar_ui.h"
  #include "chrome/browser/ui/webui_browser/webui_browser.h"
@@ -50,9 +63,9 @@ index b20e9e9db3..7e140cd540 100644
  #include "chrome/browser/ui/webui_browser/webui_browser_ui.h"
  #include "chrome/common/chrome_features.h"
  #include "components/autofill/core/browser/ml_model/logging/autofill_ml_internals.mojom.h"
-@@ -616,6 +618,11 @@ void PopulateChromeWebUIFrameInterfaceBrokersTrustedPartsDesktop(
-                CustomizeColorSchemeModeHandlerFactory>()
-       .Add<help_bubble::mojom::HelpBubbleHandlerFactory>();
+@@ -606,6 +608,11 @@ void PopulateChromeWebUIFrameInterfaceBrokersTrustedPartsDesktop(
+       .Add<help_bubble::mojom::HelpBubbleHandlerFactory>()
+       .Add<settings_search::mojom::SettingsSearchHandlerFactory>();
  
 +  registry.ForWebUI<yozora::ShellUI>()
 +      .Add<yozora::mojom::ShellHandlerFactory>()
@@ -63,7 +76,7 @@ index b20e9e9db3..7e140cd540 100644
      registry.ForWebUI<WebUIBrowserUI>()
          .Add<webui_browser::mojom::PageHandlerFactory>()
 diff --git a/chrome/browser/chrome_browser_main_mac.mm b/chrome/browser/chrome_browser_main_mac.mm
-index b269f1610a..43aee3cd11 100644
+index 091cd3a0f3..c2b8877408 100644
 --- a/chrome/browser/chrome_browser_main_mac.mm
 +++ b/chrome/browser/chrome_browser_main_mac.mm
 @@ -32,6 +32,7 @@
@@ -74,7 +87,7 @@ index b269f1610a..43aee3cd11 100644
  #include "chrome/browser/updater/updater.h"
  #include "chrome/common/channel_info.h"
  #include "chrome/common/chrome_paths.h"
-@@ -179,6 +180,11 @@ void ChromeBrowserMainPartsMac::PreProfileInit() {
+@@ -179,6 +180,11 @@
  void ChromeBrowserMainPartsMac::PostProfileInit(Profile* profile,
                                                  bool is_initial_profile) {
    ChromeBrowserMainPartsPosix::PostProfileInit(profile, is_initial_profile);
@@ -86,8 +99,20 @@ index b269f1610a..43aee3cd11 100644
  }
  
  void ChromeBrowserMainPartsMac::DidEndMainMessageLoop() {
+diff --git a/chrome/browser/content_settings/BUILD.gn b/chrome/browser/content_settings/BUILD.gn
+index 762da129a4..2e898adfb8 100644
+--- a/chrome/browser/content_settings/BUILD.gn
++++ b/chrome/browser/content_settings/BUILD.gn
+@@ -212,6 +212,7 @@ source_set("content_settings_util_impl") {
+       "//chrome/browser/ui/views/frame:browser_view_header",
+       "//chrome/browser/ui/views/frame:picture_in_picture_browser_frame_view",
+       "//chrome/browser/ui/views/picture_in_picture",
++      "//chrome/browser/ui/webui/yozora",
+     ]
+   }
+ }
 diff --git a/chrome/browser/prefs/BUILD.gn b/chrome/browser/prefs/BUILD.gn
-index e7af46c227..74d5a50ab6 100644
+index 78b1f7b8e2..e2a3af3931 100644
 --- a/chrome/browser/prefs/BUILD.gn
 +++ b/chrome/browser/prefs/BUILD.gn
 @@ -59,6 +59,7 @@ source_set("impl") {
@@ -99,10 +124,10 @@ index e7af46c227..74d5a50ab6 100644
      "//chrome/browser:browser_process_impl",
      "//chrome/browser:chrome_content_browser_client",
 diff --git a/chrome/browser/prefs/browser_prefs.cc b/chrome/browser/prefs/browser_prefs.cc
-index 0476350e56..01d51a7b86 100644
+index 610d8f8c86..8f4c2b1099 100644
 --- a/chrome/browser/prefs/browser_prefs.cc
 +++ b/chrome/browser/prefs/browser_prefs.cc
-@@ -101,6 +101,7 @@
+@@ -106,6 +106,7 @@
  #include "chrome/browser/ui/webui/flags/flags_ui.h"
  #include "chrome/browser/ui/webui/ntp/new_tab_ui.h"
  #include "chrome/browser/ui/webui/policy/policy_ui.h"
@@ -110,7 +135,7 @@ index 0476350e56..01d51a7b86 100644
  #include "chrome/browser/ui/webui/print_preview/policy_settings.h"
  #include "chrome/browser/updates/announcement_notification/announcement_notification_service.h"
  #include "chrome/browser/webauthn/webauthn_pref_names.h"
-@@ -1965,6 +1966,7 @@ void RegisterLocalState(PrefRegistrySimple* registry) {
+@@ -2083,6 +2084,7 @@ void RegisterLocalState(PrefRegistrySimple* registry) {
    registry->RegisterIntegerPref(prefs::kChromeDataRegionSetting, 0);
  
    glic::prefs::RegisterLocalStatePrefs(registry);
@@ -118,7 +143,7 @@ index 0476350e56..01d51a7b86 100644
  
    registry->RegisterIntegerPref(prefs::kToastAlertLevel, 0);
  
-@@ -2445,6 +2447,8 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry,
+@@ -2570,6 +2572,8 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry,
  
    tabs::RegisterProfilePrefs(registry);
  
@@ -128,11 +153,11 @@ index 0476350e56..01d51a7b86 100644
  
    actor::ui::RegisterProfilePrefs(registry);
 diff --git a/chrome/browser/renderer_context_menu/BUILD.gn b/chrome/browser/renderer_context_menu/BUILD.gn
-index 710da547b7..0ffa328dae 100644
+index 691b776eb8..548ccf7a20 100644
 --- a/chrome/browser/renderer_context_menu/BUILD.gn
 +++ b/chrome/browser/renderer_context_menu/BUILD.gn
-@@ -171,6 +171,7 @@ source_set("impl") {
-       "//chrome/browser/ui/views/context_hub:save_to_memory_bank_bubble_controller",
+@@ -173,6 +173,7 @@ source_set("impl") {
+       "//chrome/browser/ui/views/context_hub:memory_bank",
        "//chrome/browser/ui/webui:webui_util",
        "//chrome/browser/ui/webui/history",
 +      "//chrome/browser/ui/webui/yozora",
@@ -140,7 +165,7 @@ index 710da547b7..0ffa328dae 100644
        "//chrome/common:mojo_bindings",
        "//components/compose/core/browser",
 diff --git a/chrome/browser/resource_coordinator/BUILD.gn b/chrome/browser/resource_coordinator/BUILD.gn
-index 0132a2f474..a73822dc5a 100644
+index f324c915c4..fba3c1f784 100644
 --- a/chrome/browser/resource_coordinator/BUILD.gn
 +++ b/chrome/browser/resource_coordinator/BUILD.gn
 @@ -92,6 +92,7 @@ source_set("impl") {
@@ -152,63 +177,65 @@ index 0132a2f474..a73822dc5a 100644
      "//chrome/browser/metrics",
      "//chrome/browser/notifications",
 diff --git a/chrome/browser/resources/BUILD.gn b/chrome/browser/resources/BUILD.gn
-index c6006ed1e5..bef3586f77 100644
+index f8cd90a8a0..55c7b52036 100644
 --- a/chrome/browser/resources/BUILD.gn
 +++ b/chrome/browser/resources/BUILD.gn
-@@ -502,6 +502,10 @@ group("dev_ui_resources") {
-     public_deps += [ "tab_strip_internals:resources" ]
+@@ -497,6 +497,7 @@ group("dev_ui_resources") {
+       "user_education_internals:resources",
+       "webnn_internals:resources",
+       "webui_js_error:resources",
++      "yozora_shell:resources",
+     ]
    }
  
-+  if (!is_android) {
-+    public_deps += [ "yozora_shell:resources" ]
-+  }
-+
-   if (enable_devtools_frontend) {
-     public_deps += [ "//content/browser/devtools:devtools_resources" ]
-   }
-@@ -594,6 +598,10 @@ repack("dev_ui_paks") {
-     sources += [ "$root_gen_dir/chrome/tab_strip_internals_resources.pak" ]
+@@ -585,6 +586,7 @@ repack("dev_ui_paks") {
+       "$root_gen_dir/chrome/page_action_internals_resources.pak",
+       "$root_gen_dir/chrome/user_education_internals_resources.pak",
+       "$root_gen_dir/chrome/webui_js_error_resources.pak",
++      "$root_gen_dir/chrome/yozora_shell_resources.pak",
+     ]
    }
  
-+  if (!is_android) {
-+    sources += [ "$root_gen_dir/chrome/yozora_shell_resources.pak" ]
-+  }
-+
-   if (enable_devtools_frontend) {
-     sources +=
-         [ "$root_gen_dir/content/browser/devtools/devtools_resources.pak" ]
 diff --git a/chrome/browser/sessions/BUILD.gn b/chrome/browser/sessions/BUILD.gn
-index f69c5d5ceb..3615225735 100644
+index 632a2c262b..a23d1e3c7b 100644
 --- a/chrome/browser/sessions/BUILD.gn
 +++ b/chrome/browser/sessions/BUILD.gn
-@@ -86,6 +86,7 @@ source_set("impl") {
-     "//chrome/browser:buildflags",
-     "//chrome/browser/glic",
-     "//chrome/browser/lifetime",
-+    "//chrome/browser/ui/webui/yozora:tab_data",
-   ]
- 
-   if (enable_extensions_core) {
+@@ -164,6 +164,7 @@ source_set("impl") {
+       "//chrome/browser/ui/webui/tab_strip_internals",
+       "//chrome/browser/ui/webui/tab_strip_internals:impl",
+       "//chrome/browser/ui/webui/whats_new",
++      "//chrome/browser/ui/webui/yozora:tab_data",
+       "//chrome/browser/ui/webui_browser:headers",
+       "//chrome/browser/ui/window_feature_controller",
+       "//chrome/browser/ui/window_metadata",
 diff --git a/chrome/browser/ui/BUILD.gn b/chrome/browser/ui/BUILD.gn
-index 8810687522..68a4057caf 100644
+index 8efc130eb6..3f99490549 100644
 --- a/chrome/browser/ui/BUILD.gn
 +++ b/chrome/browser/ui/BUILD.gn
-@@ -502,6 +502,7 @@ if (!is_android) {
-       "//base",
-       "//chrome/browser/apps/app_service",
-       "//chrome/browser/glic",
+@@ -500,6 +500,7 @@ if (!is_android) {
+       "//chrome/browser/ui/tabs:tab_enums",
+       "//chrome/browser/ui/tabs:tab_group",
+       "//chrome/browser/ui/tabs:tab_strip",
 +      "//chrome/browser/ui/webui/yozora:tab_data",
-       "//chrome/browser/profiles:profile",
-       "//chrome/browser/sessions",
-       "//chrome/browser/ui/browser_window",
-@@ -564,6 +565,7 @@ if (!is_android) {
-       "//base",
-       "//chrome/browser/apps/app_service",
-       "//chrome/browser/glic",
+       "//chrome/browser/ui/webui_browser",
+       "//chrome/common:buildflags",
+       "//components/sessions",
+@@ -565,6 +566,7 @@ if (!is_android) {
+       "//chrome/browser/ui/tabs:tab_group",
+       "//chrome/browser/ui/tabs:tab_strip",
+       "//chrome/browser/ui/tabs/saved_tab_groups",
 +      "//chrome/browser/ui/webui/yozora:tab_data",
-       "//chrome/browser/performance_manager",
-       "//chrome/browser/profiles:profile",
-       "//chrome/browser/sessions",
+       "//chrome/browser/ui/window_metadata",
+       "//chrome/browser/web_applications",
+       "//components/saved_tab_groups/public",
+@@ -739,6 +741,7 @@ if (!is_android) {
+       "//chrome/browser/ui/webui/inspect",
+       "//chrome/browser/ui/webui/side_panel/customize_chrome",
+       "//chrome/browser/ui/webui/util",
++      "//chrome/browser/ui/webui/yozora",
+       "//chrome/browser/ui/window_feature_controller",
+       "//components/bookmarks/browser",
+       "//components/feed:feature_list",
 diff --git a/chrome/browser/ui/browser_web_contents_delegate/BUILD.gn b/chrome/browser/ui/browser_web_contents_delegate/BUILD.gn
 index 7dbf9fb2fd..e421db6c87 100644
 --- a/chrome/browser/ui/browser_web_contents_delegate/BUILD.gn
@@ -221,40 +248,113 @@ index 7dbf9fb2fd..e421db6c87 100644
        "//components/find_in_page",
        "//components/headless/console_message_logger",
        "//components/javascript_dialogs",
+diff --git a/chrome/browser/ui/cocoa/BUILD.gn b/chrome/browser/ui/cocoa/BUILD.gn
+index 67df703c02..caa84779d9 100644
+--- a/chrome/browser/ui/cocoa/BUILD.gn
++++ b/chrome/browser/ui/cocoa/BUILD.gn
+@@ -169,6 +169,7 @@ source_set("cocoa") {
+     "//chrome/browser/ui/tabs/saved_tab_groups",
+     "//chrome/browser/ui/views/frame:browser_native_widget_mac",
+     "//chrome/browser/ui/views/frame:browser_view_header",
++    "//chrome/browser/ui/webui/yozora",
+     "//chrome/browser/ui/window_metadata",
+     "//chrome/browser/web_applications",
+     "//components/bookmarks/browser",
+diff --git a/chrome/browser/ui/views/BUILD.gn b/chrome/browser/ui/views/BUILD.gn
+index 9310ab90af..bae7817806 100644
+--- a/chrome/browser/ui/views/BUILD.gn
++++ b/chrome/browser/ui/views/BUILD.gn
+@@ -98,6 +98,7 @@ source_set("bubble_anchor_util_views_impl") {
+     "//chrome/browser/ui/immersive:immersive_mode_controller",
+     "//chrome/browser/ui/location_bar",
+     "//chrome/browser/ui/views/frame:browser_view_header",
++    "//chrome/browser/ui/views/frame:multi_contents_view",
+     "//chrome/browser/ui/views/frame:picture_in_picture_browser_frame_view",
+     "//chrome/browser/ui/views/location_bar",
+     "//chrome/browser/ui/views/payments",
+diff --git a/chrome/browser/ui/views/extensions/BUILD.gn b/chrome/browser/ui/views/extensions/BUILD.gn
+index bd7c40c029..5d66632673 100644
+--- a/chrome/browser/ui/views/extensions/BUILD.gn
++++ b/chrome/browser/ui/views/extensions/BUILD.gn
+@@ -895,6 +895,7 @@ source_set("extension_popup_impl") {
+     "//chrome/browser/devtools",
+     "//chrome/browser/extensions",
+     "//chrome/browser/ui/views/frame:browser_view_header",
++    "//chrome/browser/ui/views/frame:yozora_headers",
+     "//components/javascript_dialogs",
+     "//components/performance_manager",
+     "//components/web_modal",
+@@ -941,6 +942,7 @@ source_set("extensions_toolbar_desktop") {
+     "//chrome/browser/ui/user_education",
+     "//chrome/browser/ui/views/frame:browser_view_header",
+     "//chrome/browser/ui/views/frame:toolbar_button_provider",
++    "//chrome/browser/ui/views/frame:yozora_headers",
+     "//chrome/browser/ui/views/toolbar",
+     "//chrome/browser/user_education",
+     "//ui/base/dragdrop/mojom",
 diff --git a/chrome/browser/ui/views/frame/BUILD.gn b/chrome/browser/ui/views/frame/BUILD.gn
-index 07ff3566c1..f41cb81fe2 100644
+index 70eb3d5ac8..2a468b0fff 100644
 --- a/chrome/browser/ui/views/frame/BUILD.gn
 +++ b/chrome/browser/ui/views/frame/BUILD.gn
-@@ -760,6 +760,47 @@ source_set("browser_view_header") {
+@@ -749,6 +749,76 @@ source_set("browser_view_header") {
    ]
  }
  
-+# Yozora: the views a Yozora window is drawn with. A target of their own,
-+# as every part of the window has since Chromium 157; //chrome/browser
-+# links it.
++# The toolbar uses the shell and the shell uses the toolbar. Keep the
++# declarations separate so the two implementations can build independently.
++source_set("yozora_headers") {
++  public = [
++    "yozora_overlay_view.h",
++    "yozora_page_view.h",
++    "yozora_peek_view.h",
++    "yozora_scrim_view.h",
++    "yozora_shell_view.h",
++    "yozora_window_controls.h",
++  ]
++  public_deps = [
++    "//base",
++    "//chrome/browser/ui/webui/yozora",
++    "//skia",
++    "//ui/base/metadata",
++    "//ui/gfx",
++    "//ui/gfx/geometry",
++    "//ui/views",
++    "//ui/views/controls/webview",
++    "//url",
++  ]
++}
++
 +source_set("yozora") {
 +  sources = [
 +    "yozora_overlay_view.cc",
-+    "yozora_overlay_view.h",
 +    "yozora_page_view.cc",
-+    "yozora_page_view.h",
 +    "yozora_peek_view.cc",
-+    "yozora_peek_view.h",
 +    "yozora_scrim_view.cc",
-+    "yozora_scrim_view.h",
 +    "yozora_shell_view.cc",
-+    "yozora_shell_view.h",
-+    "yozora_window_controls.h",
 +    "yozora_window_controls_mac.mm",
 +  ]
-+  public_deps = [
-+    "//chrome/browser:browser_public_dependencies",
-+    "//chrome/browser/ui/webui/yozora",
-+  ]
 +  deps = [
++    ":browser_view_header",
++    ":yozora_headers",
 +    "//base",
++    "//chrome/browser/extensions",
++    "//chrome/browser/profiles:profile",
++    "//chrome/browser/ui:browser_content_setting_bubble_model_delegate",
++    "//chrome/browser/ui:bubble_anchor_util",
++    "//chrome/browser/ui/browser_window",
++    "//chrome/browser/ui/content_settings",
++    "//chrome/browser/ui/extensions",
++    "//chrome/browser/ui/toolbar",
++    "//chrome/browser/ui/views:content_setting_bubble_contents",
++    "//chrome/browser/ui/views/extensions:extensions_toolbar_desktop",
++    "//chrome/browser/ui/views/toolbar",
++    "//chrome/browser/ui/webui:webui_util",
 +    "//chrome/common",
++    "//components/remote_cocoa/app_shim",
++    "//components/sessions",
 +    "//content/public/browser",
++    "//extensions/browser",
++    "//extensions/common",
 +    "//net",
 +    "//skia",
 +    "//third_party/blink/public/common",
@@ -272,12 +372,28 @@ index 07ff3566c1..f41cb81fe2 100644
 +
  source_set("browser_view") {
    sources = [ "browser_view.cc" ]
-   public_deps = [
+   public_deps = [ ":browser_view_header" ]
+@@ -778,6 +848,7 @@ source_set("browser_view") {
+     ":vertical_tab_strip_background_blur_backdrop",
+     ":vertical_tab_strip_region_view",
+     ":web_contents_close_handler",
++    ":yozora_headers",
+     "//base",
+     "//base:i18n",
+     "//chrome/app:branded_strings",
+@@ -3034,6 +3105,7 @@ source_set("browser_view_tabbed_layout_impl") {
+     ":shadow",
+     ":vertical_tab_strip_background_blur_backdrop",
+     ":vertical_tab_strip_region_view",
++    ":yozora_headers",
+     "//base",
+     "//build:buildflag_header_h",
+     "//chrome/browser/ui:layout_constants",
 diff --git a/chrome/browser/ui/webui/BUILD.gn b/chrome/browser/ui/webui/BUILD.gn
-index e63e1e0741..ee9ae69d21 100644
+index 2ac0daa77d..6113346d3c 100644
 --- a/chrome/browser/ui/webui/BUILD.gn
 +++ b/chrome/browser/ui/webui/BUILD.gn
-@@ -223,6 +223,10 @@ source_set("configs") {
+@@ -226,6 +226,10 @@ source_set("configs") {
      ]
    }
  
@@ -289,7 +405,7 @@ index e63e1e0741..ee9ae69d21 100644
      deps += [ "//chrome/browser/ui/webui/print_preview" ]
    }
 diff --git a/chrome/browser/ui/webui/chrome_web_ui_configs.cc b/chrome/browser/ui/webui/chrome_web_ui_configs.cc
-index 9baf1c83dc..aacf5671c0 100644
+index f8c4d949b9..a6f6bb50b9 100644
 --- a/chrome/browser/ui/webui/chrome_web_ui_configs.cc
 +++ b/chrome/browser/ui/webui/chrome_web_ui_configs.cc
 @@ -91,6 +91,7 @@
@@ -300,7 +416,15 @@ index 9baf1c83dc..aacf5671c0 100644
  #include "chrome/browser/ui/webui_browser/webui_browser_ui.h"
  #if !BUILDFLAG(IS_CHROMEOS)
  #include "chrome/browser/ui/webui/app_home/app_home_ui.h"
-@@ -388,6 +389,7 @@ void RegisterChromeWebUIConfigs() {
+@@ -100,7 +101,6 @@
+ #endif
+ #include "chrome/browser/ui/webui/access_code_cast/access_code_cast_ui.h"
+ #include "chrome/browser/ui/webui/app_service_internals/app_service_internals_ui.h"
+-#include "chrome/browser/ui/webui/autofill_ml_internals/autofill_ml_internals_ui.h"
+ #include "chrome/browser/ui/webui/bookmarks/bookmarks_ui.h"
+ #include "chrome/browser/ui/webui/color_pipeline_internals/color_pipeline_internals_ui.h"
+ #include "chrome/browser/ui/webui/commerce/shopping_insights_side_panel_ui.h"
+@@ -390,6 +390,7 @@ void RegisterChromeWebUIConfigs() {
    map.AddWebUIConfig(std::make_unique<TabStripInternalsUIConfig>());
  #endif  // BUILDFLAG(ENABLE_SESSION_SERVICE)
    map.AddWebUIConfig(std::make_unique<IwaDevUIConfig>());
@@ -308,8 +432,20 @@ index 9baf1c83dc..aacf5671c0 100644
    map.AddWebUIConfig(
        std::make_unique<media_router::MediaRouterInternalsUIConfig>());
    map.AddWebUIConfig(
+diff --git a/chrome/browser/ui/webui/version/BUILD.gn b/chrome/browser/ui/webui/version/BUILD.gn
+index fed01e41d5..a0add1eac7 100644
+--- a/chrome/browser/ui/webui/version/BUILD.gn
++++ b/chrome/browser/ui/webui/version/BUILD.gn
+@@ -20,6 +20,7 @@ source_set("version") {
+     "//base",
+     "//chrome/browser:browser_process",
+     "//chrome/browser/profiles:profile",
++    "//chrome/browser/ui/webui/yozora",
+     "//chrome/common",
+     "//components/embedder_support:user_agent",
+     "//components/resources:components_scaled_resources",
 diff --git a/chrome/common/webui_url_constants.h b/chrome/common/webui_url_constants.h
-index 8bee78d0de..e6dfd9b701 100644
+index 0ef7979f77..8dd9b2ed06 100644
 --- a/chrome/common/webui_url_constants.h
 +++ b/chrome/common/webui_url_constants.h
 @@ -439,6 +439,12 @@ inline constexpr char kChromeUIUntrustedReadAnythingSidePanelURL[] =
@@ -326,10 +462,10 @@ index 8bee78d0de..e6dfd9b701 100644
  inline constexpr char kChromeUIWebUIJsErrorHost[] = "webuijserror";
  inline constexpr char kChromeUIWebUIJsErrorURL[] = "chrome://webuijserror/";
 diff --git a/components/browser_apis/tab_strip/BUILD.gn b/components/browser_apis/tab_strip/BUILD.gn
-index c480759517..6ff40b148c 100644
+index 03966a8bcc..1584100eca 100644
 --- a/components/browser_apis/tab_strip/BUILD.gn
 +++ b/components/browser_apis/tab_strip/BUILD.gn
-@@ -43,6 +43,7 @@ mojom("mojom_ui_controller") {
+@@ -45,6 +45,7 @@ mojom("mojom_ui_controller") {
      "//chrome/browser/ui/tabs/tab_strip_api/controllers",
      "//chrome/browser/ui/tabs/tab_strip_api/controllers:browser_tests",
      "//chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl:browser_tests",
@@ -338,10 +474,10 @@ index c480759517..6ff40b148c 100644
      "//components/browser_apis/tab_strip/resources",
    ]
 diff --git a/tools/gritsettings/resource_ids.spec b/tools/gritsettings/resource_ids.spec
-index 52b97ceee9..a8e1390d26 100644
+index 0ec9775ff5..6f7ff3304d 100644
 --- a/tools/gritsettings/resource_ids.spec
 +++ b/tools/gritsettings/resource_ids.spec
-@@ -911,7 +911,7 @@
+@@ -927,7 +927,7 @@
      "META": {"sizes": {"includes": [16]}},
      "includes": [5290],
    },

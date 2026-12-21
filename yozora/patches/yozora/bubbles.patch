@@ -2,7 +2,7 @@ diff --git a/chrome/browser/ui/cocoa/confirm_quit_panel_controller.mm b/chrome/b
 index a3d287019f..d5b919033e 100644
 --- a/chrome/browser/ui/cocoa/confirm_quit_panel_controller.mm
 +++ b/chrome/browser/ui/cocoa/confirm_quit_panel_controller.mm
-@@ -36,11 +36,41 @@ constexpr NSTimeInterval kEventQueueWaitTime = 0.1;
+@@ -36,11 +36,41 @@
  
  namespace {
  
@@ -48,7 +48,7 @@ index a3d287019f..d5b919033e 100644
  }
  
  }  // namespace
-@@ -65,8 +95,7 @@ CGFloat ConfirmQuitFrameCornerRadius() {
+@@ -65,8 +95,7 @@ - (instancetype)initWithFrame:(NSRect)frameRect {
      message.selectable = NO;
      message.bezeled = NO;
      message.drawsBackground = NO;
@@ -58,7 +58,7 @@ index a3d287019f..d5b919033e 100644
      [self addSubview:message];
      _message = message;
    }
-@@ -79,25 +108,31 @@ CGFloat ConfirmQuitFrameCornerRadius() {
+@@ -79,25 +108,31 @@ - (void)drawRect:(NSRect)dirtyRect {
                                                         xRadius:cornerRadius
                                                         yRadius:cornerRadius];
  
@@ -103,7 +103,7 @@ index a3d287019f..d5b919033e 100644
  
    // Fixup the frame of the string.
    [_message sizeToFit];
-@@ -207,7 +242,8 @@ BOOL isKeyDownForKeyCode(unsigned short keyCode) {
+@@ -207,7 +242,8 @@ + (void)setIsKeyDownForKeyCodeMock:(BOOL (^)(unsigned short))mock {
  }
  
  - (instancetype)init {
@@ -113,7 +113,7 @@ index a3d287019f..d5b919033e 100644
    NSWindow* window =
        [[NSWindow alloc] initWithContentRect:kWindowFrame
                                    styleMask:NSWindowStyleMaskBorderless
-@@ -217,7 +253,8 @@ BOOL isKeyDownForKeyCode(unsigned short keyCode) {
+@@ -217,7 +253,8 @@ - (instancetype)init {
      window.delegate = self;
      window.backgroundColor = NSColor.clearColor;
      window.opaque = NO;
@@ -124,10 +124,10 @@ index a3d287019f..d5b919033e 100644
  
      // Create the content view. Take the frame from the existing content view.
 diff --git a/chrome/browser/ui/color/BUILD.gn b/chrome/browser/ui/color/BUILD.gn
-index a73bb08210..25084d31d6 100644
+index b1ded4077a..d4e3ebc433 100644
 --- a/chrome/browser/ui/color/BUILD.gn
 +++ b/chrome/browser/ui/color/BUILD.gn
-@@ -43,6 +43,8 @@ source_set("mixers") {
+@@ -44,6 +44,8 @@ source_set("mixers") {
      "product_specifications_color_mixer.cc",
      "product_specifications_color_mixer.h",
      "tab_group_color_ids.h",
@@ -137,10 +137,10 @@ index a73bb08210..25084d31d6 100644
      "tab_strip_color_mixer.h",
    ]
 diff --git a/chrome/browser/ui/color/chrome_color_mixers.cc b/chrome/browser/ui/color/chrome_color_mixers.cc
-index 8432f49468..a837251404 100644
+index 721cb586c2..1d4e6f9885 100644
 --- a/chrome/browser/ui/color/chrome_color_mixers.cc
 +++ b/chrome/browser/ui/color/chrome_color_mixers.cc
-@@ -23,6 +23,7 @@
+@@ -21,6 +21,7 @@
  #include "chrome/browser/ui/color/omnibox_color_mixer.h"
  #include "chrome/browser/ui/color/product_specifications_color_mixer.h"
  #include "chrome/browser/ui/color/tab_strip_color_mixer.h"
@@ -148,7 +148,7 @@ index 8432f49468..a837251404 100644
  #include "ui/color/color_provider_utils.h"
  
  namespace {
-@@ -95,4 +96,8 @@ void AddChromeColorMixers(ui::ColorProvider* provider,
+@@ -73,4 +74,8 @@ void AddChromeColorMixers(ui::ColorProvider* provider,
    if (key.app_controller) {
      key.app_controller->AddColorMixers(provider, key);
    }
@@ -158,18 +158,10 @@ index 8432f49468..a837251404 100644
 +  AddYozoraColorMixer(provider, key);
  }
 diff --git a/chrome/browser/ui/views/bubble_anchor_util_views.cc b/chrome/browser/ui/views/bubble_anchor_util_views.cc
-index c9a9e72e45..0960c8b9bd 100644
+index 97995fe36d..8fd4fb37cc 100644
 --- a/chrome/browser/ui/views/bubble_anchor_util_views.cc
 +++ b/chrome/browser/ui/views/bubble_anchor_util_views.cc
-@@ -5,6 +5,7 @@
- #include "chrome/browser/ui/views/bubble_anchor_util_views.h"
- 
- #include "base/feature_list.h"
-+#include "base/i18n/rtl.h"
- #include "build/build_config.h"
- #include "chrome/browser/ui/browser_element_identifiers.h"
- #include "chrome/browser/ui/browser_window.h"
-@@ -13,6 +14,7 @@
+@@ -18,6 +18,7 @@
  #include "chrome/browser/ui/location_bar/location_bar_override_data.h"
  #include "chrome/browser/ui/views/frame/app_menu_button.h"
  #include "chrome/browser/ui/views/frame/browser_view.h"
@@ -177,8 +169,8 @@ index c9a9e72e45..0960c8b9bd 100644
  #include "chrome/browser/ui/views/frame/picture_in_picture_browser_frame_view.h"
  #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
  #include "chrome/browser/ui/views/payments/payment_handler_web_flow_view_controller.h"
-@@ -194,6 +196,21 @@ gfx::Rect GetPageInfoAnchorRect(BrowserWindowInterface* browser) {
-   DCHECK(GetPageInfoAnchorConfiguration(browser).anchor.IsNull());
+@@ -280,6 +281,21 @@ gfx::Rect GetPageInfoAnchorRect(BrowserWindowInterface* browser) {
+         base::NotFatalUntil::M162);
  
    BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser);
 +
@@ -200,7 +192,7 @@ index c9a9e72e45..0960c8b9bd 100644
    int x_within_browser_view = browser_view->GetMirroredXInView(
        bubble_anchor_util::kNoToolbarLeftOffset);
 diff --git a/chrome/browser/ui/views/extensions/extension_popup.cc b/chrome/browser/ui/views/extensions/extension_popup.cc
-index f209fe05f1..51f4386e04 100644
+index be3944ca44..5f33724f8e 100644
 --- a/chrome/browser/ui/views/extensions/extension_popup.cc
 +++ b/chrome/browser/ui/views/extensions/extension_popup.cc
 @@ -13,6 +13,7 @@
@@ -231,7 +223,7 @@ index f209fe05f1..51f4386e04 100644
  
    // Check that the preferred adjustment is set to mirror to match
    // the assumption in the logic to calculate max bounds.
-@@ -123,11 +130,34 @@ void ExtensionPopup::AddedToWidget() {
+@@ -124,11 +131,34 @@ void ExtensionPopup::AddedToWidget() {
        contents_has_rounded_corners ? 0 : radii.lower_left(), 0)));
  }
  
@@ -266,7 +258,7 @@ index f209fe05f1..51f4386e04 100644
    BubbleDialogDelegateView::OnWidgetDestroying(widget);
    anchor_widget_observation_.Reset();
    extension_registry_observation_.Reset();
-@@ -192,6 +222,24 @@ gfx::Size ExtensionPopup::GetMaxBounds() {
+@@ -193,6 +223,24 @@ gfx::Size ExtensionPopup::GetMaxBounds() {
  #endif
  
    gfx::Size max_size = kMaxSize;
@@ -291,7 +283,7 @@ index f209fe05f1..51f4386e04 100644
    max_size.SetToMin(
        BubbleDialogDelegate::GetMaxAvailableScreenSpaceToPlaceBubble(
            GetAnchor(), arrow(), adjust_if_offscreen(),
-@@ -222,11 +270,35 @@ void ExtensionPopup::OnExtensionUnloaded(
+@@ -224,11 +272,35 @@ void ExtensionPopup::OnExtensionUnloaded(
  }
  
  void ExtensionPopup::DocumentOnLoadCompletedInPrimaryMainFrame() {
@@ -327,7 +319,7 @@ index f209fe05f1..51f4386e04 100644
  void ExtensionPopup::OnTabStripModelChanged(
      TabStripModel* tab_strip_model,
      const TabStripModelChange& change,
-@@ -277,6 +349,15 @@ ExtensionPopup::ExtensionPopup(
+@@ -279,6 +351,15 @@ ExtensionPopup::ExtensionPopup(
    // the correct value while calculating max bounds.
    set_adjust_if_offscreen(views::PlatformStyle::kAdjustBubbleIfOffscreen);
  
@@ -343,7 +335,7 @@ index f209fe05f1..51f4386e04 100644
    // The popup is not shown until the page finishes its first load (see the
    // has_loaded_once() branch below), so a user is waiting on a load that
    // PerformanceManager would otherwise treat as a background load. Taken
-@@ -317,6 +398,10 @@ ExtensionPopup::ExtensionPopup(
+@@ -319,6 +400,10 @@ ExtensionPopup::ExtensionPopup(
    // and not show.  This seems to happen in single-process mode.
    if (host_->has_loaded_once()) {
      ShowBubble();
@@ -354,7 +346,7 @@ index f209fe05f1..51f4386e04 100644
    } else {
      // Wait to show the popup until the contained host finishes loading.
      Observe(host_->host_contents());
-@@ -335,6 +420,8 @@ void ExtensionPopup::ShowBubble() {
+@@ -337,6 +422,8 @@ void ExtensionPopup::ShowBubble() {
  
    GetWidget()->Show();
    withheld_from_view_.reset();
@@ -424,10 +416,10 @@ index 642dfef01b..d9b1969cf4 100644
                   std::unique_ptr<extensions::ExtensionViewHost> host,
                   views::BubbleAnchor anchor,
 diff --git a/chrome/browser/ui/views/extensions/extensions_toolbar_desktop.cc b/chrome/browser/ui/views/extensions/extensions_toolbar_desktop.cc
-index b554db6341..49ab992f59 100644
+index feea7a9541..77578095b9 100644
 --- a/chrome/browser/ui/views/extensions/extensions_toolbar_desktop.cc
 +++ b/chrome/browser/ui/views/extensions/extensions_toolbar_desktop.cc
-@@ -42,6 +42,7 @@
+@@ -45,6 +45,7 @@
  #include "chrome/browser/ui/views/extensions/extensions_toolbar_desktop_view_controller.h"
  #include "chrome/browser/ui/views/frame/browser_view.h"
  #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
@@ -435,9 +427,9 @@ index b554db6341..49ab992f59 100644
  #include "chrome/browser/ui/views/toolbar/toolbar_action_hover_card_controller.h"
  #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
  #include "chrome/browser/user_education/user_education_service.h"
-@@ -632,6 +633,12 @@ void ExtensionsToolbarDesktop::SetPopupOwner(
-   // never unsetting one when one wasn't set.
-   DCHECK((popup_owner_ != nullptr) ^ (popup_owner != nullptr));
+@@ -662,6 +663,12 @@ void ExtensionsToolbarDesktop::SetPopupOwner(
+   CHECK((popup_owner_ != nullptr) ^ (popup_owner != nullptr),
+         base::NotFatalUntil::M162);
    popup_owner_ = popup_owner;
 +  // Yozora: the shell draws the buttons of extensions, and goes by which
 +  // panel is open. Every panel is opened and put away through here.
@@ -448,8 +440,8 @@ index b554db6341..49ab992f59 100644
  
    // Container should become visible if |popup_owner_| and may lose visibility
    // if not |popup_owner_|. Visibility must be maintained during layout
-@@ -650,6 +657,13 @@ void ExtensionsToolbarDesktop::PopOutAction(
-   DCHECK(!popped_out_action_.has_value());
+@@ -680,6 +687,13 @@ void ExtensionsToolbarDesktop::PopOutAction(
+   CHECK(!popped_out_action_.has_value(), base::NotFatalUntil::M162);
    popped_out_action_ = action_id;
    UpdateIconVisibility(action_id);
 +  // Yozora: this toolbar is not shown in a window the shell draws, and
@@ -463,19 +455,17 @@ index b554db6341..49ab992f59 100644
    UpdateContainerVisibility();
  }
 diff --git a/chrome/browser/ui/views/passwords/password_bubble_view_base.cc b/chrome/browser/ui/views/passwords/password_bubble_view_base.cc
-index c38da74fe1..455a1c3953 100644
+index eaa797c6a1..f0a76eae63 100644
 --- a/chrome/browser/ui/views/passwords/password_bubble_view_base.cc
 +++ b/chrome/browser/ui/views/passwords/password_bubble_view_base.cc
-@@ -260,41 +260,12 @@ PasswordBubbleViewBase::~PasswordBubbleViewBase() {
+@@ -263,39 +263,12 @@ PasswordBubbleViewBase::~PasswordBubbleViewBase() {
  
  void PasswordBubbleViewBase::SetBubbleHeader(int light_image_id,
                                               int dark_image_id) {
 -  ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
 -  auto image_view = std::make_unique<ThemeTrackingNonAccessibleImageView>(
 -      *bundle.GetImageSkiaNamed(light_image_id),
--      *bundle.GetImageSkiaNamed(dark_image_id),
--      base::BindRepeating(&views::BubbleDialogDelegate::background_color,
--                          base::Unretained(this)));
+-      *bundle.GetImageSkiaNamed(dark_image_id), background_color());
 -
 -  gfx::Size preferred_size = image_view->GetPreferredSize();
 -  if (preferred_size.width()) {
@@ -512,7 +502,7 @@ index c38da74fe1..455a1c3953 100644
  
  void PasswordBubbleViewBase::Init() {
 diff --git a/ui/views/layout/layout_provider.cc b/ui/views/layout/layout_provider.cc
-index b33457156a..d09a447aa7 100644
+index d7de554905..020447a5e9 100644
 --- a/ui/views/layout/layout_provider.cc
 +++ b/ui/views/layout/layout_provider.cc
 @@ -222,6 +222,15 @@ ShapeSysTokens GetShapeSysToken(ShapeContextToken id) {
