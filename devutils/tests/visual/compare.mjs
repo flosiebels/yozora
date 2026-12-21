@@ -181,6 +181,14 @@ async function capture(browser, test, legacy) {
   if (action === 'leave') {
     await move(70, 125);
     await delay(285);
+    // Pause in the hover margin before exiting. Otherwise the Clear
+    // button's 150 ms fade ends on the same vsync as the 150 ms linger.
+    const edge = await evaluate(`document.querySelector('.floating-sidebar-zone')
+      .getBoundingClientRect().right - 3`);
+    await move(edge, 125);
+    await delay(220);
+    await wait("!!document.querySelector('.floating-sidebar-zone:hover') && " +
+      "!document.querySelector('.sidebar:hover') && !document.getAnimations().length");
     await move(500, 300);
     await wait("!!document.querySelector('.floating-sidebar[data-leaving]')");
   }
@@ -197,6 +205,10 @@ async function capture(browser, test, legacy) {
     await evaluate("document.querySelector('.own-page').scrollTop = " + Number(action.slice(6)));
   }
   const motion = await evaluate('(' + freeze.toString() + ')(' + Number(ms) + ')');
+  if (action === 'leave') {
+    assert(motion.some(a => a.name === 'translate' && a.timing.duration === 150),
+      'No floating sidebar slide-out captured');
+  }
   const {data} = await tab('Page.captureScreenshot', {format: 'png'});
   if (action === 'press') {
     await tab('Input.dispatchMouseEvent', {type: 'mouseReleased', x: target[0],

@@ -87,8 +87,8 @@ export function gestures(root, send) {
         root.querySelector('.inline-edit,.extension-menu,[data-extension][data-open]')) return;
     linger = setTimeout(() => {
       zone?.querySelector('.floating-sidebar')?.setAttribute('data-leaving', '');
-      slide = setTimeout(() => send('hide-floating'), 150);
     }, 150);
+    slide = setTimeout(() => send('hide-floating'), 300);
   }
   window.addEventListener('blur', () => {
     if (!panelOpen && root.querySelector('.extension-menu')) send('hide-extensions');
