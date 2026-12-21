@@ -19,6 +19,12 @@ namespace {
 constexpr char kDefault[] = "default";
 constexpr size_t kMaxDocument = 1024 * 1024;
 
+// Saved tabs keep the PNG the tab strip displayed at their home page.
+// Never interpret an arbitrary saved string as a URL to fetch when resting.
+bool StoredIcon(std::string_view icon) {
+  return icon.size() <= 32768 && icon.starts_with("data:image/png;base64,");
+}
+
 bool Contains(const base::ListValue* list, std::string_view id) {
   return list && std::ranges::any_of(*list, [&](const auto& entry) {
            return entry.is_string() && entry.GetString() == id;
@@ -342,6 +348,8 @@ std::vector<Shortcut> WorkspaceState::ReadShortcuts(
            StringOr(*home, "title", StringOr(*home, "pageTitle", url.host())),
            url,
            {}});
+      if (auto* icon = home->FindString("favicon"); icon && StoredIcon(*icon))
+        out.back().icon = *icon;
     }
   };
   visit(visit, ids, result, 0);
@@ -515,7 +523,8 @@ bool WorkspaceState::SaveShortcut(const std::string& id,
                                   std::string_view space,
                                   bool favorite,
                                   std::string_view folder,
-                                  size_t index) {
+                                  size_t index,
+                                  std::string icon) {
   if (id.empty() || id.starts_with("f_") || (favorite && !folder.empty()) ||
       !Owns(space) || !url.SchemeIsHTTPOrHTTPS() || !url.is_valid() ||
       (favorite && FavoriteIds()->size() >= 12 && !IsFavorite(id))) {
@@ -550,7 +559,8 @@ bool WorkspaceState::SaveShortcut(const std::string& id,
     home->Set("url", url.spec());
     home->Set("pageTitle", std::move(title));
     home->Set("title", base::Value());
-    home->Set("favicon", base::Value());
+    home->Set("favicon",
+              StoredIcon(icon) ? base::Value(std::move(icon)) : base::Value());
   }
   into->Insert(into->begin() + std::min(index, into->size()), base::Value(id));
   return true;

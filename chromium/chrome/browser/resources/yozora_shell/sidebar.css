@@ -457,7 +457,7 @@
 
 /* With the line about an old build above the foot, the pill sits above
    that line and not on it. */
-.sidebar:has(.build-note) .hovered-link {
+.sidebar:has(.build-note:not([hidden])) .hovered-link {
   bottom: 74px;
 }
 

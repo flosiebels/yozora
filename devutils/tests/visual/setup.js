@@ -102,7 +102,16 @@ if (scene === 'busy') {
   });
   a.bookmarked = a.readable = true;
 }
-if (scene === 'hovered') w.hoveredUrl = 'example.com/news';
+if (['hovered', 'fresh', 'aging', 'stale'].includes(scene)) {
+  w.hoveredUrl = 'example.com/news';
+  const days = {fresh: 1, aging: 35, stale: 100}[scene];
+  if (days) state.system.builtAt = Date.now() - (24 * days + 1) * 3600000;
+}
+if (scene === 'icons') {
+  const pixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGPQCXvxHwAEhgJqxWnx4QAAAABJRU5ErkJggg==';
+  for (const id of ['t_a', 't_f0', 't_f3', 't_p']) state.tabs[id].favicon = pixel;
+  state.tabs.t_f0.muted = true;
+}
 if (scene === 'capture') w.capture = 't_a';
 if (scene === 'detached') w.focused = false;
 if (scene === 'editor') w.themeEditor = w.spaceId;

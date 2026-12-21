@@ -4,6 +4,7 @@
 #include "chrome/browser/ui/yozora/workspace.h"
 
 #include <algorithm>
+#include <limits>
 #include <utility>
 #include <vector>
 
@@ -21,17 +22,22 @@
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
+#include "chrome/browser/ui/tabs/tab_change_type.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/converters/tab_converters.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/webui/yozora/yozora_prefs.h"
 #include "chrome/browser/ui/webui/yozora/yozora_tab_data.h"
 #include "chrome/browser/ui/yozora/address.h"
+#include "components/browser_apis/tab_strip/types/tab_states.h"
 #include "components/prefs/pref_service.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/tabs/public/split_tab_data.h"
 #include "components/tabs/public/tab_alert.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
+#include "skia/ext/codec_utils.h"
+#include "third_party/skia/include/core/SkBitmap.h"
 
 namespace yozora {
 namespace {
@@ -95,7 +101,12 @@ Workspace* Workspace::From(BrowserWindowInterface* browser) {
   return browser ? Get(browser->GetUnownedUserDataHost()) : nullptr;
 }
 
-void Workspace::OnTabChangedAt(tabs::TabInterface*, TabChangeType) {
+void Workspace::OnTabChangedAt(tabs::TabInterface* tab, TabChangeType change) {
+  if (change == TabChangeType::kAll) {
+    auto entry = tabs_.find(tab->GetContents());
+    if (entry != tabs_.end())
+      entry->second.icon.reset();
+  }
   ScheduleChange();
 }
 void Workspace::OnSplitTabChanged(const SplitTabChange&) {
@@ -171,6 +182,26 @@ void Workspace::Notify() {
     ReconcileSplits();
   pending_change_ = false;
   changes_.Notify();
+}
+
+const std::string& Workspace::TabIcon(tabs::TabInterface* tab, TabInfo& info) {
+  auto* active = browser_->GetTabStripModel()->GetActiveWebContents();
+  const bool selected = active == tab->GetContents();
+  if (!info.icon || info.icon_active != selected) {
+    // Match the same themed 1x bitmap sent to the old window by the native
+    // tab strip, including chrome:// icons and monochrome site icons.
+    const auto& colors =
+        (active ? active : tab->GetContents())->GetColorProvider();
+    const auto data = tabs_api::converters::BuildMojoTab(
+        tab, colors, {.is_active = selected, .is_selected = selected});
+    const auto* bitmap =
+        data.favicon.isNull() ? nullptr : data.favicon.bitmap();
+    info.icon = bitmap && !bitmap->isNull()
+                    ? skia::EncodePngAsDataUri(bitmap->pixmap())
+                    : std::string();
+    info.icon_active = selected;
+  }
+  return *info.icon;
 }
 
 void Workspace::UpdateSound(tabs::TabInterface* tab,
@@ -481,9 +512,12 @@ void Workspace::ToggleShortcut(bool favorite, std::string folder) {
   if (folder.empty() && (favorite ? state_.IsFavorite(id)
                                   : state_.Owns(state_.SpaceForShortcut(id)))) {
     ForgetShortcut(id);
-  } else if (state_.SaveShortcut(id, contents->GetLastCommittedURL(),
-                                 base::UTF16ToUTF8(contents->GetTitle()),
-                                 current_, favorite, folder)) {
+  } else if (state_.SaveShortcut(
+                 id, contents->GetLastCommittedURL(),
+                 base::UTF16ToUTF8(contents->GetTitle()), current_, favorite,
+                 folder, std::numeric_limits<size_t>::max(),
+                 TabIcon(browser_->GetTabStripModel()->GetActiveTab(),
+                         it->second))) {
     Commit();
   }
 }

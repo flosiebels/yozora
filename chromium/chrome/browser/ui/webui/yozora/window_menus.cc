@@ -449,7 +449,8 @@ void WindowController::Drop(const std::string& id, const std::string& target) {
     }
     state.RemoveShortcut(id);
   } else if (!state.SaveShortcut(id, GURL(tab->second.url), tab->second.title,
-                                 space, list == "favorites", folder, index))
+                                 space, list == "favorites", folder, index,
+                                 tab->second.icon))
     return;
   if (contents) {
     auto info = workspace_.tabs_.find(contents);

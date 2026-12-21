@@ -193,6 +193,27 @@ TEST(WorkspaceStateTest, NeverOverwritesUnreadableOrNewerDocuments) {
   EXPECT_FALSE(state.Serialize());
 }
 
+TEST(WorkspaceStateTest, HomeIconsSurviveMoveAndRestart) {
+  WorkspaceState state("default");
+  const auto id = state.First().id;
+  const GURL url("https://example.org/");
+  constexpr char kImage[] = "data:image/png;base64,iVBORw0KGgo=";
+  ASSERT_TRUE(state.SaveShortcut("t_a", url, "Site", id, true, {}, 0, kImage));
+  ASSERT_TRUE(state.SaveShortcut("t_a", url, "Site", id, false));
+  ASSERT_TRUE(state.SaveShortcut("t_b", url, "Untrusted", id, true, {}, 0,
+                                 "https://example.net/image.png"));
+  auto saved = state.Serialize();
+  ASSERT_TRUE(saved);
+  WorkspaceState restored("default");
+  restored.Load(*saved);
+  auto pinned = restored.Pinned(id);
+  ASSERT_EQ(pinned.size(), 1u);
+  EXPECT_EQ(pinned.front().icon, kImage);
+  auto favorites = restored.Favorites();
+  ASSERT_EQ(favorites.size(), 1u);
+  EXPECT_TRUE(favorites.front().icon.empty());
+}
+
 TEST(WorkspaceStateTest, ShortcutMovesAreExclusive) {
   WorkspaceState state("default");
   const auto id = state.First().id;

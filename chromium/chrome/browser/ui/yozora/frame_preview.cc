@@ -10,6 +10,7 @@
 
 #include "base/json/json_writer.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/time/time.h"
 #include "chrome/browser/ui/yozora/window_frame.h"
 
 namespace yozora {
@@ -157,8 +158,26 @@ FrameState Scene(std::string_view scene, int width, int height) {
   }
   if (scene == "edit")
     state.editing = "t_a";
-  if (scene == "hovered")
+  if (scene == "hovered" || scene == "fresh" || scene == "aging" ||
+      scene == "stale") {
     state.hovered = "example.com/news";
+    if (scene != "hovered") {
+      const int days = scene == "fresh" ? 1 : scene == "aging" ? 35 : 100;
+      state.built_at = (base::Time::Now() - base::Days(days) - base::Hours(1))
+                           .InMillisecondsFSinceUnixEpoch();
+    }
+  }
+  if (scene == "icons") {
+    // One opaque blue pixel for both the icon and the tile background.
+    constexpr char kPixel[] =
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAf"
+        "FcSJAAAADUlEQVR4nGPQCXvxHwAEhgJqxWnx4QAAAABJRU5ErkJggg==";
+    a.icon = kPixel;
+    state.tabs["t_f0"].icon = kPixel;
+    state.tabs["t_f0"].muted = true;
+    state.tabs["t_f3"].icon = kPixel;
+    state.tabs["t_p"].icon = kPixel;
+  }
   if (scene == "busy") {
     state.camera = state.microphone = true;
     state.readable = state.popups = true;
@@ -200,7 +219,8 @@ int main(int argc, char** argv) {
         "capture",      "splitcommand", "detached",  "hovered",
         "privatefield", "littlefield",  "address",   "results",
         "media",        "paused",       "combined",  "edge",
-        "emptycompact", "narrow",       "wide",      "second"}) {
+        "emptycompact", "narrow",       "wide",      "second",
+        "icons",        "fresh",        "aging",     "stale"}) {
     auto state = yozora::Scene(name, width, height);
     const yozora::WindowLayout layout(state.metrics);
     auto* entry = output.EnsureDict(name);

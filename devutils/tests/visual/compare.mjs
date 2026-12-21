@@ -59,9 +59,12 @@ const standard = [
   'floating-overlay-light-140-leave', 'floating-overlay-dark-80-leave',
   'tabs-frame-dark-50-pin', 'tabs-frame-light-80-favorite',
   'split-frame-light-65-segment', 'private-frame-light-50-hover',
+  ...['icons', 'fresh', 'aging', 'stale'].flatMap(scene =>
+    ['light', 'dark'].flatMap(scheme => [48, 150].map(ms => [scene, 'frame', scheme, ms].join('-')))),
   'settings-page-light-50-toggle', 'settings-page-dark-90-toggle',
 ];
 const retina = [
+  'icons-frame-light-87', 'icons-frame-dark-128', 'fresh-frame-dark-78', 'aging-frame-light-70',
   'tabs-frame-dark-101', 'split-frame-dark-102', 'compact-frame-dark-101',
   'private-frame-light-101', 'little-frame-dark-101', 'fullscreen-frame-dark-102',
   'floating-overlay-dark-105', 'work-frame-dark-105', 'peek-scrim-dark-101',
@@ -71,6 +74,7 @@ const retina = [
   'board-page-dark-101-pen', 'whiteboards-page-light-101', 'archive-page-dark-101',
 ];
 const small = [
+  'icons-frame-light', 'stale-frame-dark',
   'tabs-frame-light', 'split-frame-light', 'compact-frame-light', 'private-frame-dark',
   'little-frame-light', 'fullscreen-frame-light', 'floating-overlay-light', 'work-frame-light',
   'peek-scrim-light', 'newtab-overlay-light', 'find-overlay-dark', 'editor-overlay-light',

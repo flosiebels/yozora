@@ -88,11 +88,14 @@ class Workspace final : public TabStripModelObserver {
     bool audible = false;
     bool muted = false;
     TabPlayback playback = {};
+    std::optional<std::string> icon = std::nullopt;
+    bool icon_active = false;
   };
   void Load();
   bool Commit();
   void ScheduleChange();
   void Notify();
+  const std::string& TabIcon(tabs::TabInterface* tab, TabInfo& info);
   void UpdateSound(tabs::TabInterface* tab, TabInfo& info, base::TimeTicks now);
   bool CanSplit(content::WebContents* first,
                 content::WebContents* second) const;

@@ -51,6 +51,7 @@ struct Shortcut {
   std::vector<Shortcut> children;
   bool is_folder = false;
   bool collapsed = false;
+  std::string icon = {};
 };
 
 // Keep the left pane's place in the sidebar, even when the pages were
@@ -101,7 +102,8 @@ class WorkspaceState {
                     std::string_view space,
                     bool favorite,
                     std::string_view folder = {},
-                    size_t index = std::numeric_limits<size_t>::max());
+                    size_t index = std::numeric_limits<size_t>::max(),
+                    std::string icon = {});
   void RemoveShortcut(std::string_view id);
   std::string SpaceForShortcut(std::string_view id) const;
   std::string RouteFor(const GURL& url) const;

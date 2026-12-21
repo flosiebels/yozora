@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import {SurfaceClientCallbackRouter, SurfaceHandler} from './yozora_page.mojom-webui.js';
-import {paint} from './paint.js';
+import {paint, refreshBuildNote} from './paint.js';
 import {gestures} from './gestures.js';
 
 const root = document.querySelector('#root');
@@ -25,8 +25,18 @@ client.paint.addListener(value => {
   frame = JSON.parse(value);
   show();
 });
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', show);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  show();
+  if (location.pathname === '/shell.html') send('appearance');
+});
 handler.watch(client.$.bindNewPipeAndPassRemote());
+
+// A window can stay open long enough to cross the build-age thresholds.
+function refreshAge() {
+  if (frame?.builtAt) refreshBuildNote(root, frame.builtAt);
+}
+window.addEventListener('focus', refreshAge);
+setInterval(refreshAge, 60 * 60 * 1000);
 
 // Import the last width and compact preference from pre-migration windows.
 // Only the frame can do this. The controller ignores later copies.

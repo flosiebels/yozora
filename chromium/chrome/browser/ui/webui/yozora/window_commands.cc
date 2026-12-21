@@ -448,7 +448,10 @@ void WindowController::Activate(mojom::GesturePtr e) {
       Dismiss();
     return;
   }
-  if (name == "activate")
+  if (name == "appearance" && surface == Surface::kFrame) {
+    for (auto& [contents, info] : workspace_.tabs_)
+      info.icon.reset();
+  } else if (name == "activate")
     Select(id);
   else if (name == "close") {
     Close(id);

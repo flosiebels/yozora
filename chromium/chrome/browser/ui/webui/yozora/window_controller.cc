@@ -61,7 +61,6 @@ void Page(FrameTab& tab, const GURL& url, std::string title) {
   tab.title = own.empty() ? std::move(title) : own;
   if (tab.title.empty())
     tab.title = tab.host.empty() ? "New Tab" : tab.host;
-  tab.icon = PageIcon(url);
 }
 void Populate(FrameState& frame, const std::vector<Shortcut>& nodes) {
   for (const auto& item : nodes) {
@@ -77,6 +76,7 @@ void Populate(FrameState& frame, const std::vector<Shortcut>& nodes) {
     auto& tab = frame.tabs[item.id];
     tab.id = item.id;
     Page(tab, item.url, item.title);
+    tab.icon = item.icon;
     tab.awake = false;
   }
 }
@@ -201,6 +201,7 @@ FrameState WindowController::Snapshot() {
     tab.id = info.id;
     tab.at = info.at;
     Page(tab, url, base::UTF16ToUTF8(contents->GetTitle()));
+    tab.icon = workspace_.TabIcon(model->GetTabAtIndex(i), info);
     tab.loading = contents->IsLoading();
     tab.awake = !contents->WasDiscarded() || contents == active;
     workspace_.UpdateSound(model->GetTabAtIndex(i), info, now);

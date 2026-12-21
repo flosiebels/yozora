@@ -240,9 +240,13 @@ export function paint(root, frame, send, systemDark) {
   for (const box of root.querySelectorAll('.background')) background(box, current);
   const panel = root.querySelector('.theme-editor');
   if (panel) editor(panel, frame.theme, send);
+  refreshBuildNote(root, frame.builtAt);
+}
+
+export function refreshBuildNote(root, builtAt) {
   const note = root.querySelector('.build-note');
   if (note) {
-    const info = buildNote(buildAgeDays(frame.builtAt, Date.now()));
+    const info = buildNote(buildAgeDays(builtAt, Date.now()));
     note.style.display = info ? '' : 'none';
     note.hidden = !info;
     if (info) {
