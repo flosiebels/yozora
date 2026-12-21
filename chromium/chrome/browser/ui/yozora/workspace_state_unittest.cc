@@ -35,6 +35,54 @@ constexpr char kSaved[] = R"({
   ]}
 })";
 
+TEST(WorkspaceStateTest, PausedMediaAndDismissedPlayersFollowTheirOwnTabs) {
+  TabPlayback media;
+  const GURL page("https://example.com/song");
+  const auto now = base::TimeTicks() + base::Seconds(100);
+  media.Observe(page, false, now);
+  EXPECT_FALSE(media.visible());
+  media.Observe(page, true, now);
+  EXPECT_TRUE(media.playing());
+  media.Toggle(now);
+  media.Observe(page, true, now + base::Seconds(1));
+  EXPECT_TRUE(media.visible());
+  EXPECT_FALSE(media.playing());
+  media.Observe(GURL("https://example.com/song#chorus"), false,
+                now + base::Seconds(4));
+  EXPECT_TRUE(media.visible());
+  media.Toggle(now + base::Seconds(5));
+  EXPECT_TRUE(media.playing());
+  media.Observe(page, true, now + base::Seconds(9));
+  media.Dismiss();
+  media.Observe(page, true, now + base::Seconds(10));
+  EXPECT_FALSE(media.visible());
+  media.Observe(page, false, now + base::Seconds(11));
+  media.Observe(page, true, now + base::Seconds(12));
+  EXPECT_TRUE(media.playing());
+  media.Observe(page, false, now + base::Seconds(13));
+  EXPECT_TRUE(media.visible());
+  EXPECT_FALSE(media.playing());
+  media.Observe(GURL("https://example.com/other"), false,
+                now + base::Seconds(14));
+  EXPECT_FALSE(media.visible());
+}
+
+TEST(WorkspaceStateTest, SidebarFollowsPaneOrderAfterSplitOrRestore) {
+  std::vector<std::string> ids{"recent", "second", "other", "first", "end"};
+  EXPECT_TRUE(AlignSplit(ids, "first", "second"));
+  EXPECT_EQ(ids, (std::vector<std::string>{"recent", "other", "first", "second",
+                                           "end"}));
+  EXPECT_FALSE(AlignSplit(ids, "first", "second"));
+  EXPECT_TRUE(AlignSplit(ids, "recent", "end"));
+  EXPECT_EQ(ids, (std::vector<std::string>{"recent", "end", "other", "first",
+                                           "second"}));
+  EXPECT_FALSE(AlignSplit(ids, "first", "missing"));
+  EXPECT_FALSE(AlignSplit(ids, "first", "first"));
+  EXPECT_TRUE(AlignSplit(ids, "second", "first"));
+  EXPECT_EQ(ids, (std::vector<std::string>{"recent", "end", "other", "second",
+                                           "first"}));
+}
+
 TEST(WorkspaceStateTest, RejectsMalformedThemesBeforePainting) {
   base::DictValue theme;
   theme.Set("opacity", 0.5);

@@ -18,14 +18,33 @@ export function gestures(root, send) {
   let completing = false;
   let completion = '';
   let panelOpen = false;
+  let hideGrid;
+  let pressedAt = -Infinity;
+  let held = false;
+  // A press on an extension closes its previous native panel. Keep that
+  // button under the pointer until the press is complete.
+  function pressGrid(event) {
+    clearTimeout(hideGrid);
+    if (event.button !== 0) return;
+    held = true;
+    pressedAt = performance.now();
+    const release = () => {
+      held = false;
+      pressedAt = performance.now();
+      window.removeEventListener('pointerup', release, true);
+      window.removeEventListener('pointercancel', release, true);
+    };
+    window.addEventListener('pointerup', release, true);
+    window.addEventListener('pointercancel', release, true);
+  }
   function settle() {
     if (!input || input.value === query || !completing) return;
     query = input.value;
     completing = false;
     send('query', '', query);
   }
-  function applyCompletion() {
-    if (!input || !completing || lastResults !== query) return;
+  function applyCompletion(typing = false) {
+    if (!input || !completing || (!typing && lastResults !== query)) return;
     if (choice === 0 && completion.length > query.length &&
         completion.toLowerCase().startsWith(query.toLowerCase())) {
       input.value = query + completion.slice(query.length);
@@ -78,6 +97,7 @@ export function gestures(root, send) {
     if (e.target.closest('.shell-edge')) send('float');
   });
   root.addEventListener('pointerdown', e => {
+    if (e.target.closest('.extensions')) pressGrid(e);
     if (e.button !== 0) return;
     const target = e.target;
     if (target === input) settle();
@@ -102,19 +122,24 @@ export function gestures(root, send) {
     }
     if (action === 'resize' || action === 'resize-split') {
       target.setPointerCapture(e.pointerId);
-      target.setAttribute('data-resizing', '');
-      const stage = target.closest('.overlay-stage');
-      const width = target.closest('.floating-sidebar-zone')?.querySelector('.floating-sidebar')?.offsetWidth ||
-          root.querySelector('.shell-sidebar')?.offsetWidth;
-      resize = {target, action, id: e.pointerId, start: e.clientX,
-                width, left: stage?.getBoundingClientRect().x || 0};
+      const floating = target.closest('.floating-sidebar-zone');
+      if (floating) {
+        target.setAttribute('data-resizing', '');
+        stay();
+      }
+      // The sidebar follows the pointer itself. The split divider moves
+      // relative to the original press anywhere within its eight-pixel gap.
+      const offset = action === 'resize-split' ?
+        e.clientX - target.offsetLeft - target.offsetWidth / 2 :
+        floating ? floating.getBoundingClientRect().left +
+          floating.querySelector('.floating-sidebar').offsetLeft : 0;
+      resize = {target, action, id: e.pointerId, offset};
     }
   });
   const drag = e => {
     if (!resize || e.pointerId !== resize.id) return;
-    const {action, width, left, start} = resize;
-    const value = action === 'resize-split' ? e.clientX :
-        width + e.clientX - start;
+    const {action, offset} = resize;
+    const value = e.clientX - offset;
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => send(action, '', String(Math.round(value))));
   };
@@ -123,7 +148,11 @@ export function gestures(root, send) {
     if (!resize || e.pointerId !== resize.id) return;
     resize.target.removeAttribute('data-resizing');
     resize = null;
-    if (zone && !zone.matches(':hover')) leave();
+    if (zone) {
+      const area = zone.getBoundingClientRect();
+      if (e.clientX < area.left || e.clientX > area.right ||
+          e.clientY < 0 || e.clientY > window.innerHeight) leave();
+    }
   }
   root.addEventListener('pointercancel', release);
   root.addEventListener('pointerup', e => {
@@ -197,8 +226,13 @@ export function gestures(root, send) {
     if (e.isComposing) return;
     if (el.dataset.action === 'omnibox') {
       query = el.value;
+      if (el.closest('.little-field')) return;
       completing = !e.inputType?.startsWith('delete') && el.selectionStart === query.length;
       select(query.trim() ? 0 : -1);
+      if (completing && completion.toLowerCase().startsWith(query.toLowerCase())) {
+        // Keep the untyped suffix selected while the browser answers this key.
+        applyCompletion(true);
+      }
       send('query', '', query, completing);
     }
     if (el.dataset.action === 'find') send('find', '', el.value);
@@ -220,6 +254,11 @@ export function gestures(root, send) {
     }
     if (key === 'Escape') {
       e.preventDefault();
+      if (root.querySelector('.extension-menu')) {
+        send('hide-extensions');
+        send('focus-page');
+        return;
+      }
       send('escape');
     } else if (el === input) {
       if (key === 'Enter') {
@@ -280,6 +319,13 @@ export function gestures(root, send) {
     }
     const hadPanel = panelOpen;
     panelOpen = !!root.querySelector('[data-extension][data-open]');
+    const grid = root.querySelector('.extensions');
+    if (panelOpen || !grid?.querySelector('.extension-menu')) clearTimeout(hideGrid);
+    if (hadPanel && !panelOpen && data.panelClosedByWindow &&
+        grid?.querySelector('.extension-menu') && !held && performance.now() - pressedAt >= 400) {
+      clearTimeout(hideGrid);
+      hideGrid = setTimeout(() => send('hide-extensions'), grid.matches(':hover') ? 350 : 90);
+    }
     if (zone && (pinned || panelOpen)) stay();
     if (zone && (wasPinned || hadPanel) && !pinned && !panelOpen && !zone.matches(':hover')) leave();
     const tab = root.querySelector('.tab-strip-tab[data-selected]');

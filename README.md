@@ -42,6 +42,21 @@ checks the WebUI resources. `./dev -m release compile` builds the complete
 app. Run `node yozora/check.mjs /path/to/Yozora.app` with a built app to
 exercise the browser using a disposable profile.
 
+### Compare the interface
+
+Run `./dev -m release check compare` with Chrome and Node 24 installed. The
+comparison uses the pre-migration interface from commit `e62f4f7` in Git
+history. Use a full checkout. The test extracts that revision into a temporary
+directory, installs its locked dependencies with lifecycle scripts disabled,
+and removes them after bundling the reference. The app never loads this code.
+
+The test renders both implementations with synthetic data in the same Chrome
+process. It checks PNGs, animation timing, easing and keyframes, including
+intermediate frames, hover, presses, typing, live drawing, and compact,
+private, and Retina layouts. Differences are saved under
+`build/visual-diffs` in the platform checkout. The separate `yozora/check.mjs`
+test covers real browser and profile integration.
+
 ## What it fetches by itself
 
 | | |
@@ -64,7 +79,7 @@ exercise the browser using a disposable profile.
 
 ## License
 
-Yozora's own code, including [owned source files](chromium), [patches](patches/yozora) and [WebUI](yozora), is licensed under the
+Yozora's own code, including [owned source files](chromium), [patches](patches/yozora) and [WebUI](chromium/chrome/browser/resources/yozora_shell), is licensed under the
 [GNU General Public License v3.0](yozora/LICENSE).
 
 The ungoogled-chromium

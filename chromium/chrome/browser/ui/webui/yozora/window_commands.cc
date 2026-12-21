@@ -456,12 +456,18 @@ void WindowController::Activate(mojom::GesturePtr e) {
   } else if (name == "mute") {
     if (auto* tab = TabContents(id))
       SetTabMuted(id, !tab->IsAudioMuted());
-  } else if (name == "play") {
-    if (auto* tab = TabContents(id))
-      SetTabPlaying(id, !tab->IsCurrentlyAudible());
-  } else if (name == "dismiss-media")
-    media_ = id;
-  else if (name == "focus-page") {
+  } else if (name == "play" || name == "dismiss-media") {
+    auto entry = workspace_.tabs_.find(TabContents(id));
+    if (entry == workspace_.tabs_.end() || !entry->second.playback.visible())
+      return;
+    auto& media = entry->second.playback;
+    if (name == "dismiss-media") {
+      media.Dismiss();
+    } else {
+      media.Toggle(base::TimeTicks::Now());
+      SetTabPlaying(id, media.playing());
+    }
+  } else if (name == "focus-page") {
     if (command_.empty() && !editing_theme_ && !quitting_ && editing_.empty() &&
         extension_.empty())
       FocusPage();

@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+#include "base/time/time.h"
 #include "base/values.h"
 #include "url/gurl.h"
 
@@ -25,6 +26,24 @@ struct Space {
   std::string accent;
 };
 
+// Transient state belongs to the live tab and never enters a saved profile.
+class TabPlayback {
+ public:
+  enum class State { kHidden, kPaused, kPlaying };
+
+  void Observe(const GURL& url, bool sounding, base::TimeTicks now);
+  void Toggle(base::TimeTicks now);
+  void Dismiss() { state_ = State::kHidden; }
+  bool visible() const { return state_ != State::kHidden; }
+  bool playing() const { return state_ == State::kPlaying; }
+
+ private:
+  GURL page_;
+  base::TimeTicks settling_until_;
+  State state_ = State::kHidden;
+  bool sounding_ = false;
+};
+
 struct Shortcut {
   std::string id;
   std::string title;
@@ -33,6 +52,12 @@ struct Shortcut {
   bool is_folder = false;
   bool collapsed = false;
 };
+
+// Keep the left pane's place in the sidebar, even when the pages were
+// opened in the opposite order. Returns true if the order changed.
+bool AlignSplit(std::vector<std::string>& order,
+                const std::string& left,
+                const std::string& right);
 
 bool ValidTheme(const base::DictValue& theme);
 

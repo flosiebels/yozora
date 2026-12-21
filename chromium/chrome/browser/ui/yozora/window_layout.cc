@@ -51,9 +51,12 @@ WindowLayout::WindowLayout(const WindowMetrics& m)
                      content.height());
   }
   if (m.page_visible) {
-    if (!m.page_fullscreen && m.split && std::isfinite(*m.split)) {
+    if (!m.page_fullscreen && m.split) {
       const int usable = std::max(0, content.width() - kGap);
-      const int left = std::lround(usable * std::clamp(*m.split, 0.15, 0.85));
+      // Restored splits can be narrower than the 15% drag threshold.
+      const double ratio =
+          std::isfinite(*m.split) ? std::clamp(*m.split, 0.1, 0.9) : 0.5;
+      const int left = std::lround(usable * ratio);
       panes.emplace_back(content.x(), content.y(), left, content.height());
       panes.emplace_back(content.x() + left + kGap, content.y(), usable - left,
                          content.height());

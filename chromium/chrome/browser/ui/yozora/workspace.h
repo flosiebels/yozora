@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/callback_list.h"
 #include "base/memory/raw_ref.h"
@@ -84,11 +85,19 @@ class Workspace final : public TabStripModelObserver {
     // be interleaved across spaces, or in native groups or splits.
     double at = 0;
     bool spare = false;
+    bool audible = false;
+    bool muted = false;
+    TabPlayback playback = {};
   };
   void Load();
   bool Commit();
   void ScheduleChange();
   void Notify();
+  void UpdateSound(tabs::TabInterface* tab, TabInfo& info, base::TimeTicks now);
+  bool CanSplit(content::WebContents* first,
+                content::WebContents* second) const;
+  void ReconcileSplits();
+  void RememberOrder(const std::vector<std::string>& ids);
   void Attach(content::WebContents* contents);
   void Remember(content::WebContents* contents, const TabInfo& info);
   void OnActiveChanged(content::WebContents* contents);
@@ -111,6 +120,7 @@ class Workspace final : public TabStripModelObserver {
   std::string current_;
   std::map<content::WebContents*, TabInfo> tabs_;
   bool pending_change_ = false;
+  bool splits_dirty_ = true;
   bool writing_ = false;
   PrefChangeRegistrar prefs_;
   base::RepeatingClosureList changes_;

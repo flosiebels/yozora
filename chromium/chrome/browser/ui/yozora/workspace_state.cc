@@ -66,6 +66,43 @@ std::string Accent(const base::DictValue& space) {
 
 }  // namespace
 
+void TabPlayback::Observe(const GURL& url, bool sounding, base::TimeTicks now) {
+  // A fragment change keeps the same player. A navigation forgets it.
+  if (!page_.EqualsIgnoringRef(url)) {
+    page_ = url;
+    state_ = sounding ? State::kPlaying : State::kHidden;
+    settling_until_ = {};
+  } else if (now >= settling_until_) {
+    if (sounding && (!sounding_ || visible()))
+      state_ = State::kPlaying;
+    else if (!sounding && playing())
+      state_ = State::kPaused;
+  }
+  sounding_ = sounding;
+}
+
+void TabPlayback::Toggle(base::TimeTicks now) {
+  if (!visible())
+    return;
+  state_ = playing() ? State::kPaused : State::kPlaying;
+  // Sound indicators can lag a pause or resume by a few seconds.
+  settling_until_ = now + base::Seconds(3);
+}
+
+bool AlignSplit(std::vector<std::string>& order,
+                const std::string& left,
+                const std::string& right) {
+  const auto a = std::ranges::find(order, left);
+  const auto b = std::ranges::find(order, right);
+  if (a == order.end() || b == order.end() || a == b || a + 1 == b)
+    return false;
+  if (a < b)
+    std::rotate(a + 1, b, b + 1);
+  else
+    std::rotate(b, b + 1, a + 1);
+  return true;
+}
+
 bool ValidTheme(const base::DictValue& theme) {
   const auto* colors = theme.FindList("colors");
   auto opacity = theme.FindDouble("opacity");

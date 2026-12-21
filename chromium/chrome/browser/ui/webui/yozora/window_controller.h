@@ -363,13 +363,13 @@ class WindowController final
   bool instant_ = false;
   bool editing_theme_ = false;
   bool extensions_open_ = false;
+  bool panel_closed_by_window_ = false;
   bool quitting_ = false;
   bool finding_text_ = false;
   bool reading_ = false;
   bool readable_ = false;
   std::string editing_;
   std::string selected_;
-  std::string media_;
   std::string hovered_;
   std::string peek_;
   std::string command_;

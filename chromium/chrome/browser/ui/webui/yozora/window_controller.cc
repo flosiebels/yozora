@@ -12,6 +12,7 @@
 #include "base/strings/escape.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
@@ -185,12 +186,14 @@ FrameState WindowController::Snapshot() {
     peek_.clear();
   metrics.peek = !peek_.empty();
   const auto* homes = saved.FindDict("tabs");
+  const auto now = base::TimeTicks::Now();
+  std::pair<bool, double> media_rank{false, -1.0};
   for (int i = 0; i < model->count(); ++i) {
     auto* contents = model->GetWebContentsAt(i);
     const auto it = workspace_.tabs_.find(contents);
     if (it == workspace_.tabs_.end())
       continue;
-    const auto& info = it->second;
+    auto& info = it->second;
     const auto& url = contents->GetVisibleURL();
     if (info.id == peek_ || workspace_.EmptyPage(contents))
       continue;
@@ -200,11 +203,16 @@ FrameState WindowController::Snapshot() {
     Page(tab, url, base::UTF16ToUTF8(contents->GetTitle()));
     tab.loading = contents->IsLoading();
     tab.awake = !contents->WasDiscarded() || contents == active;
-    tab.muted = contents->IsAudioMuted();
-    tab.audible = contents->IsCurrentlyAudible();
-    if (tab.audible && contents != active && media_ != info.id) {
+    workspace_.UpdateSound(model->GetTabAtIndex(i), info, now);
+    tab.muted = info.muted;
+    tab.audible = info.audible;
+    tab.playing = info.playback.playing();
+    const auto rank = std::pair(tab.playing, info.seen);
+    if (contents != active && info.playback.visible() && rank > media_rank &&
+        !(active && model->GetSplitForTab(i) &&
+          model->GetActiveTab()->GetSplit() == model->GetSplitForTab(i))) {
+      media_rank = rank;
       frame.media = info.id;
-      tab.playing = true;
     }
     if (active == contents)
       frame.selected = info.id;
@@ -333,6 +341,7 @@ FrameState WindowController::Snapshot() {
   frame.ask_to_quit = g_browser_process->local_state()->GetBoolean(
       ::prefs::kConfirmToQuitEnabled);
   frame.extensions_open = extensions_open_;
+  frame.panel_closed_by_window = panel_closed_by_window_;
   frame.instant = instant_;
   frame.editing = editing_;
   frame.hovered = hovered_;
@@ -423,7 +432,9 @@ void WindowController::Paint() {
 void WindowController::OnExtensionChanged(const std::string& id,
                                           mojom::ExtensionPanelGone gone) {
   extension_ = id;
-  if (id.empty() && gone != mojom::ExtensionPanelGone::kButtonPressed)
+  panel_closed_by_window_ =
+      id.empty() && gone == mojom::ExtensionPanelGone::kWindowUsed;
+  if (id.empty() && gone == mojom::ExtensionPanelGone::kOther)
     extensions_open_ = false;
   Schedule();
 }

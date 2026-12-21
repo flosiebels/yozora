@@ -106,6 +106,7 @@ struct FrameState {
   bool downloads = false;
   bool instant = false;
   bool extensions_open = false;
+  bool panel_closed_by_window = false;
   int zoom = 0;
   int matches = 0;
   int match = 0;

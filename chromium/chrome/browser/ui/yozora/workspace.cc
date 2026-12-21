@@ -28,6 +28,8 @@
 #include "chrome/browser/ui/yozora/address.h"
 #include "components/prefs/pref_service.h"
 #include "components/sessions/content/session_tab_helper.h"
+#include "components/tabs/public/split_tab_data.h"
+#include "components/tabs/public/tab_alert.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
 
@@ -97,6 +99,7 @@ void Workspace::OnTabChangedAt(tabs::TabInterface*, TabChangeType) {
   ScheduleChange();
 }
 void Workspace::OnSplitTabChanged(const SplitTabChange&) {
+  splits_dirty_ = true;
   ScheduleChange();
 }
 
@@ -113,6 +116,7 @@ void Workspace::Load() {
   if (writing_ || IsPrivate()) {
     return;
   }
+  splits_dirty_ = true;
   state_.Load(g_browser_process->local_state()->GetString(prefs::kShellState));
   if (!state_.Owns(current_)) {
     current_ = state_.First().id;
@@ -134,6 +138,7 @@ void Workspace::Load() {
 }
 
 bool Workspace::Commit() {
+  splits_dirty_ = true;
   if (!IsPrivate()) {
     auto serialized = state_.Serialize();
     if (!serialized) {
@@ -160,8 +165,89 @@ void Workspace::ScheduleChange() {
 }
 
 void Workspace::Notify() {
+  // Native split observers can run between the move and the final reversal.
+  // Wait until Chromium has finished both before touching the tab strip.
+  if (std::exchange(splits_dirty_, false))
+    ReconcileSplits();
   pending_change_ = false;
   changes_.Notify();
+}
+
+void Workspace::UpdateSound(tabs::TabInterface* tab,
+                            TabInfo& info,
+                            base::TimeTicks now) {
+  auto* contents = tab->GetContents();
+  if (auto* controller = tabs::TabAlertController::From(tab)) {
+    const auto alerts = controller->GetAllActiveAlerts();
+    info.audible = std::ranges::contains(alerts, tabs::TabAlert::kAudioPlaying);
+    info.muted = std::ranges::contains(alerts, tabs::TabAlert::kAudioMuting);
+  } else {
+    info.audible = contents->IsCurrentlyAudible();
+    info.muted = contents->IsAudioMuted();
+  }
+  info.playback.Observe(contents->GetLastCommittedURL(),
+                        info.audible || info.muted, now);
+}
+
+bool Workspace::CanSplit(content::WebContents* first,
+                         content::WebContents* second) const {
+  auto a = tabs_.find(first);
+  auto b = tabs_.find(second);
+  if (a == tabs_.end() || b == tabs_.end() || a == b ||
+      a->second.space != b->second.space || EmptyPage(first) ||
+      EmptyPage(second))
+    return false;
+  const auto ordinary = [this](const std::string& id) {
+    return !state_.IsFavorite(id) && state_.SpaceForShortcut(id).empty();
+  };
+  return ordinary(a->second.id) && ordinary(b->second.id);
+}
+
+void Workspace::ReconcileSplits() {
+  auto* model = browser_->GetTabStripModel();
+  if (model->closing_all())
+    return;
+  for (const auto& id : model->ListSplits()) {
+    const auto* data = model->GetSplitData(id);
+    if (!data)
+      continue;
+    const auto members = data->ListTabs();
+    if (members.size() != 2u ||
+        !CanSplit(members[0]->GetContents(), members[1]->GetContents())) {
+      // A previously paired page may now be a shortcut or in another space.
+      model->RemoveSplit(id);
+      continue;
+    }
+    if (IsPrivate())
+      continue;  // Private windows follow Chromium's tab strip directly.
+    const auto& left = tabs_.at(members[0]->GetContents());
+    const auto& right = tabs_.at(members[1]->GetContents());
+    std::vector<const TabInfo*> entries;
+    for (int i = 0; i < model->count(); ++i) {
+      auto it = tabs_.find(model->GetWebContentsAt(i));
+      if (it != tabs_.end() && it->second.space == left.space)
+        entries.push_back(&it->second);
+    }
+    std::ranges::stable_sort(entries, {}, &TabInfo::at);
+    std::vector<std::string> order;
+    for (const auto* entry : entries)
+      order.push_back(entry->id);
+    if (AlignSplit(order, left.id, right.id))
+      RememberOrder(order);
+  }
+}
+
+void Workspace::RememberOrder(const std::vector<std::string>& ids) {
+  std::map<std::string, size_t> positions;
+  for (size_t i = 0; i < ids.size(); ++i)
+    positions.emplace(ids[i], i);
+  for (auto& [contents, info] : tabs_) {
+    const auto found = positions.find(info.id);
+    if (found != positions.end() && info.at != found->second) {
+      info.at = static_cast<double>(found->second);
+      Remember(contents, info);
+    }
+  }
 }
 
 void Workspace::Remember(content::WebContents* contents, const TabInfo& info) {
@@ -244,6 +330,7 @@ void Workspace::OnTabStripModelChanged(
     TabStripModel* model,
     const TabStripModelChange& change,
     const TabStripSelectionChange& selection) {
+  splits_dirty_ = true;
   if (change.type() == TabStripModelChange::kInserted) {
     // Batches keep Chromium's internal order. In a regular window the
     // entire batch goes above the other tabs in the current space.

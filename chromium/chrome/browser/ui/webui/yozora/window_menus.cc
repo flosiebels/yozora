@@ -488,14 +488,7 @@ void WindowController::Drop(const std::string& id, const std::string& target) {
         } else {
           // Keep this order independent of Chromium's single tab strip.
           order.insert(order.begin() + at, id);
-          for (size_t i = 0; i < order.size(); ++i) {
-            auto* page = TabContents(order[i]);
-            auto it = workspace_.tabs_.find(page);
-            if (it != workspace_.tabs_.end() && it->second.at != i) {
-              it->second.at = static_cast<double>(i);
-              workspace_.Remember(page, it->second);
-            }
-          }
+          workspace_.RememberOrder(order);
         }
       }
     }

@@ -44,8 +44,10 @@ TEST(WindowLayoutTest, SplitRoundingAndPeek) {
   EXPECT_EQ(layout.panes[1].right(), layout.content.right());
   EXPECT_EQ(layout.peek.width(), 770);
   EXPECT_EQ(layout.peek.height(), layout.content.height());
+  m.split = 0.12;
+  EXPECT_EQ(WindowLayout(m).panes[0].width(), 115);
   m.split = -1;
-  EXPECT_EQ(WindowLayout(m).panes[0].width(), 143);
+  EXPECT_EQ(WindowLayout(m).panes[0].width(), 96);
 }
 TEST(WindowLayoutTest, LittleAndPrivateFieldAvoidsWindowControls) {
   WindowMetrics m;

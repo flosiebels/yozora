@@ -50,9 +50,20 @@ FrameState Scene(std::string_view scene, int width, int height) {
     b.audible = true;
     b.loading = scene == "loading";
     state.spaces.front().tabs.push_back(b.id);
-    if (scene == "split") {
+    if (scene == "split" || scene == "edge" || scene == "second") {
       a.split = b.split = "pair";
-      m.split = 0.5;
+      m.split = scene == "edge" ? 0.12 : scene == "second" ? 0.61 : 0.5;
+      if (scene == "second") {
+        state.selected = b.id;
+        b.host = "example.com";
+        b.url = a.url;
+        state.back = false;
+        m.second_active = true;
+      }
+    }
+    if (scene == "media" || scene == "paused") {
+      state.media = b.id;
+      b.playing = b.audible = scene == "media";
     }
   }
   base::ListValue colors;
@@ -76,19 +87,44 @@ FrameState Scene(std::string_view scene, int width, int height) {
     m.compact = true;
     m.floating = scene == "floating";
   }
-  if (scene == "private")
+  if (scene == "emptycompact") {
+    m.compact = true;
+    m.page_visible = false;
+    state.selected.clear();
+    state.back = false;
+  }
+  if (scene == "narrow" || scene == "wide")
+    m.sidebar = scene == "narrow" ? 169 : 500;
+  if (scene == "private" || scene == "privatefield")
     m.kind = WindowKind::kPrivate;
-  if (scene == "little")
+  if (scene == "little" || scene == "littlefield")
     m.kind = WindowKind::kLittle;
   if (scene == "peek")
     m.peek = true;
   if (scene == "fullscreen")
     m.page_fullscreen = true;
+  if (scene == "privatefield" || scene == "littlefield" || scene == "address") {
+    m.modal = true;
+    state.command = "edit-url";
+    state.initial_text = "example.com";
+  }
+  if (scene == "results") {
+    m.modal = true;
+    state.command = "new-tab";
+    state.query = "exa";
+    state.completion = "example.com";
+    state.suggestions = {
+        {"site", "history", "Example", "example.com", {}},
+        {"typed", "search", "exa", "Search with DuckDuckGo", {}},
+        {"action", "action", "Export", "⇧⌘E", {}},
+        {"switch", "tab", "Example Domain", "Switch to Tab", {}},
+        {"saved", "bookmark", "Example notes", "example.com/notes", {}, true}};
+  }
   if (scene == "newtab") {
     m.modal = true;
     state.command = "new-tab";
   }
-  if (scene == "find") {
+  if (scene == "find" || scene == "combined") {
     m.find = true;
     state.find_text = "design";
     state.match = 1;
@@ -98,7 +134,7 @@ FrameState Scene(std::string_view scene, int width, int height) {
     m.modal = true;
     state.quitting = true;
   }
-  if (scene == "toast") {
+  if (scene == "toast" || scene == "combined") {
     m.toast = true;
     state.toast = "Copied URL";
   }
@@ -137,7 +173,7 @@ FrameState Scene(std::string_view scene, int width, int height) {
   }
   if (scene == "detached")
     state.focused = false;
-  if (scene == "notice") {
+  if (scene == "notice" || scene == "combined") {
     state.notices.push_back(
         {1, "Permission required", "Allow", "Cancel", "Learn more", true});
     m.notices = 1;
@@ -155,12 +191,16 @@ int main(int argc, char** argv) {
     return 1;
   base::DictValue output;
   for (std::string_view name :
-       {"default",      "tabs",     "theme",      "compact",    "private",
-        "little",       "split",    "loading",    "fullscreen", "work",
-        "floating",     "peek",     "newtab",     "quit",       "find",
-        "toast",        "editor",   "extensions", "installed",  "notice",
-        "folder",       "closed",   "edit",       "busy",       "capture",
-        "splitcommand", "detached", "hovered"}) {
+       {"default",      "tabs",         "theme",     "compact",
+        "private",      "little",       "split",     "loading",
+        "fullscreen",   "work",         "floating",  "peek",
+        "newtab",       "quit",         "find",      "toast",
+        "editor",       "extensions",   "installed", "notice",
+        "folder",       "closed",       "edit",      "busy",
+        "capture",      "splitcommand", "detached",  "hovered",
+        "privatefield", "littlefield",  "address",   "results",
+        "media",        "paused",       "combined",  "edge",
+        "emptycompact", "narrow",       "wide",      "second"}) {
     auto state = yozora::Scene(name, width, height);
     const yozora::WindowLayout layout(state.metrics);
     auto* entry = output.EnsureDict(name);

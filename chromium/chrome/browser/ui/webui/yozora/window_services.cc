@@ -409,7 +409,8 @@ void WindowController::SplitTabs(const std::string& tab_id,
   // Two different tabs of this window, neither beside another already.
   if (index == TabStripModel::kNoTab || other_index == TabStripModel::kNoTab ||
       index == other_index || model->GetSplitForTab(index) ||
-      model->GetSplitForTab(other_index)) {
+      model->GetSplitForTab(other_index) ||
+      !workspace_.CanSplit(tab->GetContents(), other->GetContents())) {
     std::move(callback).Run(false);
     return;
   }

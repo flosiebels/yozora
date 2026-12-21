@@ -153,6 +153,7 @@ base::DictValue PaintWindow(Surface surface,
   result.Set("theme", state.theme.Clone());
   result.Set("accent", state.accent);
   result.Set("builtAt", state.built_at);
+  result.Set("panelClosedByWindow", state.panel_closed_by_window);
   result.Set("pinned", !state.metrics.page_visible);
   if (surface == Surface::kOverlay) {
     result.Set("query", state.query);

@@ -12,7 +12,7 @@ void CommandBar(Control& root,
                 const FrameState& s,
                 const WindowLayout& layout) {
   const bool split = s.command == "split";
-  const bool little = layout.top_bar > 0;
+  const bool little = s.metrics.kind == WindowKind::kLittle;
   const std::string prompt =
       split ? "Open beside this page…" : "Search or enter address…";
   auto& backdrop =

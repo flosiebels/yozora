@@ -136,7 +136,8 @@ void WindowController::Query(std::string text, bool autocomplete) {
   auto callback =
       base::BindOnce(&WindowController::Matches, weak_factory_.GetWeakPtr(),
                      version, autocomplete);
-  if (command_ == "edit-url" && query_ == initial_text_)
+  if (WindowState()->little ||
+      (command_ == "edit-url" && query_ == initial_text_))
     return;
   if (trimmed.empty()) {
     if (command_ != "edit-url" && !workspace_.IsPrivate())
@@ -399,6 +400,11 @@ void WindowController::Accept(std::string id,
           chrome::ExecuteCommand(browser_, code);
         return;
     }
+  }
+  if (id.empty() && base::TrimWhitespaceASCII(text, base::TRIM_ALL).empty()) {
+    Dismiss();
+    FocusPage();
+    return;
   }
   const auto found = destinations_.find(id);
   const GURL destination =
