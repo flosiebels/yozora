@@ -240,46 +240,97 @@ bool WorkspaceState::Edit(std::string_view id,
   return true;
 }
 
-bool WorkspaceState::GiveSpace(std::string_view id, std::string profile) {
-  auto* entry = Record(id);
-  if (!entry || profile.empty() || profile == "private" ||
-      profile_ == "private")
-    return false;
-  if (profile == kDefault)
-    entry->Remove("profile");
-  else
-    entry->Set("profile", std::move(profile));
-  UpdateSpaces();
-  if (std::ranges::none_of(spaces_, [&](const auto& space) {
-        return space.profile == profile_;
-      }))
-    Add("Personal");
-  return true;
+const Space* WorkspaceState::Neighbour(std::string_view id,
+                                       bool same_profile) const {
+  auto* from = Find(id);
+  if (!from)
+    return nullptr;
+  const Space* before = nullptr;
+  bool passed = false;
+  for (const auto& entry : spaces_) {
+    if (&entry == from) {
+      passed = true;
+      continue;
+    }
+    if (same_profile && entry.profile != from->profile)
+      continue;
+    if (passed)
+      return &entry;
+    before = &entry;
+  }
+  return before;
 }
 
-bool WorkspaceState::Remove(std::string_view id, std::string_view destination) {
-  if (!Owns(id) || !Owns(destination) || id == destination) {
-    return false;
+std::optional<std::string> WorkspaceState::AfterSpaceChange(
+    std::string_view id,
+    std::optional<std::string_view> destination) const {
+  const auto* space = Find(id);
+  if (!writable_ || !space || profile_ == "private")
+    return std::nullopt;
+  WorkspaceState next(profile_);
+  next.writable_ = true;
+  next.data_ = data_.Clone();
+  if (destination) {
+    if (destination->empty() || *destination == space->profile ||
+        *destination == "private")
+      return std::nullopt;
+    auto* entry = next.Record(id);
+    if (*destination == kDefault)
+      entry->Remove("profile");
+    else
+      entry->Set("profile", *destination);
+    return next.Serialize();
   }
-  auto* target = Record(destination)->EnsureList("pinned");
-  for (const auto& item : *Record(id)->EnsureList("pinned")) {
-    target->Append(item.Clone());
-  }
-  for (auto& item : *data_.EnsureList("folders")) {
-    if (item.is_dict() && StringOr(item.GetDict(), "spaceId") == id) {
-      item.GetDict().Set("spaceId", destination);
+  if (spaces_.size() < 2)
+    return std::nullopt;
+  // Collect direct and nested pins from their lists, including collapsed
+  // folders. A corrupt folder cycle must never cause recursive removal.
+  std::set<std::string> pins;
+  auto collect = [&](const base::ListValue* values) {
+    if (!values)
+      return;
+    for (const auto& value : *values) {
+      if (value.is_string())
+        pins.insert(value.GetString());
     }
+  };
+  collect(next.Record(id)->FindList("pinned"));
+  if (auto* folders = next.data_.FindList("folders")) {
+    folders->EraseIf([&](const auto& value) {
+      const auto* folder = value.GetIfDict();
+      if (!folder || StringOr(*folder, "spaceId") != id)
+        return false;
+      collect(folder->FindList("children"));
+      return true;
+    });
   }
-  if (auto* routes = data_.FindListByDottedPath("settings.linkRoutes")) {
+  if (auto* routes = next.data_.FindListByDottedPath("settings.linkRoutes")) {
     routes->EraseIf([&](const auto& value) {
       return value.is_dict() && StringOr(value.GetDict(), "spaceId") == id;
     });
   }
-  data_.EnsureList("spaces")->EraseIf([&](const auto& value) {
+  next.data_.EnsureList("spaces")->EraseIf([&](const auto& value) {
     return value.is_dict() && StringOr(value.GetDict(), "id") == id;
   });
-  UpdateSpaces();
-  return true;
+  // Keep any record still used by another space or a profile's favorites.
+  if (auto* tabs = next.data_.FindDict("tabs")) {
+    const auto* favorites = next.data_.FindDict("favoritesOf");
+    for (const auto& pin : pins) {
+      const auto* tab = tabs->FindDict(pin);
+      if (!tab || StringOr(*tab, "placement") != "pinned" ||
+          Contains(next.data_.FindList("favorites"), pin) ||
+          !next.SpaceForShortcut(pin).empty())
+        continue;
+      bool favorite = false;
+      if (favorites) {
+        for (auto item : *favorites)
+          favorite |= Contains(item.second.GetIfList(), pin);
+      }
+      if (!favorite)
+        tabs->Remove(pin);
+    }
+  }
+  return next.Serialize();
 }
 
 const base::ListValue* WorkspaceState::FavoriteIds() const {

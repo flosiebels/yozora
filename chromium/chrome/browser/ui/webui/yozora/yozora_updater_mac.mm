@@ -8,8 +8,10 @@
 #import <AppKit/AppKit.h>
 
 #include "base/apple/bundle_locations.h"
+#include "base/command_line.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/ui/webui/yozora/yozora_prefs.h"
+#include "chrome/common/chrome_switches.h"
 #include "components/prefs/pref_service.h"
 
 // What is used of Sparkle. It is declared here and not taken from Sparkle's
@@ -94,6 +96,13 @@
 namespace yozora {
 
 void StartUpdater() {
+  // A test profile has its own Chromium preferences but Sparkle uses the
+  // application's shared defaults. Keep offline checks of the signed bundle
+  // from changing those defaults or starting a background update.
+  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
+          switches::kDisableBackgroundNetworking)) {
+    return;
+  }
   [[YozoraUpdater shared]
       startAutomatic:g_browser_process->local_state()->GetBoolean(
                          prefs::kAutomaticUpdates)];

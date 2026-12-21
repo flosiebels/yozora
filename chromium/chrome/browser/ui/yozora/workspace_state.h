@@ -83,8 +83,13 @@ class WorkspaceState {
             std::string name,
             std::string icon,
             const base::DictValue& theme);
-  bool GiveSpace(std::string_view id, std::string profile);
-  bool Remove(std::string_view id, std::string_view destination);
+  // Return the following space, falling back to the preceding one.
+  const Space* Neighbour(std::string_view id, bool same_profile) const;
+  // Prepare the new document without changing this window until any required
+  // profile switch has succeeded. No destination means a confirmed deletion.
+  std::optional<std::string> AfterSpaceChange(
+      std::string_view id,
+      std::optional<std::string_view> destination) const;
   std::vector<Shortcut> Favorites() const;
   std::vector<Shortcut> Pinned(std::string_view space) const;
   bool IsFavorite(std::string_view id) const;

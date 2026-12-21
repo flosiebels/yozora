@@ -38,6 +38,7 @@
 #include "content/public/browser/web_contents.h"
 #include "skia/ext/codec_utils.h"
 #include "third_party/skia/include/core/SkBitmap.h"
+#include "ui/base/base_window.h"
 
 namespace yozora {
 namespace {
@@ -74,7 +75,7 @@ Workspace::Workspace(BrowserWindowInterface& browser)
     }
     Load();
     // Give a new profile a stable initial space before another window opens.
-    if (state_.needs_initial_space()) {
+    if (state_.needs_initial_space() && !ReceivingSpace(state_.profile())) {
       Commit();
     }
     prefs_.Init(local);
@@ -568,27 +569,35 @@ void Workspace::EditSpace(std::string id,
   }
 }
 
-void Workspace::GiveSpace(std::string id, std::string profile) {
-  if (IsPrivate() || !state_.GiveSpace(id, std::move(profile)) || !Commit())
-    return;
-  Load();
-}
-
-void Workspace::DeleteSpace(std::string id, std::string destination) {
-  if (!state_.Remove(id, destination) || !Commit()) {
-    return;
-  }
+// Only reached after a confirmed change has been saved. Operate on the exact
+// pages that belonged to this space before the preference listeners ran.
+void Workspace::FinishDeparture(
+    bool current,
+    const std::string& neighbour,
+    const std::vector<base::WeakPtr<content::WebContents>>& tabs) {
+  auto weak = weak_.GetWeakPtr();
   auto* model = browser_->GetTabStripModel();
-  for (int i = 0; i < model->count(); ++i) {
-    auto* contents = model->GetWebContentsAt(i);
-    auto it = tabs_.find(contents);
-    if (it != tabs_.end() && it->second.space == id) {
-      it->second.space = destination;
-      Remember(contents, it->second);
-    }
+  if (current && !neighbour.empty() && state_.Owns(neighbour))
+    current_ = neighbour;
+  if (current && !model->empty() &&
+      tabs.size() >= static_cast<size_t>(model->count()))
+    ShowEmpty();
+  for (const auto& tab : tabs) {
+    if (!weak)
+      return;
+    if (!tab)
+      continue;
+    const int index = model->GetIndexOfWebContents(tab.get());
+    if (index != TabStripModel::kNoTab)
+      model->CloseWebContentsAt(
+          index, CLOSE_CREATE_HISTORICAL_TAB | CLOSE_USER_GESTURE);
   }
-  if (current_ == id) {
-    current_ = destination;
+  if (!weak || !current)
+    return;
+  if (!neighbour.empty()) {
+    Select(neighbour);
+  } else if (auto* window = browser_->GetWindow()) {
+    window->Close();
   }
 }
 

@@ -146,13 +146,83 @@ TEST(WorkspaceStateTest, MovingLastSpaceKeepsTheSourceProfileUsable) {
   WorkspaceState state("default");
   state.Load("");
   const auto id = state.First().id;
-  ASSERT_TRUE(state.GiveSpace(id, "Profile 2"));
+  const auto changed = state.AfterSpaceChange(id, "Profile 2");
+  ASSERT_TRUE(changed);
+  EXPECT_EQ(id, state.First().id);
+  state.Load(*changed);
   EXPECT_NE(state.First().id, id);
   EXPECT_EQ(state.First().profile, "default");
   WorkspaceState target("Profile 2");
-  target.Load(*state.Serialize());
+  target.Load(*changed);
   EXPECT_EQ(target.First().id, id);
+  EXPECT_EQ(target.spaces().size(), 1u);
 }
+TEST(WorkspaceStateTest, FindsTheNearestSurvivingSpace) {
+  WorkspaceState state("default");
+  state.Load(kSaved);
+  EXPECT_EQ(state.Neighbour("p", true)->id, "w");
+  EXPECT_EQ(state.Neighbour("w", true)->id, "p");
+  EXPECT_EQ(state.Neighbour("w", false)->id, "o");
+  EXPECT_FALSE(state.Neighbour("o", true));
+  EXPECT_EQ(state.Neighbour("o", false)->id, "w");
+  EXPECT_FALSE(state.Neighbour("unknown", false));
+}
+
+TEST(WorkspaceStateTest, ReassignsPinsWithoutMovingLiveTabsOrFavorites) {
+  WorkspaceState state("default");
+  state.Load(kSaved);
+  const auto changed = state.AfterSpaceChange("p", "Profile 1");
+  ASSERT_TRUE(changed);
+  WorkspaceState target("Profile 1");
+  target.Load(*changed);
+  EXPECT_TRUE(target.Owns("p"));
+  EXPECT_EQ(target.Pinned("p").front().children.front().children.front().id,
+            "t_pin");
+  EXPECT_EQ(target.Favorites().front().id, "t_other");
+  state.Load(*changed);
+  EXPECT_FALSE(state.Owns("p"));
+  EXPECT_EQ(state.Favorites().front().id, "t_star");
+  EXPECT_TRUE(state.Pinned("p").empty());
+  const auto moved_back = state.AfterSpaceChange("p", "default");
+  ASSERT_TRUE(moved_back);
+  state.Load(*moved_back);
+  EXPECT_TRUE(state.Owns("p"));
+  EXPECT_EQ(state.Pinned("p").size(), 1u);
+}
+
+TEST(WorkspaceStateTest, DeletionKeepsPinsStillReferencedElsewhere) {
+  WorkspaceState state("default");
+  state.Load(kSaved);
+  (*state.data().FindList("spaces"))[1].GetDict().EnsureList("pinned")->Append(
+      "t_pin");
+  const auto changed = state.AfterSpaceChange("p", std::nullopt);
+  ASSERT_TRUE(changed);
+  state.Load(*changed);
+  const auto kept = state.Pinned("w");
+  ASSERT_EQ(kept.size(), 1u);
+  EXPECT_EQ(kept.front().id, "t_pin");
+  EXPECT_EQ(kept.front().title, "Inbox");
+  EXPECT_EQ(state.Favorites().front().id, "t_star");
+  EXPECT_FALSE(state.Find("p"));
+  EXPECT_EQ(state.First().id, "w");
+}
+
+TEST(WorkspaceStateTest, RejectsInvalidAndDestructiveSpaceEdits) {
+  WorkspaceState state("default");
+  state.Load("");
+  const auto id = state.First().id;
+  EXPECT_FALSE(state.AfterSpaceChange(id, std::nullopt));
+  EXPECT_FALSE(state.AfterSpaceChange("missing", "Profile 2"));
+  EXPECT_FALSE(state.AfterSpaceChange(id, "default"));
+  EXPECT_FALSE(state.AfterSpaceChange(id, "private"));
+  EXPECT_FALSE(state.AfterSpaceChange(id, ""));
+  state.Load(R"({"version":3,"spaces":[]})");
+  EXPECT_FALSE(state.AfterSpaceChange(state.First().id, "Profile 2"));
+  WorkspaceState private_state("private");
+  private_state.Load(kSaved);
+  EXPECT_FALSE(private_state.AfterSpaceChange("p", std::nullopt));
+}
+
 TEST(WorkspaceStateTest, KeepsOlderSpacesAndUnknownFields) {
   WorkspaceState state("default");
   state.Load(R"({"version":1,"spaces":[{"id":"a","name":"Old"}]})");
@@ -167,10 +237,14 @@ TEST(WorkspaceStateTest, KeepsOlderSpacesAndUnknownFields) {
   ASSERT_EQ(1u, nested.size());
   EXPECT_EQ("Inbox", nested.front().title);
   EXPECT_EQ("Read", state.Favorites().at(0).title);
-  EXPECT_TRUE(state.Remove("p", "w"));
-  EXPECT_EQ("w", state.SpaceForShortcut("t_pin"));
-  EXPECT_EQ(1u, state.Pinned("w").size());
-  EXPECT_FALSE(state.Remove("w", "o"));
+  auto removed = state.AfterSpaceChange("p", std::nullopt);
+  ASSERT_TRUE(removed);
+  state.Load(*removed);
+  EXPECT_TRUE(state.SpaceForShortcut("t_pin").empty());
+  EXPECT_TRUE(state.Pinned("w").empty());
+  EXPECT_TRUE(state.data().FindList("folders")->empty());
+  EXPECT_FALSE(state.data().FindByDottedPath("tabs.t_pin"));
+  EXPECT_EQ(state.Favorites().front().id, "t_star");
   ASSERT_TRUE(state.Serialize());
   WorkspaceState restored("Profile 1");
   restored.Load(*state.Serialize());
@@ -242,7 +316,9 @@ TEST(WorkspaceStateTest, SpecificRoutesMatchCompleteSegmentsAndPorts) {
   EXPECT_TRUE(state.RouteFor(GURL("https://notexample.com/a")).empty());
   EXPECT_TRUE(state.RouteFor(GURL("https://example.com:1234/a")).empty());
   EXPECT_TRUE(state.RouteFor(GURL("file:///example.com/a")).empty());
-  EXPECT_TRUE(state.Remove("w", "p"));
+  auto removed = state.AfterSpaceChange("w", std::nullopt);
+  ASSERT_TRUE(removed);
+  state.Load(*removed);
   EXPECT_EQ("p", state.RouteFor(GURL("https://example.com/a")));
 }
 

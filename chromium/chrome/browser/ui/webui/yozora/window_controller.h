@@ -128,6 +128,12 @@ class WindowController final
   void BeginBoardAction(std::string id, bool capture);
   void PresentMenu(std::string name, std::string id);
   void Choose(std::string action, std::string id);
+  struct SpaceChange;
+  void RequestSpaceChange(std::string id,
+                          std::optional<std::string> destination);
+  void PrepareSpaceChange(std::unique_ptr<SpaceChange> change, bool accepted);
+  void ApplySpaceChange(std::unique_ptr<SpaceChange> change,
+                        BrowserWindowInterface* target);
   void Edit(std::string id, std::string text);
   void Drop(const std::string& id, const std::string& target);
   void OnExtensionChanged(const std::string& id,

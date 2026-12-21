@@ -100,11 +100,7 @@ void WindowController::PresentMenu(std::string name, std::string id) {
     divider();
     row("new-space", "New Space");
     divider();
-    row("delete-space", "Delete Space",
-        state.Owns(id) &&
-            std::ranges::any_of(state.spaces(), [&](const auto& other) {
-              return state.Owns(other.id) && other.id != id;
-            }));
+    row("delete-space", "Delete Space", state.spaces().size() > 1);
   } else if (name == "folder-menu" && sidebar) {
     if (!state.Owns(state.SpaceForShortcut(id)))
       return;
@@ -174,10 +170,11 @@ void WindowController::PresentMenu(std::string name, std::string id) {
       const bool blocking = BlockerIsOnFor((*button)->title);
       auto shown = site.size() > 60 ? site.substr(0, 59) + "…" : site;
       row((blocking ? "unblock " : "block ") + site,
-          "Block Ads and Trackers" + (!site.empty() ? " on " + shown
-                                      : workspace_.IsPrivate()
-                                          ? std::string(" (private window)")
-                                          : std::string()),
+          "Block Ads and Trackers" +
+              (!site.empty() ? " on " + shown
+               : workspace_.IsPrivate()
+                   ? std::string(" (not switched in a private window)")
+                   : std::string()),
           !site.empty(), blocking);
     }
     divider();
@@ -198,14 +195,18 @@ void WindowController::PresentMenu(std::string name, std::string id) {
         break;
       if (latest.empty() && file->can_open)
         latest = file->id;
-      std::string label = base::CollapseWhitespaceASCII(file->name, true);
+      auto label =
+          base::CollapseWhitespace(base::UTF8ToUTF16(file->name), false);
       if (label.empty())
-        label = "Download";
-      if (label.size() > 72) {
-        base::TruncateUTF8ToByteSize(label, 71, &label);
-        label += "…";
+        label = u"Download";
+      if (label.size() > 120) {
+        label.resize(119);
+        if (label.back() >= 0xD800 && label.back() <= 0xDBFF)
+          label.pop_back();
+        label += u"…";
       }
-      row("open " + file->id, label + Note(*file), file->can_open);
+      row("open " + file->id, base::UTF16ToUTF8(label) + Note(*file),
+          file->can_open);
     }
     divider();
     if (!latest.empty())
@@ -244,56 +245,11 @@ void WindowController::Choose(std::string action, std::string id) {
   else if (action == "theme" && state.Owns(id)) {
     workspace_.Select(id);
     Command(IDC_YOZORA_EDIT_THEME);
-  } else if (action == "delete-space" && space && state.Owns(id)) {
-    auto other = std::ranges::find_if(state.spaces(), [&](const auto& s) {
-      return state.Owns(s.id) && s.id != id;
-    });
-    if (other == state.spaces().end())
-      return;
-    Confirm("Delete “" + space->name + "”?",
-            "Its tabs and folders will move to “" + other->name + "”.",
-            base::BindOnce(
-                [](base::WeakPtr<WindowController> self, std::string id,
-                   std::string into, bool ok) {
-                  if (self && ok)
-                    self->workspace_.DeleteSpace(id, into);
-                },
-                weak_factory_.GetWeakPtr(), id, other->id));
+  } else if (action == "delete-space" && space) {
+    RequestSpaceChange(id, std::nullopt);
     return;
-  } else if (action.starts_with("profile ") && space &&
-             !workspace_.IsPrivate()) {
-    std::string key = action.substr(8);
-    if (ProfileId(key) == space->profile)
-      return;
-    Confirm("Give “" + space->name + "” to another profile?",
-            "Pinned pages will move with the space. Open tabs stay in their "
-            "original profile.",
-            base::BindOnce(
-                [](base::WeakPtr<WindowController> self, std::string id,
-                   std::string key, bool ok) {
-                  if (!self || !ok)
-                    return;
-                  const auto* space = self->workspace_.state().Find(id);
-                  if (!space)
-                    return;
-                  auto move = base::BindOnce(
-                      [](base::WeakPtr<WindowController> self, std::string id,
-                         const std::string& key) {
-                        if (!self)
-                          return;
-                        if (key.empty() || ProfilePathOf(key).empty()) {
-                          self->Toast("The browser could not make a profile");
-                          return;
-                        }
-                        self->workspace_.GiveSpace(id, ProfileId(key));
-                      },
-                      self, id);
-                  if (key.empty())
-                    CreateBrowserProfile(space->name, std::move(move));
-                  else
-                    std::move(move).Run(key);
-                },
-                weak_factory_.GetWeakPtr(), id, key));
+  } else if (action.starts_with("profile ") && space) {
+    RequestSpaceChange(id, ProfileId(action.substr(8)));
     return;
   } else if (action == "ungroup") {
     if (state.Ungroup(id))
@@ -390,6 +346,10 @@ void WindowController::Choose(std::string action, std::string id) {
       return;
     auto weak = weak_factory_.GetWeakPtr();
     bool close = action == "close-others";
+    if (close)
+      Select(id);
+    if (!weak)
+      return;
     for (const auto& other : here->tabs) {
       if (other == id) {
         close = true;

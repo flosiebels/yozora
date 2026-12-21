@@ -58,8 +58,6 @@ class Workspace final : public TabStripModelObserver {
                  std::string name,
                  std::string icon,
                  const base::DictValue& theme);
-  void GiveSpace(std::string id, std::string profile);
-  void DeleteSpace(std::string id, std::string destination);
   void CreateFolder(std::string space, std::string name);
   void ClearTabs();
   // The trusted content pages use these narrow operations. They cannot
@@ -116,6 +114,15 @@ class Workspace final : public TabStripModelObserver {
   void ShowEmpty();
   double FirstPosition() const;
   void SwitchProfile(const Space& space, std::optional<GURL> url);
+  static bool ReceivingSpace(const std::string& profile);
+  static void PrepareProfile(
+      std::string profile,
+      bool receiving,
+      base::OnceCallback<void(BrowserWindowInterface*)> ready);
+  void FinishDeparture(
+      bool current,
+      const std::string& neighbour,
+      const std::vector<base::WeakPtr<content::WebContents>>& tabs);
 
   const raw_ref<BrowserWindowInterface> browser_;
   ui::ScopedUnownedUserData<Workspace> scoped_;

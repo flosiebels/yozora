@@ -82,6 +82,7 @@ source_set("impl") {
     "window_commands.cc",
     "window_search.cc",
     "window_services.cc",
+    "window_spaces.cc",
     "window_menus.cc",
     "yozora_page_handler.cc",
     "yozora_page_handler.h",
