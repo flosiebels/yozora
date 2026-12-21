@@ -87,7 +87,7 @@ void WindowController::Close(const std::string& id) {
   int index = workspace_.FindTab(id);
   if (index < 0)
     return;
-  if (WindowState()->little) {
+  if (WindowState()->little && id == selected_) {
     browser_->GetWindow()->Close();
     return;
   }
@@ -397,7 +397,8 @@ bool WindowController::Command(int code) {
     }
     case IDC_YOZORA_NEW_LITTLE_WINDOW:
       if (!workspace_.IsPrivate())
-        OpenLittleWindow(std::nullopt, workspace_.current());
+        OpenLittleWindow(std::nullopt, window->little ? window->origin_space
+                                                      : workspace_.current());
       break;
     case IDC_FIND:
     case IDC_FIND_NEXT:

@@ -164,7 +164,7 @@ const pages = createServer((request, response) => {
   }
   // The page asks for an advertising script by its well-known address. A
   // browser that blocks never sends the request, so none leaves this Mac.
-  response.end(`<!doctype html><title>Check page ${name}</title><h1>${name}</h1>
+  response.end(`<!doctype html><title>Check page ${name}</title><h1>${name}</h1><a href="/peek">Preview</a>
 <script>
   window.advert = new Promise((done) => {
     const script = document.createElement('script');
@@ -311,9 +311,9 @@ let port = '';
 const targets = async () => (await fetch(`http://127.0.0.1:${port}/json`)).json();
 const target = async (address) => (await targets()).find((one) => one.url.startsWith(address));
 
-/** Does `work` with a connection to the target whose address starts with `address`. */
+/** Connects to the given DevTools target or the first matching URL prefix. */
 async function within(address, work) {
-  const found = await target(address);
+  const found = typeof address === 'string' ? await target(address) : address;
   if (!found) throw new Error(`Nothing is open at ${address}`);
   const connection = await connect(found.webSocketDebuggerUrl);
   try {
@@ -488,6 +488,80 @@ try {
       report(loaded, 'loads the ' + page + ' page using its native handler');
       if (loaded) await capture(url, page);
       await control.send('Target.closeTarget', {targetId: opened.targetId});
+    }
+
+    // A real Option-click must create a peek and leave the underlying tab intact.
+    const scrim = YOZORA + 'scrim.html';
+    const page = site + '/typed';
+    if (await target(page)) {
+      const [x, y] = await evaluate(page, `(() => {
+        const rect = document.querySelector('a').getBoundingClientRect();
+        return [rect.x + rect.width / 2, rect.y + rect.height / 2];
+      })()`);
+      await within(page, async session => {
+        for (const event of ['mousePressed', 'mouseReleased']) {
+          await session.send('Input.dispatchMouseEvent', {
+            type: event, x, y, button: 'left', buttons: event === 'mousePressed' ? 1 : 0,
+            modifiers: 1, clickCount: 1,
+          });
+        }
+      });
+      const preview = await testing(scrim, '!!document.querySelector(".scrim-controls")');
+      report(preview && Boolean(await target(page)) && Boolean(await until(() => target(site + '/peek'))),
+          'Option-click opens the link in a peek above the current page');
+      if (preview) {
+        await capture(scrim, 'peek');
+        await click(scrim, '[aria-label="Close peek"]');
+        report(Boolean(await until(async () => !(await target(site + '/peek')))) &&
+            Boolean(await target(page)), 'closing the peek leaves the previous page open');
+      }
+    }
+
+    // Little windows share surface URLs with the ordinary window. Address
+    // individual targets by their DevTools IDs while both are open.
+    const ordinary = await target(SHELL);
+    const known = new Set((await targets()).map(item => item.id));
+    await click(ordinary, '.space-pane[data-active] .new-tab-row');
+    if (await testing(OVERLAY, field + '?.value === ""')) {
+      await within(OVERLAY, session => session.send('Input.insertText', {text: 'new little'}));
+      const action = `[...document.querySelectorAll('.command-bar-row[data-kind=action]')]
+          .find(row => row.querySelector('.command-bar-row-title').innerText === 'New Little Window')`;
+      const available = await testing(OVERLAY, '!!' + action);
+      report(available, 'offers New Little Window in the command bar');
+      if (available) {
+        await evaluate(OVERLAY, action + '.click()');
+        const added = prefix => until(async () => (await targets()).find(item =>
+            item.url.startsWith(prefix) && !known.has(item.id)));
+        const little = await added(SHELL);
+        const input = await added(OVERLAY);
+        const ready = little && input && await testing(input,
+            '!!document.querySelector(".little-field input:focus")');
+        report(Boolean(ready), 'the little window opens with its address field focused');
+        if (ready) {
+          await type(input, site + '/little');
+          const keep = await testing(little,
+              "document.querySelector('.little-bar-keep')?.innerText === 'Open in 🌙 Personal' && " +
+              "document.querySelector('.little-bar-host')?.innerText === " + JSON.stringify(site + '/little'));
+          const original = await until(() => target(site + '/little'));
+          report(keep && Boolean(original), 'the little bar offers to keep the page in its original space');
+          if (keep && original) {
+            await capture(little, 'little');
+            await within(original, session => session.send('Runtime.evaluate', {
+              expression: 'void window.open("/extra", "_blank")', userGesture: true,
+            }));
+            report(await testing(ordinary, 'document.body.innerText.includes("Check page extra")') &&
+                await testing(little, 'document.body.innerText.includes("Check page little")'),
+                'extra links become ordinary tabs without replacing the little page');
+            await click(little, '.little-bar-keep');
+            report(Boolean(await until(async () => !(await targets()).some(item => item.id === little.id))) &&
+                await testing(ordinary, 'document.body.innerText.includes("Check page little")') &&
+                (await target(site + '/little'))?.id === original.id,
+                'keeping a little page moves the same live tab into the ordinary window');
+          }
+        }
+      }
+    } else {
+      report(false, 'the command bar reopens after the tab tests');
     }
 
     // The page's own script cannot take the shell somewhere else.

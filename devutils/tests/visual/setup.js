@@ -64,8 +64,18 @@ if (scene === 'emptycompact') {
   w.activeTabId = null;
 }
 if (scene === 'narrow' || scene === 'wide') w.sidebar.width = scene === 'narrow' ? 169 : 500;
-if (scene === 'private' || scene === 'privatefield') w.kind = 'private';
-if (scene === 'little' || scene === 'littlefield') w.kind = 'little';
+if (scene.startsWith('private')) w.kind = 'private';
+if (scene === 'privatepath') a.url = 'https://www.example.com/trip/ideas?q=ma%C3%B1ana';
+if (scene.startsWith('little')) w.kind = 'little';
+if (scene === 'littleorigin') {
+  w.origin = 's_b';
+  a.url = 'http://example.com:8080/the%20sky/tonight';
+  first.theme = state.spaces.s_b.theme;
+}
+if (scene === 'littleempty') {
+  w.activeTabId = null;
+  w.commandBar = {mode: 'new-tab', initialText: ''};
+}
 if (['privatefield', 'littlefield', 'address'].includes(scene)) {
   w.commandBar = {mode: 'edit-url', initialText: 'example.com'};
 }
@@ -103,7 +113,7 @@ if (scene === 'busy') {
   a.bookmarked = a.readable = true;
 }
 if (['hovered', 'fresh', 'aging', 'stale'].includes(scene)) {
-  w.hoveredUrl = 'example.com/news';
+  w.hoveredUrl = 'https://example.com/today%27s%20news';
   const days = {fresh: 1, aging: 35, stale: 100}[scene];
   if (days) state.system.builtAt = Date.now() - (24 * days + 1) * 3600000;
 }

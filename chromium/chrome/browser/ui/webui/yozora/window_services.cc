@@ -68,6 +68,7 @@
 #include "chrome/browser/ui/webui/yozora/yozora_prefs.h"
 #include "chrome/browser/ui/webui/yozora/yozora_profiles.h"
 #include "chrome/browser/ui/webui/yozora/yozora_shell_host.h"
+#include "chrome/browser/ui/yozora/address.h"
 #include "chrome/common/chrome_isolated_world_ids.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/grit/yozora_shell_resources.h"
@@ -655,7 +656,7 @@ bool WindowController::TakeTargetURL(BrowserWindowInterface* browser,
   if (found == Handlers().end()) {
     return false;
   }
-  found->second->hovered_ = url.is_valid() ? url.spec() : std::string();
+  found->second->hovered_ = EditUrl(url);
   found->second->Schedule();
   return true;
 }
@@ -988,6 +989,51 @@ void WindowController::OpenLittleWindow(const std::optional<GURL>& url,
   }
 }
 
+bool WindowController::ForwardLittleTabs() {
+  // A page can open a foreground or background tab before the next paint.
+  // The oldest tab stays in this window. A peek is an overlay, not a tab
+  // to keep until the user expands it.
+  auto* model = browser_->GetTabStripModel();
+  if (model->empty())
+    return false;
+  if (!little_page_.empty() && !TabContents(little_page_)) {
+    if (!peek_.empty() && model->count() == 1) {
+      browser_->GetWindow()->Close();
+      return true;
+    }
+    little_page_.clear();
+  }
+  if (little_page_.empty()) {
+    double first = 0;
+    for (const auto& [contents, info] : workspace_.tabs_) {
+      if (info.id != peek_ && (little_page_.empty() || info.at > first)) {
+        first = info.at;
+        little_page_ = info.id;
+      }
+    }
+  }
+  std::erase_if(forwarding_,
+                [this](const auto& id) { return !TabContents(id); });
+  for (int i = 0; i < model->count(); ++i) {
+    auto* contents = model->GetWebContentsAt(i);
+    const auto it = workspace_.tabs_.find(contents);
+    if (it == workspace_.tabs_.end())
+      continue;
+    const auto& id = it->second.id;
+    if (id == little_page_ || id == peek_ || !forwarding_.insert(id).second)
+      continue;
+    // Moving a tab can synchronously remove it from this workspace.
+    KeepLittleTab(id, base::BindOnce(
+                          [](base::WeakPtr<WindowController> self, bool) {
+                            if (self)
+                              self->Schedule();
+                          },
+                          weak_factory_.GetWeakPtr()));
+    return true;
+  }
+  return false;
+}
+
 void WindowController::KeepLittleTab(const std::string& tab_id,
                                      KeepLittleTabCallback callback) {
   tabs::TabInterface* const tab = Tab(tab_id);
@@ -1017,6 +1063,19 @@ void WindowController::KeepLittleTabIn(const std::string& tab_id,
   if (!target || index == TabStripModel::kNoTab) {
     std::move(callback).Run(false);
     return;
+  }
+  // Persist the destination before the strip move. The receiving window
+  // reads it during insertion and selects that space even if the user
+  // switched away while this page was open.
+  auto entry = workspace_.tabs_.find(tab->GetContents());
+  if (auto* destination = Workspace::From(target);
+      destination && entry != workspace_.tabs_.end()) {
+    auto& info = entry->second;
+    const auto origin = WindowState()->origin_space;
+    info.space =
+        destination->state().Owns(origin) ? origin : destination->current();
+    info.at = destination->FirstPosition();
+    workspace_.Remember(tab->GetContents(), info);
   }
   // Answered first: this window, and this handler with it, may be gone once
   // its last tab has left.

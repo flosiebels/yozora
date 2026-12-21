@@ -255,6 +255,8 @@ class WindowController final
   void KeepLittleTabIn(const std::string& tab_id,
                        KeepLittleTabCallback callback,
                        BrowserWindowInterface* target);
+  // Called on the UI sequence once tab strip notifications have unwound.
+  bool ForwardLittleTabs();
   mojom::SearchEnginePtr SearchEngine() const;
   // Answers the open question about search suggestions with what has been
   // found so far, and stops looking.
@@ -372,6 +374,8 @@ class WindowController final
   std::string selected_;
   std::string hovered_;
   std::string peek_;
+  std::string little_page_;
+  std::set<std::string> forwarding_;
   std::string command_;
   std::string initial_text_;
   std::string query_;

@@ -3,6 +3,7 @@
 
 #include "chrome/browser/ui/yozora/window_frame.h"
 
+#include "chrome/browser/ui/yozora/address.h"
 #include "chrome/browser/ui/yozora/frame_controls.h"
 
 namespace yozora {
@@ -45,7 +46,7 @@ void LittleBar(Control& root,
     field.Tooltip(active->url);
     AddFavicon(field.Span("little-field-icon"), *active);
     field.Span("little-bar-title", active->title);
-    field.Span("little-bar-host", active->host);
+    field.Span("little-bar-host", EditUrl(GURL(active->url)));
   } else {
     field.Span("little-field-icon").Icon("Search");
     field.Span("little-bar-placeholder", "Search or enter address…");
@@ -63,7 +64,9 @@ void LittleBar(Control& root,
         .Tooltip("Keep this page as a tab (⌘O)")
         .Px("right", 8)
         .Px("max-width", 200)
-        .Span({}, "Open in a Space");
+        .Span({}, state.little_destination.empty()
+                      ? "Open in a Space"
+                      : "Open in " + state.little_destination);
   }
 }
 

@@ -58,6 +58,18 @@ TEST(Address, ShowsReadableFilenamesAndKeepsEscapedUrlDelimiters) {
       "example.org/?q=Nord %26 Süd#český");
 }
 
+TEST(Address, KeepsPathsAndEncodedDelimitersInTheWindowBar) {
+  const GURL page(
+      "http://www.example.org:8080/"
+      "today%27s%20sky%2Ejpg?q=%28%C3%A1%29%21%2a%26%2F#sun");
+  EXPECT_EQ(EditUrl(page),
+            "http://www.example.org:8080/today's sky.jpg?q=(á)!*%26%2F#sun");
+  EXPECT_EQ(SidebarAddress(page), "example.org:8080");
+  EXPECT_EQ(EditUrl(GURL("https://example.org/a%2527b")),
+            "example.org/a%2527b");
+  EXPECT_EQ(EditUrl(GURL("https://example.org/a%0Ab")), "example.org/a%0Ab");
+}
+
 TEST(Address, EditingAndCompleting) {
   EXPECT_EQ(EditUrl(ParseAddress("yozora://settings/").url),
             "yozora://settings");

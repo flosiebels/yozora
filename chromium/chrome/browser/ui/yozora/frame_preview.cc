@@ -11,6 +11,7 @@
 #include "base/json/json_writer.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/time/time.h"
+#include "chrome/browser/ui/yozora/address.h"
 #include "chrome/browser/ui/yozora/window_frame.h"
 
 namespace yozora {
@@ -73,6 +74,19 @@ FrameState Scene(std::string_view scene, int width, int height) {
     colors.Append("#f472b6");
     colors.Append("#2563eb");
   }
+  if (scene == "littleorigin") {
+    colors.Append("#2563eb");
+    colors.Append("#2dd4bf");
+    state.little_destination = "💼 Work";
+    a.url = "http://example.com:8080/the%20sky/tonight";
+  }
+  if (scene == "littleempty") {
+    m.page_visible = false;
+    m.modal = true;
+    state.selected.clear();
+    state.back = false;
+    state.command = "new-tab";
+  }
   if (scene == "work") {
     colors.Append("#2563eb");
     colors.Append("#2dd4bf");
@@ -96,9 +110,11 @@ FrameState Scene(std::string_view scene, int width, int height) {
   }
   if (scene == "narrow" || scene == "wide")
     m.sidebar = scene == "narrow" ? 169 : 500;
-  if (scene == "private" || scene == "privatefield")
+  if (scene == "privatepath")
+    a.url = "https://www.example.com/trip/ideas?q=ma%C3%B1ana";
+  if (scene.starts_with("private"))
     m.kind = WindowKind::kPrivate;
-  if (scene == "little" || scene == "littlefield")
+  if (scene.starts_with("little"))
     m.kind = WindowKind::kLittle;
   if (scene == "peek")
     m.peek = true;
@@ -160,7 +176,7 @@ FrameState Scene(std::string_view scene, int width, int height) {
     state.editing = "t_a";
   if (scene == "hovered" || scene == "fresh" || scene == "aging" ||
       scene == "stale") {
-    state.hovered = "example.com/news";
+    state.hovered = EditUrl(GURL("https://example.com/today%27s%20news"));
     if (scene != "hovered") {
       const int days = scene == "fresh" ? 1 : scene == "aging" ? 35 : 100;
       state.built_at = (base::Time::Now() - base::Days(days) - base::Hours(1))
@@ -210,17 +226,18 @@ int main(int argc, char** argv) {
     return 1;
   base::DictValue output;
   for (std::string_view name :
-       {"default",      "tabs",         "theme",     "compact",
-        "private",      "little",       "split",     "loading",
-        "fullscreen",   "work",         "floating",  "peek",
-        "newtab",       "quit",         "find",      "toast",
-        "editor",       "extensions",   "installed", "notice",
-        "folder",       "closed",       "edit",      "busy",
-        "capture",      "splitcommand", "detached",  "hovered",
-        "privatefield", "littlefield",  "address",   "results",
-        "media",        "paused",       "combined",  "edge",
-        "emptycompact", "narrow",       "wide",      "second",
-        "icons",        "fresh",        "aging",     "stale"}) {
+       {"default",      "tabs",         "theme",      "compact",
+        "private",      "little",       "split",      "loading",
+        "fullscreen",   "work",         "floating",   "peek",
+        "newtab",       "quit",         "find",       "toast",
+        "editor",       "extensions",   "installed",  "notice",
+        "folder",       "closed",       "edit",       "busy",
+        "capture",      "splitcommand", "detached",   "hovered",
+        "privatefield", "littlefield",  "address",    "results",
+        "media",        "paused",       "combined",   "edge",
+        "emptycompact", "narrow",       "wide",       "second",
+        "icons",        "fresh",        "aging",      "stale",
+        "littleorigin", "littleempty",  "privatepath"}) {
     auto state = yozora::Scene(name, width, height);
     const yozora::WindowLayout layout(state.metrics);
     auto* entry = output.EnsureDict(name);

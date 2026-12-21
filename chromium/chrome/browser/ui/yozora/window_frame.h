@@ -78,6 +78,7 @@ struct FrameState {
   std::vector<FrameNotice> notices;
   std::vector<Suggestion> suggestions;
   std::string current;
+  std::string little_destination;
   std::string selected;
   std::string media;
   std::string editing;

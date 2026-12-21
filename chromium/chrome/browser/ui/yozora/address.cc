@@ -73,6 +73,25 @@ std::string EditUrl(const GURL& url) {
   if (url.path() == "/" && !url.has_query() && !url.has_ref() &&
       text.ends_with('/'))
     text.pop_back();
+  // The old field used decodeURI. Include its unreserved punctuation,
+  // while keeping encoded delimiters, controls and spoofing characters
+  // protected by Chromium's URL decoder.
+  size_t end = 0;
+  for (size_t i = 0; i < text.size(); ++i) {
+    if (text[i] == '%' && i + 2 < text.size() &&
+        base::IsHexDigit(text[i + 1]) && base::IsHexDigit(text[i + 2])) {
+      const auto value =
+          static_cast<char>(base::HexDigitToInt(text[i + 1]) * 16 +
+                            base::HexDigitToInt(text[i + 2]));
+      if (std::string_view("!'()*.").contains(value)) {
+        text[end++] = value;
+        i += 2;
+        continue;
+      }
+    }
+    text[end++] = text[i];
+  }
+  text.resize(end);
   return Readable(text,
                   base::UnescapeRule::NORMAL | base::UnescapeRule::SPACES);
 }

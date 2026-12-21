@@ -13,6 +13,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
+#include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
@@ -126,14 +127,24 @@ FrameState WindowController::Snapshot() {
   frame.focused = window->active;
   frame.current = workspace_.current();
   frame.accent = window->accent_color;
-  frame.favorites = state.Favorites();
-  for (const auto& space : state.spaces()) {
-    frame.spaces.push_back({space.id,
-                            space.name,
-                            space.icon,
-                            state.Owns(space.id) ? state.Pinned(space.id)
-                                                 : std::vector<Shortcut>{},
-                            {}});
+  if (window->little) {
+    // A little window borrows its original space's appearance only.
+    frame.current.clear();
+    if (state.Owns(window->origin_space)) {
+      const auto* origin = state.Find(window->origin_space);
+      frame.current = origin->id;
+      frame.little_destination = origin->icon + " " + origin->name;
+    }
+  } else {
+    frame.favorites = state.Favorites();
+    for (const auto& space : state.spaces()) {
+      frame.spaces.push_back({space.id,
+                              space.name,
+                              space.icon,
+                              state.Owns(space.id) ? state.Pinned(space.id)
+                                                   : std::vector<Shortcut>{},
+                              {}});
+    }
   }
   if (const auto* values = saved.FindList("spaces")) {
     for (const auto& value : *values) {
@@ -356,9 +367,16 @@ void WindowController::Paint() {
   auto* host = ShellHost::FromWebContents(shell_contents_);
   if (!host)
     return;
+  if (IsLittleWindow(browser_) && ForwardLittleTabs())
+    return;
   auto frame = Snapshot();
   if (first_frame_ && browser_->GetTabStripModel()->GetActiveWebContents()) {
     first_frame_ = false;
+    if (frame.metrics.kind == WindowKind::kLittle &&
+        WindowState()->little_is_empty && command_.empty()) {
+      Command(IDC_NEW_TAB);
+      return;
+    }
     auto& data = workspace_.state_.data();
     if (frame.metrics.kind == WindowKind::kNormal &&
         !data.FindBoolByDottedPath("settings.welcomed").value_or(false) &&
