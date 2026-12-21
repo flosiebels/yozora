@@ -1,0 +1,60 @@
+# Copyright 2026 The Yozora Authors
+# Part of Yozora, which is free software under the GNU General Public
+# License, version 3: see yozora/LICENSE in Yozora's repository.
+# SPDX-License-Identifier: GPL-3.0-only
+
+import("//ui/webui/resources/tools/build_webui.gni")
+import("//ui/webui/resources/tools/generate_grd.gni")
+
+# The shell, the overlay and the scrim are Yozora's own interface, and so is
+# the page that is shown in a tab for what is Yozora's own to show there
+# (its settings). They are built outside this tree and put here, as these
+# twelve files, before Chromium is built. With them come the three scripts
+# Yozora runs in a web page (page-*.js): the browser keeps those and runs
+# one when the shell asks for it by name. And one picture of the icons the
+# app can be given, side by side (icons.png): the settings page shows them,
+# and the browser puts the chosen one in the Dock. One picture, because the
+# files of these pages have only so many numbers set aside for them
+# (tools/gritsettings/resource_ids.spec). It is not in this tree: Yozora's
+# build puts it here from its own repository (its icon stage).
+generate_grd("ui_grdp") {
+  grd_prefix = "yozora_shell"
+  out_grd = "$target_gen_dir/ui.grdp"
+  input_files_base_dir = rebase_path(".", "//")
+  input_files = [
+    "icons.png",
+    "overlay.css",
+    "overlay.html",
+    "overlay.js",
+    "page-pip.js",
+    "page-readable.js",
+    "page-reader.js",
+    "scrim.css",
+    "scrim.html",
+    "scrim.js",
+    "shell.css",
+    "shell.html",
+    "shell.js",
+    "tab.css",
+    "tab.html",
+    "tab.js",
+  ]
+}
+
+# What is built here is only the page's way of talking to the browser.
+build_webui("build") {
+  grd_prefix = "yozora_shell"
+
+  ts_files = [ "yozora_shell_api.ts" ]
+
+  mojo_files = [ "$root_gen_dir/chrome/browser/ui/webui/yozora/yozora_shell.mojom-webui.ts" ]
+  mojo_files_deps =
+      [ "//chrome/browser/ui/webui/yozora:mojo_bindings_ts__generator" ]
+
+  ts_deps = [ "//ui/webui/resources/mojo:build_ts" ]
+
+  extra_grdp_deps = [ ":ui_grdp" ]
+  extra_grdp_files = [ "$target_gen_dir/ui.grdp" ]
+
+  webui_context_type = "trusted"
+}

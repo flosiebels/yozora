@@ -4,12 +4,12 @@
     yozora/restore-domains.py SOURCE_TREE
 
 ungoogled-chromium's domain substitution rewrites every Google address in
-the source. yozora/patches/domains lists the places where Yozora needs the
+the source. patches/domains lists the places where Yozora needs the
 real one, each as a file and the address as Chromium has it. For each, this
 works out what the substitution made of the address (by ungoogled-chromium's
 own rules, domain_regex.list) and replaces exactly that, in that file.
 
-It is run by the patch stage of yozora/build.sh, after the substitution. It
+It is run by the patch stage of the platform build, after the substitution. It
 can be run again on a tree it has already been run on. If a listed address
 is in its file in neither form, the source has changed and the list no
 longer says what it should: that is an error, not something to pass over.
@@ -45,7 +45,7 @@ def main():
     rules = read_rules(root / 'ungoogled-chromium' / 'domain_regex.list')
 
     failed = False
-    listing = root / 'yozora' / 'patches' / 'domains'
+    listing = root / 'patches' / 'domains'
     for line in listing.read_text(encoding='utf-8').splitlines():
         if not line.strip() or line.startswith('#'):
             continue

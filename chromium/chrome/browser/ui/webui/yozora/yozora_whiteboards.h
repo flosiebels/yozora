@@ -1,0 +1,69 @@
+// Copyright 2026 The Yozora Authors
+// Part of Yozora, which is free software under the GNU General Public
+// License, version 3: see yozora/LICENSE in Yozora's repository.
+// SPDX-License-Identifier: GPL-3.0-only
+
+#ifndef CHROME_BROWSER_UI_WEBUI_YOZORA_YOZORA_WHITEBOARDS_H_
+#define CHROME_BROWSER_UI_WEBUI_YOZORA_YOZORA_WHITEBOARDS_H_
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "base/files/file_path.h"
+
+class Profile;
+
+namespace yozora {
+
+// Whiteboards are boards the user draws and collects things on: shapes,
+// arrows, lines drawn by hand, notes, pages kept as cards, pictures of parts
+// of pages. What a whiteboard holds is the shell's to say; the browser
+// keeps it, because a page cannot write files.
+//
+// Each whiteboard is a file of text in the profile's folder,
+// "Yozora Whiteboards/<id>.json", and its pictures are files in a folder
+// beside it, "Yozora Whiteboards/<id>/<name>.png". The names are made by
+// the shell and are checked here: letters, digits, "_" and "-", so that no
+// name can lead out of the folder.
+
+// Whether `id` can be the name of a whiteboard, and `name` that of a picture.
+bool IsWhiteboardId(std::string_view id);
+bool IsWhiteboardImage(std::string_view name);
+
+// The folder a profile's whiteboards are in. It is made when first written to.
+base::FilePath WhiteboardsDir(Profile* profile);
+
+// What follows reads and writes files, and has to be run where that is
+// allowed (not on the thread the interface is drawn on).
+
+// The text of every whiteboard in `dir`, as it was written. With `tidy`,
+// the pictures no whiteboard has any more are deleted first: for the first
+// reading since the browser started, when no page can still bring one back
+// by undoing.
+std::vector<std::string> ReadWhiteboards(const base::FilePath& dir, bool tidy);
+
+// Writes the text of the whiteboard `id`, in place of what was there.
+bool WriteWhiteboard(const base::FilePath& dir,
+                const std::string& id,
+                const std::string& text);
+
+// Takes the whiteboard `id` away, with its pictures.
+bool DeleteWhiteboard(const base::FilePath& dir, const std::string& id);
+
+// Keeps `png` as the picture `name` of the whiteboard `id`.
+bool WriteWhiteboardImage(const base::FilePath& dir,
+                     const std::string& id,
+                     const std::string& name,
+                     const std::vector<uint8_t>& png);
+
+// The picture `name` of the whiteboard `id`, or nothing if there is none.
+std::optional<std::vector<uint8_t>> ReadWhiteboardImage(const base::FilePath& dir,
+                                                   const std::string& id,
+                                                   const std::string& name);
+
+}  // namespace yozora
+
+#endif  // CHROME_BROWSER_UI_WEBUI_YOZORA_YOZORA_WHITEBOARDS_H_

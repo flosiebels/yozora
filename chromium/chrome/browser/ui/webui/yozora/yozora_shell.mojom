@@ -1,0 +1,762 @@
+// Copyright 2026 The Yozora Authors
+// Part of Yozora, which is free software under the GNU General Public
+// License, version 3: see yozora/LICENSE in Yozora's repository.
+// SPDX-License-Identifier: GPL-3.0-only
+
+module yozora.mojom;
+
+import "ui/gfx/geometry/mojom/geometry.mojom";
+import "url/mojom/url.mojom";
+
+// Between Yozora's shell and the browser window it is in.
+//
+// The shell is a page of the browser's own (chrome://yozora-shell) that lies
+// under everything else in the window and draws all of it that is not a web
+// page: the window's colour, the sidebar, the frame the page sits in. The
+// tabs it reads and changes through tabs_api.mojom.TabStripService; this is
+// for the rest.
+//
+// What has to appear over the web page (the bar addresses are typed into, a
+// notice) is drawn by a second page, the overlay
+// (chrome://yozora-shell/overlay.html), which the browser shows above the web
+// page, in the part of the window the shell names and nowhere else. The
+// overlay has no interface of its own to the browser: it talks to the shell.
+
+// The commands of a browser window the shell may run. Each stands for one of
+// the browser's own commands, so a button in the shell does exactly what the
+// menu item or the key for it does.
+enum Command {
+  kBack,
+  kForward,
+  kReload,
+  kStop,
+  kNewWindow,
+  kNewPrivateWindow,
+  kShowHistory,
+  kShowDownloads,
+  kShowBookmarks,
+  kShowSettings,
+  kShowExtensions,
+  kReopenTab,
+  kDuplicateTab,
+  kCloseWindow,
+  kReloadIgnoringCache,
+  kFind,
+  kFindNext,
+  kFindPrevious,
+  kZoomIn,
+  kZoomOut,
+  kZoomReset,
+  kPrint,
+  kSavePage,
+  kViewSource,
+  kDevTools,
+  kBookmarkPage,
+  kShowPasswords,
+};
+
+// Which of those can be run right now.
+struct CommandState {
+  Command command;
+  bool enabled;
+};
+
+// What Yozora runs in a web page. Each is a script the browser has with
+// it, not one the shell hands over: the shell says which, and for which tab.
+enum PageScript {
+  // Whether the page looks like an article: "true" or "false".
+  kReadable,
+  // Shows the page's article by itself, in place of the page, or goes back
+  // to the page as it was: "entered", "left", or "none" when the page has
+  // no article to show.
+  kReader,
+  // Puts the page's video in a small window that floats over everything,
+  // or brings it back: "true", or "false" when the page has no video.
+  kPictureInPicture,
+};
+
+// One line of a menu the shell asks the window to show.
+struct MenuItem {
+  // What the shell is told when this line is chosen. Empty for a line that
+  // divides the menu, which has no label either and cannot be chosen.
+  string id;
+  string label;
+  bool enabled = true;
+  // Shown with a tick.
+  bool checked = false;
+};
+
+// A page the browser knows of: one the user has been to, or has kept as a
+// bookmark.
+struct PageSuggestion {
+  url.mojom.Url url;
+  // The page's title, or the name the bookmark was given. May be empty.
+  string title;
+  // The page is among the user's bookmarks.
+  bool bookmarked;
+};
+
+// The search engine a search from the shell goes to: the browser's default
+// one, which the user chooses in the browser's settings.
+struct SearchEngine {
+  string name;
+  // Where a search goes, with "%s" where what is searched for goes. Empty
+  // when the browser has no search engine to go to.
+  string search_url;
+};
+
+// Something the browser has to say about the page of a tab, with the
+// answers it offers: that an extension is debugging the tab, that a changed
+// setting takes effect after a reload. The browser shows such a thing as a
+// bar across the top of the page (an "infobar"). In a Yozora window the
+// shell shows it, in its own way, and the bar is not shown.
+struct Notice {
+  // The browser's number for it, among the notices the shell was told of.
+  int32 id;
+  string message;
+  // What its button that agrees says, and the one that declines. Empty for
+  // a button it does not have.
+  string accept_label;
+  string cancel_label;
+  // What its link says ("Learn more"). Empty when it has none.
+  string link_label;
+  // It can be put away without being answered.
+  bool closeable;
+};
+
+enum NoticeAnswer {
+  kAccept,
+  kCancel,
+  kLink,
+  kDismiss,
+};
+
+// The button of an extension, as the browser's toolbar would show it for
+// the tab in front. A Yozora window has no toolbar; the shell draws the
+// buttons in its sidebar.
+struct ExtensionButton {
+  string id;
+  // What the button is called for the tab in front: the extension's name,
+  // unless it has given its button another title there.
+  string title;
+  // The button's picture for the tab in front, with whatever the extension
+  // writes over it (its badge), as a data: address of a PNG. Twice as many
+  // pixels each way as the points it is shown at.
+  string icon;
+  // The extension has something to do on the page in front.
+  bool enabled;
+  // Pressing the button opens a panel of the extension's, on the page in
+  // front.
+  bool has_panel;
+  // That panel is open now.
+  bool open;
+};
+
+// Why an extension's panel is not open any more.
+enum ExtensionPanelGone {
+  // By itself, with a key, with its tab or its extension: nothing that was
+  // done in the shell.
+  kOther,
+  // The window was used (pressed, or brought forward), and the browser put
+  // the panel away for that. A press that did it is heard of by the shell
+  // about now, before or after this.
+  kWindowUsed,
+  // A button the shell drew was pressed for it: see PressExtensionButton.
+  kButtonPressed,
+};
+
+// What the browser's address bar shows beside the address about the page of
+// a tab. A Yozora window has no address bar of the browser's; the shell
+// shows these in its own address field.
+struct TabIndicators {
+  // The page tried to open windows the user did not ask for, and was not
+  // let.
+  bool popups_blocked;
+  // The page is using the camera, the microphone.
+  bool camera;
+  bool microphone;
+  // How large the page is shown, in percent of how the site made it.
+  int32 zoom_percent;
+  // The page is shown at another size than the user's usual one, which is
+  // theirs to set and need not be 100 percent. Putting the page back to
+  // actual size (the command for it) puts it back to that usual size.
+  bool zoomed;
+};
+
+// A file the browser has fetched, or is fetching.
+struct Download {
+  // The browser's name for it, which lasts as long as its list of downloads.
+  string id;
+  // The file's name, as the user is shown it.
+  string name;
+  enum State {
+    kInProgress,
+    kComplete,
+    // Stopped by the user.
+    kCancelled,
+    // Stopped by something else: the connection, the disk.
+    kFailed,
+  };
+  State state;
+  // How much of it has arrived, and how much there is to come in all: both
+  // in bytes, and the second 0 when the server has not said.
+  int64 received_bytes;
+  int64 total_bytes;
+  // It can be opened: it is all there, and still where it was put.
+  bool can_open;
+};
+
+// The settings of the browser's own that Yozora's settings page has a
+// switch for. Each is one of the browser's own settings, which its own
+// settings page shows too; a setting that is not named here cannot be read
+// or changed from the shell.
+enum Setting {
+  // The address bar asks the search engine what to suggest while something
+  // is typed, which sends it what is typed.
+  kSearchSuggestions,
+  // ⌘Q asks first whether to quit ("Warn Before Quitting" in the app's
+  // menu). It is the browser's, not a profile's: the same in every window.
+  kConfirmToQuit,
+  // The browser looks for a newer version of itself when it starts and every
+  // hour after, and fetches what it finds. The browser's too. A build that
+  // cannot update itself keeps the switch, and it does nothing there.
+  kAutomaticUpdates,
+};
+
+// What the shell cannot see for itself about its window.
+struct WindowState {
+  // The window is the one the user is working in.
+  bool active;
+  // The window fills the screen.
+  bool fullscreen;
+  // A page has asked to fill the screen by itself (a video, say), and does:
+  // nothing of the window is shown but that page.
+  bool page_fullscreen;
+  // The window is a private one: what is done in it is not kept. This does
+  // not change while the window lives.
+  bool private_window;
+  // The colour the user has chosen in the system's settings for what is
+  // picked out, as "#rrggbb". Empty if the system gives none.
+  string accent_color;
+  // The number of the window, which no other window has while the browser
+  // runs: the same number the window's own pages are given in their
+  // address. A page of Yozora's that is shown in a tab learns from it
+  // which window it is in.
+  int32 window_id;
+  // The profile the window belongs to: see BrowserProfile. For a private
+  // window, the profile it was opened from. This does not change while the
+  // window lives.
+  string profile;
+  // The window is a little one: a window for one page, which the shell
+  // draws without a sidebar. This does not change while the window lives.
+  bool little;
+  // For a little window, the space its page goes to when it is kept: the
+  // one the window it was opened from was on. Empty otherwise.
+  string origin_space;
+  // The little window was opened without a page: its shell begins by
+  // asking for an address.
+  bool little_is_empty;
+};
+
+// A bookmark, or a folder of bookmarks: for what is on the bookmarks bar to
+// be brought into the sidebar.
+struct BookmarkEntry {
+  string title;
+  // Where a bookmark leads. None for a folder.
+  url.mojom.Url? url;
+  // What a folder holds. Empty for a bookmark.
+  array<BookmarkEntry> children;
+};
+
+// What this build of the browser was made from, and when.
+struct BuildInfo {
+  // The version of Chromium it is built on, as "156.0.8078.79".
+  string chromium_version;
+  // When it was built, in milliseconds since 1970: for a release build, the
+  // date of the Chromium source it was built from. 0 for a development
+  // build, whose date is only right to the month and which is rebuilt all
+  // the time.
+  double built;
+  // Yozora's own version, as "0.1.0": what the app was given when it was
+  // packaged. Empty in a build that was not packaged.
+  string version;
+  // The build keeps itself up to date: see yozora_updater.h.
+  bool updates;
+};
+
+// One of the browser's profiles: a set of logins, history, saved passwords
+// and extensions of its own. A window belongs to one profile, and so does
+// every tab in it.
+struct BrowserProfile {
+  // The name of its folder among the browser's data ("Default",
+  // "Profile 1"). It stays the same for as long as the profile exists, and
+  // is what the shell keeps to say which profile a space belongs to.
+  string key;
+  string name;
+};
+
+// The page creates one of these when it starts.
+interface ShellHandlerFactory {
+  CreateShellHandler(pending_remote<ShellPage> page,
+                     pending_receiver<ShellHandler> handler);
+};
+
+// What the shell asks of its window.
+interface ShellHandler {
+  // Runs `command` in this window. Does nothing if it is not enabled.
+  ExecuteCommand(Command command);
+
+  // The state of every command, for a page that has just started.
+  GetCommandStates() => (array<CommandState> states);
+
+  // Says where in the window the web page goes, in the shell's own
+  // coordinates, and how round its corners are. The shell draws the frame
+  // around that place; the browser puts the page into it. Until this is
+  // called for the first time the browser uses a place of its own choosing.
+  // With `shown` false no page is put there: the shell has none to show
+  // (the space the window is on has no tab in front), and draws the place
+  // empty.
+  SetContentBounds(gfx.mojom.Rect bounds, float corner_radius, bool shown);
+
+  // The state of the window, for a page that has just started.
+  GetWindowState() => (WindowState state);
+
+  // Shows the overlay over `bounds` of the window, in the shell's
+  // coordinates, or takes it away when there are none. With
+  // `takes_keyboard` the keyboard goes to the overlay; when that stops being
+  // so, it goes back to the web page.
+  SetOverlay(gfx.mojom.Rect? bounds, bool takes_keyboard);
+
+  // Takes the tab in front to `url`, as typing it into an address bar would.
+  Navigate(url.mojom.Url url);
+
+  // Gives the keyboard to the web page in front.
+  FocusPage();
+
+  // Shows or hides the window's own buttons: close, minimise, zoom. They sit
+  // on the shell's sidebar, and the shell hides them when that is not shown.
+  // `inset` moves them that much further in from the window's corner, both
+  // ways, than a window has them: for a sidebar that is itself set in from
+  // the window's edge.
+  SetWindowControls(bool visible, int32 inset);
+
+  // Says where on the shell, in its own coordinates, a drag moves the window
+  // while a press that drags nowhere still goes to the shell: the field in
+  // the bar of a little window, which is pressed to type into it. What the
+  // shell marks as moving the window takes no press at all, so it cannot be
+  // marked that way.
+  SetPressDragAreas(array<gfx.mojom.Rect> areas);
+
+  CopyText(string text);
+
+  // What the shell keeps between runs (its spaces and what they look like,
+  // for one), as it last wrote it. Empty when it has written nothing yet.
+  // It is kept for the whole browser, not for one profile: the windows of
+  // every profile show the same sidebar.
+  GetStoredState() => (string state);
+
+  // Keeps `state` for the next run, and tells the shells of all the other
+  // windows, which draw from the same. Not from a private window.
+  SetStoredState(string state);
+
+  // Shows a menu of the system's own, where the pointer is, and answers
+  // with the id of the line that was chosen: nothing when the menu was put
+  // away without choosing. For the menus of what is Yozora's alone (a
+  // space, a folder); a tab's menu is the browser's. One menu shows at a
+  // time: asking for another puts the first away, and asking for one of no
+  // lines only does that.
+  ShowMenu(array<MenuItem> items) => (string? chosen);
+
+  // Asks the user a question that can be answered yes or no, in a box of
+  // the system's own over this window, before something that cannot be
+  // undone. Answers whether they said yes.
+  Confirm(string title, string message) => (bool confirmed);
+
+  // Keeps `data` about the tab `tab_id` (as the tab strip's interface names
+  // it): what the shell knows of a tab and the browser does not, the space
+  // it is in for one. It is kept with the tab, through a restart and with a
+  // closed tab that is opened again. Empty `data` keeps nothing.
+  SetTabData(string tab_id, string data);
+
+  // What is kept about each of these tabs, for those about which anything
+  // is.
+  GetTabData(array<string> tab_ids) => (map<string, string> data);
+
+  // Takes the tab `tab_id` to `url`, whether or not it is the one in front.
+  NavigateTab(string tab_id, url.mojom.Url url);
+
+  // Unloads the tab `tab_id`: its page is let go to free what it uses, and
+  // the tab stays, to be loaded again when it next comes to the front. A
+  // tab in front is not unloaded. Answers whether it was.
+  UnloadTab(string tab_id) => (bool unloaded);
+
+  GetUnloadedTabs(array<string> tab_ids) => (array<string> unloaded);
+
+  SetTabMuted(string tab_id, bool muted);
+
+  // Pauses what is playing in the tab `tab_id`, or lets what was paused
+  // play on: sound and video, as the system's own media keys would.
+  SetTabPlaying(string tab_id, bool playing);
+
+  // Shows the tab `other_tab_id` beside the tab `tab_id`, which goes first:
+  // the window then shows both pages, side by side, whenever either is in
+  // front. Two tabs can be beside each other, and a tab beside one other.
+  // Answers whether it was done.
+  SplitTabs(string tab_id, string other_tab_id) => (bool split);
+
+  // Ends that for the tab `tab_id` and the one beside it. Both stay.
+  UnsplitTab(string tab_id);
+
+  // How the width is shared between the tab `tab_id` and the one beside
+  // it: the part of it the first of the two takes, more than 0 and less
+  // than 1.
+  SetSplitRatio(string tab_id, double ratio);
+
+  // Runs one of Yozora's scripts in the page of the tab `tab_id`, apart
+  // from the page's own scripts, and answers with what it comes to (see
+  // PageScript). Only in a page of the web; the answer is empty otherwise.
+  RunPageScript(string tab_id, PageScript script) => (string result);
+
+  // Looks for `text` in the page of the tab `tab_id` and marks what it
+  // finds. Asked again for the same text, it goes on to the next place,
+  // `forward` or back. What is found is told by OnFindResult.
+  FindInTab(string tab_id, string text, bool forward);
+
+  // Stops looking in that tab's page and takes the marks away. With
+  // `keep_selection`, what was found last stays selected in the page.
+  StopFinding(string tab_id, bool keep_selection);
+
+  // Shows what the browser knows of the site of the tab in front and what
+  // it lets it do: how it is connected to, what it has been allowed, its
+  // cookies. In the browser's own bubble for that, which hangs into the
+  // upper leading corner of the page.
+  ShowSiteInfo();
+
+  // Shows the windows the page of the tab in front tried to open and was
+  // not let, each to be opened after all, and whether the site may open
+  // them from now on. In the browser's own bubble for that, which hangs
+  // where the one of ShowSiteInfo does.
+  ShowBlockedPopups();
+
+  GetBookmarked(array<url.mojom.Url> urls) => (array<url.mojom.Url> bookmarked);
+
+  // Opens `url` in a new tab of this window without bringing it forward:
+  // its page is loaded and not shown, until the shell asks for it to be
+  // (see SetPeek) or brings the tab forward. `data` is kept about the tab
+  // from the start, as SetTabData keeps it, so that the shell knows the tab
+  // for what it is when word of it comes. Answers with the tab's id, as the
+  // tab strip names it, or with nothing if no tab was opened.
+  OpenTabBehind(url.mojom.Url url, string data) => (string? tab_id);
+
+  // Shows the page of the tab `tab_id`, which is not the one in front, over
+  // the page of the one that is, without leaving that one: a peek. It goes
+  // in `bounds` of the window, in the shell's coordinates, with corners of
+  // `corner_radius`; the browser dims the page beneath with the shell's
+  // scrim page (chrome://yozora-shell/scrim.html) between the two. With no
+  // tab, shows none. A tab that comes to the front stops being peeked at.
+  SetPeek(string? tab_id, gfx.mojom.Rect bounds, float corner_radius);
+
+  // The pages that go with `text`, best first: what the browser's own
+  // address bar would offer from the user's history and bookmarks while
+  // that is being typed. Only what the browser has at hand is looked at;
+  // nothing is asked of anyone else, and nothing typed leaves the machine.
+  GetSuggestions(string text) => (array<PageSuggestion> pages);
+
+  // The sites the user goes to most, most first. None in a private window.
+  GetTopSites() => (array<PageSuggestion> pages);
+
+  GetSearchEngine() => (SearchEngine engine);
+
+  // What the search engine suggests searching for, for `text`: what the
+  // browser's own address bar would offer of it, with the user's earlier
+  // searches that go with the text. Asking the search engine sends it the
+  // text, so it is asked only where the browser's address bar would be:
+  // not unless the user has switched suggestions on in the browser's
+  // settings, and never from a private window. One question is open at a
+  // time: a new one closes the one before it, with nothing.
+  GetSearchSuggestions(string text) => (array<string> suggestions);
+
+  // What the browser has to say about the page of the tab `tab_id`: see
+  // Notice. From then on the shell is told when that changes for the tab
+  // (OnNoticesChanged), and the browser's own bar is not shown over a page
+  // whose notices the shell has asked for. A bar that is more than a
+  // message with buttons (the one shown while a tab is being shared, with
+  // controls of its own) cannot be told this way: the answer is then empty
+  // and the browser shows its bars for that page itself.
+  GetNotices(string tab_id) => (array<Notice> notices);
+
+  // Does what pressing the button of the notice `id` of the tab `tab_id`
+  // would do, follows its link, or puts it away. Nothing for an answer the
+  // notice does not offer.
+  AnswerNotice(string tab_id, int32 id, NoticeAnswer answer);
+
+  // The site the content blocker is switched for, for the page of the tab
+  // `tab_id`: the name the page's address is registered under
+  // ("example.com" for a page of "www.example.com"). Empty where blocking
+  // cannot be switched: for a page that is not of the web, and in a private
+  // window, since the blocker keeps its list of sites on disk.
+  GetBlockingSite(string tab_id) => (string site);
+
+  // Has the content blocker filter `site`, or leave it alone: from now on,
+  // as the blocker's own switch does. `site` is what GetBlockingSite said
+  // for the tab, and is switched only if the tab still shows a page of it:
+  // a page that has gone elsewhere since is not the page that was meant.
+  // Answers whether the blocker did it; the page is then loaded again, and
+  // OnBlockedCountChanged tells of the change.
+  SetTabBlocking(string tab_id, string site, bool blocking) => (bool done);
+
+  // The buttons of the extensions that have one, as they are for the tab
+  // in front: those the user has pinned first, in their order, then the
+  // rest by name. OnExtensionButtonsChanged tells when to ask again.
+  GetExtensionButtons() => (array<ExtensionButton> buttons);
+
+  // Does what pressing the button of the extension `id` in a toolbar does:
+  // opens the extension's own panel, or lets the extension act on the page
+  // in front. `button` is where the shell drew the button that was
+  // pressed, in the shell page's own coordinates: the panel hangs from
+  // there. Without it, and when an extension opens its panel by itself,
+  // the panel hangs into the upper leading corner of the page.
+  PressExtensionButton(string id, gfx.mojom.Rect? button);
+
+  // Shows the browser's own menu for that extension where the pointer is:
+  // its options, what it may read, removing it.
+  ShowExtensionButtonMenu(string id);
+
+  // What the browser's address bar would show about the page of the tab
+  // `tab_id`: see TabIndicators. OnTabIndicatorsChanged tells when to ask
+  // again.
+  GetTabIndicators(string tab_id) => (TabIndicators indicators);
+
+  // The text that is being looked for on this machine: what was last
+  // searched for in any program, or picked out with Use Selection for Find.
+  // A find bar starts with it.
+  GetFindText() => (string text);
+
+  // What this build was made from, and when: for the shell to say how old
+  // it is. Nothing is asked of anyone for it.
+  GetBuildInfo() => (BuildInfo info);
+
+  // The browser's profiles, by name. OnProfilesChanged tells when to ask
+  // again.
+  GetProfiles() => (array<BrowserProfile> profiles);
+
+  // Makes a profile called `name`, and answers with its key: empty if the
+  // browser would not make one.
+  CreateProfile(string name) => (string key);
+
+  // Brings a window of the profile `key` to where this window is, opening
+  // one if that profile has none open, and has its shell show the space
+  // `space_id`, with `url` in a new tab there if one is given. A window
+  // that is opened starts with what that profile had open when its last
+  // window was closed. Answers false if there is no such profile, if it is
+  // this window's own, or if no window could be opened for it.
+  ShowSpaceInProfile(string key, string space_id, url.mojom.Url? url)
+      => (bool shown);
+
+  // Opens a little window: a window of this window's profile for one page,
+  // which is not brought back with the next start. `url` is the page, or
+  // none for a window that begins empty. `space_id` is what that window's
+  // shell is told as its origin_space.
+  OpenLittleWindow(url.mojom.Url? url, string space_id);
+
+  // From a little window: moves its tab `tab_id` into an ordinary window of
+  // the same profile, the one last in use, opening one if there is none,
+  // and brings that window forward. Where the tab goes in that window's
+  // sidebar is for its shell to say, by what is kept with the tab
+  // (SetTabData). The little window closes when its last tab has gone.
+  // Answers false, and does nothing, from any other window.
+  KeepLittleTab(string tab_id) => (bool kept);
+
+  // Brings this window forward, out of the Dock if it was put there.
+  ActivateWindow();
+
+  // The links from other programs that came before any shell could take
+  // them: the browser was started by one, or its window was still opening.
+  // The shell asks once it knows where links go, and is told of each later
+  // link as it comes (OnOutsideLink). A link nobody asks for within a
+  // quarter of a minute is opened by the browser as a tab. Always none for
+  // a private window and for a little one.
+  TakeOutsideLinks() => (array<url.mojom.Url> urls);
+
+  // The space this window was opened to show (see ShowSpaceInProfile), and
+  // the address to open there if there is one. Answered once: after that,
+  // and for a window opened any other way, `space_id` is empty.
+  TakeWantedSpace() => (string space_id, url.mojom.Url? url);
+
+  // The files the browser has fetched most lately, newest first, without
+  // what it fetched for its own use (an extension being installed). A
+  // private window has its own, and they go with it.
+  GetDownloads() => (array<Download> downloads);
+
+  // Has the browser look whether the files it fetched are still where it
+  // put them. It looks on the disk, off to one side; a file found gone is
+  // told of as a change to its download (OnDownloadsChanged), and
+  // GetDownloads then says it cannot be opened. Asked for when the list is
+  // about to be shown, not with every reading of it: a file being moved in
+  // the Finder is no change to a download, and nothing else would say.
+  LookForMissingDownloads();
+
+  // Opens the file of the download `id` with the program the system has for
+  // it. Nothing for one that cannot be opened.
+  OpenDownload(string id);
+
+  // Shows the file of the download `id` in the system's file manager.
+  ShowDownloadInFolder(string id);
+
+  GetSetting(Setting setting) => (bool on);
+
+  // Switches it. Nothing in a private window, which leaves no trace.
+  SetSetting(Setting setting, bool on);
+
+  // Whiteboards: boards the user draws and collects things on. What a
+  // whiteboard holds is the shell's to say, as a text; the browser keeps
+  // each as a file in the profile's folder, with a folder of its pictures.
+  // `id` and `image` are names the shell makes, of letters, digits, "_" and
+  // "-" (a picture's ending in ".png"); anything else is refused. A private
+  // window has no whiteboards: nothing is read or written from one.
+
+  // The text of every whiteboard there is, as it was written.
+  ReadWhiteboards() => (array<string> texts);
+
+  // Keeps `text` as the whiteboard `id`, in place of what was kept.
+  WriteWhiteboard(string id, string text) => (bool done);
+
+  // Takes the whiteboard `id` away, with its pictures.
+  DeleteWhiteboard(string id) => (bool done);
+
+  // Takes a picture of the page of the tab `tab_id` as it is on screen:
+  // of the part `part`, measured from the page's top left corner in the
+  // page's own points, or of all that is seen. Keeps it as the picture
+  // `image` of the whiteboard `whiteboard_id`, where the shell's pages can show it
+  // (at whiteboard-image/<whiteboard_id>/<image>). Answers with the size of what was
+  // taken, in the same points; empty if no picture was taken.
+  CaptureTab(string tab_id,
+             gfx.mojom.Rect? part,
+             string whiteboard_id,
+             string image) => (gfx.mojom.Size size);
+
+  // Whether the content blocker fetches newer lists of what to block by
+  // itself, about once a day, from the servers of those lists. `known` is
+  // false while the blocker cannot be asked: it is not running yet in the
+  // first moments after a start.
+  GetBlockerUpdates() => (bool known, bool on);
+
+  // Switches that, as the blocker's own settings do. Nothing from a private
+  // window. Answers whether it was done.
+  SetBlockerUpdates(bool on) => (bool done);
+
+  // What is on the bookmarks bar of this window's profile, folders with
+  // what is in them, down to a depth and a number that a sidebar can hold.
+  GetBookmarksBar() => (array<BookmarkEntry> entries);
+
+  // Whether this browser is the one the system opens links with.
+  IsDefaultBrowser() => (bool is_default);
+
+  // Asks the system to make it so. The system asks the user.
+  SetAsDefaultBrowser();
+
+  // The app's icon: the name of the one that is chosen (see
+  // yozora_app_icon.h for the names).
+  GetAppIcon() => (string name);
+
+  // Chooses the icon of that name, and shows it in the Dock. Nothing for a
+  // name that is not an icon's.
+  SetAppIcon(string name);
+
+  // Quits the browser: the answer to the shell's own question, asked
+  // instead of the browser's panel (see ShellHandler::AskToQuit). It is not
+  // asked again; what the browser asks before quitting by itself (downloads
+  // still going, pages that want to stay) it still asks.
+  Quit();
+};
+
+// What the window tells its shell.
+interface ShellPage {
+  // A command became available or stopped being so: there is a page to go
+  // back to now, for one.
+  OnCommandStateChanged(CommandState state);
+
+  // The window was brought forward or left, or went to or from fullscreen.
+  OnWindowStateChanged(WindowState state);
+
+  // The user asked, with a key or from the menu bar, for something the
+  // shell does itself with its own interface: opening the bar addresses are
+  // typed into, hiding the sidebar, pinning a tab, going to another space,
+  // closing the tab in front. `action` is the shell's own name for it
+  // ("tab.new", "sidebar.toggle"): the browser has a command, a key and a
+  // menu item for each, and hands the command over.
+  OnActionRequested(string action);
+
+  // The shell of another window wrote the state they all share.
+  OnStoredStateChanged(string state);
+
+  // A profile was added, taken away or renamed: see GetProfiles.
+  OnProfilesChanged();
+
+  // A link was opened from another program. The shell that is told is the
+  // one of the ordinary window last in use; where the link opens is for it
+  // to say, and to see to.
+  OnOutsideLink(url.mojom.Url url);
+
+  // Another window's shell asked for this window to show the space
+  // `space_id`, with `url` in a new tab there if one is given: see
+  // ShowSpaceInProfile.
+  OnSpaceWanted(string space_id, url.mojom.Url? url);
+
+  // The user chose another search engine, or changed the one they have.
+  OnSearchEngineChanged(SearchEngine engine);
+
+  // The pointer came over a link of a page in this window, which leads to
+  // `url`, or left one (then `url` is empty). The shell shows it; the
+  // browser's own bubble for it is not shown.
+  OnLinkHovered(url.mojom.Url url);
+
+  // How the content blocker stands with the page of the tab `tab_id`:
+  // how many requests it has stopped there so far, which is the number it
+  // shows on its own button, and whether it is `blocking` there at all. It
+  // is not on a page of a site the user has had it leave alone.
+  OnBlockedCountChanged(string tab_id, int32 count, bool blocking);
+
+  // A bookmark was added, changed or taken away.
+  OnBookmarksChanged();
+
+  // How a search of the page of the tab `tab_id` stands (see FindInTab):
+  // how many places `matches`, and which of them is the one shown, counted
+  // from 1, or 0 for none.
+  OnFindResult(string tab_id, int32 matches, int32 current);
+
+  // A link was pressed with the Option key held, which in a Yozora window
+  // asks for a look at where it leads without leaving the page. `tab_id`
+  // is the tab the link is in.
+  OnPeekRequested(string tab_id, url.mojom.Url url);
+
+  // What the browser has to say about the page of the tab `tab_id` changed:
+  // see GetNotices.
+  OnNoticesChanged(string tab_id);
+
+  // An extension was added or taken away, or one changed its button for
+  // the tab in front: see GetExtensionButtons.
+  OnExtensionButtonsChanged();
+
+  // The panel of the extension `id` is open now (from the moment it is
+  // asked for, before there is anything of it to see), or none is: `id` is
+  // then empty, and `gone` says why. Told by itself, and not as a change to
+  // the buttons, because it is told often and the buttons are costly to
+  // draw again.
+  OnExtensionPanelChanged(string id, ExtensionPanelGone gone);
+
+  // What the browser's address bar would show about a page of this window
+  // may have changed: see GetTabIndicators.
+  OnTabIndicatorsChanged();
+
+  // A download began, came further, ended or was taken off the list: see
+  // GetDownloads. Told when things have been still for a moment, not with
+  // every piece of a file that arrives.
+  OnDownloadsChanged();
+
+  // A setting was switched, here or in the browser's own settings.
+  OnSettingChanged(Setting setting, bool on);
+
+  // Another icon was chosen for the app, in this window or another.
+  OnAppIconChanged(string name);
+};

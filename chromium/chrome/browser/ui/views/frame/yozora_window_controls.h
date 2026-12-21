@@ -1,0 +1,40 @@
+// Copyright 2026 The Yozora Authors
+// Part of Yozora, which is free software under the GNU General Public
+// License, version 3: see yozora/LICENSE in Yozora's repository.
+// SPDX-License-Identifier: GPL-3.0-only
+
+#ifndef CHROME_BROWSER_UI_VIEWS_FRAME_YOZORA_WINDOW_CONTROLS_H_
+#define CHROME_BROWSER_UI_VIEWS_FRAME_YOZORA_WINDOW_CONTROLS_H_
+
+#include <string>
+#include <vector>
+
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/native_ui_types.h"
+
+namespace yozora {
+
+// Shows or hides the buttons a window has of its own: close, minimise, zoom.
+// They are the system's, and lie over whatever the window draws in its upper
+// leading corner. In a Yozora window that is the sidebar; when the sidebar is
+// not shown it would be the web page, and the buttons are hidden instead.
+// `inset` moves them that much further in from the window's corner, both
+// ways, for a sidebar that floats a little way in from the window's edge.
+void SetWindowControls(gfx::NativeWindow window, bool visible, int inset);
+
+// Sets where a drag on a page moves the window while a click still goes to
+// the page. In coordinates of the window's content, from its top left.
+// `bar_areas` are on the floating sidebar: a double-click there also zooms
+// the window, like on a title bar.
+void SetPageDragAreas(gfx::NativeWindow window,
+                      const std::vector<gfx::Rect>& page_areas,
+                      const std::vector<gfx::Rect>& bar_areas);
+
+// The colour the user has chosen in the system's settings for what is
+// picked out or pressed, as "#rrggbb". Yozora's interface uses it for the
+// same.
+std::string AccentColor();
+
+}  // namespace yozora
+
+#endif  // CHROME_BROWSER_UI_VIEWS_FRAME_YOZORA_WINDOW_CONTROLS_H_

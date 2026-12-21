@@ -5,6 +5,23 @@
     <br>
 </div>
 
+## Development
+
+[yozora-macos](https://github.com/flosiebels/yozora-macos) builds and packages the
+browser on macOS. Clone it recursively for a pinned, reproducible checkout. The
+browser code lives here.
+
+- `chromium/` mirrors Chromium paths for files we own. Edit them directly.
+- `patches/series` orders the changes to existing Chromium files. Use quilt
+  from the platform checkout to refresh them before branding.
+- `ungoogled-chromium/` pins the underlying Chromium release and privacy patches.
+- `yozora/` holds the WebUI project, branding, and runtime checks.
+
+Run `./dev validate` and `python3 -m unittest discover devutils/tests` without a
+Chromium checkout. From a platform submodule or with `YOZORA_PLATFORM` set to
+a platform checkout, `./dev mount` syncs owned files and `./dev -m dev configure`
+regenerates the build graph. The mount refuses to overwrite local edits.
+
 ## What it fetches by itself
 
 | | |
@@ -27,8 +44,8 @@
 
 ## License
 
-Yozora's own code, everything in [`yozora/`](yozora), is licensed under the
-[GNU General Public License v3.0](yozora/LICENSE). 
+Yozora's own code, including [owned source files](chromium), [patches](patches/yozora) and [WebUI](yozora), is licensed under the
+[GNU General Public License v3.0](yozora/LICENSE).
 
 The ungoogled-chromium
 files it builds on remain under the [BSD 3-Clause License](LICENSE).

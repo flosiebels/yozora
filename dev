@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Run from the core checkout or from a platform submodule.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+if [[ "${1:-}" == validate ]]; then
+  exec python3 "$root/devutils/sources.py" validate
+fi
+if [[ -z "${YOZORA_PLATFORM:-}" ]]; then
+  for candidate in "$root/.." "$root/../yozora-macos" "$root/build/yozora-macos"; do
+    if [[ -x "$candidate/build.sh" && -e "$candidate/flags.macos.gn" ]]; then
+      YOZORA_PLATFORM="$candidate"
+      break
+    fi
+  done
+fi
+if [[ ! -x "${YOZORA_PLATFORM:-}/build.sh" ]]; then
+  echo 'Set YOZORA_PLATFORM to a checkout of https://github.com/flosiebels/yozora-macos.' >&2
+  exit 1
+fi
+export YOZORA_CORE="$root"
+exec "$YOZORA_PLATFORM/build.sh" "$@"

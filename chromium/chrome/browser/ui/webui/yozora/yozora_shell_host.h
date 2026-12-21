@@ -1,0 +1,101 @@
+// Copyright 2026 The Yozora Authors
+// Part of Yozora, which is free software under the GNU General Public
+// License, version 3: see yozora/LICENSE in Yozora's repository.
+// SPDX-License-Identifier: GPL-3.0-only
+
+#ifndef CHROME_BROWSER_UI_WEBUI_YOZORA_YOZORA_SHELL_HOST_H_
+#define CHROME_BROWSER_UI_WEBUI_YOZORA_YOZORA_SHELL_HOST_H_
+
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "base/functional/callback_forward.h"
+#include "chrome/browser/ui/webui/yozora/yozora_shell.mojom-forward.h"
+
+#include "ui/gfx/geometry/rect.h"
+
+namespace content {
+class WebContents;
+}  // namespace content
+
+namespace yozora {
+
+// What shows the shell page in a window, as the page's side of things sees
+// it. The page is served by code that knows nothing of views; this is how it
+// reaches the one view that matters to it.
+class ShellHost {
+ public:
+  // The host of the shell page in `web_contents`, or null if there is none:
+  // the page was opened somewhere it does not belong, a tab for one.
+  static ShellHost* FromWebContents(content::WebContents* web_contents);
+
+  // Where the web page goes in the window, how round its corners are, and
+  // whether there is a page to put there at all.
+  virtual void SetContentBounds(const gfx::Rect& bounds,
+                                float corner_radius,
+                                bool shown) = 0;
+
+  // Where the overlay is shown over the web page, if anywhere, and whether
+  // the keyboard is its.
+  virtual void SetOverlay(const std::optional<gfx::Rect>& bounds,
+                          bool takes_keyboard) = 0;
+
+  // Gives the keyboard to the web page in front.
+  virtual void FocusPage() = 0;
+
+  // Shows the page of `contents`, a tab of the window that is not the one
+  // in front, over the page of the one that is: in `bounds` of the window,
+  // in the shell's coordinates, with corners of `corner_radius`. With no
+  // contents, shows none.
+  virtual void SetPeek(content::WebContents* contents,
+                       const gfx::Rect& bounds,
+                       float corner_radius) = 0;
+  // Whether a page is being shown that way.
+  virtual bool IsPeeking() const = 0;
+
+  // The system's accent colour, as "#rrggbb"; empty if it has none to give.
+  virtual std::string GetAccentColor() const = 0;
+
+  // Shows or hides the window's own buttons (close, minimise, zoom), and
+  // moves them `inset` further in from the window's corner.
+  virtual void SetWindowControls(bool visible, int inset) = 0;
+
+  // Where on the shell a drag moves the window while a press that drags
+  // nowhere still goes to the shell.
+  virtual void SetPressDragAreas(const std::vector<gfx::Rect>& areas) = 0;
+
+  // The buttons the browser's toolbar has for extensions, as they are for
+  // the tab in front (see mojom::ExtensionButton).
+  virtual std::vector<mojom::ExtensionButtonPtr> GetExtensionButtons() = 0;
+  // Does what pressing the button of the extension `id` there does.
+  // `button` is where the shell drew that button, in its page's own
+  // coordinates: see mojom::ShellHandler::PressExtensionButton.
+  virtual void PressExtensionButton(const std::string& id,
+                                    const std::optional<gfx::Rect>& button) = 0;
+  // Shows the menu of the button of the extension `id` where the pointer is.
+  virtual void ShowExtensionButtonMenu(const std::string& id) = 0;
+  // Shows the browser's bubble for the windows the page in `contents` tried
+  // to open and was not let: see mojom::ShellHandler::ShowBlockedPopups.
+  virtual void ShowBlockedPopups(content::WebContents* contents) = 0;
+
+  // What the window's layout goes by has changed: it is laid out again.
+  virtual void LayoutChanged() = 0;
+
+  // Shows a menu where the pointer is. `chosen` is run with the id of the
+  // line that was chosen, or with nothing.
+  virtual void ShowMenu(
+      std::vector<mojom::MenuItemPtr> items,
+      base::OnceCallback<void(const std::optional<std::string>&)> chosen) = 0;
+
+ protected:
+  virtual ~ShellHost() = default;
+
+  // A host calls these for the page it shows, and again with null before it
+  // goes.
+  static void Set(content::WebContents* web_contents, ShellHost* host);
+};
+
+}  // namespace yozora
+
+#endif  // CHROME_BROWSER_UI_WEBUI_YOZORA_YOZORA_SHELL_HOST_H_
