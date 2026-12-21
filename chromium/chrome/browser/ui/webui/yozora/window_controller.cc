@@ -1,0 +1,430 @@
+// Copyright 2026 The Yozora Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+#include "chrome/browser/ui/webui/yozora/window_controller.h"
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+#include "base/build_time.h"
+#include "base/functional/bind.h"
+#include "base/json/json_writer.h"
+#include "base/strings/escape.h"
+#include "base/strings/utf_string_conversions.h"
+#include "base/task/sequenced_task_runner.h"
+#include "chrome/browser/bookmarks/bookmark_model_factory.h"
+#include "chrome/browser/browser_process.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/webui/yozora/yozora_shell_host.h"
+#include "chrome/browser/ui/yozora/address.h"
+#include "chrome/common/pref_names.h"
+#include "components/prefs/pref_service.h"
+#include "components/tabs/public/split_tab_data.h"
+#include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/web_contents.h"
+#include "net/base/url_util.h"
+
+namespace yozora {
+namespace {
+std::string TitleOf(const GURL& url) {
+  if (url.SchemeIs("chrome") && url.host() == "yozora-shell") {
+    std::string page;
+    net::GetValueForKeyInQuery(url, "page", &page);
+    if (page == "archive")
+      return "Archived Tabs";
+    if (page == "welcome")
+      return "Welcome";
+    if (page == "whiteboards")
+      return "Whiteboards";
+    return "Settings";
+  }
+  return {};
+}
+std::string Host(const GURL& url) {
+  if (url.IsAboutBlank())
+    return {};
+  if (url.SchemeIs("chrome"))
+    return "yozora://" + std::string(url.host());
+  if (url.SchemeIsFile())
+    return url.ExtractFileName();
+  auto out = SiteLabel(url);
+  return out.empty() ? std::string(url.scheme()) : out;
+}
+void Page(FrameTab& tab, const GURL& url, std::string title) {
+  tab.url = url.spec();
+  auto own = TitleOf(url);
+  tab.host = own.empty() ? Host(url) : own;
+  tab.title = own.empty() ? std::move(title) : own;
+  if (tab.title.empty())
+    tab.title = tab.host.empty() ? "New Tab" : tab.host;
+  tab.icon = PageIcon(url);
+}
+void Populate(FrameState& frame, const std::vector<Shortcut>& nodes) {
+  for (const auto& item : nodes) {
+    if (item.is_folder) {
+      Populate(frame, item.children);
+      continue;
+    }
+    if (auto it = frame.tabs.find(item.id); it != frame.tabs.end()) {
+      it->second.away =
+          GURL(it->second.url).GetWithoutRef() != item.url.GetWithoutRef();
+      continue;
+    }
+    auto& tab = frame.tabs[item.id];
+    tab.id = item.id;
+    Page(tab, item.url, item.title);
+    tab.awake = false;
+  }
+}
+}  // namespace
+
+bool WindowController::Connected() const {
+  const auto it = clients_.find(Surface::kFrame);
+  return it != clients_.end() && it->second.is_connected();
+}
+
+void WindowController::Watch(mojo::PendingRemote<mojom::SurfaceClient> client) {
+  const auto kind = receivers_.current_context();
+  auto& pipe = clients_[kind];
+  pipe.reset();
+  pipe.Bind(std::move(client));
+  painted_.erase(kind);
+  pipe.set_disconnect_handler(base::BindOnce(
+      [](base::WeakPtr<WindowController> self, Surface kind) {
+        if (!self)
+          return;
+        self->clients_.erase(kind);
+        self->painted_.erase(kind);
+        if (kind == Surface::kOverlay) {
+          self->takes_notices_ = false;
+          if (auto* host = ShellHost::FromWebContents(self->shell_contents_)) {
+            host->SetOverlay(std::nullopt, false);
+            host->LayoutChanged();
+          }
+        }
+      },
+      weak_factory_.GetWeakPtr(), kind));
+  Schedule();
+}
+
+void WindowController::Resize(const gfx::Size& size) {
+  if (size_ == size)
+    return;
+  size_ = size;
+  Schedule();
+}
+void WindowController::Schedule() {
+  if (pending_ || !Connected())
+    return;
+  pending_ = true;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&WindowController::Paint, weak_factory_.GetWeakPtr()));
+}
+
+FrameState WindowController::Snapshot() {
+  FrameState frame;
+  const auto window = WindowState();
+  auto& metrics = frame.metrics;
+  metrics.kind = window->little           ? WindowKind::kLittle
+                 : window->private_window ? WindowKind::kPrivate
+                                          : WindowKind::kNormal;
+  metrics.width = size_.width();
+  metrics.height = size_.height();
+  metrics.page_fullscreen = window->page_fullscreen;
+  metrics.fullscreen = window->fullscreen;
+  const auto& state = workspace_.state();
+  const auto& saved = state.data();
+  metrics.sidebar = std::clamp(
+      saved.FindIntByDottedPath("settings.sidebarWidth").value_or(230), 169,
+      500);
+  metrics.compact =
+      saved.FindBoolByDottedPath("settings.sidebarHidden").value_or(false) &&
+      metrics.kind == WindowKind::kNormal;
+  metrics.floating = floating_;
+  metrics.modal = quitting_ || editing_theme_ || !command_.empty();
+  frame.focused = window->active;
+  frame.current = workspace_.current();
+  frame.accent = window->accent_color;
+  frame.favorites = state.Favorites();
+  for (const auto& space : state.spaces()) {
+    frame.spaces.push_back({space.id,
+                            space.name,
+                            space.icon,
+                            state.Owns(space.id) ? state.Pinned(space.id)
+                                                 : std::vector<Shortcut>{},
+                            {}});
+  }
+  if (const auto* values = saved.FindList("spaces")) {
+    for (const auto& value : *values) {
+      const auto* entry = value.GetIfDict();
+      if (entry && StringOr(*entry, "id") == frame.current) {
+        if (auto* theme = entry->FindDict("theme"))
+          frame.theme = theme->Clone();
+        break;
+      }
+    }
+  }
+  if (!frame.theme.FindDouble("opacity"))
+    frame.theme.Set("opacity", 0.5);
+  if (!frame.theme.FindDouble("grain"))
+    frame.theme.Set("grain", 0.0);
+  if (!ValidTheme(frame.theme)) {
+    frame.theme = base::DictValue();
+    frame.theme.Set("colors", base::ListValue());
+    frame.theme.Set("grain", 0.0);
+    frame.theme.Set("opacity", 0.5);
+  }
+
+  auto* model = browser_->GetTabStripModel();
+  auto* active = model->GetActiveWebContents();
+  if (peek_.size() && (!TabContents(peek_) || TabContents(peek_) == active))
+    peek_.clear();
+  metrics.peek = !peek_.empty();
+  const auto* homes = saved.FindDict("tabs");
+  for (int i = 0; i < model->count(); ++i) {
+    auto* contents = model->GetWebContentsAt(i);
+    const auto it = workspace_.tabs_.find(contents);
+    if (it == workspace_.tabs_.end())
+      continue;
+    const auto& info = it->second;
+    const auto& url = contents->GetVisibleURL();
+    if (info.id == peek_ || workspace_.EmptyPage(contents))
+      continue;
+    auto& tab = frame.tabs[info.id];
+    tab.id = info.id;
+    tab.at = info.at;
+    Page(tab, url, base::UTF16ToUTF8(contents->GetTitle()));
+    tab.loading = contents->IsLoading();
+    tab.awake = !contents->WasDiscarded() || contents == active;
+    tab.muted = contents->IsAudioMuted();
+    tab.audible = contents->IsCurrentlyAudible();
+    if (tab.audible && contents != active && media_ != info.id) {
+      frame.media = info.id;
+      tab.playing = true;
+    }
+    if (active == contents)
+      frame.selected = info.id;
+    if (auto split = model->GetSplitForTab(i)) {
+      tab.split = split->ToString();
+      if (const auto* data = model->GetSplitData(*split);
+          data && active == contents) {
+        metrics.split = data->visual_data()->split_ratio();
+        auto members = data->ListTabs();
+        metrics.second_active =
+            members.size() > 1 && members.back()->GetContents() == active;
+      }
+    }
+    if (auto* home = homes ? homes->FindDict(info.id) : nullptr) {
+      if (auto* title = home->FindStringByDottedPath("home.title");
+          title && !title->empty())
+        tab.title = *title;
+    }
+    if (!state.IsFavorite(info.id) && state.SpaceForShortcut(info.id).empty()) {
+      auto space = std::ranges::find(frame.spaces, info.space, &FrameSpace::id);
+      if (space != frame.spaces.end())
+        space->tabs.push_back(info.id);
+      else if (!frame.spaces.empty())
+        frame.spaces.front().tabs.push_back(info.id);
+    }
+  }
+  if (!workspace_.IsPrivate()) {
+    for (auto& space : frame.spaces)
+      std::ranges::stable_sort(
+          space.tabs, {}, [&](const auto& id) { return frame.tabs.at(id).at; });
+  }
+  Populate(frame, frame.favorites);
+  for (const auto& space : frame.spaces)
+    Populate(frame, space.pinned);
+  if (frame.selected != selected_) {
+    if (finding_text_ && !selected_.empty())
+      StopFinding(selected_, false);
+    finding_text_ = false;
+    matches_ = match_ = 0;
+    hovered_.clear();
+    selected_ = frame.selected;
+    capture_tab_.clear();
+  }
+  metrics.page_visible = !frame.selected.empty();
+  if (active && metrics.page_visible) {
+    frame.back = active->GetController().CanGoBack();
+    frame.forward = active->GetController().CanGoForward();
+    const auto* bookmarks =
+        BookmarkModelFactory::GetForBrowserContext(browser_->GetProfile());
+    frame.bookmarked = bookmarks && bookmarks->loaded() &&
+                       bookmarks->IsBookmarked(active->GetVisibleURL());
+    GetTabIndicators(
+        selected_,
+        base::BindOnce(
+            [](FrameState* state, mojom::TabIndicatorsPtr indicators) {
+              state->popups = indicators->popups_blocked;
+              state->camera = indicators->camera;
+              state->microphone = indicators->microphone;
+              if (indicators->zoomed)
+                state->zoom = indicators->zoom_percent;
+            },
+            base::Unretained(&frame)));
+    if (clients_.contains(Surface::kOverlay)) {
+      GetNotices(selected_,
+                 base::BindOnce(
+                     [](FrameState* s, std::vector<mojom::NoticePtr> notices) {
+                       for (const auto& n : notices)
+                         s->notices.push_back({n->id, n->message,
+                                               n->accept_label, n->cancel_label,
+                                               n->link_label, n->closeable});
+                     },
+                     base::Unretained(&frame)));
+    }
+    const GURL& url = active->GetLastCommittedURL();
+    if (!active->IsLoading() &&
+        (reader_tab_ != selected_ || reader_url_ != url)) {
+      reader_tab_ = selected_;
+      reader_url_ = url;
+      reading_ = readable_ = false;
+      if (url.SchemeIsHTTPOrHTTPS()) {
+        RunPageScript(
+            selected_, mojom::PageScript::kReadable,
+            base::BindOnce(
+                [](base::WeakPtr<WindowController> self, std::string id,
+                   GURL url, const std::string& answer) {
+                  if (self && self->reader_tab_ == id &&
+                      self->reader_url_ == url && answer == "true") {
+                    self->readable_ = true;
+                    self->Schedule();
+                  }
+                },
+                weak_factory_.GetWeakPtr(), selected_, url));
+      }
+    }
+    frame.readable = readable_;
+    frame.reading = reading_;
+  }
+  if (metrics.kind == WindowKind::kNormal) {
+    const auto* pinned =
+        saved.FindListByDottedPath("settings.pinnedExtensions");
+    if (auto* host = ShellHost::FromWebContents(shell_contents_)) {
+      for (const auto& e : host->GetExtensionButtons()) {
+        bool pin = pinned && std::ranges::any_of(*pinned, [&](const auto& id) {
+                     return id.is_string() && id.GetString() == e->id;
+                   });
+        frame.extensions.push_back(
+            {e->id, e->title, e->icon, e->enabled, e->open, pin});
+      }
+    }
+    auto downloads = GetDownloads();
+    frame.downloads = !downloads.empty();
+    double bytes = 0, total = 0;
+    for (const auto& d : downloads) {
+      if (d->state != mojom::Download::State::kInProgress)
+        continue;
+      frame.download_progress = 0;
+      if (d->total_bytes > 0) {
+        bytes += d->received_bytes;
+        total += d->total_bytes;
+      }
+    }
+    if (total > 0)
+      frame.download_progress =
+          std::min(1.0, std::round(bytes / total * 50) / 50);
+  }
+  frame.ask_to_quit = g_browser_process->local_state()->GetBoolean(
+      ::prefs::kConfirmToQuitEnabled);
+  frame.extensions_open = extensions_open_;
+  frame.instant = instant_;
+  frame.editing = editing_;
+  frame.hovered = hovered_;
+  frame.command = command_;
+  frame.edit_id = edit_id_;
+  frame.initial_text = initial_text_;
+  frame.find_text = find_text_;
+  frame.toast = toast_;
+  frame.toast_id = toast_id_;
+  frame.quitting = quitting_;
+  frame.editing_theme = editing_theme_;
+  if (active && !capture_tab_.empty() &&
+      capture_url_ != active->GetLastCommittedURL())
+    capture_tab_.clear();
+  frame.capture = !capture_tab_.empty();
+  metrics.modal |= frame.capture;
+  frame.matches = matches_;
+  frame.match = match_;
+  frame.suggestions = suggestions_;
+  frame.query = query_;
+  frame.completion = completion_;
+  metrics.find = finding_text_;
+  metrics.toast = !toast_.empty();
+  metrics.notices = static_cast<int>(frame.notices.size());
+#if defined(OFFICIAL_BUILD)
+  frame.built_at = base::GetBuildTime().InMillisecondsFSinceUnixEpoch();
+#endif
+  return frame;
+}
+
+void WindowController::Paint() {
+  pending_ = false;
+  if (!Connected() || size_.IsEmpty())
+    return;
+  auto* host = ShellHost::FromWebContents(shell_contents_);
+  if (!host)
+    return;
+  auto frame = Snapshot();
+  if (first_frame_ && browser_->GetTabStripModel()->GetActiveWebContents()) {
+    first_frame_ = false;
+    auto& data = workspace_.state_.data();
+    if (frame.metrics.kind == WindowKind::kNormal &&
+        !data.FindBoolByDottedPath("settings.welcomed").value_or(false) &&
+        workspace_.EmptyPage(
+            browser_->GetTabStripModel()->GetActiveWebContents()) &&
+        std::ranges::none_of(
+            frame.tabs, [](const auto& tab) { return tab.second.awake; })) {
+      data.EnsureDict("settings")->Set("welcomed", true);
+      if (workspace_.Commit()) {
+        workspace_.OpenPage("welcome");
+        return;
+      }
+    }
+  }
+  if (frame.metrics.compact && !frame.metrics.page_visible)
+    floating_ = true;
+  if (!frame.metrics.compact)
+    floating_ = false;
+  const WindowLayout layout(frame.metrics);
+  for (auto& [kind, client] : clients_) {
+    auto serialized = base::WriteJson(PaintWindow(kind, frame, layout));
+    if (!serialized || *serialized == painted_[kind])
+      continue;
+    painted_[kind] = *serialized;
+    client->Paint(*serialized);
+  }
+  const auto& m = frame.metrics;
+  host->SetContentBounds(layout.content, layout.radius, m.page_visible);
+  if (clients_.contains(Surface::kOverlay)) {
+    host->SetOverlay(layout.overlay,
+                     m.modal || m.find || (!editing_.empty() && m.compact));
+  }
+  if (m.peek || host->IsPeeking())
+    host->SetPeek(m.peek ? TabContents(peek_) : nullptr, layout.peek,
+                  layout.radius);
+  const std::pair controls(
+      !m.page_fullscreen && (!m.compact || !layout.floating.IsEmpty()),
+      m.compact ? 6 : 0);
+  if (last_controls_ != controls) {
+    last_controls_ = controls;
+    host->SetWindowControls(controls.first, controls.second);
+  }
+  host->SetPressDragAreas(layout.field.IsEmpty()
+                              ? std::vector<gfx::Rect>{}
+                              : std::vector<gfx::Rect>{layout.field});
+}
+
+void WindowController::OnExtensionChanged(const std::string& id,
+                                          mojom::ExtensionPanelGone gone) {
+  extension_ = id;
+  if (id.empty() && gone != mojom::ExtensionPanelGone::kButtonPressed)
+    extensions_open_ = false;
+  Schedule();
+}
+}  // namespace yozora

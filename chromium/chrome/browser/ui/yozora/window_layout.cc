@@ -1,0 +1,104 @@
+// Copyright 2026 The Yozora Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+#include "chrome/browser/ui/yozora/window_layout.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "ui/gfx/geometry/insets.h"
+
+namespace yozora {
+namespace {
+int Half(int size) {
+  return (size + 1) / 2;
+}
+}  // namespace
+
+WindowLayout::WindowLayout(const WindowMetrics& m)
+    : window(std::max(0, m.width), std::max(0, m.height)) {
+  const bool normal = m.kind == WindowKind::kNormal;
+  const bool priv = m.kind == WindowKind::kPrivate;
+  const int width = window.width(), height = window.height();
+  const int sidebar =
+      std::min(width, std::clamp(m.sidebar, kMinSidebar, kMaxSidebar));
+  if (m.page_fullscreen) {
+    content = window;
+    radius = 0;
+  } else {
+    if (normal && !m.compact)
+      dock = gfx::Rect(sidebar, height);
+    if (normal && m.compact && (m.floating || !m.page_visible)) {
+      floating = gfx::Rect(kSidebarInset, kSidebarInset, sidebar,
+                           std::max(0, height - 2 * kSidebarInset));
+    }
+    if (!normal) {
+      top_bar = kBar + (priv ? kPrivateStrip : 0);
+      const int aside = priv ? 92 : (m.page_visible ? 200 : 0);
+      const int right = width - 8 - (aside > 0 ? aside + 10 : 0);
+      const int field_width = std::clamp(right - 84, 0, 520);
+      field.SetRect(std::max(84, std::min(Half(width - field_width),
+                                          right - field_width)),
+                    top_bar - kBar + 6, field_width, 28);
+    }
+    content = window;
+    content.Inset(gfx::Insets::TLBR(
+        top_bar ? top_bar : kGap, dock.IsEmpty() ? kGap : sidebar, kGap, kGap));
+  }
+  if (m.peek) {
+    const int w = std::lround(content.width() * 0.8);
+    peek = gfx::Rect(content.x() + Half(content.width() - w), content.y(), w,
+                     content.height());
+  }
+  if (m.page_visible) {
+    if (!m.page_fullscreen && m.split && std::isfinite(*m.split)) {
+      const int usable = std::max(0, content.width() - kGap);
+      const int left = std::lround(usable * std::clamp(*m.split, 0.15, 0.85));
+      panes.emplace_back(content.x(), content.y(), left, content.height());
+      panes.emplace_back(content.x() + left + kGap, content.y(), usable - left,
+                         content.height());
+    } else {
+      panes.push_back(content);
+    }
+  }
+  if (m.find) {
+    find.SetRect(std::max(content.x(), content.right() - 372 - 12),
+                 content.y() + 12, std::min(372, content.width()), 44);
+  }
+  if (m.notices > 0 && !m.modal && !m.peek) {
+    const int w = std::min(560, std::max(0, content.width() - 24));
+    notices.SetRect(content.x() + Half(content.width() - w),
+                    m.find ? find.bottom() + 8 : content.y() + 12, w,
+                    m.notices <= 3 ? m.notices * 72 - 8 : 248);
+  }
+  if (m.toast) {
+    const int w =
+        std::min(440, notices.IsEmpty() ? content.width() : notices.width());
+    if (!notices.IsEmpty()) {
+      toasts.SetRect(notices.x() + Half(notices.width() - w),
+                     notices.bottom() + 10, w, 48);
+    } else if (m.find) {
+      toasts.SetRect(find.right() - w, find.bottom() + 10, w, 48);
+    } else {
+      toasts.SetRect(content.x() + Half(content.width() - w),
+                     content.bottom() - 76, w, 48);
+    }
+  }
+  if (m.modal) {
+    overlay = window;
+  } else {
+    overlay.Union(floating);
+    overlay.Union(find);
+    overlay.Union(notices);
+    overlay.Union(toasts);
+    if (!overlay.IsEmpty()) {
+      overlay.Outset(24);
+      gfx::Rect available = window;
+      available.Inset(gfx::Insets::TLBR(top_bar, 0, 0, 0));
+      overlay.Intersect(available);
+    }
+  }
+}
+WindowLayout::~WindowLayout() = default;
+
+}  // namespace yozora

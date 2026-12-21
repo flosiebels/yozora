@@ -96,22 +96,6 @@ index 1604b96400..99434d8b7c 100644
  #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
      if (base::FeatureList::IsEnabled(features::kSeparateDefaultAndPinPrompt)) {
        const int seed = features::kSeparateDefaultAndPinPromptRandSeed.Get();
-diff --git a/chrome/browser/ui/views/session_restore_infobar/session_restore_infobar_controller.cc b/chrome/browser/ui/views/session_restore_infobar/session_restore_infobar_controller.cc
-index fc912662bb..f49da25659 100644
---- a/chrome/browser/ui/views/session_restore_infobar/session_restore_infobar_controller.cc
-+++ b/chrome/browser/ui/views/session_restore_infobar/session_restore_infobar_controller.cc
-@@ -34,6 +34,11 @@ SessionRestoreInfobarController::~SessionRestoreInfobarController() = default;
- void SessionRestoreInfobarController::MaybeShowInfoBar(
-     Profile& profile,
-     bool is_post_crash_launch) {
-+  // Yozora: starting with what was open is what this browser does, not a
-+  // change to announce over the page at every start. It is in the settings.
-+  if ((true)) {
-+    return;
-+  }
-   HostContentSettingsMap* host_content_settings_map =
-       HostContentSettingsMapFactory::GetForProfile(&profile);
-   if (host_content_settings_map->GetDefaultContentSetting(
 diff --git a/components/autofill/core/common/autofill_prefs.cc b/components/autofill/core/common/autofill_prefs.cc
 index 3d8f4cd8a4..999b82a61a 100644
 --- a/components/autofill/core/common/autofill_prefs.cc

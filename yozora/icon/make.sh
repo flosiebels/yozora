@@ -31,7 +31,7 @@ pictures="$here/Assets.xcassets/AppIcon.appiconset"
 main=sunset
 # The icons in the order they are offered in. Yozora's settings page and the
 # browser know them by their place in this row (APP_ICONS in
-# yozora/ui/src/model/app-icons.ts, and yozora_app_icon_mac.mm in the patch).
+# tab.ts and yozora_app_icon_mac.mm in the Chromium overlay).
 order=(sunset vermilion ember aurora violet ink)
 
 python3 "$here/draw.py"

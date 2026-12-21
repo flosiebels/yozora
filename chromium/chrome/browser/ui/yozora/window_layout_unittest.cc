@@ -1,0 +1,102 @@
+// Copyright 2026 The Yozora Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+#include "chrome/browser/ui/yozora/window_frame.h"
+
+#include "base/json/json_writer.h"
+#include "testing/gtest/include/gtest/gtest.h"
+
+namespace yozora {
+namespace {
+TEST(WindowLayoutTest, DockedCompactFloatingAndFullscreen) {
+  WindowMetrics m;
+  m.width = 1200;
+  m.height = 800;
+  WindowLayout dock(m);
+  EXPECT_EQ(dock.content.ToString(), gfx::Rect(230, 8, 962, 784).ToString());
+  EXPECT_EQ(dock.radius, 10);
+  EXPECT_TRUE(dock.overlay.IsEmpty());
+  m.compact = true;
+  EXPECT_EQ(WindowLayout(m).content.ToString(),
+            gfx::Rect(8, 8, 1184, 784).ToString());
+  m.floating = true;
+  WindowLayout hover(m);
+  EXPECT_EQ(hover.floating.ToString(), gfx::Rect(6, 6, 230, 788).ToString());
+  EXPECT_EQ(hover.overlay.ToString(), gfx::Rect(0, 0, 260, 800).ToString());
+  m.page_fullscreen = true;
+  WindowLayout full(m);
+  EXPECT_TRUE(full.overlay.IsEmpty());
+  EXPECT_TRUE(full.dock.IsEmpty());
+  EXPECT_EQ(full.content.ToString(), gfx::Rect(1200, 800).ToString());
+  EXPECT_EQ(full.radius, 0);
+}
+TEST(WindowLayoutTest, SplitRoundingAndPeek) {
+  WindowMetrics m;
+  m.width = 1201;
+  m.height = 780;
+  m.split = 0.5;
+  m.peek = true;
+  WindowLayout layout(m);
+  ASSERT_EQ(layout.panes.size(), 2u);
+  EXPECT_EQ(layout.panes[0].width(), 478);
+  EXPECT_EQ(layout.panes[1].width(), 477);
+  EXPECT_EQ(layout.panes[0].right() + 8, layout.panes[1].x());
+  EXPECT_EQ(layout.panes[1].right(), layout.content.right());
+  EXPECT_EQ(layout.peek.width(), 770);
+  EXPECT_EQ(layout.peek.height(), layout.content.height());
+  m.split = -1;
+  EXPECT_EQ(WindowLayout(m).panes[0].width(), 143);
+}
+TEST(WindowLayoutTest, LittleAndPrivateFieldAvoidsWindowControls) {
+  WindowMetrics m;
+  m.width = 520;
+  m.height = 600;
+  m.kind = WindowKind::kLittle;
+  EXPECT_EQ(WindowLayout(m).field.ToString(),
+            gfx::Rect(84, 6, 218, 28).ToString());
+  m.kind = WindowKind::kPrivate;
+  EXPECT_EQ(WindowLayout(m).field.ToString(),
+            gfx::Rect(84, 40, 326, 28).ToString());
+  EXPECT_EQ(WindowLayout(m).content.y(), 74);
+  m.page_fullscreen = true;
+  EXPECT_EQ(WindowLayout(m).content.y(), 0);
+}
+TEST(WindowLayoutTest, SmallOverlaysDoNotSwallowTheWholePage) {
+  WindowMetrics m;
+  m.width = 1200;
+  m.height = 800;
+  m.find = true;
+  m.toast = true;
+  m.notices = 5;
+  WindowLayout l(m);
+  EXPECT_EQ(l.find.ToString(), gfx::Rect(808, 20, 372, 44).ToString());
+  EXPECT_EQ(l.notices.ToString(), gfx::Rect(431, 72, 560, 248).ToString());
+  EXPECT_EQ(l.toasts.ToString(), gfx::Rect(491, 330, 440, 48).ToString());
+  EXPECT_FALSE(l.overlay.Contains(gfx::Point(760, 560)));
+  m.modal = true;
+  EXPECT_TRUE(WindowLayout(m).notices.IsEmpty());
+  EXPECT_EQ(WindowLayout(m).overlay.ToString(),
+            gfx::Rect(1200, 800).ToString());
+}
+TEST(WindowFrameTest, KeepBothPanesMountedDuringSlide) {
+  FrameState s;
+  s.metrics.width = 820;
+  s.metrics.height = 620;
+  s.spaces = {{"first", "One", "1", {}, {}}, {"second", "Two", "2", {}, {}}};
+  s.current = "first";
+  const WindowLayout layout(s.metrics);
+  auto render = [&]() {
+    return base::WriteJson(PaintWindow(Surface::kFrame, s, layout)).value();
+  };
+  const auto before = render();
+  s.current = "second";
+  const auto after = render();
+  for (const auto* html : {&before, &after}) {
+    EXPECT_NE(html->find("\"key\":\"first\""), std::string::npos);
+    EXPECT_NE(html->find("\"key\":\"second\""), std::string::npos);
+  }
+  EXPECT_NE(before.find("\"translate\":\"100% 0\""), std::string::npos);
+  EXPECT_NE(after.find("\"translate\":\"-100% 0\""), std::string::npos);
+}
+}  // namespace
+}  // namespace yozora

@@ -10,15 +10,15 @@
 #include <optional>
 #include <string>
 
-#include "base/time/time.h"
 #include <vector>
+#include "base/time/time.h"
 
 #include "base/functional/callback.h"
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/views/frame/yozora_page_view.h"
-#include "chrome/browser/ui/webui/yozora/yozora_shell.mojom.h"
+#include "chrome/browser/ui/webui/yozora/window_types.mojom.h"
 #include "chrome/browser/ui/webui/yozora/yozora_shell_host.h"
 #include "third_party/blink/public/mojom/page/draggable_region.mojom-forward.h"
 #include "third_party/skia/include/core/SkRegion.h"
@@ -33,6 +33,10 @@ class BrowserView;
 class BrowserWindowInterface;
 class ExtensionsToolbarViewModel;
 class YozoraOverlayView;
+class YozoraScrimView;
+namespace yozora {
+class WindowController;
+}
 class YozoraPeekView;
 
 // Yozora's shell, as a view of the browser window: chrome://yozora-shell,
@@ -61,7 +65,8 @@ class YozoraShellView : public YozoraPageView, public yozora::ShellHost {
 
   // The view the overlay is shown in. Not owned; it is a sibling of this one
   // in the browser view, and outlives nothing this needs it for.
-  void set_overlay_view(YozoraOverlayView* overlay);
+  void AttachSurfaces(YozoraOverlayView* overlay, YozoraScrimView* scrim);
+  void OnBoundsChanged(const gfx::Rect& previous_bounds) override;
   // The view a peek is shown in; as the overlay's, a sibling of this one.
   void set_peek_view(YozoraPeekView* peek) { peek_view_ = peek; }
 
@@ -113,8 +118,7 @@ class YozoraShellView : public YozoraPageView, public yozora::ShellHost {
   std::string GetAccentColor() const override;
   void SetWindowControls(bool visible, int inset) override;
   void SetPressDragAreas(const std::vector<gfx::Rect>& areas) override;
-  std::vector<yozora::mojom::ExtensionButtonPtr> GetExtensionButtons()
-      override;
+  std::vector<yozora::mojom::ExtensionButtonPtr> GetExtensionButtons() override;
   void PressExtensionButton(const std::string& id,
                             const std::optional<gfx::Rect>& button) override;
   void ShowExtensionButtonMenu(const std::string& id) override;
@@ -168,6 +172,7 @@ class YozoraShellView : public YozoraPageView, public yozora::ShellHost {
   // on itself (see SetPressDragAreas), and the drag regions of the overlay.
   void UpdatePageDragAreas();
 
+  std::unique_ptr<yozora::WindowController> controller_;
   raw_ptr<YozoraOverlayView> overlay_view_ = nullptr;
   raw_ptr<YozoraPeekView> peek_view_ = nullptr;
   std::optional<gfx::Rect> peek_bounds_;

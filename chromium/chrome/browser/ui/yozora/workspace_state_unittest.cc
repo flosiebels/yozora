@@ -1,0 +1,215 @@
+// Copyright 2026 The Yozora Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+#include "chrome/browser/ui/yozora/workspace_state.h"
+
+#include "testing/gtest/include/gtest/gtest.h"
+
+namespace yozora {
+namespace {
+
+constexpr char kSaved[] = R"({
+  "version":2,
+  "spaces":[
+    {"id":"p","name":"Home","icon":"🌙","pinned":["f_a"],
+     "theme":{"colors":["#eacffe"],"opacity":0.5,"grain":0.2}},
+    {"id":"w","name":"Work","icon":"💼","pinned":[]},
+    {"id":"o","name":"Other","profile":"Profile 1","pinned":[]}
+  ],
+  "unknown":23,
+  "favorites":["t_star"],
+  "favoritesOf":{"Profile 1":["t_other"]},
+  "tabs":{
+    "t_pin":{"placement":"pinned","home":{"title":"Inbox","url":"https://mail.example/"}},
+    "t_star":{"placement":"favorite","home":{"title":null,"pageTitle":"Read","url":"https://read.example/"}},
+    "t_other":{"placement":"favorite","home":{"url":"https://example.net/"}}
+  },
+  "folders":[
+    {"id":"f_a","spaceId":"p","name":"Projects","children":["f_b"]},
+    {"id":"f_b","spaceId":"p","name":"Resources","children":["t_pin","f_a"]}
+  ],
+  "settings":{"archiveAfterHours":24,"linkRoutes":[
+    {"pattern":"example.com","spaceId":"p"},
+    {"pattern":"example.com/a","spaceId":"w"},
+    {"pattern":"localhost:8080","spaceId":"o"}
+  ]}
+})";
+
+TEST(WorkspaceStateTest, RejectsMalformedThemesBeforePainting) {
+  base::DictValue theme;
+  theme.Set("opacity", 0.5);
+  theme.Set("grain", 0.25);
+  EXPECT_FALSE(ValidTheme(theme));
+  auto* colors = theme.EnsureList("colors");
+  EXPECT_TRUE(ValidTheme(theme));
+  colors->Append("#fF901f");
+  EXPECT_TRUE(ValidTheme(theme));
+  colors->Append(1);
+  EXPECT_FALSE(ValidTheme(theme));
+  colors->clear();
+  colors->Append("#invalid");
+  EXPECT_FALSE(ValidTheme(theme));
+  colors->clear();
+  theme.Set("opacity", 1.0);
+  EXPECT_FALSE(ValidTheme(theme));
+}
+
+TEST(WorkspaceStateTest, DragPreservesOrderNameAndOriginalHome) {
+  WorkspaceState state("default");
+  state.Load(kSaved);
+  EXPECT_TRUE(state.Rename("t_pin", "  My Inbox  "));
+  ASSERT_TRUE(state.SaveShortcut("t_pin", GURL("https://elsewhere.org"),
+                                 "Elsewhere", "p", true, {}, 0));
+  auto favorites = state.Favorites();
+  ASSERT_EQ(favorites.size(), 2u);
+  EXPECT_EQ(favorites.front().title, "My Inbox");
+  EXPECT_EQ(favorites.front().url, GURL("https://mail.example/"));
+  EXPECT_FALSE(state.Rename("t_other", "Cross-profile"));
+  EXPECT_FALSE(state.SaveShortcut("t_other", GURL("https://foo.org"), "Other",
+                                  "p", true));
+  state.RemoveShortcut("t_other");
+  ASSERT_TRUE(state.data().FindDict("tabs")->FindDict("t_other"));
+  EXPECT_FALSE(state.MoveFolder("f_a", "p", "f_b", 0));
+}
+
+TEST(WorkspaceStateTest, DragMovesNestedFoldersAndUngroupKeepsChildren) {
+  WorkspaceState state("default");
+  state.Load("");
+  std::string here = state.First().id;
+  auto away = state.Add("Second");
+  auto box = state.AddFolder(here, "Parent");
+  auto nested = state.AddFolder(here, "Nested");
+  ASSERT_TRUE(state.SaveShortcut("t_a", GURL("https://example.org/"), "A", here,
+                                 false, nested));
+  ASSERT_TRUE(state.MoveFolder(nested, here, box, 0));
+  EXPECT_FALSE(state.MoveFolder(box, here, nested, 0));
+  ASSERT_TRUE(state.MoveFolder(box, away, {}, 0));
+  EXPECT_TRUE(state.Pinned(here).empty());
+  EXPECT_EQ(state.SpaceForShortcut("t_a"), away);
+  EXPECT_TRUE(state.Collapse(box));
+  EXPECT_TRUE(state.Pinned(away).front().collapsed);
+  ASSERT_TRUE(state.Ungroup(nested));
+  ASSERT_TRUE(state.Ungroup(box));
+  ASSERT_EQ(state.Pinned(away).size(), 1u);
+  EXPECT_EQ(state.Pinned(away).front().id, "t_a");
+}
+
+TEST(WorkspaceStateTest, MovingLastSpaceKeepsTheSourceProfileUsable) {
+  WorkspaceState state("default");
+  state.Load("");
+  const auto id = state.First().id;
+  ASSERT_TRUE(state.GiveSpace(id, "Profile 2"));
+  EXPECT_NE(state.First().id, id);
+  EXPECT_EQ(state.First().profile, "default");
+  WorkspaceState target("Profile 2");
+  target.Load(*state.Serialize());
+  EXPECT_EQ(target.First().id, id);
+}
+TEST(WorkspaceStateTest, KeepsOlderSpacesAndUnknownFields) {
+  WorkspaceState state("default");
+  state.Load(R"({"version":1,"spaces":[{"id":"a","name":"Old"}]})");
+  EXPECT_EQ("a", state.First().id);
+  state.Load(kSaved);
+  EXPECT_EQ("#eacffe", state.First().accent);
+  EXPECT_EQ("p", state.SpaceForShortcut("t_pin"));
+  auto pins = state.Pinned("p");
+  ASSERT_EQ(1u, pins.size());
+  ASSERT_EQ(1u, pins.front().children.size());
+  const auto& nested = pins.front().children[0].children;
+  ASSERT_EQ(1u, nested.size());
+  EXPECT_EQ("Inbox", nested.front().title);
+  EXPECT_EQ("Read", state.Favorites().at(0).title);
+  EXPECT_TRUE(state.Remove("p", "w"));
+  EXPECT_EQ("w", state.SpaceForShortcut("t_pin"));
+  EXPECT_EQ(1u, state.Pinned("w").size());
+  EXPECT_FALSE(state.Remove("w", "o"));
+  ASSERT_TRUE(state.Serialize());
+  WorkspaceState restored("Profile 1");
+  restored.Load(*state.Serialize());
+  EXPECT_EQ("o", restored.First().id);
+  EXPECT_EQ(23, restored.data().FindInt("unknown"));
+  EXPECT_EQ("t_other", restored.Favorites().at(0).id);
+  EXPECT_TRUE(restored.Pinned("w").empty());
+}
+
+TEST(WorkspaceStateTest, NeverOverwritesUnreadableOrNewerDocuments) {
+  WorkspaceState state("default");
+  for (const char* text : {"{", "null", "[]", R"({"version":2})",
+                           R"({"version":3,"spaces":[]})"}) {
+    state.Load(text);
+    EXPECT_FALSE(state.First().id.empty());
+    state.Add("Local");
+    EXPECT_FALSE(state.Serialize());
+  }
+  state.Load(std::string(1024 * 1024 + 1, 'x'));
+  EXPECT_FALSE(state.Serialize());
+}
+
+TEST(WorkspaceStateTest, ShortcutMovesAreExclusive) {
+  WorkspaceState state("default");
+  const auto id = state.First().id;
+  auto folder = state.AddFolder(id, "News");
+  const GURL url("https://example.com");
+  EXPECT_TRUE(state.SaveShortcut("t_1", url, "Site", id, false, folder));
+  EXPECT_EQ(1u, state.Pinned(id).at(0).children.size());
+  EXPECT_TRUE(state.SaveShortcut("t_1", url, "Site", id, true));
+  EXPECT_TRUE(state.Pinned(id).at(0).children.empty());
+  EXPECT_TRUE(state.IsFavorite("t_1"));
+  EXPECT_FALSE(
+      state.SaveShortcut("t_1", GURL("javascript:alert(1)"), "?", id, false));
+  EXPECT_FALSE(state.SaveShortcut("t_1", url, "Site", id, false, "f_missing"));
+  EXPECT_TRUE(state.IsFavorite("t_1"));
+  state.RemoveShortcut("t_1");
+  EXPECT_TRUE(state.Favorites().empty());
+  EXPECT_TRUE(state.SpaceForShortcut("t_1").empty());
+}
+
+TEST(WorkspaceStateTest, SpecificRoutesMatchCompleteSegmentsAndPorts) {
+  WorkspaceState state("default");
+  state.Load(kSaved);
+  EXPECT_EQ("w", state.RouteFor(GURL("https://docs.example.com/a/b?c")));
+  EXPECT_EQ("p", state.RouteFor(GURL("https://www.example.com/ab/")));
+  EXPECT_EQ("o", state.RouteFor(GURL("http://localhost:8080/")));
+  EXPECT_TRUE(state.RouteFor(GURL("https://notexample.com/a")).empty());
+  EXPECT_TRUE(state.RouteFor(GURL("https://example.com:1234/a")).empty());
+  EXPECT_TRUE(state.RouteFor(GURL("file:///example.com/a")).empty());
+  EXPECT_TRUE(state.Remove("w", "p"));
+  EXPECT_EQ("p", state.RouteFor(GURL("https://example.com/a")));
+}
+
+TEST(WorkspaceStateTest, ArchiveSkipsPrivateAndNonWebPagesAndDeduplicates) {
+  WorkspaceState state("default");
+  state.Load(kSaved);
+  EXPECT_EQ(24, state.ArchiveHours());
+  const GURL url("https://example.com/");
+  state.Archive(url, "first", "p", 11, "t_1");
+  state.Archive(GURL("chrome://flags/"), "internal", "p", 12);
+  state.Archive(url, "again", "w", 13, "t_2");
+  const auto* archive = state.data().FindList("archived");
+  ASSERT_TRUE(archive);
+  ASSERT_EQ(1u, archive->size());
+  EXPECT_EQ("t_2", StringOr(archive->front().GetDict(), "id"));
+  EXPECT_EQ("again", StringOr(archive->front().GetDict(), "title"));
+  WorkspaceState incognito("private");
+  incognito.Archive(url, "secret", incognito.First().id, 14);
+  EXPECT_FALSE(incognito.data().FindList("archived"));
+}
+
+}  // namespace
+
+TEST(WorkspaceStateSettingsTest, ValidatesChangesBeforePersisting) {
+  WorkspaceState state("default");
+  auto id = state.First().id;
+  EXPECT_TRUE(state.SetRoute(" https://WWW.Example.com/blog/?a=1 ", id));
+  EXPECT_EQ(id, state.RouteFor(GURL("https://example.com/blog/test")));
+  EXPECT_FALSE(state.SetRoute("https://u:pass@example.com/", id));
+  EXPECT_FALSE(state.SetRoute("javascript:alert(1)", id));
+  EXPECT_FALSE(state.SetRoute("example.com", "missing"));
+  EXPECT_TRUE(state.SetRoute("example.com/blog", ""));
+  EXPECT_TRUE(state.RouteFor(GURL("https://example.com/blog/test")).empty());
+  EXPECT_TRUE(state.SetArchiveHours(168));
+  EXPECT_FALSE(state.SetArchiveHours(1));
+  EXPECT_EQ(168, state.ArchiveHours());
+}
+
+}  // namespace yozora

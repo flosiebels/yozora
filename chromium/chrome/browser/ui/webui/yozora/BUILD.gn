@@ -9,15 +9,17 @@ source_set("yozora") {
   sources = [
     "yozora_app_icon.h",
     "yozora_links.h",
-    "yozora_shell_handler.h",
+    "window_controller.h",
     "yozora_shell_host.h",
-    "yozora_shell_ui.h",
+    "yozora_ui.h",
     "yozora_updater.h",
     "yozora_version.h",
   ]
 
   public_deps = [
     ":mojo_bindings",
+    ":window_types",
+    "//chrome/browser/ui/yozora",
     "//base",
     "//chrome/browser:command_updater_impl",
     "//chrome/browser/extensions",
@@ -26,8 +28,6 @@ source_set("yozora") {
     "//chrome/browser/ui/toolbar",
     "//chrome/common",
     "//components/bookmarks/browser",
-    "//components/browser_apis/tab_strip:mojom",
-    "//components/browser_apis/tab_strip:mojom_ui_controller",
     "//components/download/content/public",
     "//components/find_in_page",
     "//components/infobars/core",
@@ -77,20 +77,28 @@ source_set("impl") {
     "yozora_find_text.h",
     "yozora_find_text_mac.mm",
     "yozora_profiles.cc",
-    "yozora_profiles.h",
-    "yozora_shell_handler.cc",
+    "window_controller.cc",
+    "window_board.cc",
+    "window_commands.cc",
+    "window_search.cc",
+    "window_services.cc",
+    "window_menus.cc",
+    "yozora_page_handler.cc",
+    "yozora_page_handler.h",
     "yozora_shell_host.cc",
-    "yozora_shell_ui.cc",
+    "yozora_ui.cc",
     "yozora_updater_mac.mm",
     "yozora_version_mac.mm",
-    "yozora_whiteboards.cc",
-    "yozora_whiteboards.h",
+
   ]
 
   deps = [
     ":prefs",
     ":tab_data",
     ":yozora",
+    ":whiteboards",
+    "//net",
+    "//components/url_formatter",
     "//base:build_time",
     "//chrome/app:command_ids",
     "//chrome/browser:browser_process",
@@ -120,11 +128,9 @@ source_set("impl") {
     "//chrome/browser/ui/page_info",
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/tabs/tab_strip_api",
-    "//chrome/browser/ui/tabs/tab_strip_api/controllers",
     "//chrome/browser/ui/webui:favicon_source",
     "//chrome/browser/ui/webui:webui_util",
     "//components/bookmarks/browser",
-    "//components/browser_apis/tab_strip/resources",
     "//components/content_settings/browser",
     "//components/download/content/public",
     "//components/download/public/common:public",
@@ -145,16 +151,30 @@ source_set("impl") {
     "//third_party/metrics_proto",
     "//ui/base",
     "//ui/base/mojom",
+    "//components/viz/common",
+    "//skia",
+    "//ui/gfx/codec",
     "//ui/gfx/geometry",
     "//url",
   ]
 }
 
-mojom("mojo_bindings") {
-  sources = [ "yozora_shell.mojom" ]
-  public_deps = [
-    "//ui/gfx/geometry/mojom",
-    "//url/mojom:url_mojom_gurl",
+source_set("whiteboards") {
+  sources = [
+    "yozora_whiteboards.cc",
+    "yozora_whiteboards.h",
   ]
+  deps = [ "//url" ]
+  public_deps = [ "//base" ]
+}
+
+mojom("mojo_bindings") {
+  sources = [ "yozora_page.mojom" ]
+  public_deps = [ "//url/mojom:url_mojom_gurl" ]
   webui_module_path = "/"
+}
+
+mojom("window_types") {
+  sources = [ "window_types.mojom" ]
+  public_deps = [ "//url/mojom:url_mojom_gurl" ]
 }

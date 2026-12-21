@@ -1,0 +1,634 @@
+// Copyright 2026 The Yozora Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+#include "chrome/browser/ui/yozora/workspace.h"
+
+#include <algorithm>
+#include <utility>
+#include <vector>
+
+#include "base/auto_reset.h"
+#include "base/functional/bind.h"
+#include "base/json/json_reader.h"
+#include "base/json/json_writer.h"
+#include "base/strings/utf_string_conversions.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
+#include "chrome/browser/browser_process.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/sessions/session_service.h"
+#include "chrome/browser/sessions/session_service_factory.h"
+#include "chrome/browser/ui/browser_tabstrip.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/webui/yozora/yozora_prefs.h"
+#include "chrome/browser/ui/webui/yozora/yozora_tab_data.h"
+#include "chrome/browser/ui/yozora/address.h"
+#include "components/prefs/pref_service.h"
+#include "components/sessions/content/session_tab_helper.h"
+#include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/web_contents.h"
+
+namespace yozora {
+namespace {
+
+double Now() {
+  return base::Time::Now().InMillisecondsFSinceUnixEpoch();
+}
+
+std::string ProfileId(Profile* profile) {
+  if (profile->IsOffTheRecord()) {
+    return "private";
+  }
+  std::string name = profile->GetPath().BaseName().AsUTF8Unsafe();
+  return name == "Default" ? "default" : name;
+}
+
+}  // namespace
+
+DEFINE_USER_DATA(Workspace);
+
+Workspace::Workspace(BrowserWindowInterface& browser)
+    : browser_(browser),
+      scoped_(browser.GetUnownedUserDataHost(), *this),
+      state_(ProfileId(browser.GetProfile())) {
+  if (!IsPrivate()) {
+    auto* local = g_browser_process->local_state();
+    auto* profile = browser.GetProfile()->GetPrefs();
+    if (local->GetString(prefs::kShellState).empty()) {
+      // Preserve the profile copy as a fallback for older installations.
+      const auto& legacy = profile->GetString(prefs::kShellState);
+      if (!legacy.empty()) {
+        local->SetString(prefs::kShellState, legacy);
+      }
+    }
+    Load();
+    // Give a new profile a stable initial space before another window opens.
+    if (state_.needs_initial_space()) {
+      Commit();
+    }
+    prefs_.Init(local);
+    prefs_.Add(prefs::kShellState,
+               base::BindRepeating(&Workspace::Load, base::Unretained(this)));
+    archive_timer_.Start(FROM_HERE, base::Minutes(5), this,
+                         &Workspace::ArchiveIdleTabs);
+  }
+  current_ = state_.First().id;
+  auto* model = browser.GetTabStripModel();
+  model->AddObserver(this);
+  for (int i = 0; i < model->count(); ++i) {
+    Attach(model->GetWebContentsAt(i));
+  }
+  OnActiveChanged(model->GetActiveWebContents());
+}
+
+Workspace::~Workspace() {
+  browser_->GetTabStripModel()->RemoveObserver(this);
+}
+
+// static
+Workspace* Workspace::From(BrowserWindowInterface* browser) {
+  return browser ? Get(browser->GetUnownedUserDataHost()) : nullptr;
+}
+
+void Workspace::OnTabChangedAt(tabs::TabInterface*, TabChangeType) {
+  ScheduleChange();
+}
+void Workspace::OnSplitTabChanged(const SplitTabChange&) {
+  ScheduleChange();
+}
+
+bool Workspace::IsPrivate() const {
+  return browser_->GetProfile()->IsOffTheRecord();
+}
+
+base::CallbackListSubscription Workspace::Observe(
+    base::RepeatingClosure callback) {
+  return changes_.Add(std::move(callback));
+}
+
+void Workspace::Load() {
+  if (writing_ || IsPrivate()) {
+    return;
+  }
+  state_.Load(g_browser_process->local_state()->GetString(prefs::kShellState));
+  if (!state_.Owns(current_)) {
+    current_ = state_.First().id;
+  }
+  for (auto& [contents, info] : tabs_) {
+    const auto home = state_.SpaceForShortcut(info.id);
+    if (state_.Owns(home)) {
+      info.space = home;
+    } else if (!state_.Owns(info.space) || !home.empty()) {
+      // Site sessions stay with the original profile. When the saved shortcut
+      // changes owner, its open page becomes an ordinary tab in this profile.
+      if (!home.empty())
+        info.id = NewId("t_");
+      info.space = current_;
+      Remember(contents, info);
+    }
+  }
+  ScheduleChange();
+}
+
+bool Workspace::Commit() {
+  if (!IsPrivate()) {
+    auto serialized = state_.Serialize();
+    if (!serialized) {
+      // Refuse to replace an unknown format or a file we cannot round trip.
+      Load();
+      return false;
+    }
+    base::AutoReset<bool> guard(&writing_, true);
+    g_browser_process->local_state()->SetString(prefs::kShellState,
+                                                *serialized);
+  }
+  ScheduleChange();
+  return true;
+}
+
+void Workspace::ScheduleChange() {
+  // A click can invalidate both the sender and the surrounding menu. Rebuild
+  // views only once the tab strip and any nested observers have unwound.
+  if (!pending_change_) {
+    pending_change_ = true;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&Workspace::Notify, weak_.GetWeakPtr()));
+  }
+}
+
+void Workspace::Notify() {
+  pending_change_ = false;
+  changes_.Notify();
+}
+
+void Workspace::Remember(content::WebContents* contents, const TabInfo& info) {
+  if (IsPrivate()) {
+    return;
+  }
+  base::DictValue data;
+  data.Set("id", info.id);
+  data.Set("space", info.space);
+  data.Set("seen", info.seen);
+  data.Set("at", info.at);
+  if (info.spare)
+    data.Set("spare", true);
+  auto text = base::WriteJson(data);
+  if (!text || text->size() > 4096 || *text == GetTabData(contents)) {
+    return;
+  }
+  SetTabData(contents, *text);
+  auto* service =
+      SessionServiceFactory::GetForProfileIfExisting(browser_->GetProfile());
+  const auto tab = sessions::SessionTabHelper::IdForTab(contents);
+  if (service && tab.is_valid()) {
+    service->AddTabExtraData(browser_->GetSessionID(), tab, kTabDataKey, *text);
+  }
+}
+
+double Workspace::FirstPosition() const {
+  double at = 0;
+  for (const auto& entry : tabs_)
+    at = std::min(at, entry.second.at);
+  return at - 1;
+}
+
+void Workspace::Attach(content::WebContents* contents) {
+  if (!contents) {
+    return;
+  }
+  auto stored =
+      base::JSONReader::ReadDict(GetTabData(contents), base::JSON_PARSE_RFC);
+  TabInfo info{NewId("t_"), current_, Now(), FirstPosition()};
+  if (stored) {
+    if (auto at = stored->FindDouble("at"); at && *at > -1e12 && *at < 1e12)
+      info.at = *at;
+    info.spare = stored->FindBool("spare").value_or(false);
+    auto id = StringOr(*stored, "id");
+    if (!id.empty() && id.size() <= 128 && !id.starts_with("f_") &&
+        FindTab(id) == TabStripModel::kNoTab) {
+      info.id = std::move(id);
+    }
+    auto space = state_.SpaceForShortcut(info.id);
+    if (!state_.Owns(space)) {
+      space = StringOr(*stored, "space");
+    }
+    if (state_.Owns(space)) {
+      info.space = std::move(space);
+    }
+    if (auto seen = stored->FindDouble("seen");
+        seen && *seen > 0 && *seen <= info.seen) {
+      info.seen = *seen;
+    }
+  }
+  tabs_[contents] = info;
+  Remember(contents, info);
+}
+
+void Workspace::OnActiveChanged(content::WebContents* contents) {
+  auto it = tabs_.find(contents);
+  if (it == tabs_.end()) {
+    return;
+  }
+  auto& info = it->second;
+  info.seen = Now();
+  if (!state_.IsFavorite(info.id) && state_.Owns(info.space)) {
+    current_ = info.space;
+  }
+  Remember(contents, info);
+}
+
+void Workspace::OnTabStripModelChanged(
+    TabStripModel* model,
+    const TabStripModelChange& change,
+    const TabStripSelectionChange& selection) {
+  if (change.type() == TabStripModelChange::kInserted) {
+    // Batches keep Chromium's internal order. In a regular window the
+    // entire batch goes above the other tabs in the current space.
+    const auto& inserted = change.GetInsert()->contents;
+    for (auto it = inserted.rbegin(); it != inserted.rend(); ++it)
+      Attach(it->contents);
+  } else if (change.type() == TabStripModelChange::kRemoved) {
+    for (const auto& item : change.GetRemove()->contents) {
+      tabs_.erase(item.contents);
+    }
+  } else if (change.type() == TabStripModelChange::kReplaced) {
+    const auto* item = change.GetReplace();
+    auto old = tabs_.extract(item->old_contents);
+    if (old.empty()) {
+      Attach(item->new_contents);
+    } else {
+      old.key() = item->new_contents;
+      auto result = tabs_.insert(std::move(old));
+      Remember(item->new_contents, result.position->second);
+    }
+  }
+  if (selection.active_tab_changed()) {
+    OnActiveChanged(selection.new_contents);
+  }
+  ScheduleChange();
+}
+
+void Workspace::OnTabPinnedStateChanged(tabs::TabInterface* tab, int index) {
+  ScheduleChange();
+}
+
+int Workspace::FindTab(std::string_view id) const {
+  for (const auto& [contents, info] : tabs_) {
+    if (info.id == id) {
+      return browser_->GetTabStripModel()->GetIndexOfWebContents(contents);
+    }
+  }
+  return TabStripModel::kNoTab;
+}
+
+void Workspace::Open(const GURL& url) {
+  chrome::AddTabAt(&browser_.get(), url, -1, /*foreground=*/true);
+}
+
+bool Workspace::EmptyPage(content::WebContents* contents) const {
+  const auto& url = contents->GetVisibleURL();
+  const auto it = tabs_.find(contents);
+  return IsPlaceholder(url) || (it != tabs_.end() && it->second.spare &&
+                                (url.is_empty() || url.IsAboutBlank()));
+}
+
+void Workspace::ShowEmpty() {
+  // A single hidden tab keeps an empty window alive. It follows the
+  // selected space, and stops being a placeholder as soon as it navigates.
+  auto* model = browser_->GetTabStripModel();
+  for (auto& [contents, info] : tabs_) {
+    if (!EmptyPage(contents))
+      continue;
+    int index = model->GetIndexOfWebContents(contents);
+    if (index == TabStripModel::kNoTab)
+      continue;
+    info.space = current_;
+    Remember(contents, info);
+    model->ActivateTabAt(index);
+    return;
+  }
+  Open(GURL());
+}
+
+void Workspace::OpenPage(std::string_view page) {
+  if (page == "settings" || page == "whiteboards" || page == "archive" ||
+      page == "welcome") {
+    Open(GURL("chrome://yozora-shell/tab.html?page=" + std::string(page)));
+  }
+}
+
+void Workspace::Select(std::string id, std::optional<GURL> url) {
+  const auto* space = state_.Find(id);
+  if (!space || (url && (!url->is_valid() || !url->SchemeIsHTTPOrHTTPS()))) {
+    return;
+  }
+  if (!state_.Owns(id)) {
+    SwitchProfile(*space, std::move(url));
+    return;
+  }
+  current_ = id;
+  ScheduleChange();
+  if (url) {
+    Open(*url);
+    return;
+  }
+  auto* model = browser_->GetTabStripModel();
+  int target = TabStripModel::kNoTab;
+  double latest = -1;
+  for (const auto& [contents, info] : tabs_) {
+    if (info.space == id && info.seen > latest && !state_.IsFavorite(info.id) &&
+        !EmptyPage(contents)) {
+      target = model->GetIndexOfWebContents(contents);
+      latest = info.seen;
+    }
+  }
+  if (target == TabStripModel::kNoTab) {
+    ShowEmpty();
+  } else {
+    model->ActivateTabAt(target);
+  }
+}
+
+void Workspace::OpenShortcut(const Shortcut& shortcut) {
+  if (shortcut.is_folder || !shortcut.url.SchemeIsHTTPOrHTTPS()) {
+    return;
+  }
+  const auto space = state_.SpaceForShortcut(shortcut.id);
+  if (!state_.IsFavorite(shortcut.id) && !state_.Owns(space)) {
+    return;
+  }
+  const int index = FindTab(shortcut.id);
+  auto* model = browser_->GetTabStripModel();
+  if (index != TabStripModel::kNoTab) {
+    model->ActivateTabAt(index);
+    return;
+  }
+  if (!space.empty()) {
+    current_ = space;
+  }
+  Open(shortcut.url);
+  auto* contents = model->GetActiveWebContents();
+  if (auto it = tabs_.find(contents); it != tabs_.end()) {
+    it->second.id = shortcut.id;
+    Remember(contents, it->second);
+  }
+}
+
+void Workspace::ForgetShortcut(std::string id) {
+  if (state_.IsFavorite(id) || state_.Owns(state_.SpaceForShortcut(id))) {
+    state_.RemoveShortcut(id);
+    Commit();
+  }
+}
+
+void Workspace::ToggleShortcut(bool favorite, std::string folder) {
+  auto* contents = browser_->GetTabStripModel()->GetActiveWebContents();
+  const auto it = tabs_.find(contents);
+  if (it == tabs_.end()) {
+    return;
+  }
+  const auto id = it->second.id;
+  if (folder.empty() && (favorite ? state_.IsFavorite(id)
+                                  : state_.Owns(state_.SpaceForShortcut(id)))) {
+    ForgetShortcut(id);
+  } else if (state_.SaveShortcut(id, contents->GetLastCommittedURL(),
+                                 base::UTF16ToUTF8(contents->GetTitle()),
+                                 current_, favorite, folder)) {
+    Commit();
+  }
+}
+
+void Workspace::MoveActive(std::string space) {
+  auto* model = browser_->GetTabStripModel();
+  if (!state_.Owns(space) || !model->GetActiveTab()) {
+    return;
+  }
+  auto* active = model->GetActiveTab();
+  // Move the entire group or split as a unit.
+  for (int i = 0; i < model->count(); ++i) {
+    auto* tab = model->GetTabAtIndex(i);
+    if (tab != active &&
+        !(active->GetGroup() && active->GetGroup() == tab->GetGroup()) &&
+        !(active->GetSplit() && active->GetSplit() == tab->GetSplit())) {
+      continue;
+    }
+    auto it = tabs_.find(tab->GetContents());
+    if (it != tabs_.end()) {
+      auto& info = it->second;
+      info.space = space;
+      if (state_.Owns(state_.SpaceForShortcut(info.id))) {
+        state_.SaveShortcut(info.id, tab->GetContents()->GetLastCommittedURL(),
+                            base::UTF16ToUTF8(tab->GetContents()->GetTitle()),
+                            space, false);
+      }
+      Remember(tab->GetContents(), info);
+    }
+  }
+  current_ = space;
+  Commit();
+}
+
+void Workspace::CreateSpace(std::string name) {
+  auto id = state_.Add(std::move(name));
+  if (Commit()) {
+    Select(id);
+  }
+}
+
+void Workspace::EditSpace(std::string id,
+                          std::string name,
+                          std::string icon,
+                          const base::DictValue& theme) {
+  if (state_.Edit(id, std::move(name), std::move(icon), theme)) {
+    Commit();
+  }
+}
+
+void Workspace::GiveSpace(std::string id, std::string profile) {
+  if (IsPrivate() || !state_.GiveSpace(id, std::move(profile)) || !Commit())
+    return;
+  Load();
+}
+
+void Workspace::DeleteSpace(std::string id, std::string destination) {
+  if (!state_.Remove(id, destination) || !Commit()) {
+    return;
+  }
+  auto* model = browser_->GetTabStripModel();
+  for (int i = 0; i < model->count(); ++i) {
+    auto* contents = model->GetWebContentsAt(i);
+    auto it = tabs_.find(contents);
+    if (it != tabs_.end() && it->second.space == id) {
+      it->second.space = destination;
+      Remember(contents, it->second);
+    }
+  }
+  if (current_ == id) {
+    current_ = destination;
+  }
+}
+
+void Workspace::CreateFolder(std::string space, std::string name) {
+  if (!state_.AddFolder(space, std::move(name)).empty()) {
+    Commit();
+  }
+}
+
+void Workspace::ClearTabs() {
+  auto* model = browser_->GetTabStripModel();
+  std::vector<base::WeakPtr<content::WebContents>> closing;
+  for (int i = 0; i < model->count(); ++i) {
+    auto* contents = model->GetWebContentsAt(i);
+    const auto it = tabs_.find(contents);
+    if (it != tabs_.end() && it->second.space == current_ &&
+        !EmptyPage(contents) && !model->IsTabPinned(i) &&
+        !state_.IsFavorite(it->second.id) &&
+        state_.SpaceForShortcut(it->second.id).empty()) {
+      closing.push_back(contents->GetWeakPtr());
+    }
+  }
+  if (closing.empty()) {
+    return;
+  }
+  ShowEmpty();
+  for (auto& tab : closing) {
+    int index =
+        tab ? model->GetIndexOfWebContents(tab.get()) : TabStripModel::kNoTab;
+    if (index != TabStripModel::kNoTab) {
+      model->CloseWebContentsAt(
+          index, CLOSE_CREATE_HISTORICAL_TAB | CLOSE_USER_GESTURE);
+    }
+  }
+}
+
+void Workspace::ArchiveIdleTabs() {
+  int hours = state_.ArchiveHours();
+  if (!hours || IsPrivate()) {
+    return;
+  }
+  auto* model = browser_->GetTabStripModel();
+  const double now = Now();
+  const double threshold = now - base::Hours(hours).InMillisecondsF();
+  for (int i = model->count() - 1; i >= 0; --i) {
+    auto* contents = model->GetWebContentsAt(i);
+    const auto it = tabs_.find(contents);
+    if (it == tabs_.end() || it->second.seen >= threshold ||
+        model->IsTabSelected(i) || model->IsTabPinned(i) ||
+        model->GetSplitForTab(i) || model->GetTabGroupForTab(i) ||
+        state_.IsFavorite(it->second.id) ||
+        !state_.SpaceForShortcut(it->second.id).empty()) {
+      continue;
+    }
+    const auto& url = contents->GetLastCommittedURL();
+    auto* alerts = tabs::TabAlertController::From(model->GetTabAtIndex(i));
+    if (!url.SchemeIsHTTPOrHTTPS() || url.spec().size() > 2000 ||
+        contents->IsLoading() || contents->IsBeingCaptured() ||
+        contents->IsCurrentlyAudible() ||
+        contents->HasPictureInPictureVideo() ||
+        contents->HasPictureInPictureDocument() ||
+        contents->NeedToFireBeforeUnload() ||
+        (alerts && !alerts->GetAllActiveAlerts().empty())) {
+      continue;
+    }
+    state_.Archive(url, base::UTF16ToUTF8(contents->GetTitle()),
+                   it->second.space, now, it->second.id);
+    if (Commit()) {
+      model->CloseWebContentsAt(i, CLOSE_CREATE_HISTORICAL_TAB);
+    }
+  }
+}
+
+void Workspace::SetLittleWindows(bool on) {
+  if (!IsPrivate()) {
+    state_.data().EnsureDict("settings")->Set("littleWindows", on);
+    Commit();
+  }
+}
+
+void Workspace::SetArchiveHours(int hours) {
+  if (!IsPrivate() && state_.SetArchiveHours(hours)) {
+    Commit();
+  }
+}
+
+bool Workspace::SetRoute(std::string pattern, std::string space) {
+  return !IsPrivate() &&
+         state_.SetRoute(std::move(pattern), std::move(space)) && Commit();
+}
+
+bool Workspace::RestoreArchived(std::string id) {
+  auto* items = state_.data().FindList("archived");
+  if (IsPrivate() || !items || id.empty()) {
+    return false;
+  }
+  for (const auto& entry : *items) {
+    const auto* item = entry.GetIfDict();
+    if (!item || StringOr(*item, "profileId") != state_.profile() ||
+        StringOr(*item, "id") != id) {
+      continue;
+    }
+    const auto space = StringOr(*item, "spaceId");
+    const GURL url(StringOr(*item, "url"));
+    if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS()) {
+      return false;
+    }
+    Select(state_.Owns(space) ? space : current_, url);
+    ForgetArchived(std::move(id));
+    return true;
+  }
+  return false;
+}
+
+void Workspace::ForgetArchived(std::string id) {
+  if (!IsPrivate() && !id.empty()) {
+    state_.data()
+        .EnsureList("archived")
+        ->EraseIf([&](const base::Value& value) {
+          return value.is_dict() &&
+                 StringOr(value.GetDict(), "profileId") == state_.profile() &&
+                 StringOr(value.GetDict(), "id") == id;
+        });
+    Commit();
+  }
+}
+
+void Workspace::ClearArchive() {
+  if (!IsPrivate()) {
+    state_.data()
+        .EnsureList("archived")
+        ->EraseIf([&](const base::Value& value) {
+          return value.is_dict() &&
+                 StringOr(value.GetDict(), "profileId") == state_.profile();
+        });
+    Commit();
+  }
+}
+
+size_t Workspace::ImportBookmarks(const std::vector<Shortcut>& entries) {
+  if (IsPrivate()) {
+    return 0;
+  }
+  size_t count = 0;
+  auto visit = [&](auto& self, const std::vector<Shortcut>& items,
+                   const std::string& folder) -> void {
+    for (const auto& item : items) {
+      if (count >= 60)
+        return;
+      if (item.is_folder) {
+        auto group =
+            folder.empty() ? state_.AddFolder(current_, item.title) : folder;
+        self(self, item.children, group);
+      } else if (state_.SaveShortcut(NewId("t_"), item.url, item.title,
+                                     current_, false, folder)) {
+        ++count;
+      }
+    }
+  };
+  visit(visit, entries, {});
+  return count && Commit() ? count : 0;
+}
+
+}  // namespace yozora

@@ -13,10 +13,22 @@
 #include <vector>
 
 #include "base/files/file_path.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/task/sequenced_task_runner.h"
 
 class Profile;
 
 namespace yozora {
+
+// Native capture and page edits must observe the same sequence of revisions.
+scoped_refptr<base::SequencedTaskRunner> WhiteboardFiles();
+std::string AddToWhiteboard(const base::FilePath& dir,
+                            const std::string& profile,
+                            const std::string& url,
+                            const std::string& title,
+                            int width,
+                            int height,
+                            const std::vector<uint8_t>& png);
 
 // Whiteboards are boards the user draws and collects things on: shapes,
 // arrows, lines drawn by hand, notes, pages kept as cards, pictures of parts
@@ -45,24 +57,29 @@ base::FilePath WhiteboardsDir(Profile* profile);
 // by undoing.
 std::vector<std::string> ReadWhiteboards(const base::FilePath& dir, bool tidy);
 
-// Writes the text of the whiteboard `id`, in place of what was there.
+// Writes and deletes run on one sequence. The expected updatedAt timestamp
+// prevents a stale editor from replacing or deleting another window's work.
 bool WriteWhiteboard(const base::FilePath& dir,
-                const std::string& id,
-                const std::string& text);
+                     const std::string& id,
+                     const std::string& text,
+                     double expected);
 
 // Takes the whiteboard `id` away, with its pictures.
-bool DeleteWhiteboard(const base::FilePath& dir, const std::string& id);
+bool DeleteWhiteboard(const base::FilePath& dir,
+                      const std::string& id,
+                      double expected);
 
 // Keeps `png` as the picture `name` of the whiteboard `id`.
 bool WriteWhiteboardImage(const base::FilePath& dir,
-                     const std::string& id,
-                     const std::string& name,
-                     const std::vector<uint8_t>& png);
+                          const std::string& id,
+                          const std::string& name,
+                          const std::vector<uint8_t>& png);
 
 // The picture `name` of the whiteboard `id`, or nothing if there is none.
-std::optional<std::vector<uint8_t>> ReadWhiteboardImage(const base::FilePath& dir,
-                                                   const std::string& id,
-                                                   const std::string& name);
+std::optional<std::vector<uint8_t>> ReadWhiteboardImage(
+    const base::FilePath& dir,
+    const std::string& id,
+    const std::string& name);
 
 }  // namespace yozora
 

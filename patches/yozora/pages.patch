@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/app_controller_mac.mm b/chrome/browser/app_controller_mac.mm
-index eac794998d..ed01150c92 100644
+index eac794998d..eeb0482821 100644
 --- a/chrome/browser/app_controller_mac.mm
 +++ b/chrome/browser/app_controller_mac.mm
 @@ -110,6 +110,9 @@
@@ -8,7 +8,7 @@ index eac794998d..ed01150c92 100644
  #include "chrome/browser/ui/webui/util/webui_util_desktop.h"
 +#include "chrome/browser/ui/webui/yozora/yozora_app_icon.h"
 +#include "chrome/browser/ui/webui/yozora/yozora_links.h"
-+#include "chrome/browser/ui/webui/yozora/yozora_shell_handler.h"
++#include "chrome/browser/ui/webui/yozora/window_controller.h"
  #include "chrome/browser/web_applications/web_app_helpers.h"
  #include "chrome/common/channel_info.h"
  #include "chrome/common/chrome_features.h"
@@ -19,10 +19,10 @@ index eac794998d..ed01150c92 100644
 +  // Yozora: the window in use asks, in its own look, whether to quit or only
 +  // close the tab in front, and quits by itself if told to. The browser's
 +  // panel, which wants ⌘Q held down, asks only where no window can.
-+  if (yozora::ShellHandler::QuitIsAnswered()) {
++  if (yozora::WindowController::QuitIsAnswered()) {
 +    return ConfirmQuitResultNotPrompted;
 +  }
-+  if (yozora::ShellHandler::AskToQuit()) {
++  if (yozora::WindowController::AskToQuit()) {
 +    return ConfirmQuitResultAborted;
 +  }
 +
@@ -72,14 +72,14 @@ index eac794998d..ed01150c92 100644
  
    // If enabled, keep Chrome alive when apps are open instead of quitting all
 diff --git a/chrome/browser/content_settings/chrome_content_settings_utils.cc b/chrome/browser/content_settings/chrome_content_settings_utils.cc
-index 993e7ee58e..ab5e45b275 100644
+index 993e7ee58e..02b9bcc5b7 100644
 --- a/chrome/browser/content_settings/chrome_content_settings_utils.cc
 +++ b/chrome/browser/content_settings/chrome_content_settings_utils.cc
 @@ -17,6 +17,7 @@
  #include "chrome/browser/ui/views/frame/browser_view.h"
  #include "chrome/browser/ui/views/frame/picture_in_picture_browser_frame_view.h"
  #include "chrome/browser/ui/views/picture_in_picture/document_pip_host.h"
-+#include "chrome/browser/ui/webui/yozora/yozora_shell_handler.h"
++#include "chrome/browser/ui/webui/yozora/window_controller.h"
  #include "content/public/browser/web_contents.h"
  #endif
  
@@ -89,20 +89,20 @@ index 993e7ee58e..ab5e45b275 100644
  
 +  // Yozora shows in its own address field what the address bar shows here
 +  // (that a pop-up was blocked, for one), and is told when to look again.
-+  yozora::ShellHandler::LocationBarUpdated(web_contents);
++  yozora::WindowController::LocationBarUpdated(web_contents);
 +
    // Secondary UI surfaces (e.g. the Contextual Tasks side panel) host a
    // `WebContents` that is not backed by a tab, so the browser/tab-strip lookup
    // below would not find them. They register their own `LocationBar` via
 diff --git a/chrome/browser/renderer_context_menu/render_view_context_menu.cc b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
-index 3b1a5b6ea0..b24ffff1d5 100644
+index 3b1a5b6ea0..477ddbfe09 100644
 --- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
 +++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
 @@ -155,6 +155,7 @@
  #include "chrome/browser/ui/webauthn/context_menu_helper.h"
  #include "chrome/browser/ui/webui/context_hub/context_hub.mojom-features.h"
  #include "chrome/browser/ui/webui/history/foreign_session_handler.h"
-+#include "chrome/browser/ui/webui/yozora/yozora_shell_handler.h"
++#include "chrome/browser/ui/webui/yozora/window_controller.h"
  #include "chrome/browser/user_education/user_education_service.h"
  #include "chrome/browser/user_education/user_education_service_factory.h"
  #include "chrome/browser/web_applications/mojom/user_display_mode.mojom.h"
@@ -146,7 +146,7 @@ index 3b1a5b6ea0..b24ffff1d5 100644
 +
 +    case IDC_CONTENT_CONTEXT_YOZORA_PEEK:
 +      if (BrowserWindowInterface* const browser = GetBrowser()) {
-+        yozora::ShellHandler::TakePeek(browser, embedder_web_contents_,
++        yozora::WindowController::TakePeek(browser, embedder_web_contents_,
 +                                       params_.link_url);
 +      }
 +      break;
@@ -154,14 +154,14 @@ index 3b1a5b6ea0..b24ffff1d5 100644
        CheckSupervisedUserURLFilterAndSaveLinkAs();
        break;
 diff --git a/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc b/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
-index 4a8fc85cff..a6438ca329 100644
+index 4a8fc85cff..a5d53260b6 100644
 --- a/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
 +++ b/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
 @@ -57,6 +57,9 @@
  #include "chrome/browser/ui/views/frame/contents_web_view.h"
  #include "chrome/browser/ui/views/status_bubble_views.h"
  #include "chrome/browser/ui/web_applications/app_browser_controller.h"
-+#include "chrome/browser/ui/webui/yozora/yozora_shell_handler.h"
++#include "chrome/browser/ui/webui/yozora/window_controller.h"
 +#include "ui/events/keycodes/keyboard_codes.h"
 +#include "third_party/blink/public/common/input/web_input_event.h"
  #include "chrome/browser/web_applications/web_app_provider.h"
@@ -175,7 +175,7 @@ index 4a8fc85cff..a6438ca329 100644
 +  // in a peek.
 +  if (event.GetType() == blink::WebInputEvent::Type::kRawKeyDown &&
 +      event.windows_key_code == ui::VKEY_ESCAPE &&
-+      yozora::ShellHandler::TakeEscape(&*browser_)) {
++      yozora::WindowController::TakeEscape(&*browser_)) {
 +    return true;
 +  }
    DevToolsWindow* devtools_window =
@@ -190,7 +190,7 @@ index 4a8fc85cff..a6438ca329 100644
 +  // with Yozora's shell it is shown in a peek, by the shell.
 +  if (params.disposition == ui::mojom::WindowOpenDisposition::kNewPopup &&
 +      params.user_gesture && source &&
-+      yozora::ShellHandler::TakePeek(&browser_.get(), source, params.url)) {
++      yozora::WindowController::TakePeek(&browser_.get(), source, params.url)) {
 +    return nullptr;
 +  }
 +
@@ -203,7 +203,7 @@ index 4a8fc85cff..a6438ca329 100644
                                                   const GURL& url) {
 +  // Yozora: where the link under the pointer leads is shown at the foot of
 +  // Yozora's sidebar, by its shell, and not in a bubble over the page.
-+  if (yozora::ShellHandler::TakeTargetURL(&*browser_, url)) {
++  if (yozora::WindowController::TakeTargetURL(&*browser_, url)) {
 +    return;
 +  }
    std::vector<StatusBubble*> status_bubbles =

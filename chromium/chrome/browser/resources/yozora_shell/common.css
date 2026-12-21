@@ -1,0 +1,315 @@
+/* Copyright 2026 The Yozora Authors
+ * SPDX-License-Identifier: GPL-3.0-only */
+
+/* tokens */
+/*
+ * Design tokens.
+ *
+ * Three groups:
+ *   1. Geometry — fixed. Mirrors src/model/layout.ts where the two overlap.
+ *   2. Theme inputs — `--yz-text`, `--yz-primary`, `--yz-window-bg` and the
+ *      `color-scheme`. Set from JavaScript per space (see common/theme.ts);
+ *      the values here are the neutral defaults.
+ *   3. Derived colours — computed from the inputs in CSS, so a space theme only
+ *      has to supply three values for the whole UI to follow.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* ── 1. Geometry ───────────────────────────────────────────────────────── */
+  --yz-gap: 8px;
+  --yz-content-radius: 10px;
+  --yz-sidebar-padding: 6px;
+
+  --yz-row-height: 36px;
+  --yz-row-gap: 4px;
+  --yz-tile-height: 46px;
+  --yz-topbar-height: 38px;
+  --yz-field-height: 36px;
+  --yz-icon: 16px;
+  --yz-toolbar-icon: 17px;
+
+  /* Rows, tiles and fields are squircles: a 14px superellipse reads like an
+     ~11px round corner but with the continuous curvature of native macOS UI. */
+  --yz-radius: 14px;
+  --yz-squircle: superellipse(1.3);
+  --yz-radius-control: 8px;
+  --yz-radius-button: 6px;
+  --yz-radius-favicon: 4px;
+  --yz-radius-panel: 15px;
+
+  /* ── 2. Theme inputs ───────────────────────────────────────────────────── */
+  --yz-text: light-dark(rgb(0 0 0 / 80%), rgb(255 255 255 / 80%));
+  --yz-primary: light-dark(#5b6b8c, #8b9bc0);
+  --yz-window-bg: light-dark(transparent, rgb(0 0 0 / 40%));
+
+  /* ── 3. Derived colours ────────────────────────────────────────────────── */
+  --yz-reverse: light-dark(#101010, #e2e2e2);
+  --yz-text-muted: color-mix(in srgb, var(--yz-text) 70%, transparent);
+  --yz-text-faint: color-mix(in srgb, var(--yz-text) 45%, transparent);
+
+  /* Resting fill of fields and tiles; hover and pressed fills of anything clickable. */
+  --yz-element: light-dark(
+    color-mix(in oklch, var(--yz-text) 8%, transparent),
+    color-mix(in oklch, var(--yz-text) 15%, transparent)
+  );
+  --yz-element-hover: light-dark(rgb(0 0 0 / 8%), rgb(255 255 255 / 10%));
+  --yz-hover: color-mix(in srgb, var(--yz-reverse) 7%, transparent);
+  --yz-active: color-mix(in srgb, var(--yz-reverse) 10%, transparent);
+
+  --yz-selected: light-dark(
+    color-mix(in srgb, rgb(255 255 255 / 80%) 98%, var(--yz-primary)),
+    color-mix(in srgb, rgb(255 255 255 / 18%) 95%, var(--yz-primary))
+  );
+  --yz-selected-shadow: 0 0.8px 1.5px 0 light-dark(rgb(0 0 0 / 15%), rgb(0 0 0 / 5%));
+
+  --yz-separator: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 10%));
+  --yz-page: light-dark(#fff, #202020);
+  /* Floating panels. Opaque: a web view cannot blur the page beneath it, so
+     any translucency here would only let the page's text show through. */
+  --yz-panel: light-dark(#fff, #181818);
+  --yz-panel-outline: light-dark(rgb(0 0 0 / 20%), #4a4a4a);
+
+  --yz-accent: light-dark(
+    oklch(from var(--yz-primary) clamp(0.35, l, 0.6) c h),
+    oklch(from var(--yz-primary) clamp(0.55, l, 0.7) c h)
+  );
+
+  --yz-shadow-card: rgb(0 0 0 / 24%) 0 3px 8px;
+  --yz-shadow-panel: 0 30px 140px -15px light-dark(rgb(0 0 0 / 80%), rgb(0 0 0 / 60%));
+
+  /* ── Motion ────────────────────────────────────────────────────────────── */
+  --yz-ease: cubic-bezier(0.25, 1, 0.5, 1);
+  /* A critically damped spring with a whisper of overshoot, for things that
+     slide in: fast off the mark, soft landing. */
+  --yz-spring: linear(
+    0,
+    0.058,
+    0.189,
+    0.344,
+    0.497,
+    0.632,
+    0.743,
+    0.83,
+    0.895,
+    0.941,
+    0.971,
+    0.991,
+    1.002,
+    1.008,
+    1.011,
+    1.011,
+    1.01,
+    1.008,
+    1.006,
+    1.005,
+    1
+  );
+  --yz-fast: 0.1s;
+  --yz-medium: 0.2s;
+}
+
+/* base */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: transparent;
+  color: var(--yz-text);
+  font-family: system-ui, sans-serif, 'Apple Color Emoji';
+  font-size: 13px;
+  line-height: 1.3;
+  /* macOS thickens type a little unless told not to. Native apps leave that
+     on, and so does Zen; thinned-out text is what gives a web UI away. */
+  -webkit-font-smoothing: auto;
+  /* This is application chrome, not a document: nothing is selectable or
+     draggable unless a component opts in. */
+  user-select: none;
+  -webkit-user-drag: none;
+  cursor: default;
+}
+
+button {
+  all: unset;
+  box-sizing: border-box;
+  cursor: default;
+}
+
+input {
+  font: inherit;
+  color: inherit;
+}
+
+img,
+svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--yz-accent);
+  outline-offset: -2px;
+}
+
+/* Lets the window be moved by dragging empty chrome. Interactive children opt out. */
+.drag {
+  -webkit-app-region: drag;
+}
+
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* The squircle shape shared by rows, tiles and fields. */
+.squircle {
+  border-radius: var(--yz-radius);
+  corner-shape: var(--yz-squircle);
+}
+
+/* Background */
+.background,
+.background-layer,
+.background-grain {
+  position: absolute;
+  inset: 0;
+}
+
+.background-leaving {
+  animation: background-leave 0.25s ease-out forwards;
+}
+
+@keyframes background-leave {
+  to {
+    opacity: 0;
+  }
+}
+
+.background-grain {
+  background-size: 155px 155px;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* Favicon */
+.favicon {
+  display: grid;
+  place-items: center;
+  width: var(--yz-icon);
+  height: var(--yz-icon);
+  flex-shrink: 0;
+  transition: opacity 0.4s ease;
+}
+
+.favicon img {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--yz-radius-favicon);
+  object-fit: contain;
+}
+
+.favicon-fallback {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.6;
+  opacity: 0.55;
+}
+
+.favicon[data-dimmed] {
+  opacity: 0.5;
+}
+
+/* IconButton */
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  border-radius: var(--yz-radius-button);
+  color: var(--yz-text);
+  transition: scale var(--yz-fast) ease;
+}
+
+.icon-button svg {
+  width: var(--yz-toolbar-icon);
+  height: var(--yz-toolbar-icon);
+  stroke-width: 1.75;
+  /* Solid strokes, faded together: where two translucent strokes cross (a
+     plus, an x) the crossing would otherwise show as a brighter dot. A step
+     back from the text, as toolbar icons are in Zen. */
+  stroke: rgb(from currentColor r g b);
+  opacity: 0.6;
+}
+
+.icon-button:hover:not(:disabled) {
+  background: var(--yz-hover);
+}
+
+.icon-button:active:not(:disabled) {
+  background: var(--yz-active);
+  scale: 0.97;
+}
+
+.icon-button:disabled svg {
+  opacity: 0.25;
+}
+
+/* InlineEdit */
+.inline-edit {
+  flex: 1;
+  min-width: 0;
+  margin: 0 -6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--yz-radius-button);
+  outline: 2px solid var(--yz-accent);
+  background: var(--yz-element);
+  font: inherit;
+  user-select: text;
+  cursor: text;
+}
+
+/* LittleField */
+/* The address field in the bar of a little window. It is drawn twice: at rest
+   by the shell, as part of the bar, and while it is typed into by the
+   overlay, which is the page that is given the keyboard. Both draw it from
+   these rules and in the same place (`littleFieldRect`), so that the one
+   takes the other's place without anything moving. */
+.little-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 10px 0 8px;
+  border-radius: var(--yz-radius-control);
+  background: var(--yz-element);
+  font-size: 13px;
+}
+
+/* The page's icon at rest, a magnifying glass while typing: the same room
+   for either, so that the text after it begins in the same place. */
+.little-field-icon {
+  display: grid;
+  place-items: center;
+  width: var(--yz-icon);
+  height: var(--yz-icon);
+  flex-shrink: 0;
+}
+
+.little-field-icon > svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2;
+  opacity: 0.5;
+}

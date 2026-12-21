@@ -6,24 +6,36 @@
 #include "chrome/browser/ui/webui/yozora/yozora_whiteboards.h"
 
 #include <algorithm>
+#include <cmath>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
+#include "base/json/json_writer.h"
+#include "base/no_destructor.h"
+#include "base/task/thread_pool.h"
+#include "base/time/time.h"
+#include "base/uuid.h"
+#include "url/gurl.h"
 
 #include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/important_file_writer.h"
+#include "base/json/json_reader.h"
 #include "base/strings/string_util.h"
-#include "chrome/browser/profiles/profile.h"
 
 namespace yozora {
+scoped_refptr<base::SequencedTaskRunner> WhiteboardFiles() {
+  static base::NoDestructor<scoped_refptr<base::SequencedTaskRunner>> files(
+      base::ThreadPool::CreateSequencedTaskRunner(
+          {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
+           base::TaskShutdownBehavior::BLOCK_SHUTDOWN}));
+  return *files;
+}
 
 namespace {
 
-constexpr base::FilePath::CharType kFolder[] =
-    FILE_PATH_LITERAL("Yozora Whiteboards");
 constexpr base::FilePath::CharType kText[] = FILE_PATH_LITERAL(".json");
 
 // The longest name, the most whiteboards read, and the largest file of either
@@ -57,11 +69,29 @@ bool IsWhiteboardImage(std::string_view name) {
          IsName(name.substr(0, name.size() - kEnding.size()));
 }
 
-base::FilePath WhiteboardsDir(Profile* profile) {
-  return profile->GetOriginalProfile()->GetPath().Append(kFolder);
+namespace {
+
+std::optional<double> Revision(const std::string& text, const std::string& id) {
+  auto value = base::JSONReader::ReadDict(text, base::JSON_PARSE_RFC);
+  if (!value || !value->FindString("id") || *value->FindString("id") != id ||
+      !value->FindList("items") || !value->FindString("profileId")) {
+    return std::nullopt;
+  }
+  return value->FindDouble("updatedAt").value_or(0);
 }
 
-namespace {
+bool Matches(const base::FilePath& dir,
+             const std::string& id,
+             double expected) {
+  const auto path = dir.AppendASCII(id).AddExtension(kText);
+  if (!base::PathExists(path)) {
+    return expected == 0;
+  }
+  std::string old;
+  return !base::IsLink(path) &&
+         base::ReadFileToStringWithMaxSize(path, &old, kLargestText) &&
+         Revision(old, id) == expected;
+}
 
 // Deletes the pictures in `dir` that no whiteboard has any more: the folder
 // of a whiteboard whose text is gone, and in the folder of one that is
@@ -75,7 +105,7 @@ void DeleteUnusedImages(const base::FilePath& dir) {
   for (base::FilePath folder = folders.Next(); !folder.empty();
        folder = folders.Next()) {
     const std::string id = folder.BaseName().AsUTF8Unsafe();
-    if (!IsWhiteboardId(id)) {
+    if (!IsWhiteboardId(id) || base::IsLink(folder)) {
       continue;
     }
     std::string text;
@@ -85,7 +115,8 @@ void DeleteUnusedImages(const base::FilePath& dir) {
       continue;
     }
     // A text that cannot be read says nothing about what it holds.
-    if (!base::ReadFileToStringWithMaxSize(written, &text, kLargestText)) {
+    if (!base::ReadFileToStringWithMaxSize(written, &text, kLargestText) ||
+        !Revision(text, id)) {
       continue;
     }
     base::FileEnumerator images(folder, /*recursive=*/false,
@@ -120,8 +151,10 @@ std::vector<std::string> ReadWhiteboards(const base::FilePath& dir, bool tidy) {
   for (base::FilePath path = files.Next();
        !path.empty() && texts.size() < kMostWhiteboards; path = files.Next()) {
     std::string text;
-    if (IsWhiteboardId(path.BaseName().RemoveExtension().AsUTF8Unsafe()) &&
-        base::ReadFileToStringWithMaxSize(path, &text, kLargestText)) {
+    const auto id = path.BaseName().RemoveExtension().AsUTF8Unsafe();
+    if (IsWhiteboardId(id) && !base::IsLink(path) &&
+        base::ReadFileToStringWithMaxSize(path, &text, kLargestText) &&
+        Revision(text, id)) {
       texts.push_back(std::move(text));
     }
   }
@@ -129,10 +162,12 @@ std::vector<std::string> ReadWhiteboards(const base::FilePath& dir, bool tidy) {
 }
 
 bool WriteWhiteboard(const base::FilePath& dir,
-                const std::string& id,
-                const std::string& text) {
+                     const std::string& id,
+                     const std::string& text,
+                     double expected) {
   if (!IsWhiteboardId(id) || text.size() > kLargestText ||
-      !base::CreateDirectory(dir)) {
+      !base::CreateDirectory(dir) || !Matches(dir, id, expected) ||
+      Revision(text, id).value_or(0) <= expected) {
     return false;
   }
   // The whole file or the file as it was: a whiteboard is never left half
@@ -141,8 +176,10 @@ bool WriteWhiteboard(const base::FilePath& dir,
       dir.AppendASCII(id).AddExtension(kText), text);
 }
 
-bool DeleteWhiteboard(const base::FilePath& dir, const std::string& id) {
-  if (!IsWhiteboardId(id)) {
+bool DeleteWhiteboard(const base::FilePath& dir,
+                      const std::string& id,
+                      double expected) {
+  if (!IsWhiteboardId(id) || !Matches(dir, id, expected)) {
     return false;
   }
   const bool text = base::DeleteFile(dir.AppendASCII(id).AddExtension(kText));
@@ -151,30 +188,129 @@ bool DeleteWhiteboard(const base::FilePath& dir, const std::string& id) {
 }
 
 bool WriteWhiteboardImage(const base::FilePath& dir,
-                     const std::string& id,
-                     const std::string& name,
-                     const std::vector<uint8_t>& png) {
+                          const std::string& id,
+                          const std::string& name,
+                          const std::vector<uint8_t>& png) {
   if (!IsWhiteboardId(id) || !IsWhiteboardImage(name) || png.empty() ||
       png.size() > kLargestImage) {
     return false;
   }
   const base::FilePath folder = dir.AppendASCII(id);
-  return base::CreateDirectory(folder) &&
+  return !base::IsLink(folder) && base::CreateDirectory(folder) &&
+         !base::PathExists(folder.AppendASCII(name)) &&
          base::WriteFile(folder.AppendASCII(name), png);
 }
 
-std::optional<std::vector<uint8_t>> ReadWhiteboardImage(const base::FilePath& dir,
-                                                   const std::string& id,
-                                                   const std::string& name) {
+std::optional<std::vector<uint8_t>> ReadWhiteboardImage(
+    const base::FilePath& dir,
+    const std::string& id,
+    const std::string& name) {
   if (!IsWhiteboardId(id) || !IsWhiteboardImage(name)) {
     return std::nullopt;
   }
   const base::FilePath path = dir.AppendASCII(id).AppendASCII(name);
   std::optional<int64_t> size = base::GetFileSize(path);
-  if (!size || *size <= 0 || static_cast<uint64_t>(*size) > kLargestImage) {
+  if (base::IsLink(path.DirName()) || base::IsLink(path) || !size ||
+      *size <= 0 || static_cast<uint64_t>(*size) > kLargestImage) {
     return std::nullopt;
   }
   return base::ReadFileToBytes(path);
+}
+
+std::string AddToWhiteboard(const base::FilePath& dir,
+                            const std::string& profile,
+                            const std::string& url,
+                            const std::string& title,
+                            int width,
+                            int height,
+                            const std::vector<uint8_t>& png) {
+  if (url.size() > 4000 || !GURL(url).SchemeIsHTTPOrHTTPS() ||
+      profile.empty() || profile == "private")
+    return {};
+  const double now = base::Time::Now().InMillisecondsFSinceUnixEpoch();
+  double previous = 0;
+  base::DictValue board;
+  for (const auto& text : ReadWhiteboards(dir, false)) {
+    auto entry = base::JSONReader::ReadDict(text, base::JSON_PARSE_RFC);
+    if (!entry || !entry->FindString("id") || !entry->FindString("profileId"))
+      continue;
+    auto revision = entry->FindDouble("updatedAt").value_or(0);
+    if (revision > previous ||
+        (revision == previous && !board.empty() &&
+         *entry->FindString("id") < *board.FindString("id"))) {
+      previous = revision;
+      board = std::move(*entry);
+    }
+  }
+  auto new_id = []() {
+    return base::Uuid::GenerateRandomV4().AsLowercaseString();
+  };
+  if (board.empty()) {
+    board.Set("id", new_id());
+    board.Set("profileId", profile);
+    board.Set("name", "Untitled Whiteboard");
+    board.Set("createdAt", now);
+  }
+  const auto id = *board.FindString("id");
+  auto* items = board.EnsureList("items");
+  const auto* name = board.FindString("name");
+  const std::string shown =
+      name && !name->empty() ? *name : "Untitled Whiteboard";
+  if (items->size() >= 2000)
+    return "“" + shown + "” is full. Nothing more fits on it.";
+  double left = 8000, bottom = 0;
+  bool empty = true;
+  auto include = [&](double x, double y) {
+    left = std::min(left, x);
+    bottom = std::max(bottom, y);
+    empty = false;
+  };
+  for (const auto& value : *items) {
+    auto* entry = value.GetIfDict();
+    if (!entry)
+      continue;
+    if (const auto* points = entry->FindList("points")) {
+      for (size_t i = 1; i < points->size(); i += 2)
+        include((*points)[i - 1].GetIfDouble().value_or(0),
+                (*points)[i].GetIfDouble().value_or(0));
+    } else if (entry->Find("x1")) {
+      include(entry->FindDouble("x1").value_or(0),
+              entry->FindDouble("y1").value_or(0));
+      include(entry->FindDouble("x2").value_or(0),
+              entry->FindDouble("y2").value_or(0));
+    } else if (entry->Find("x")) {
+      include(entry->FindDouble("x").value_or(0),
+              entry->FindDouble("y").value_or(0) +
+                  entry->FindDouble("height").value_or(64));
+    }
+  }
+  base::DictValue item;
+  item.Set("id", new_id());
+  item.Set("x", empty ? 3680.0 : std::max(left, 40.0));
+  item.Set("y", empty ? 2760.0 : std::min(bottom + 32.0, 5800.0));
+  item.Set("url", url);
+  std::string label;
+  base::TruncateUTF8ToByteSize(title, 300, &label);
+  item.Set("title", label);
+  if (width > 0 && height > 0) {
+    auto image = new_id() + ".png";
+    if (png.empty() || !WriteWhiteboardImage(dir, id, image, png))
+      return {};
+    const double scale = std::min(1.0, 640.0 / width);
+    item.Set("width", std::max(1.0, std::round(width * scale)));
+    item.Set("height", std::clamp(std::round(height * scale), 1.0, 6000.0));
+    item.Set("image", image);
+    item.Set("kind", "capture");
+  } else {
+    item.Set("width", 280);
+    item.Set("kind", "link");
+  }
+  items->Append(std::move(item));
+  board.Set("updatedAt", std::max(now, previous + 1));
+  auto text = base::WriteJson(board);
+  if (!text || !WriteWhiteboard(dir, id, *text, previous))
+    return {};
+  return "Added to “" + shown + "”";
 }
 
 }  // namespace yozora

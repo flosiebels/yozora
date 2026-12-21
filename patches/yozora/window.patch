@@ -168,7 +168,7 @@ index 261d990252..2da23436cc 100644
      return;
    }
 diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
-index abfefb902f..56589322a6 100644
+index abfefb902f..8ecc630b4e 100644
 --- a/chrome/browser/ui/views/frame/browser_view.cc
 +++ b/chrome/browser/ui/views/frame/browser_view.cc
 @@ -187,6 +187,10 @@
@@ -194,7 +194,7 @@ index abfefb902f..56589322a6 100644
    top_container_ = AddChildView(std::make_unique<TopContainerView>(this));
    top_container_insertion_index_ = GetIndexOf(top_container_.get());
  
-@@ -1043,6 +1052,19 @@ BrowserView::BrowserView(BrowserWindowInterface* browser)
+@@ -1043,6 +1052,20 @@ BrowserView::BrowserView(BrowserWindowInterface* browser)
    // bar widget.
    find_bar_host_view_ = AddChildView(std::make_unique<View>());
  
@@ -208,18 +208,19 @@ index abfefb902f..56589322a6 100644
 +    yozora_shell_view_->set_peek_view(yozora_peek_view_);
 +    yozora_overlay_view_ =
 +        AddChildView(std::make_unique<YozoraOverlayView>(this));
-+    yozora_shell_view_->set_overlay_view(yozora_overlay_view_);
++    yozora_shell_view_->AttachSurfaces(yozora_overlay_view_,
++                                      yozora_scrim_view_);
 +  }
 +
    window_scrim_view_ = AddChildView(std::make_unique<ScrimView>());
    window_scrim_view_->layer()->SetName("BrowserView:WindowScrimView");
  
-@@ -1154,6 +1176,14 @@ BrowserView::~BrowserView() {
+@@ -1154,6 +1177,14 @@ BrowserView::~BrowserView() {
    // before `RemoveAllChildViews()` is called to avoid dangling.
    browser_widget_ = nullptr;
    main_background_region_ = nullptr;
 +  if (yozora_shell_view_) {
-+    yozora_shell_view_->set_overlay_view(nullptr);
++    yozora_shell_view_->AttachSurfaces(nullptr, nullptr);
 +    yozora_shell_view_->set_peek_view(nullptr);
 +  }
 +  yozora_shell_view_ = nullptr;
@@ -229,7 +230,7 @@ index abfefb902f..56589322a6 100644
    top_container_ = nullptr;
    web_app_frame_toolbar_ = nullptr;
    web_app_window_title_ = nullptr;
-@@ -1921,6 +1951,12 @@ void BrowserView::SetTopControlsGestureScrollInProgress(bool in_progress) {
+@@ -1921,6 +1952,12 @@ void BrowserView::SetTopControlsGestureScrollInProgress(bool in_progress) {
  
  std::vector<StatusBubble*> BrowserView::GetStatusBubbles() {
    std::vector<StatusBubble*> status_bubbles;
@@ -242,7 +243,7 @@ index abfefb902f..56589322a6 100644
    for (auto* contents_web_view : GetAllVisibleContentsWebViews()) {
      if (StatusBubble* bubble = contents_web_view->GetStatusBubble()) {
        status_bubbles.push_back(bubble);
-@@ -2028,6 +2064,11 @@ void BrowserView::OnActiveTabChanged(content::WebContents* old_contents,
+@@ -2028,6 +2065,11 @@ void BrowserView::OnActiveTabChanged(content::WebContents* old_contents,
                                       int reason) {
    CHECK(new_contents, base::NotFatalUntil::M162);
    TRACE_EVENT0("ui", "BrowserView::OnActiveTabChanged");
@@ -254,7 +255,7 @@ index abfefb902f..56589322a6 100644
    views::WebView* active_contents_view = GetActiveContentsWebView();
    bool tab_change_in_split_view =
        IsTabChangeInSplitView(old_contents, new_contents);
-@@ -4604,9 +4645,36 @@ void BrowserView::GetAccessiblePanes(std::vector<views::View*>* panes) {
+@@ -4604,9 +4646,36 @@ void BrowserView::GetAccessiblePanes(std::vector<views::View*>* panes) {
    }
  }
  
@@ -291,7 +292,7 @@ index abfefb902f..56589322a6 100644
    // Window for PWAs with window-controls-overlay display override should claim
    // mouse events that fall within the draggable region.
    web_app::AppBrowserController* controller =
-@@ -4764,6 +4832,18 @@ int BrowserView::NonClientHitTest(const gfx::Point& point) {
+@@ -4764,6 +4833,18 @@ int BrowserView::NonClientHitTest(const gfx::Point& point) {
    views::View::ConvertPointToTarget(parent(), this,
                                      &point_in_browser_view_coords);
  
@@ -310,7 +311,7 @@ index abfefb902f..56589322a6 100644
    // Check if the point is in the web_app_frame_toolbar_. Because this toolbar
    // can entirely be within the window controls overlay area, this check needs
    // to be done before the window controls overlay area check below.
-@@ -5206,6 +5286,10 @@ void BrowserView::AddedToWidget() {
+@@ -5206,6 +5287,10 @@ void BrowserView::AddedToWidget() {
        side_panel_content_transition_scrim_view_;
    layout_views.main_shadow_overlay = main_shadow_overlay_;
    layout_views.main_background_region = main_background_region_;
@@ -441,7 +442,7 @@ index c84c47a119..f1b9e58047 100644
    raw_ptr<views::View> top_container = nullptr;
    raw_ptr<WebAppFrameToolbarView> web_app_frame_toolbar = nullptr;
 diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
-index 87b2cca2a3..769bacd2b7 100644
+index 87b2cca2a3..35c4620945 100644
 --- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
 +++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
 @@ -5,6 +5,7 @@
@@ -547,7 +548,7 @@ index 87b2cca2a3..769bacd2b7 100644
 +  }
 +  if (IsParentedTo(views().infobar_container, views().browser_view)) {
 +    // What an info bar has to say, the shell says in its own way where it
-+    // can (see ShellHandler::GetNotices). The bar itself is shown only for
++    // can (see WindowController::GetNotices). The bar itself is shown only for
 +    // a page that has one the shell cannot be told.
 +    const bool infobar_visible =
 +        delegate().IsInfobarVisible() && !shell->ShowsNotices();

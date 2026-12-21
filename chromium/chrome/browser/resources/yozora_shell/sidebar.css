@@ -1,0 +1,1259 @@
+/* Copyright 2026 The Yozora Authors
+ * SPDX-License-Identifier: GPL-3.0-only */
+
+/* ExtensionBar */
+.extension-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 6px;
+  padding: 0 2px;
+  flex-shrink: 0;
+}
+
+.extension-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  border-radius: var(--yz-radius-button);
+  transition: scale var(--yz-fast) ease;
+}
+
+.extension-button:hover {
+  background: var(--yz-hover);
+}
+
+.extension-button:active {
+  background: var(--yz-active);
+  scale: 0.97;
+}
+
+/* Its panel is open: held down, as a toolbar's button is. */
+.extension-button[data-open] {
+  background: var(--yz-active);
+}
+
+/* The browser draws the picture as its toolbar would: the extension's icon in
+   the middle of a square of 28 points, its badge over the lower edge. */
+.extension-picture {
+  width: 28px;
+  height: 28px;
+}
+
+/* An extension with nothing to do on this page. */
+.extension-button[data-idle] img {
+  opacity: 0.55;
+}
+
+/* An extension with no icon of its own gets its initial. */
+.extension-button-letter {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: var(--yz-radius-favicon);
+  background: var(--yz-element-hover);
+  color: var(--yz-text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+/* In the address field: the button of the only extension, or the puzzle piece. */
+.address-field > .extension-button {
+  /* The size and corners of the lock, the star and the others beside it. */
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: var(--yz-radius-control);
+}
+
+.extensions {
+  display: flex;
+  flex-shrink: 0;
+}
+
+/* Open: the puzzle piece stays visible without the pointer near. */
+.extensions > [aria-expanded='true'] {
+  background: var(--yz-hover);
+  opacity: 0.9;
+}
+
+/* Its fill says it is open; a ring around it as well would be a second frame
+   right above the grid's own. */
+.extensions > [aria-expanded='true']:focus-visible {
+  outline: none;
+}
+
+/* The extensions, under the end of the field: their logos in a grid, four to
+   a row. Opaque: it lies over the rows below. Its corners are the field's,
+   and a tile's corner runs alongside them. */
+.extension-menu {
+  --tile: 42px;
+
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 5px);
+  right: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  /* As wide as its tiles, up to four of them, and never wider than the field
+     of a narrow sidebar. */
+  width: max-content;
+  max-width: min(100%, calc(4 * var(--tile) + 3 * 2px + 2 * 5px));
+  max-height: 60vh;
+  padding: 5px;
+  overflow-y: auto;
+  border-radius: var(--yz-radius);
+  corner-shape: var(--yz-squircle);
+  background: var(--yz-panel);
+  outline: 0.5px solid var(--yz-panel-outline);
+  outline-offset: -0.5px;
+  box-shadow:
+    0 6px 20px rgb(0 0 0 / 22%),
+    0 1px 3px rgb(0 0 0 / 12%);
+  scrollbar-width: none;
+  /* It grows out of the puzzle piece above it. */
+  transform-origin: calc(100% - 18px) 0;
+  animation: extension-menu-in 0.14s var(--yz-ease);
+}
+
+@keyframes extension-menu-in {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+}
+
+.extension-menu-tile {
+  position: relative;
+  width: var(--tile);
+  height: var(--tile);
+}
+
+.extension-menu-open {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--yz-radius-control);
+  transition: scale var(--yz-fast) ease;
+}
+
+.extension-menu-tile:hover .extension-menu-open,
+.extension-menu-open:focus-visible {
+  background: var(--yz-hover);
+}
+
+.extension-menu-open:active {
+  background: var(--yz-active);
+  scale: 0.95;
+}
+
+/* Its panel is open, hanging from this tile. */
+.extension-menu-tile[data-open] .extension-menu-open {
+  background: var(--yz-active);
+}
+
+.extension-menu-open[data-idle] > * {
+  opacity: 0.55;
+}
+
+/* The pin, in the tile's corner and clear of the logo: there when the pointer
+   is on the tile, and always, filled in, on a pinned one. */
+.extension-menu-pin {
+  position: absolute;
+  top: 0;
+  right: 0;
+  /* Room to hit around a small drawing, which is in the very corner. */
+  padding: 1px 1px 4px 4px;
+  color: var(--yz-text);
+  opacity: 0;
+  transition: opacity var(--yz-fast) ease;
+}
+
+.extension-menu-pin svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2;
+}
+
+.extension-menu-tile:hover .extension-menu-pin,
+.extension-menu-pin:focus-visible,
+.extension-menu-pin[aria-pressed='true'] {
+  opacity: 0.5;
+}
+
+.extension-menu-tile .extension-menu-pin:hover {
+  opacity: 1;
+}
+
+.extension-menu-pin[aria-pressed='true'] svg {
+  fill: currentcolor;
+}
+
+/* AddressField */
+.address-field {
+  /* The menu of extensions hangs from it. */
+  position: relative;
+  display: flex;
+  align-items: center;
+  /* Inset like the rows below it, so the field and the tabs share their edges. */
+  width: calc(100% - 4px);
+  height: var(--yz-field-height);
+  margin: 0 2px;
+  padding: 0 5px 0 0;
+  flex-shrink: 0;
+  background: var(--yz-element);
+}
+
+.address-field:hover,
+.address-field[data-editing] {
+  background: var(--yz-element-hover);
+}
+
+.address-field-text {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+  min-width: 0;
+  padding: 0 6px 0 12px;
+  font-size: 13.75px;
+  font-weight: 500;
+}
+
+/* The lock, before the site. */
+.address-field-lock {
+  margin-left: 5px;
+}
+
+.address-field-lock + .address-field-text {
+  padding-left: 4px;
+}
+
+.address-field-host,
+.address-field-placeholder {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.address-field-placeholder {
+  color: var(--yz-text-faint);
+  font-weight: 400;
+}
+
+.address-field-star {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 28px;
+  padding: 0 6px;
+  flex-shrink: 0;
+  border-radius: var(--yz-radius-control);
+  color: var(--yz-text);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+
+.address-field:hover .address-field-star,
+.address-field-star:focus-visible {
+  opacity: 0.9;
+}
+
+.address-field-star:hover {
+  background: var(--yz-hover);
+}
+
+.address-field-star svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.9;
+}
+
+/* Bookmarked: the star is filled in, and stays visible without the pointer near. */
+.address-field-star[aria-pressed='true'] {
+  opacity: 0.9;
+}
+
+.address-field-star[aria-pressed='true'] svg {
+  fill: currentcolor;
+}
+
+/* A page that is using the camera or the microphone: always seen, and in the
+   colour of something that is recording. */
+.address-field-star[data-live] {
+  opacity: 1;
+  color: light-dark(#dc2626, #f87171);
+}
+
+/* BuildNote */
+/* One quiet line, in the sidebar's own text colour; a little louder once the
+   build is old enough that it should be replaced. */
+.build-note {
+  flex: none;
+  margin: 0 8px 4px;
+  padding: 5px 10px;
+  border: none;
+  border-radius: var(--yz-radius-control);
+  background: var(--yz-element);
+  color: var(--yz-text-faint);
+  font-size: 11.5px;
+  text-align: left;
+  cursor: default;
+}
+
+.build-note[data-level='old'] {
+  color: var(--yz-text);
+  font-weight: 600;
+}
+
+.build-note:hover {
+  background: var(--yz-element-hover);
+}
+
+/* FavoritesGrid */
+.favorites {
+  display: grid;
+  /* Up to four tiles a row; fewer tiles stretch to fill it. */
+  grid-template-columns: repeat(auto-fit, minmax(max(22%, 46px), 1fr));
+  gap: 4px;
+  /* A pixel lower than the rhythm above would give, and a pixel taken back
+     below: where Zen puts its tiles, to the pixel. */
+  margin: 7px 0 -1px;
+  flex-shrink: 0;
+}
+
+.favorite {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: var(--yz-tile-height);
+  margin: 2px;
+  overflow: hidden;
+  background: var(--yz-element);
+  transition: scale var(--yz-fast) ease;
+}
+
+.favorite:hover {
+  background: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 20%));
+}
+
+.favorite:active {
+  scale: 0.97;
+}
+
+.favorite .favicon {
+  position: relative;
+  z-index: 1;
+}
+
+.favorite[data-loading] .favicon {
+  animation: tab-row-loading 1s ease-in-out infinite alternate;
+}
+
+/* Selected: a blurred, oversized copy of the icon behind… */
+.favorite[data-selected]::before {
+  content: '';
+  position: absolute;
+  inset: -50%;
+  background: var(--tile-icon) center / contain no-repeat;
+  filter: blur(20px) saturate(1.4);
+}
+
+/* …a plate that leaves only a thin ring of it showing. */
+.favorite[data-selected]::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 12px;
+  corner-shape: var(--yz-squircle);
+  background: light-dark(
+    rgb(255 255 255 / 85%),
+    color-mix(in srgb, var(--yz-primary), rgb(132 132 132 / 85%) 40%)
+  );
+  box-shadow: var(--yz-selected-shadow);
+}
+
+.favorite-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--yz-page);
+}
+
+.favorite-badge svg {
+  width: 9px;
+  height: 9px;
+}
+
+.favorites-anchor {
+  position: relative;
+  height: 0;
+  flex-shrink: 0;
+}
+
+.favorites-empty {
+  position: absolute;
+  inset: 8px 2px auto;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  height: 40px;
+  outline: 1px dashed color-mix(in srgb, currentColor 45%, transparent);
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--yz-primary) 30%, var(--yz-page));
+  color: var(--yz-text);
+  font-size: 11.5px;
+  animation: favorites-empty-in 0.15s ease-out;
+}
+
+@keyframes favorites-empty-in {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+
+/* HoveredLink */
+.hovered-link {
+  position: absolute;
+  right: var(--yz-sidebar-padding);
+  bottom: 44px;
+  left: var(--yz-sidebar-padding);
+  z-index: 3;
+  padding: 5px 9px;
+  overflow: hidden;
+  border-radius: var(--yz-radius-control);
+  /* Solid enough to read over whatever tab rows are beneath it. */
+  background: color-mix(in srgb, var(--yz-page) 88%, var(--yz-primary));
+  box-shadow: 0 1px 6px rgb(0 0 0 / 18%);
+  color: light-dark(rgb(0 0 0 / 75%), rgb(255 255 255 / 80%));
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: hovered-link-in 0.12s ease-out;
+}
+
+@keyframes hovered-link-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* With the line about an old build above the foot, the pill sits above
+   that line and not on it. */
+.sidebar:has(.build-note) .hovered-link {
+  bottom: 74px;
+}
+
+/* MediaBar */
+/* A player for a tab that is playing out of sight. Sits above the footer. */
+.media-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--yz-row-height);
+  flex-shrink: 0;
+  margin: 2px 2px 6px;
+  padding: 0 5px 0 4px;
+  background: var(--yz-selected);
+  box-shadow: var(--yz-selected-shadow);
+  font-size: 13px;
+  animation: media-bar-in var(--yz-fast) ease-out;
+}
+
+@keyframes media-bar-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+/* The tab it is for: its icon and name, and the way back to it. */
+.media-bar-tab {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px 0 7px;
+  border-radius: var(--yz-radius-control);
+  color: inherit;
+  text-align: left;
+}
+
+.media-bar-tab:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.media-bar-tab .favicon {
+  margin-right: 9px;
+}
+
+.media-bar-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  mask-image: linear-gradient(to left, transparent, black 1.2em);
+}
+
+.media-bar-button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: var(--yz-radius-control);
+  color: inherit;
+}
+
+.media-bar-button:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.media-bar-button:active {
+  background: color-mix(in srgb, currentColor 20%, transparent);
+  scale: 0.97;
+}
+
+.media-bar-button svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.6;
+}
+
+/* Hiding it is the rare thing to want; it stays out of the way until asked for. */
+.media-bar-dismiss {
+  width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    width var(--yz-fast) ease,
+    opacity var(--yz-fast) ease;
+}
+
+.media-bar:hover .media-bar-dismiss,
+.media-bar-dismiss:focus-visible {
+  width: 26px;
+  opacity: 0.7;
+}
+
+/* DownloadsButton */
+.downloads-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--yz-radius-button);
+  color: var(--yz-text);
+  animation: downloads-button-in 0.35s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+@keyframes downloads-button-in {
+  from {
+    opacity: 0;
+    scale: 0.5;
+  }
+}
+
+.downloads-button:hover {
+  background: var(--yz-hover);
+}
+
+.downloads-button > svg:last-child {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.9;
+  opacity: 0.85;
+}
+
+.downloads-button[data-running] > svg:last-child {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.4;
+}
+
+.downloads-ring {
+  position: absolute;
+  inset: 0;
+  /* Start the ring at twelve o'clock. */
+  rotate: -90deg;
+  fill: none;
+  stroke-width: 2;
+}
+
+.downloads-ring circle:first-child {
+  stroke: var(--yz-element-hover);
+}
+
+.downloads-ring circle:last-child {
+  stroke: var(--yz-accent);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.3s linear;
+}
+
+/* SpaceHeader */
+.space-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  margin-top: 3px;
+  padding: 0 6px 0 13px;
+  flex-shrink: 0;
+}
+
+.space-header-icon {
+  display: grid;
+  place-items: center;
+  width: var(--yz-icon);
+  height: var(--yz-icon);
+  flex-shrink: 0;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.space-header-name,
+.space-header .inline-edit {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.space-header-name {
+  overflow: hidden;
+  color: var(--yz-text-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.space-header-more {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  color: var(--yz-text);
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+
+.space-header:hover .space-header-more,
+.space-header-more:focus-visible {
+  opacity: 0.7;
+}
+
+.space-header-more:hover {
+  background: var(--yz-hover);
+  opacity: 1;
+}
+
+.space-header-more svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* NewTabRow */
+.new-tab-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: calc(100% - 4px);
+  height: var(--yz-row-height);
+  margin: calc(var(--yz-row-gap) / 2) 2px;
+  padding: 0 11px;
+  color: var(--yz-text-muted);
+  font-size: 13.75px;
+  transition: scale var(--yz-fast) ease;
+}
+
+.new-tab-row svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.8;
+  /* The two strokes of a plus cross. Drawn in the row's translucent colour,
+     the crossing would be twice as opaque as the arms: a bright dot in the
+     middle. So the strokes are made solid and the icon faded as a whole. */
+  stroke: rgb(from currentColor r g b);
+  opacity: 0.6;
+}
+
+.new-tab-row:hover {
+  background: var(--yz-hover);
+}
+
+.new-tab-row:active {
+  scale: 0.985;
+}
+
+/* While the command bar is open for a new tab, the row reads as the selected tab. */
+.new-tab-row[data-open] {
+  background: var(--yz-selected);
+  box-shadow: var(--yz-selected-shadow);
+  color: var(--yz-text);
+}
+
+/* TabRow */
+.tab-row {
+  display: flex;
+  align-items: center;
+  height: var(--yz-row-height);
+  margin: calc(var(--yz-row-gap) / 2) 2px;
+  padding: 0 6px 0 11px;
+  font-size: 13.75px;
+  transition: scale var(--yz-fast) ease;
+}
+
+.tab-row:hover {
+  background: var(--yz-hover);
+}
+
+.tab-row[data-selected] {
+  background: var(--yz-selected);
+  box-shadow: var(--yz-selected-shadow);
+}
+
+.tab-row:active:not(:has(button:active)) {
+  scale: 0.985;
+}
+
+.tab-row .favicon {
+  margin-right: 10px;
+}
+
+/* A tab that is loading breathes until its page arrives. */
+.tab-row[data-loading] .favicon {
+  animation: tab-row-loading 1s ease-in-out infinite alternate;
+}
+
+@keyframes tab-row-loading {
+  from {
+    opacity: 0.35;
+    scale: 0.88;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+.tab-row-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  /* Long titles fade out instead of ending in an ellipsis. */
+  mask-image: linear-gradient(to left, transparent, black 1.2em);
+}
+
+.tab-row-button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: var(--yz-radius-control);
+  color: inherit;
+}
+
+.tab-row-button:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.tab-row-button:active {
+  background: color-mix(in srgb, currentColor 20%, transparent);
+  scale: 0.97;
+}
+
+.tab-row-button svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.6;
+}
+
+.tab-row-audio {
+  margin: 0 2px 0 -6px;
+}
+
+.tab-row-audio svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* Row actions only take up room while the row is hovered. */
+.tab-row-hover {
+  display: none;
+}
+
+.tab-row:hover .tab-row-hover {
+  display: grid;
+}
+
+/* PinnedList */
+.folder-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--yz-row-height);
+  margin: calc(var(--yz-row-gap) / 2) 2px;
+  padding: 0 8px 0 11px;
+  font-size: 13.75px;
+  font-weight: 600;
+  transition: scale var(--yz-fast) ease;
+}
+
+.folder-row:hover {
+  background: var(--yz-hover);
+}
+
+.folder-row:active {
+  scale: 0.985;
+}
+
+.folder-icon {
+  display: grid;
+  place-items: center;
+  width: var(--yz-icon);
+  height: var(--yz-icon);
+  flex-shrink: 0;
+  /* Folders take on the space's colour, a little deeper than the text. */
+  color: color-mix(in srgb, var(--yz-primary) 65%, var(--yz-text));
+}
+
+.folder-icon svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2;
+  fill: color-mix(in srgb, currentColor 22%, transparent);
+}
+
+.folder-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.folder-chevron {
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+  rotate: 90deg;
+  transition:
+    rotate 0.18s ease-in-out,
+    opacity 0.1s;
+}
+
+.folder-row:hover .folder-chevron {
+  opacity: 0.5;
+}
+
+.folder[data-collapsed] > .folder-row .folder-chevron {
+  rotate: 0deg;
+}
+
+/* SplitRow */
+.split-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--yz-row-height);
+  margin: calc(var(--yz-row-gap) / 2) 2px;
+  padding: 0 4px;
+  font-size: 13.75px;
+}
+
+.split-row:hover {
+  background: var(--yz-hover);
+}
+
+.split-row[data-selected] {
+  background: var(--yz-selected);
+  box-shadow: var(--yz-selected-shadow);
+}
+
+.split-segment {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 4px 0 7px;
+  border-radius: var(--yz-radius-control);
+}
+
+/* A hairline between segments. */
+.split-segment + .split-segment::before {
+  content: '';
+  position: absolute;
+  left: -2.5px;
+  width: 1px;
+  height: 16px;
+  background: var(--yz-separator);
+}
+
+.split-segment:hover {
+  background: var(--yz-hover);
+}
+
+/* Within the selected row, the pane that has the keyboard stands out a little. */
+.split-row[data-selected] .split-segment[data-focused] {
+  background: color-mix(in srgb, var(--yz-reverse) 9%, transparent);
+}
+
+.split-segment[data-loading] .favicon {
+  animation: tab-row-loading 1s ease-in-out infinite alternate;
+}
+
+.split-segment-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  mask-image: linear-gradient(to left, transparent, black 1em);
+}
+
+.split-segment button {
+  display: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  color: inherit;
+}
+
+.split-segment:hover button {
+  display: grid;
+}
+
+.split-segment button:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.split-segment button svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 1.8;
+}
+
+/* TabList */
+.tab-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+/*
+ * Rows are 36px with 2px above and below, so 40px from one to the next. The
+ * lists are flex columns for that reason alone: stacked as plain blocks, the
+ * margins of neighbouring rows would collapse into one and leave only 38px.
+ */
+.tab-list,
+.tab-list-section,
+.folder,
+.folder-children {
+  display: flex;
+  flex-direction: column;
+}
+
+.tab-list > *,
+.tab-list-section > *,
+.folder > *,
+.folder-children > * {
+  flex-shrink: 0;
+}
+
+/* A little height even when empty, so there is somewhere to drop a tab; taken
+   back again below, so that an empty list does not push the rest down. */
+.tab-list-section {
+  min-height: 4px;
+}
+
+.tab-list-section:empty {
+  margin-bottom: -4px;
+}
+
+.tab-list-divider {
+  display: flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 5px 0 9px;
+}
+
+.tab-list-divider > span {
+  flex: 1;
+  height: 1px;
+  background: var(--yz-separator);
+}
+
+.tab-list-clear {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  /* Out of the way until the pointer is over the sidebar: no width, so the
+     line runs the whole way across, and then it makes room. */
+  max-width: 0;
+  padding: 2px 0;
+  overflow: hidden;
+  border-radius: var(--yz-radius-button);
+  color: var(--yz-text);
+  font-size: 10px;
+  font-weight: 500;
+  white-space: nowrap;
+  opacity: 0;
+  transition:
+    opacity 0.15s,
+    max-width 0.15s ease-out,
+    padding 0.15s ease-out;
+}
+
+.tab-list-clear svg {
+  width: 10px;
+  height: 10px;
+  stroke-width: 2.5;
+  transition: translate 0.1s;
+}
+
+.sidebar:hover .tab-list-clear,
+.tab-list-clear:focus-visible {
+  max-width: 60px;
+  padding: 2px 4px 2px 8px;
+  opacity: 0.5;
+}
+
+.sidebar:hover .tab-list-clear:hover {
+  opacity: 1;
+}
+
+.tab-list-clear:active svg {
+  translate: 0 2px;
+}
+
+/* SpaceStrip */
+.space-strip {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  /* Panes slide past the sidebar's padding and are clipped at its edge. */
+  margin-inline: calc(-1 * var(--yz-sidebar-padding));
+  overflow-x: clip;
+}
+
+.space-pane {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding-inline: var(--yz-sidebar-padding);
+  visibility: hidden;
+  /* Stay rendered until the slide out has finished, then stop painting. */
+  transition:
+    translate 0.28s var(--yz-ease),
+    visibility 0s 0.28s;
+}
+
+.space-pane[data-active] {
+  visibility: visible;
+  transition: translate 0.28s var(--yz-ease);
+}
+
+/* SidebarFooter */
+.sidebar-footer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  /* 30px with one space; the 32px buttons of a second make it that tall. */
+  min-height: 30px;
+  flex-shrink: 0;
+}
+
+/* Equal-width sides keep the switcher centred whatever sits in them. */
+.sidebar-footer-side {
+  display: flex;
+  width: 32px;
+  flex-shrink: 0;
+}
+
+.space-switcher {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.space-button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: var(--yz-radius-button);
+  font-size: 13px;
+  line-height: 1;
+  /* Spaces you are not in recede; the current one keeps its colour. */
+  filter: grayscale(1);
+  opacity: 0.7;
+  transition:
+    filter 0.2s,
+    opacity 0.2s,
+    scale var(--yz-fast) ease;
+}
+
+.space-button:hover {
+  background: var(--yz-element);
+  filter: none;
+  opacity: 1;
+}
+
+.space-button:active {
+  scale: 0.94;
+}
+
+.space-button[data-active] {
+  filter: none;
+  opacity: 1;
+}
+
+.sidebar-footer-side:last-child {
+  justify-content: flex-end;
+}
+
+/* TopBar */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--yz-topbar-height);
+  margin: 3px 0;
+  flex-shrink: 0;
+}
+
+/* Matches the footprint of the three macOS window buttons. */
+.topbar-window-buttons {
+  width: 72px;
+  flex-shrink: 0;
+}
+
+.topbar-space {
+  flex: 1;
+}
+
+/* Sidebar */
+.sidebar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  padding: 0 var(--yz-sidebar-padding) var(--yz-sidebar-padding);
+}
+
+/* drag */
+:root {
+  --yz-drop-color: color-mix(
+    in srgb,
+    var(--yz-primary) 50%,
+    light-dark(rgb(0 0 0 / 85%), rgb(255 255 255 / 95%))
+  );
+}
+
+/* The row being dragged, following the pointer. */
+body > .drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1000;
+  margin: 0;
+  pointer-events: none;
+  border-radius: 11px;
+  background: var(--yz-selected);
+  box-shadow:
+    0 8px 24px rgb(0 0 0 / 28%),
+    0 0 0 0.5px rgb(0 0 0 / 12%);
+  opacity: 0.95;
+  rotate: -1.2deg;
+  scale: 1.02;
+}
+
+/* The place it was lifted from stays as a faint trace of where it came from. */
+.sidebar [data-dragging='true'] {
+  opacity: 0.3;
+}
+
+/* While dragging, rows do not react to the pointer passing over them. */
+html[data-dragging='true'] .sidebar .tab-row:not([data-selected]):hover,
+html[data-dragging='true'] .sidebar .folder-row:hover,
+html[data-dragging='true'] .sidebar .favorite:not([data-selected]):hover {
+  background: none;
+}
+
+html[data-dragging='true'] .sidebar .tab-row:hover .tab-row-hover {
+  display: none;
+}
+
+html[data-dragging='true'] body,
+html[data-dragging='true'] .sidebar * {
+  cursor: grabbing;
+}
+
+/* Where the row will land: a line with a ring at its start. */
+.drop-indicator {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 999;
+  pointer-events: none;
+  border-radius: 5px;
+  background: var(--yz-drop-color);
+}
+
+.drop-indicator::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: -6px;
+  width: 4px;
+  height: 4px;
+  border: 2px solid var(--yz-drop-color);
+  border-radius: 50%;
+}
+
+.drop-indicator[data-vertical='true']::before {
+  top: -6px;
+  left: -3px;
+}
+
+/* A folder, the favorites drop zone or a space about to receive the drop. */
+html[data-dragging='true'] .sidebar [data-drop-into='true'] {
+  background: color-mix(in srgb, var(--yz-primary) 35%, transparent);
+  filter: none;
+  opacity: 1;
+}

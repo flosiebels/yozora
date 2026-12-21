@@ -9,3 +9,11 @@ build/
 __pycache__/
 
 *.provisionprofile
+
+# Untracked outputs retained in working copies of the previous shell.
+/yozora/ui/node_modules/
+/yozora/ui/out/
+/yozora/ui/dist/
+/yozora/ui/*.tsbuildinfo
+/yozora/ui/.vite/
+/yozora/ui/*.log

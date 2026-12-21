@@ -1,0 +1,43 @@
+// Copyright 2026 The Yozora Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+#include "chrome/browser/ui/yozora/address.h"
+#include "testing/gtest/include/gtest/gtest.h"
+
+namespace yozora {
+namespace {
+TEST(Address, TypedAddressesAndQueries) {
+  EXPECT_EQ(ParseAddress("  www.example.org/docs  ").url.spec(),
+            "https://www.example.org/docs");
+  EXPECT_EQ(ParseAddress("localhost:5000").url.spec(),
+            "http://localhost:5000/");
+  EXPECT_EQ(ParseAddress("dev:8080/a").url.spec(), "http://dev:8080/a");
+  EXPECT_EQ(ParseAddress("dev42/").url.spec(), "http://dev42/");
+  EXPECT_EQ(ParseAddress("[::1]").url.spec(), "http://[::1]/");
+  EXPECT_EQ(ParseAddress("node.js").search, "node.js");
+  EXPECT_EQ(ParseAddress("1").search, "1");
+  EXPECT_EQ(ParseAddress("foo bar").search, "foo bar");
+  EXPECT_EQ(ParseAddress("? example.org").search, "example.org");
+  EXPECT_EQ(ParseAddress("? ").Resolve("https://example.org/?q=%s"), GURL());
+  EXPECT_EQ(ParseAddress("x & y").Resolve("https://example.org/?q=%s").spec(),
+            "https://example.org/?q=x+%26+y");
+  EXPECT_FALSE(ParseAddress("javascript:alert(1)").url.is_valid());
+  EXPECT_FALSE(ParseAddress("vbscript:alert(1)").url.is_valid());
+  EXPECT_FALSE(ParseAddress("query").Resolve("javascript:%s").is_valid());
+}
+TEST(Address, EditingAndCompleting) {
+  EXPECT_EQ(EditUrl(ParseAddress("yozora://settings/").url),
+            "yozora://settings");
+  EXPECT_EQ(ParseAddress("yozora://whiteboards").url.spec(),
+            "chrome://yozora-shell/tab.html?page=whiteboards");
+  EXPECT_EQ(ParseAddress("yozora://history").url, GURL("chrome://history"));
+  EXPECT_EQ(EditUrl(GURL("https://foo.org/a%20b")), "foo.org/a b");
+  EXPECT_EQ(SitePrefix("https://www.Foo"), "foo");
+  EXPECT_EQ(SitePrefix("hello world"), "");
+  EXPECT_EQ(SitePrefix("foo.org/path"), "");
+  EXPECT_TRUE(PageIcon(GURL("https://example.org/"))
+                  .contains("allowGoogleServerFallback=0"));
+  EXPECT_TRUE(PageIcon(GURL("file:///private.txt")).empty());
+}
+}  // namespace
+}  // namespace yozora

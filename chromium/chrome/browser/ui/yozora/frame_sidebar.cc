@@ -1,0 +1,423 @@
+// Copyright 2026 The Yozora Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+#include "chrome/browser/ui/yozora/frame_controls.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "base/strings/string_number_conversions.h"
+
+namespace yozora {
+namespace {
+using base::NumberToString;
+void TopBar(Control& sidebar, const FrameState& s, const FrameTab* tab) {
+  auto& bar = sidebar.Add("topbar drag");
+  if (!s.metrics.fullscreen)
+    bar.Add("topbar-window-buttons");
+  auto icon = [&](const char* label, const char* action, const char* glyph,
+                  bool disabled = false) {
+    bar.Button("icon-button no-drag", label, action, glyph)
+        .Tooltip(label)
+        .Flag("disabled", disabled);
+  };
+  icon(s.metrics.compact ? "Keep sidebar open" : "Hide sidebar", "sidebar",
+       "PanelLeft");
+  bar.Add("topbar-space");
+  icon("Back", "back", "ArrowLeft", !tab || !s.back);
+  icon("Forward", "forward", "ArrowRight", !tab || !s.forward);
+  if (tab && tab->loading)
+    icon("Stop", "stop", "X");
+  else
+    icon("Reload", "reload", "RotateCw", !tab);
+}
+void ExtensionButton(Control& parent, const Extension& e, bool menu) {
+  auto& b = parent
+                .Button(menu ? "extension-menu-open" : "extension-button",
+                        e.title, "extension", {}, e.id)
+                .Key(e.id)
+                .Tooltip(e.title)
+                .Attr("data-extension", e.id)
+                .Flag("data-idle", !e.enabled)
+                .Flag("data-open", e.open)
+                .Attr("data-context", "extension-menu");
+  if (menu)
+    b.Attr("role", "menuitem");
+  if (!e.icon.empty()) {
+    b.Add("extension-picture", "img")
+        .Attr("src", e.icon)
+        .Attr("alt", "")
+        .Attr("draggable", "false");
+  } else {
+    b.Span("extension-button-letter", "?").Attr("data-initial", e.title);
+  }
+}
+void Extensions(Control& sidebar, Control& field, const FrameState& s) {
+  if (s.extensions.empty())
+    return;
+  if (s.extensions.size() == 1) {
+    ExtensionButton(field, s.extensions.front(), false);
+    return;
+  }
+  auto& extensions = field.Add("extensions");
+  extensions
+      .Button("address-field-star", "Extensions", "extensions", "PuzzlePiece")
+      .Attr("aria-haspopup", "menu")
+      .Aria("aria-expanded", s.extensions_open)
+      .Tooltip("Extensions");
+  if (s.extensions_open) {
+    auto& grid = extensions.Add("extension-menu")
+                     .Attr("role", "menu")
+                     .Attr("aria-label", "Extensions");
+    for (const auto& item : s.extensions) {
+      auto& tile = grid.Add("extension-menu-tile")
+                       .Key(item.id)
+                       .Flag("data-open", item.open);
+      ExtensionButton(tile, item, true);
+      tile.Button("extension-menu-pin",
+                  (item.pinned ? "Unpin " : "Pin ") + item.title,
+                  "pin-extension", "Pin", item.id)
+          .Aria("aria-pressed", item.pinned)
+          .Tooltip(item.pinned ? "Unpin" : "Pin under the address field");
+    }
+  }
+  Control* bar = nullptr;
+  for (const auto& item : s.extensions) {
+    if (!item.pinned)
+      continue;
+    if (!bar)
+      bar = &sidebar.Add("extension-bar no-drag")
+                 .Attr("role", "toolbar")
+                 .Attr("aria-label", "Pinned extensions");
+    ExtensionButton(*bar, item, false);
+  }
+}
+void Address(Control& sidebar, const FrameState& s, const FrameTab* tab) {
+  const bool secure = tab && tab->url.starts_with("https://");
+  const bool web = secure || (tab && tab->url.starts_with("http://"));
+  auto& field = sidebar.Add("address-field squircle no-drag")
+                    .Flag("data-editing", s.command == "edit-url");
+  if (web)
+    field
+        .Button("address-field-star address-field-lock",
+                "Connection and permissions", "site",
+                secure ? "Lock" : "Insecure")
+        .Flag("data-insecure", !secure)
+        .Tooltip(secure ? "Connection and permissions"
+                        : "Not encrypted. Connection and permissions");
+  auto& host = field.Button("address-field-text", {}, "edit-url");
+  if (tab && !tab->host.empty())
+    host.Span("address-field-host", tab->host);
+  else
+    host.Span("address-field-placeholder", "Search or enter address…");
+  constexpr char cls[] = "address-field-star";
+  if (s.zoom)
+    field
+        .Button(cls,
+                "Shown at " + NumberToString(s.zoom) +
+                    " percent. Back to your usual size",
+                "zoom-reset")
+        .Tooltip("Back to your usual size (⌘0)")
+        .Span({}, NumberToString(s.zoom) + "%");
+  if (s.camera || s.microphone) {
+    const std::string label =
+        std::string("This page is using your ") +
+        (s.camera ? (s.microphone ? "camera and microphone" : "camera")
+                  : "microphone");
+    field.Button(cls, label, "site", s.camera ? "Camera" : "Mic")
+        .Tooltip(label)
+        .Flag("data-live", true);
+  }
+  if (s.popups)
+    field
+        .Button(cls, "Pop-ups were blocked on this page. Show them", "popups",
+                "PanelTopClose")
+        .Tooltip("Pop-ups were blocked on this page");
+  if (web && (s.readable || s.reading))
+    field
+        .Button(cls, s.reading ? "Leave reader view" : "Reader view", "reader",
+                "BookOpen")
+        .Aria("aria-pressed", s.reading)
+        .Tooltip(s.reading ? "Back to the page (⌥⌘R)"
+                           : "Read this without the page around it (⌥⌘R)");
+  if (web)
+    field
+        .Button(cls, s.bookmarked ? "Remove bookmark" : "Bookmark this page",
+                "bookmark", "Star")
+        .Aria("aria-pressed", s.bookmarked)
+        .Tooltip(s.bookmarked ? "Remove bookmark (⇧⌘D)"
+                              : "Bookmark this page (⇧⌘D)");
+  Extensions(sidebar, field, s);
+}
+
+Control& Tab(Control& parent,
+             const char* cls,
+             const FrameState& s,
+             const FrameTab& tab,
+             bool segment = false) {
+  const bool active = s.selected == tab.id;
+  auto& row = parent.Add(cls)
+                  .Key(tab.id)
+                  .Attr("role", "tab")
+                  .Attr("tabindex", active ? "0" : "-1")
+                  .Aria("aria-selected", active)
+                  .Attr("data-node-id", tab.id)
+                  .Flag(segment ? "data-focused" : "data-selected", active)
+                  .Flag("data-loading", tab.loading)
+                  .Tooltip(tab.title)
+                  .Action("activate", tab.id)
+                  .Attr("data-context", "tab-menu");
+  AddFavicon(row, tab);
+  return row;
+}
+void Favorites(Control& sidebar, const FrameState& s) {
+  if (s.favorites.empty())
+    return;
+  auto& grid =
+      sidebar.Add("favorites no-drag").Attr("data-drop-list", "favorites");
+  for (const auto& item : s.favorites) {
+    const auto* t = s.Find(item.id);
+    if (!t)
+      continue;
+    auto& tile =
+        Tab(grid, "favorite squircle", s, *t).Attr("aria-label", t->title);
+    if (t->muted)
+      tile.Span("favorite-badge").Icon("VolumeX");
+  }
+}
+void Label(Control& parent,
+           const FrameState& s,
+           std::string_view cls,
+           const std::string& id,
+           const std::string& title,
+           const char* label) {
+  if (s.editing == id) {
+    parent.Add("inline-edit", "input")
+        .Key("edit-" + id)
+        .Attr("aria-label", label)
+        .Attr("value", title)
+        .Attr("spellcheck", "false")
+        .Action("rename", id);
+  } else {
+    parent.Span(cls, title).Attr("data-double", "edit").Attr("data-target", id);
+  }
+}
+void Row(Control& parent,
+         const FrameState& s,
+         const FrameTab& t,
+         bool horizontal,
+         bool pinned,
+         int depth) {
+  auto& row = Tab(
+      parent, horizontal ? "tab-strip-tab no-drag" : "tab-row squircle no-drag",
+      s, t);
+  if (depth)
+    row.Px("margin-left", 2 + depth * 14);
+  if (t.audible || t.muted)
+    row.Button(horizontal ? "tab-strip-button tab-strip-audio"
+                          : "tab-row-button tab-row-audio",
+               t.muted ? "Unmute tab" : "Mute tab", "mute",
+               t.muted ? "VolumeX" : "Volume2", t.id);
+  Label(row, s, horizontal ? "tab-strip-title" : "tab-row-title", t.id, t.title,
+        "Tab name");
+  if (pinned && t.away)
+    row.Button("tab-row-button tab-row-hover", "Back to pinned page", "home",
+               "CornerUpLeft", t.id)
+        .Tooltip("Back to pinned page");
+  if (!pinned || t.awake)
+    row.Button(horizontal ? "tab-strip-button tab-strip-close"
+                          : "tab-row-button tab-row-hover",
+               pinned ? "Close and reset tab" : "Close tab", "close",
+               pinned ? "Minus" : "X", t.id);
+}
+void Pins(Control& parent,
+          const FrameState& s,
+          const std::vector<Shortcut>& pinned,
+          int depth = 0,
+          bool collapsed = false) {
+  for (const auto& item : pinned) {
+    if (collapsed && item.id != s.selected)
+      continue;
+    if (!item.is_folder) {
+      if (auto* tab = s.Find(item.id))
+        Row(parent, s, *tab, false, true, depth);
+      continue;
+    }
+    auto& folder = parent.Add("folder").Key(item.id).Flag("data-collapsed",
+                                                          item.collapsed);
+    auto& row = folder.Add("folder-row squircle no-drag")
+                    .Attr("role", "button")
+                    .Attr("tabindex", "0")
+                    .Aria("aria-expanded", !item.collapsed)
+                    .Attr("data-node-id", item.id)
+                    .Action("collapse", item.id)
+                    .Attr("data-context", "folder-menu");
+    if (depth)
+      row.Px("margin-left", 2 + depth * 14);
+    row.Span("folder-icon").Icon(item.collapsed ? "Folder" : "FolderOpen");
+    Label(row, s, "folder-name", item.id, item.title, "Folder name");
+    row.Icon("ChevronRight", "folder-chevron");
+    auto& children = folder.Add("folder-children")
+                         .Attr("data-drop-list", "pinned")
+                         .Attr("data-folder-id", item.id);
+    Pins(children, s, item.children, depth + 1, item.collapsed);
+  }
+}
+void SpacePane(Control& strip,
+               const FrameState& s,
+               const FrameSpace& space,
+               int offset) {
+  auto& pane = strip.Add("space-pane", "section")
+                   .Key(space.id)
+                   .Flag("data-active", !offset)
+                   .Flag("inert", offset != 0)
+                   .Style("translate", NumberToString(offset * 100) + "% 0");
+  auto& header = pane.Add("space-header no-drag")
+                     .Attr("data-context", "space-menu")
+                     .Attr("data-target", space.id);
+  header.Span("space-header-icon", space.icon);
+  Label(header, s, "space-header-name", space.id, space.name, "Space name");
+  header.Button("space-header-more", "Space options", "space-menu", "Ellipsis",
+                space.id);
+  auto& list = pane.Add("tab-list");
+  Pins(list.Add("tab-list-section")
+           .Attr("data-drop-list", "pinned")
+           .Attr("data-space-id", space.id),
+       s, space.pinned);
+  auto& divider = list.Add("tab-list-divider");
+  divider.Span({});
+  if (!space.tabs.empty())
+    divider.Button("tab-list-clear no-drag", {}, "clear", "ArrowDown")
+        .Tooltip("Close all unpinned tabs")
+        .Text("Clear");
+  auto& new_tab = list.Add("new-tab-row squircle no-drag", "button")
+                      .Attr("type", "button")
+                      .Action("new-tab")
+                      .Flag("data-open", s.command == "new-tab");
+  new_tab.Icon("Plus");
+  new_tab.Span({}, "New Tab");
+  auto& rows = list.Add("tab-list-section")
+                   .Attr("role", "tablist")
+                   .Attr("aria-orientation", "vertical")
+                   .Attr("data-drop-list", "tabs")
+                   .Attr("data-space-id", space.id);
+  Control* split = nullptr;
+  std::string group;
+  for (const auto& id : space.tabs) {
+    auto* t = s.Find(id);
+    if (!t)
+      continue;
+    if (t->split.empty()) {
+      Row(rows, s, *t, false, false, 0);
+      group.clear();
+      continue;
+    }
+    if (group != t->split) {
+      group = t->split;
+      split = &rows.Add("split-row squircle no-drag").Key(group);
+    }
+    split->Flag("data-selected", s.selected == id);
+    auto& segment = Tab(*split, "split-segment", s, *t, true);
+    segment.Span("split-segment-title", t->title);
+    segment.Button({}, "Close tab", "close", "X", id);
+  }
+}
+void Footer(Control& sidebar, const FrameState& s) {
+  auto& bar = sidebar.Add("sidebar-footer no-drag");
+  auto& left = bar.Add("sidebar-footer-side");
+  if (s.downloads) {
+    const bool run = s.download_progress >= 0;
+    auto& downloads =
+        left.Button("downloads-button no-drag",
+                    run ? "Downloads, " +
+                              NumberToString(static_cast<int>(
+                                  std::round(s.download_progress * 100))) +
+                              "% complete"
+                        : "Downloads",
+                    "downloads")
+            .Tooltip("Downloads")
+            .Flag("data-running", run);
+    if (run)
+      downloads.Icon("Progress", "downloads-ring")
+          .Attr("data-progress", NumberToString(s.download_progress));
+    downloads.Icon("ArrowDownToLine");
+  }
+  auto& switcher = bar.Add("space-switcher")
+                       .Attr("role", "tablist")
+                       .Attr("aria-label", "Spaces");
+  if (s.spaces.size() > 1) {
+    for (const auto& space : s.spaces) {
+      switcher.Button("space-button", space.name, "space", {}, space.id)
+          .Key(space.id)
+          .Tooltip(space.name)
+          .Attr("role", "tab")
+          .Aria("aria-selected", space.id == s.current)
+          .Flag("data-active", space.id == s.current)
+          .Attr("data-drop-space", space.id)
+          .Attr("data-context", "space-menu")
+          .Text(space.icon);
+    }
+  }
+  bar.Add("sidebar-footer-side")
+      .Button("icon-button no-drag", "New…", "add", "Plus")
+      .Tooltip("New…");
+}
+}  // namespace
+
+void AddFavicon(Control& parent, const FrameTab& tab) {
+  auto& icon = parent.Span("favicon").Flag("data-dimmed", !tab.awake);
+  const char* fallback = tab.url.starts_with("chrome://extensions")
+                             ? "PuzzlePiece"
+                         : tab.url.starts_with("chrome://") ? "Moon"
+                                                            : "Globe";
+  if (!tab.icon.empty() && !tab.url.starts_with("chrome://extensions")) {
+    icon.Add({}, "img")
+        .Attr("alt", "")
+        .Attr("draggable", "false")
+        .Attr("data-fallback", fallback)
+        .Attr("src", tab.icon);
+  } else {
+    icon.Icon(fallback, "favicon-fallback");
+  }
+}
+void AddTabRow(Control& parent,
+               const FrameState& state,
+               const FrameTab& tab,
+               bool horizontal) {
+  Row(parent, state, tab, horizontal, false, 0);
+}
+void AddSidebar(Control& root, const FrameState& s) {
+  auto& sidebar = root.Add("sidebar", "nav");
+  const auto* tab = s.Find(s.selected);
+  TopBar(sidebar, s, tab);
+  Address(sidebar, s, tab);
+  Favorites(sidebar, s);
+  auto& strip = sidebar.Add("space-strip");
+  auto found = std::ranges::find(s.spaces, s.current, &FrameSpace::id);
+  int offset =
+      found == s.spaces.end() ? 0 : static_cast<int>(s.spaces.begin() - found);
+  for (const auto& space : s.spaces)
+    SpacePane(strip, s, space, offset++);
+  if (auto* media = s.Find(s.media)) {
+    auto& player = sidebar.Add("media-bar squircle no-drag", "section")
+                       .Attr("aria-label", "Playing in another tab");
+    auto& go = player
+                   .Button("media-bar-tab", "Go to " + media->title, "activate",
+                           {}, media->id)
+                   .Tooltip("Go to " + media->title);
+    AddFavicon(go, *media);
+    go.Span("media-bar-title", media->title);
+    player.Button("media-bar-button", media->playing ? "Pause" : "Play", "play",
+                  media->playing ? "Pause" : "Play", media->id);
+    player.Button("media-bar-button", media->muted ? "Unmute" : "Mute", "mute",
+                  media->muted ? "VolumeX" : "Volume2", media->id);
+    player.Button("media-bar-button media-bar-dismiss", "Hide player",
+                  "dismiss-media", "X", media->id);
+  }
+  if (!s.hovered.empty())
+    sidebar.Add("hovered-link").Attr("aria-hidden", "true").Text(s.hovered);
+  if (s.built_at > 0)
+    sidebar.Button("build-note no-drag", {}, "settings").Flag("hidden", true);
+  Footer(sidebar, s);
+}
+}  // namespace yozora

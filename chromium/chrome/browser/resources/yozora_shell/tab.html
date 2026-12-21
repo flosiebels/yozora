@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Yozora</title>
+  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="pages.css">
+  <script type="module" src="tab.js"></script>
+</head>
+<body>
+  <div id="root"><main class="own-page" id="page"></main></div>
+  <div id="status" role="status" aria-live="polite"></div>
+  <template id="settings">
+    <div class="own-page-column">
+      <h1>Settings</h1>
+      <h2>Search</h2>
+      <div class="own-page-card">
+        <div class="own-page-row" data-item="suggestions">
+          <div class="own-page-row-text">
+            <strong>Suggest searches while typing</strong>
+            <span>Nothing you type in the command bar leaves this Mac until you press Return. Switched on, it is sent to your search engine as you type, so that it can suggest searches.</span>
+          </div>
+          <button type="button" role="switch" class="own-page-switch" aria-label="Suggest searches while typing" aria-checked="false"></button>
+        </div>
+        <div class="own-page-row" data-item="search">
+          <div class="own-page-row-text">
+            <strong>Search engine</strong>
+            <span>Where a search from the command bar goes. DuckDuckGo until you choose another.</span>
+          </div>
+          <button type="button" class="own-page-button">Choose…</button>
+        </div>
+      </div>
+      <h2>Blocking</h2>
+      <div class="own-page-card">
+        <div class="own-page-row" data-item="blocker">
+          <div class="own-page-row-text">
+            <strong>Keep the block lists up to date</strong>
+            <span>uBlock Origin, which blocks ads and trackers here, fetches newer lists of what to block about once a day, from the servers of those lists. Switched off, the lists stay as they are.</span>
+          </div>
+          <button type="button" role="switch" class="own-page-switch" aria-label="Keep the block lists up to date" aria-checked="true"></button>
+        </div>
+      </div>
+      <h2>Links from other apps</h2>
+      <div class="own-page-card">
+        <div class="own-page-row" data-item="little">
+          <div class="own-page-row-text">
+            <strong>Open in a little window</strong>
+            <span>A link you press in another app opens in a small window of its own, to look at and then keep as a tab or close. Switched off, it opens as a tab in the space you are in.</span>
+          </div>
+          <button type="button" role="switch" class="own-page-switch" aria-label="Open links from other apps in a little window" aria-checked="false"></button>
+        </div>
+        <form class="own-page-row own-page-form">
+          <div class="own-page-row-text">
+            <strong>Give a site a space of its own</strong>
+            <span>Links to it from other apps then open in that space, whichever space you are in.</span>
+          </div>
+          <input class="own-page-input" aria-label="Site" placeholder="github.com" spellcheck="false" value="">
+          <select class="own-page-select" aria-label="Space"></select>
+          <button type="submit" class="own-page-button">Add</button>
+        </form>
+      </div>
+      <h2>Tabs</h2>
+      <div class="own-page-card">
+        <div class="own-page-row" data-item="after">
+          <div class="own-page-row-text">
+            <strong>Close tabs I have not looked at for</strong>
+            <span>A tab left alone that long is closed and kept in the archive, to be opened again from there. Pinned tabs and favorites are never closed, nor is a tab that is playing.</span>
+          </div>
+          <select class="own-page-select" aria-label="Close tabs I have not looked at for" data-hours="">
+            <option value="0">Never</option>
+            <option value="12">12 hours</option>
+            <option value="24">1 day</option>
+            <option value="168">7 days</option>
+            <option value="720">30 days</option>
+          </select>
+        </div>
+        <div class="own-page-row" data-item="archived">
+          <div class="own-page-row-text">
+            <strong>Archived tabs</strong>
+            <span></span>
+          </div>
+          <button type="button" class="own-page-button">Show…</button>
+        </div>
+        <div class="own-page-row" data-item="quit">
+          <div class="own-page-row-text">
+            <strong>Ask before quitting with ⌘Q</strong>
+            <span>⌘Q asks whether to quit Yozora or only close the tab in front, which is what ⌘Q pressed by mistake for ⌘W was meant to do.</span>
+          </div>
+          <button type="button" role="switch" class="own-page-switch" aria-label="Ask before quitting with ⌘Q" aria-checked="true"></button>
+        </div>
+      </div>
+      <h2>App icon</h2>
+      <div class="own-page-card">
+        <fieldset class="own-page-icons">
+          <legend>App icon</legend>
+          <label class="own-page-icon">
+            <input type="radio" name="app-icon" value="sunset">
+            <i class="own-page-icon-picture" style="background-image: url(icons.png); background-position-x: 0%;"></i>
+            <span>Sunset</span>
+          </label>
+          <label class="own-page-icon">
+            <input type="radio" name="app-icon" value="vermilion">
+            <i class="own-page-icon-picture" style="background-image: url(icons.png); background-position-x: 20%;"></i>
+            <span>Vermilion</span>
+          </label>
+          <label class="own-page-icon">
+            <input type="radio" name="app-icon" value="ember">
+            <i class="own-page-icon-picture" style="background-image: url(icons.png); background-position-x: 40%;"></i>
+            <span>Ember</span>
+          </label>
+          <label class="own-page-icon">
+            <input type="radio" name="app-icon" value="aurora">
+            <i class="own-page-icon-picture" style="background-image: url(icons.png); background-position-x: 60%;"></i>
+            <span>Aurora</span>
+          </label>
+          <label class="own-page-icon">
+            <input type="radio" name="app-icon" value="violet">
+            <i class="own-page-icon-picture" style="background-image: url(icons.png); background-position-x: 80%;"></i>
+            <span>Violet</span>
+          </label>
+          <label class="own-page-icon">
+            <input type="radio" name="app-icon" value="ink">
+            <i class="own-page-icon-picture" style="background-image: url(icons.png); background-position-x: 100%;"></i>
+            <span>Ink</span>
+          </label>
+        </fieldset>
+        <p class="own-page-icons-about">Shown in the Dock while Yozora is open. While it is closed, the Dock and the Finder show the first one.</p>
+      </div>
+      <h2>Default browser</h2>
+      <div class="own-page-card">
+        <div class="own-page-row" data-item="default">
+          <div class="own-page-row-text">
+            <strong>Yozora is your default browser</strong>
+            <span>Links you press in other apps open here.</span>
+          </div>
+        </div>
+      </div>
+      <h2>Extensions</h2>
+      <div class="own-page-card">
+        <div class="own-page-row" data-item="extensions">
+          <div class="own-page-row-text">
+            <strong>Installed extensions</strong>
+            <span>Switch extensions off, remove them, or change what they may read.</span>
+          </div>
+          <button type="button" class="own-page-button">Manage…</button>
+        </div>
+        <div class="own-page-row" data-item="store">
+          <div class="own-page-row-text">
+            <strong>Chrome Web Store</strong>
+            <span>Where extensions are installed from. The store is run by Google.</span>
+          </div>
+          <button type="button" class="own-page-button">Open Store</button>
+        </div>
+      </div>
+      <h2>Everything else</h2>
+      <div class="own-page-card">
+        <div class="own-page-row" data-item="passwords">
+          <div class="own-page-row-text">
+            <strong>Passwords</strong>
+            <span>The logins the browser has saved for you. They stay on this Mac.</span>
+          </div>
+          <button type="button" class="own-page-button">Open…</button>
+        </div>
+        <div class="own-page-row" data-item="privacy">
+          <div class="own-page-row-text">
+            <strong>Privacy and security</strong>
+            <span>Cookies, what sites may use (camera, location, notifications), clearing what was browsed.</span>
+          </div>
+          <button type="button" class="own-page-button">Open…</button>
+        </div>
+        <div class="own-page-row" data-item="welcome">
+          <div class="own-page-row-text">
+            <strong>Welcome page</strong>
+            <span>What Yozora is, what it fetches by itself, and bringing things over from another browser.</span>
+          </div>
+          <button type="button" class="own-page-button">Show…</button>
+        </div>
+        <div class="own-page-row" data-item="settings">
+          <div class="own-page-row-text">
+            <strong>All settings</strong>
+            <span>Every setting of the browser underneath: how pages look, downloads, languages, memory.</span>
+          </div>
+          <button type="button" class="own-page-button">Open…</button>
+        </div>
+      </div>
+      <h2>This build</h2>
+      <div class="own-page-card">
+        <div class="own-page-row" data-item="updates">
+          <div class="own-page-row-text">
+            <strong>Keep Yozora up to date</strong>
+            <span>Yozora asks GitHub, where its releases are published, whether there is a newer version: when it starts, and every hour while it runs. A newer version is fetched, and put in place when Yozora is quit. GitHub is told the version you have, and sees the address you ask from, as every website does. Switched off, Yozora looks only when you choose Check for Updates… in its menu.</span>
+          </div>
+          <button type="button" role="switch" class="own-page-switch" aria-label="Keep Yozora up to date" aria-checked="true"></button>
+        </div>
+        <div class="own-page-row" data-item="build">
+          <div class="own-page-row-text">
+            <strong></strong>
+            <span></span>
+          </div>
+        </div>
+      </div>
+      <p class="own-page-foot"></p>
+    </div>
+  </template>
+  <template id="welcome">
+    <div class="own-page-column">
+      <h1>Welcome to Yozora</h1>
+      <p class="welcome-lead">A quiet browser: your tabs down the side, in spaces you name, and one bar for addresses, searches and commands. It is built on Chromium, with content blocking built in, and it tells nobody what you do in it.</p>
+      <div class="own-page-card welcome-keys">
+        <div class="welcome-key">
+          <kbd>⌘T</kbd>
+          <span>A new tab: type an address, a search, or what you want done</span>
+        </div>
+        <div class="welcome-key">
+          <kbd>⌘L</kbd>
+          <span>The address of the page in front</span>
+        </div>
+        <div class="welcome-key">
+          <kbd>⌘S</kbd>
+          <span>Hide the sidebar, and bring it back</span>
+        </div>
+        <div class="welcome-key">
+          <kbd>⌘D</kbd>
+          <span>Pin the tab: it stays in its space, and comes back to its page</span>
+        </div>
+        <div class="welcome-key">
+          <kbd>⌥ click</kbd>
+          <span>Peek at a link without leaving the page</span>
+        </div>
+      </div>
+      <h2>What Yozora fetches by itself</h2>
+      <div class="own-page-card">
+        <div class="own-page-row" data-item="blocker">
+          <div class="own-page-row-text">
+            <strong>Newer block lists</strong>
+            <span>uBlock Origin, which blocks ads and trackers here, fetches newer lists of what to block about once a day, from the servers of those lists. Those servers see the address your Mac has on the internet, as any site you visit does, and nothing else of you.</span>
+          </div>
+          <button type="button" role="switch" class="own-page-switch" aria-label="Keep the block lists up to date" aria-checked="true"></button>
+        </div>
+        <div class="own-page-row" data-item="suggestions">
+          <div class="own-page-row-text">
+            <strong>Search suggestions</strong>
+            <span>Off: nothing you type leaves this Mac until you press Return. Switched on, it is sent to your search engine as you type, so that it can suggest searches.</span>
+          </div>
+          <button type="button" role="switch" class="own-page-switch" aria-label="Suggest searches while typing" aria-checked="false"></button>
+        </div>
+        <div class="own-page-row">
+          <div class="own-page-row-text">
+            <strong>Newer versions of extensions you add</strong>
+            <span>Only if you add extensions from the Chrome Web Store: the browser then asks Google, every few hours, whether there are newer versions of those. With no such extension, nothing is asked.</span>
+          </div>
+        </div>
+        <div class="own-page-row" data-item="updates">
+          <div class="own-page-row-text">
+            <strong>A newer Yozora</strong>
+            <span>Yozora asks GitHub, where its releases are published, whether there is a newer version: when it starts, and every hour while it runs. A newer version is fetched, and put in place when Yozora is quit. GitHub is told the version you have, and sees the address your Mac has on the internet.</span>
+          </div>
+          <button type="button" role="switch" class="own-page-switch" aria-label="Keep Yozora up to date" aria-checked="true"></button>
+        </div>
+      </div>
+      <p class="welcome-note">That is all of it. No usage statistics, no crash reports, no account, and no sync.</p>
+      <h2>Bring things over</h2>
+      <div class="own-page-card">
+        <div class="own-page-row" data-item="import">
+          <div class="own-page-row-text">
+            <strong>Bookmarks from another browser</strong>
+            <span>The browser's own import. It takes a file of bookmarks that the other browser has exported; where it can read another browser on this Mac directly, it offers that browser's history and passwords too.</span>
+          </div>
+          <button type="button" class="own-page-button">Import…</button>
+        </div>
+        <div class="own-page-row" data-item="pin">
+          <div class="own-page-row-text">
+            <strong>Pin what is on the bookmarks bar</strong>
+            <span>What you pick from the bookmarks bar becomes pinned tabs in this space, a folder of the bar a folder here. Import first, if your bookmarks are in another browser.</span>
+          </div>
+          <button type="button" class="own-page-button">Pin them…</button>
+        </div>
+      </div>
+      <h2>Make it yours</h2>
+      <div class="own-page-card">
+        <div class="own-page-row" data-item="default">
+          <div class="own-page-row-text">
+            <strong>Open links with Yozora</strong>
+            <span>Yozora is your default browser: links from other apps open here.</span>
+          </div>
+        </div>
+        <div class="own-page-row" data-item="settings">
+          <div class="own-page-row-text">
+            <strong>Settings</strong>
+            <span>Where links from other apps open, how long a tab may be left alone, and the way on to every setting of the browser. ⌘, opens them any time.</span>
+          </div>
+          <button type="button" class="own-page-button">Open…</button>
+        </div>
+      </div>
+    </div>
+  </template>
+  <template id="archive">
+    <div class="own-page-column">
+      <h1>Archived Tabs</h1>
+      <p class="archive-about">
+        <button type="button" class="archive-link">Settings</button>
+      </p>
+      <p class="own-page-foot">
+        <button type="button" class="archive-link">Empty the Archive</button>
+      </p>
+    </div>
+  </template>
+  <template id="archive-item">
+    <div class="archive-row">
+      <button type="button" class="archive-open">
+        <span class="favicon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-globe favicon-fallback" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
+            <path d="M2 12h20"></path>
+          </svg>
+        </span>
+        <span class="archive-title"></span>
+        <span class="archive-site"></span>
+      </button>
+      <button type="button" class="archive-remove" title="Remove from the archive">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x" aria-hidden="true">
+          <path d="M18 6 6 18"></path>
+          <path d="m6 6 12 12"></path>
+        </svg>
+      </button>
+    </div>
+  </template>
+  <!-- SVG paths by Lucide. See LICENSE.lucide. -->
+  <template id="board-icons">
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bring-to-front" aria-hidden="true" data-icon="BringToFront"><rect x="8" y="8" width="8" height="8" rx="2"></rect><path d="M4 10a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2"></path><path d="M14 20a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2"></path></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle" aria-hidden="true" data-icon="Circle"><circle cx="12" cy="12" r="10"></circle></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-clipboard-copy" aria-hidden="true" data-icon="ClipboardCopy"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"></rect><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path><path d="M16 4h2a2 2 0 0 1 2 2v4"></path><path d="M21 14H11"></path><path d="m15 10-4 4 4 4"></path></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-copy" aria-hidden="true" data-icon="Copy"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-diamond" aria-hidden="true" data-icon="Diamond"><path d="M2.7 10.3a2.41 2.41 0 0 0 0 3.41l7.59 7.59a2.41 2.41 0 0 0 3.41 0l7.59-7.59a2.41 2.41 0 0 0 0-3.41l-7.59-7.59a2.41 2.41 0 0 0-3.41 0Z"></path></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-download" aria-hidden="true" data-icon="Download"><path d="M12 15V3"></path><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eraser" aria-hidden="true" data-icon="Eraser"><path d="M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21"></path><path d="m5.082 11.09 8.828 8.828"></path></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-code-corner lucide-file-code-2" aria-hidden="true" data-icon="FileCode2"><path d="M4 12.15V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2h-3.35"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path><path d="m5 16-3 3 3 3"></path><path d="m9 22 3-3-3-3"></path></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-hand" aria-hidden="true" data-icon="Hand"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"></path><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"></path><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"></path><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"></path></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-image" aria-hidden="true" data-icon="Image"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-maximize" aria-hidden="true" data-icon="Maximize"><path d="M8 3H5a2 2 0 0 0-2 2v3"></path><path d="M21 8V5a2 2 0 0 0-2-2h-3"></path><path d="M3 16v3a2 2 0 0 0 2 2h3"></path><path d="M16 21h3a2 2 0 0 0 2-2v-3"></path></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-minus" aria-hidden="true" data-icon="Minus"><path d="M5 12h14"></path></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-mouse-pointer-2" aria-hidden="true" data-icon="MousePointer2"><path d="M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"></path></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-move-up-right" aria-hidden="true" data-icon="MoveUpRight"><path d="M13 5H19V11"></path><path d="M19 5L5 19"></path></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-pencil" aria-hidden="true" data-icon="Pencil"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-redo-2" aria-hidden="true" data-icon="Redo2"><path d="m15 14 5-5-5-5"></path><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"></path></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-send-to-back" aria-hidden="true" data-icon="SendToBack"><rect x="14" y="14" width="8" height="8" rx="2"></rect><rect x="2" y="2" width="8" height="8" rx="2"></rect><path d="M7 14v1a2 2 0 0 0 2 2h1"></path><path d="M14 7h1a2 2 0 0 1 2 2v1"></path></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-square" aria-hidden="true" data-icon="Square"><rect width="18" height="18" x="3" y="3" rx="2"></rect></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sticky-note" aria-hidden="true" data-icon="StickyNote"><path d="M21 9a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z"></path><path d="M15 3v5a1 1 0 0 0 1 1h5"></path></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash lucide-trash-2" aria-hidden="true" data-icon="Trash2"><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M3 6h18"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-type" aria-hidden="true" data-icon="Type"><path d="M12 4v16"></path><path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2"></path><path d="M9 20h6"></path></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-undo-2" aria-hidden="true" data-icon="Undo2"><path d="M9 14 4 9l5-5"></path><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"></path></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-zoom-in" aria-hidden="true" data-icon="ZoomIn"><circle cx="11" cy="11" r="8"></circle><line x1="21" x2="16.65" y1="21" y2="16.65"></line><line x1="11" x2="11" y1="8" y2="14"></line><line x1="8" x2="14" y1="11" y2="11"></line></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-zoom-out" aria-hidden="true" data-icon="ZoomOut"><circle cx="11" cy="11" r="8"></circle><line x1="21" x2="16.65" y1="21" y2="16.65"></line><line x1="8" x2="14" y1="11" y2="11"></line></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x" aria-hidden="true" data-icon="X"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true" data-icon="Plus"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-globe" aria-hidden="true" data-icon="Globe"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>
+  </template>
+</body>
+</html>

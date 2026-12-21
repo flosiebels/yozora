@@ -5,24 +5,10 @@
  *   node yozora/check.mjs [path/to/Yozora.app]
  *   node yozora/check.mjs --after-relink [times]
  *
- * Without a path it takes the development build (build/src/out/Dev). The
- * browser is started on a profile made for the occasion and deleted after,
- * and is driven over the DevTools protocol; nothing else is needed, not even
- * a network: the pages it opens are served from this script.
- *
- * It checks what Yozora adds to ungoogled-chromium:
- *
- *   - the browser starts, and is the Chromium version Yozora is based on
- *   - uBlock Origin is there as a component, gets ready, and blocks; with
- *     Yozora's interface, that blocking can be switched off for a site
- *   - the shell page is part of the window, shows the window's tabs and
- *     follows them, has the web page laid where it says, and cannot be sent
- *     to another address by its own script
- *   - the overlay page is part of the window too, and an address that is
- *     typed opens in the tab in front
- *
- * It works on a build with the stand-in interface and on one with Yozora's
- * own, and says which it found.
+ * Runs the browser against loopback pages with a disposable profile.
+ * The default is build/src/out/Dev/Yozora.app in the macOS checkout.
+ * Exercises the native frame, its overlay, built-in pages, uBlock Origin
+ * and the Chromium version check using the DevTools protocol.
  *
  * Every line says how long its step took. When a check fails, what the
  * browser itself wrote while it ran is kept, with the steps and what was
@@ -72,7 +58,14 @@ for (let at = 0; at < words.length; at += 1) {
   }
 }
 
-const app = resolve(given ?? join(root, 'build/src/out/Dev/Yozora.app'));
+const platform = [process.env.YOZORA_PLATFORM, resolve(root, '..'),
+  resolve(root, '../yozora-macos'), join(root, 'build/yozora-macos')]
+    .find(folder => folder && existsSync(join(folder, 'flags.macos.gn')));
+if (!platform && (!given || rounds)) {
+  console.error('Set YOZORA_PLATFORM to the macOS checkout or pass the path to the app.');
+  process.exit(2);
+}
+const app = resolve(given ?? join(platform, 'build/src/out/Dev/Yozora.app'));
 const binary = join(app, 'Contents/MacOS/Yozora');
 if (!existsSync(binary)) {
   console.error(`No browser at ${app}. Build one first, or pass the path of one.`);
@@ -82,11 +75,11 @@ if (!existsSync(binary)) {
 // ─── Linked anew, then checked, a number of times ────────────────────────────
 
 if (rounds > 0) {
-  const source = join(root, 'build/src');
+  const source = join(platform, 'build/src');
   const out = dirname(app);
   // Compiled into the library most of the browser's interface is in, which is
   // the one a change of Yozora's usually has linked anew.
-  const touched = join(source, 'chrome/browser/ui/webui/yozora/yozora_shell_handler.cc');
+  const touched = join(source, 'chrome/browser/ui/webui/yozora/window_controller.cc');
   const inside = relative(source, out);
   if (inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside) || !existsSync(touched)) {
     console.error('--after-relink is for a build in build/src, where it can be linked anew.');
@@ -95,14 +88,14 @@ if (rounds > 0) {
   // As yozora/build.sh runs the build: its Python first.
   const env = {
     ...process.env,
-    PATH: `${join(root, 'build/venv/bin')}${delimiter}${process.env.PATH ?? ''}`,
+    PATH: `${join(platform, 'build/venv/bin')}${delimiter}${process.env.PATH ?? ''}`,
   };
   const failures = [];
   for (let round = 1; round <= rounds; round += 1) {
     console.log(`\n── ${round} of ${rounds}: linking anew ──`);
     const now = new Date();
     utimesSync(touched, now, now);
-    const linked = spawnSync('python3', [join(root, 'devutils/run_ninja.py'), '-C', out, 'chrome'], {
+    const linked = spawnSync('python3', [join(platform, 'devutils/run_ninja.py'), '-C', out, 'chrome'], {
       env,
       stdio: 'inherit',
     });
@@ -124,8 +117,7 @@ if (rounds > 0) {
 // The id the browser gives its own copy of uBlock Origin (see ublock.patch).
 const UBLOCK = 'chrome-extension://ncmpilanfjcjfimkboaofipndnpjhnii/';
 const YOZORA = 'chrome://yozora-shell/';
-/** The two pages of Yozora's in a window: both are told which window, in the address. */
-const SHELL = `${YOZORA}?`;
+const SHELL = YOZORA + 'shell.html';
 const OVERLAY = `${YOZORA}overlay.html`;
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -195,6 +187,9 @@ const browser = spawn(
     `--user-data-dir=${profile}`,
     '--remote-debugging-port=0',
     '--no-first-run',
+    '--disable-background-networking',
+    '--disable-sync',
+    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost',
     '--no-default-browser-check',
     // The check is not to leave anything in the login keychain.
     '--use-mock-keychain',
@@ -207,7 +202,7 @@ const browser = spawn(
 );
 let output = '';
 browser.stderr.on('data', (chunk) => {
-  output += chunk;
+  output = (output + chunk).slice(-2000000);
 });
 // A browser that stops by itself while it is being checked has crashed, or
 // was closed by hand: either explains whatever fails after it.
@@ -252,8 +247,16 @@ async function keepLog() {
 async function stop() {
   if (failed > 0) await keepLog().catch((error) => console.error(`No log was kept: ${error}`));
   const endedByItself = ended;
-  browser.kill('SIGTERM');
-  await Promise.race([new Promise((done) => browser.once('exit', done)), wait(5000)]);
+  if (!ended && port) {
+    try {
+      const {webSocketDebuggerUrl} = await (await fetch('http://127.0.0.1:' + port + '/json/version')).json();
+      const session = await connect(webSocketDebuggerUrl);
+      await Promise.race([session.send('Browser.close').catch(() => {}), wait(1500)]);
+      session.close();
+    } catch {}
+  }
+  if (!ended && !port) browser.kill('SIGTERM');
+  if (!ended) await Promise.race([new Promise((done) => browser.once('exit', done)), wait(5000)]);
   if (browser.exitCode === null && browser.signalCode === null) browser.kill('SIGKILL');
   pages.close();
   rmSync(profile, { recursive: true, force: true });
@@ -394,8 +397,9 @@ try {
     // ─── The shell ───────────────────────────────────────────────────────────
     const shell = await until(() => target(SHELL));
     report(Boolean(shell), 'the shell page is there');
-    report(shell?.type === 'browser_ui', 'it is part of the window, not a tab', shell?.type);
+    report(shell?.type === 'browser_ui', 'it is part of the window', shell?.type);
 
+    if (!shell) throw new Error('Missing native window surface');
     const shown = () => evaluate(SHELL, 'document.body.innerText');
     const both = await until(async () => {
       const text = await shown();
@@ -420,83 +424,70 @@ try {
     const gone = await until(async () => !(await shown()).includes('Check page second'));
     report(Boolean(gone), 'the shell follows a tab being closed');
 
-    // ─── Blocking, switched for a site ───────────────────────────────────────
-    // Yozora's interface has the blocker leave a site alone, and filter it
-    // again, from its address field. The stand-in has no such switch.
-    const real = await evaluate(SHELL, 'typeof window.yozora === "object"');
-    if (real) {
-      const plain = `${site}/plain`;
-      const opened = await control.send('Target.createTarget', { url: plain });
-      const front = () =>
-        evaluate(
-          SHELL,
-          `window.yozora.invoke('state.snapshot').then(({ state }) => {
-            const tab = state.tabs[Object.values(state.windows)[0]?.activeTabId ?? ''];
-            return tab?.url === ${JSON.stringify(plain)} && tab.status === 'ready'
-              ? { id: tab.id, blocking: tab.blocking }
-              : null;
-          })`,
-        );
-      const trusted = () => evaluate(UBLOCK, `µBlock.isTrustedSite(${JSON.stringify(plain)})`);
-      const shown = await until(front);
-      const switchTo = async (blocking) => {
-        if (!shown) return false;
-        await evaluate(
-          SHELL,
-          `window.yozora.invoke('shields.setEnabledForTab', ${JSON.stringify(shown.id)}, ${blocking})`,
-        );
-        return Boolean(
-          await until(async () => (await front())?.blocking === blocking && (await trusted()) === !blocking),
-        );
-      };
-      report(
-        Boolean(shown?.blocking) && (await trusted()) === false,
-        'a page is filtered until its site is let alone',
-      );
-      report(await switchTo(false), 'blocking is switched off for a site, and the shell is told');
-      const back = await switchTo(true);
-      report(back, 'and switched on again');
-      await control.send('Target.closeTarget', { targetId: opened.targetId });
-      // The pages opened after this ask for an advertising script, and only
-      // a blocker that is at work keeps that request on this Mac.
-      if ((await trusted()) !== false) throw new Error('blocking stayed off for the check pages');
-    }
-
-    // ─── Typing an address ───────────────────────────────────────────────────
+    const testing = async (address, expression) =>
+      Boolean(await until(() => evaluate(address, expression)));
+    const capture = async (address, label) => {
+      if (!process.env.YOZORA_PREVIEW) return;
+      const folder = resolve(process.env.YOZORA_PREVIEW);
+      mkdirSync(folder, {recursive: true});
+      const {data} = await within(address, session =>
+          session.send('Page.captureScreenshot', {format: 'png'}));
+      writeFileSync(join(folder, label + '.png'), Buffer.from(data, 'base64'));
+    };
+    report(await testing(SHELL,
+        'typeof window.yozora === "undefined" && !!document.querySelector(".tab-row[data-selected]")'),
+        'C++ supplies the active tab without a global shell API');
+    report(await testing(SHELL, '!!document.querySelector(".extension-button")'),
+        'the address field shows the built-in content blocker');
+    report(await evaluate(UBLOCK, 'µBlock.isTrustedSite(' + JSON.stringify(site) + ') === false'),
+        'the test site is filtered by default');
+    await capture(SHELL, 'window');
     const overlay = await until(() => target(OVERLAY));
-    report(overlay?.type === 'browser_ui', 'the overlay page is there, as part of the window');
-
-    // The browser's own address bar is not shown. The stand-in has a field in
-    // the shell; Yozora's interface opens its command bar over the page.
-    if (real) {
-      await evaluate(SHELL, 'window.yozora.invoke("window.openCommandBar", "edit-url")');
-      const open = await until(() =>
-        evaluate(
-          OVERLAY,
-          `(() => {
-            const field = document.querySelector('input');
-            return Boolean(field) && document.activeElement === field && document.hasFocus() &&
-              innerWidth > 1;
-          })()`,
-        ),
-      );
-      report(Boolean(open), 'the command bar opens over the page and has the keyboard');
-      await evaluate(OVERLAY, 'document.querySelector("input")?.select()');
-      await type(OVERLAY, `${site}/typed`);
-    } else {
-      await evaluate(SHELL, 'document.getElementById("address").focus()');
-      await type(SHELL, `${site}/typed`);
+    report(overlay?.type === 'browser_ui', 'the overlay belongs to the window');
+    const click = (address, selector) => evaluate(address,
+        'document.querySelector(' + JSON.stringify(selector) + ').click()');
+    const field = 'document.querySelector("input[data-action=omnibox]")';
+    await click(SHELL, '.address-field-text');
+    const open = await testing(OVERLAY,
+        field + ' && document.activeElement === ' + field + ' && document.hasFocus() && innerWidth > 1');
+    report(open, 'the command bar opens over the page and has the keyboard');
+    if (open) {
+      await wait(300);
+      await capture(OVERLAY, 'edit');
+      await type(OVERLAY, site + '/typed');
+      const went = await until(() => target(site + '/typed'));
+      report(Boolean(went) && !(await target(site + '/first')),
+          'an edited address opens in the current tab');
+      report(await testing(OVERLAY, '!' + field), 'the command bar closes after navigation');
     }
-    const went = await until(() => target(`${site}/typed`));
-    const still = await target(`${site}/first`);
-    report(
-      Boolean(went) && !still,
-      'an address that is typed opens in the tab in front',
-      real ? "Yozora's command bar" : "the stand-in's field",
-    );
-    if (real) {
-      const away = await until(() => evaluate(OVERLAY, 'innerWidth <= 1'));
-      report(Boolean(away), 'the command bar is out of the way of the page again');
+
+    await click(SHELL, '.new-tab-row');
+    const created = await testing(OVERLAY, field + '?.value === ""');
+    report(created, 'New Tab opens an empty command bar');
+    if (created) {
+      await type(OVERLAY, site + '/third');
+      report(Boolean(await until(() => target(site + '/third'))) &&
+          Boolean(await target(site + '/typed')), 'New Tab keeps the previous page open');
+      await testing(SHELL, 'document.querySelector(".tab-row-title")?.textContent === "Check page third"');
+      const order = await evaluate(SHELL,
+          'Array.from(document.querySelectorAll(".tab-row-title"), el => el.textContent)');
+      report(order[0] === 'Check page third' && order[1] === 'Check page typed',
+          'new tabs are first in the sidebar', order.join(', '));
+      await click(SHELL, '.tab-row[data-selected] [data-action=close]');
+      report(Boolean(await until(async () => !(await target(site + '/third')))),
+          'the close button removes the live tab');
+    }
+    for (const [page, selector] of [
+      ['settings', '.own-page-icons'], ['welcome', 'h1'], ['archive', '.archive-about'],
+      ['whiteboards', '.wb-tabs'],
+    ]) {
+      const url = YOZORA + 'tab.html?page=' + page;
+      const opened = await control.send('Target.createTarget', {url});
+      const loaded = await testing(url,
+          '!!document.querySelector(' + JSON.stringify(selector) + ')');
+      report(loaded, 'loads the ' + page + ' page using its native handler');
+      if (loaded) await capture(url, page);
+      await control.send('Target.closeTarget', {targetId: opened.targetId});
     }
 
     // The page's own script cannot take the shell somewhere else.

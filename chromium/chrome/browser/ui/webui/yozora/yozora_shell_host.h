@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "base/functional/callback_forward.h"
-#include "chrome/browser/ui/webui/yozora/yozora_shell.mojom-forward.h"
+#include "chrome/browser/ui/webui/yozora/window_types.mojom-forward.h"
 
 #include "ui/gfx/geometry/rect.h"
 
@@ -70,13 +70,13 @@ class ShellHost {
   virtual std::vector<mojom::ExtensionButtonPtr> GetExtensionButtons() = 0;
   // Does what pressing the button of the extension `id` there does.
   // `button` is where the shell drew that button, in its page's own
-  // coordinates: see mojom::ShellHandler::PressExtensionButton.
+  // coordinates: see mojom::WindowController::PressExtensionButton.
   virtual void PressExtensionButton(const std::string& id,
                                     const std::optional<gfx::Rect>& button) = 0;
   // Shows the menu of the button of the extension `id` where the pointer is.
   virtual void ShowExtensionButtonMenu(const std::string& id) = 0;
   // Shows the browser's bubble for the windows the page in `contents` tried
-  // to open and was not let: see mojom::ShellHandler::ShowBlockedPopups.
+  // to open and was not let: see mojom::WindowController::ShowBlockedPopups.
   virtual void ShowBlockedPopups(content::WebContents* contents) = 0;
 
   // What the window's layout goes by has changed: it is laid out again.

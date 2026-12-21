@@ -23,11 +23,12 @@
 #include "chrome/browser/ui/views/content_setting_bubble_contents.h"
 #include "chrome/browser/ui/views/extensions/extensions_toolbar_desktop.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
-#include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/browser/ui/views/frame/yozora_overlay_view.h"
 #include "chrome/browser/ui/views/frame/yozora_peek_view.h"
+#include "chrome/browser/ui/views/frame/yozora_scrim_view.h"
 #include "chrome/browser/ui/views/frame/yozora_window_controls.h"
-#include "chrome/browser/ui/webui/yozora/yozora_shell_handler.h"
+#include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+#include "chrome/browser/ui/webui/yozora/window_controller.h"
 #include "chrome/common/webui_url_constants.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "content/public/browser/render_frame_host.h"
@@ -91,8 +92,7 @@ class YozoraShellView::Menu : public ui::SimpleMenuModel::Delegate {
     runner_->RunMenuAt(
         widget, nullptr,
         gfx::Rect(display::Screen::Get()->GetCursorScreenPoint(), gfx::Size()),
-        views::MenuAnchorPosition::kTopLeft,
-        ui::mojom::MenuSourceType::kMouse);
+        views::MenuAnchorPosition::kTopLeft, ui::mojom::MenuSourceType::kMouse);
   }
 
   // ui::SimpleMenuModel::Delegate:
@@ -149,6 +149,7 @@ YozoraShellView::YozoraShellView(BrowserView* browser_view)
 }
 
 YozoraShellView::~YozoraShellView() {
+  controller_.reset();
   if (content::WebContents* const contents = web_contents()) {
     yozora::ShellHost::Set(contents, nullptr);
   }
@@ -168,13 +169,24 @@ gfx::Rect YozoraShellView::GetContentBounds(
   return bounds;
 }
 
-void YozoraShellView::set_overlay_view(YozoraOverlayView* overlay) {
+void YozoraShellView::AttachSurfaces(YozoraOverlayView* overlay,
+                                     YozoraScrimView* scrim) {
+  controller_.reset();
   overlay_view_ = overlay;
-  if (overlay) {
-    overlay->set_draggable_region_changed(
-        base::BindRepeating(&YozoraShellView::UpdatePageDragAreas,
-                            weak_factory_.GetWeakPtr()));
+  if (overlay && scrim) {
+    overlay->set_draggable_region_changed(base::BindRepeating(
+        &YozoraShellView::UpdatePageDragAreas, weak_factory_.GetWeakPtr()));
+    controller_ = std::make_unique<yozora::WindowController>(
+        browser_view()->browser(), GetWebContents(), overlay->GetWebContents(),
+        scrim->GetWebContents());
+    controller_->Resize(size());
   }
+}
+
+void YozoraShellView::OnBoundsChanged(const gfx::Rect& previous_bounds) {
+  YozoraPageView::OnBoundsChanged(previous_bounds);
+  if (controller_)
+    controller_->Resize(size());
 }
 
 void YozoraShellView::DocumentOnLoadCompletedInPrimaryMainFrame() {
@@ -394,14 +406,13 @@ YozoraShellView::GetExtensionButtons() {
             ->enabled_extensions()
             .GetByID(id);
     extensions::ExtensionAction* const extension_action =
-        extension ? extensions::ExtensionActionManager::Get(
-                        page->GetBrowserContext())
-                        ->GetExtensionAction(*extension)
-                  : nullptr;
-    button->has_panel =
-        extension_action &&
-        extension_action->HasPopup(
-            sessions::SessionTabHelper::IdForTab(page).id());
+        extension
+            ? extensions::ExtensionActionManager::Get(page->GetBrowserContext())
+                  ->GetExtensionAction(*extension)
+            : nullptr;
+    button->has_panel = extension_action &&
+                        extension_action->HasPopup(
+                            sessions::SessionTabHelper::IdForTab(page).id());
     button->open = id == open_extension_ && action->IsShowingPopup();
     buttons.push_back(std::move(button));
   };
@@ -437,8 +448,8 @@ void YozoraShellView::PressExtensionButton(
   // The second press of a double click: one wish for the panel, and not a
   // wish and its withdrawal.
   constexpr base::TimeDelta kDoublePress = base::Milliseconds(400);
-  const bool pressed_twice = id == last_pressed_extension_ &&
-                             now - last_pressed_at_ < kDoublePress;
+  const bool pressed_twice =
+      id == last_pressed_extension_ && now - last_pressed_at_ < kDoublePress;
   last_pressed_extension_ = id;
   last_pressed_at_ = now;
   // A second press puts the extension's panel away, as in a toolbar. Mostly
@@ -510,8 +521,8 @@ void YozoraShellView::SetOpenExtension(const std::string& id) {
 
 void YozoraShellView::TellOpenExtension(
     yozora::mojom::ExtensionPanelGone gone) {
-  yozora::ShellHandler::ExtensionPanelChanged(browser_view()->browser(),
-                                              open_extension_, gone);
+  yozora::WindowController::ExtensionPanelChanged(browser_view()->browser(),
+                                                  open_extension_, gone);
 }
 
 bool YozoraShellView::ExtensionPanelOpened(const std::string& id) {
@@ -583,7 +594,7 @@ void YozoraShellView::ShowExtensionButtonMenu(const std::string& id) {
 }
 
 bool YozoraShellView::ShowsNotices() {
-  return yozora::ShellHandler::ShowsNotices(
+  return yozora::WindowController::ShowsNotices(
       browser_view()->browser(), browser_view()->GetActiveWebContents());
 }
 

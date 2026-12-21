@@ -5,13 +5,11 @@
 
 #include "chrome/browser/ui/views/frame/yozora_page_view.h"
 
-#include "base/strings/string_number_conversions.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "content/public/browser/web_contents.h"
-#include "net/base/url_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 
 YozoraPageView::YozoraPageView(BrowserView* browser_view)
@@ -24,12 +22,7 @@ YozoraPageView::YozoraPageView(BrowserView* browser_view)
 YozoraPageView::~YozoraPageView() = default;
 
 void YozoraPageView::Load(const GURL& url) {
-  // The pages of one window talk to each other, and only to each other: each
-  // is told which window it is in, by a number that no other window has.
-  LoadInitialURL(net::AppendQueryParameter(
-      url, "window",
-      base::NumberToString(
-          browser_view_->browser()->GetSessionID().id())));
+  LoadInitialURL(url);
 }
 
 bool YozoraPageView::HandleKeyboardEvent(
@@ -71,9 +64,10 @@ bool YozoraPageView::IsWebContentsCreationOverridden(
   return true;
 }
 
-bool YozoraPageView::CanDragEnter(content::WebContents* source,
-                                  const content::DropData& data,
-                                  blink::DragOperationsMask operations_allowed) {
+bool YozoraPageView::CanDragEnter(
+    content::WebContents* source,
+    const content::DropData& data,
+    blink::DragOperationsMask operations_allowed) {
   return false;
 }
 

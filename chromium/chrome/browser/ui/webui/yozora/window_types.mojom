@@ -1,0 +1,100 @@
+// Copyright 2026 The Yozora Authors
+// Part of Yozora, which is free software under the GNU General Public
+// License, version 3: see yozora/LICENSE in Yozora's repository.
+// SPDX-License-Identifier: GPL-3.0-only
+
+module yozora.mojom;
+
+import "url/mojom/url.mojom";
+
+// Native menu and browser service results. Never bound to a page.
+enum PageScript {
+  kReadable,
+  kReader,
+  kPictureInPicture,
+};
+
+struct MenuItem {
+  string id;
+  string label;
+  bool enabled = true;
+  bool checked = false;
+};
+
+struct PageSuggestion {
+  url.mojom.Url url;
+  string title;
+  bool bookmarked;
+};
+
+struct SearchEngine {
+  string name;
+  string search_url;
+};
+
+struct Notice {
+  int32 id;
+  string message;
+  string accept_label;
+  string cancel_label;
+  string link_label;
+  bool closeable;
+};
+
+enum NoticeAnswer {
+  kAccept,
+  kCancel,
+  kLink,
+  kDismiss,
+};
+
+struct ExtensionButton {
+  string id;
+  string title;
+  string icon;
+  bool enabled;
+  bool has_panel;
+  bool open;
+};
+
+enum ExtensionPanelGone {
+  kOther,
+  kWindowUsed,
+  kButtonPressed,
+};
+
+struct TabIndicators {
+  bool popups_blocked;
+  bool camera;
+  bool microphone;
+  int32 zoom_percent;
+  bool zoomed;
+};
+
+struct Download {
+  string id;
+  string name;
+  enum State {
+    kInProgress,
+    kComplete,
+    kCancelled,
+    kFailed,
+  };
+  State state;
+  int64 received_bytes;
+  int64 total_bytes;
+  bool can_open;
+};
+
+struct WindowState {
+  bool active;
+  bool fullscreen;
+  bool page_fullscreen;
+  bool private_window;
+  string accent_color;
+  int32 window_id;
+  string profile;
+  bool little;
+  string origin_space;
+  bool little_is_empty;
+};

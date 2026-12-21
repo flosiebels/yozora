@@ -11,7 +11,7 @@
 
 #include "base/files/file_path.h"
 #include "base/functional/callback_forward.h"
-#include "chrome/browser/ui/webui/yozora/yozora_shell.mojom.h"
+#include "chrome/browser/ui/webui/yozora/yozora_page.mojom.h"
 
 class Profile;
 

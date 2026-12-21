@@ -15,12 +15,32 @@ browser code lives here.
 - `patches/series` orders the changes to existing Chromium files. Use quilt
   from the platform checkout to refresh them before branding.
 - `ungoogled-chromium/` pins the underlying Chromium release and privacy patches.
-- `yozora/` holds the WebUI project, branding, and runtime checks.
+- `yozora/` holds the branding, version, and runtime checks.
 
 Run `./dev validate` and `python3 -m unittest discover devutils/tests` without a
 Chromium checkout. From a platform submodule or with `YOZORA_PLATFORM` set to
 a platform checkout, `./dev mount` syncs owned files and `./dev -m dev configure`
 regenerates the build graph. The mount refuses to overwrite local edits.
+
+The browser window is implemented in C++ under
+`chromium/chrome/browser/ui/yozora/` and `ui/webui/yozora/`. It observes
+Chromium's tab strip and constructs the sidebar, overlays, commands, and menus.
+The embedded surfaces use Blink to paint those controls with Yozora's styles,
+icons, and animations. Settings, Welcome, Archive, and Whiteboards use
+Chromium's WebUI tools. GN builds these resources with the browser.
+
+With Node 24 and Chrome installed, run the page and drawing tests independently.
+
+```sh
+node --import ./devutils/tests/webui-imports.mjs --test devutils/tests/*.test.ts
+node devutils/tests/pages.mjs
+```
+
+After configuring the macOS checkout, `./dev -m release check` builds the
+native tests and the window preview, compiles the browser integration, and
+checks the WebUI resources. `./dev -m release compile` builds the complete
+app. Run `node yozora/check.mjs /path/to/Yozora.app` with a built app to
+exercise the browser using a disposable profile.
 
 ## What it fetches by itself
 

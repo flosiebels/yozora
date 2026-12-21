@@ -1,14 +1,12 @@
 name: Interface
 
-# Yozora's interface (yozora/ui): types, lint, unit tests and a build.
-# The browser itself is not built here.
-
+# Exercise the standard Chromium WebUI modules without a browser checkout.
 on:
   push:
     branches: [main]
-    paths: ['yozora/ui/**', '.github/workflows/interface.yml']
+    paths: ['chromium/chrome/browser/resources/yozora_shell/**', 'yozora/icon/**', 'devutils/tests/**', '.github/workflows/interface.yml']
   pull_request:
-    paths: ['yozora/ui/**', '.github/workflows/interface.yml']
+    paths: ['chromium/chrome/browser/resources/yozora_shell/**', 'yozora/icon/**', 'devutils/tests/**', '.github/workflows/interface.yml']
 
 concurrency:
   group: interface-${{ github.ref }}
@@ -21,18 +19,10 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: yozora/ui
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: yozora/ui/package-lock.json
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm test
-      - run: npm run build
+      - run: node --import ./devutils/tests/webui-imports.mjs --test devutils/tests/*.test.ts
+      - run: node devutils/tests/pages.mjs
