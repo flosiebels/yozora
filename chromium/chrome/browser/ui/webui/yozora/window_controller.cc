@@ -26,39 +26,15 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
-#include "net/base/url_util.h"
 
 namespace yozora {
 namespace {
-std::string TitleOf(const GURL& url) {
-  if (url.SchemeIs("chrome") && url.host() == "yozora-shell") {
-    std::string page;
-    net::GetValueForKeyInQuery(url, "page", &page);
-    if (page == "archive")
-      return "Archived Tabs";
-    if (page == "welcome")
-      return "Welcome";
-    if (page == "whiteboards")
-      return "Whiteboards";
-    return "Settings";
-  }
-  return {};
-}
-std::string Host(const GURL& url) {
-  if (url.IsAboutBlank())
-    return {};
-  if (url.SchemeIs("chrome"))
-    return "yozora://" + std::string(url.host());
-  if (url.SchemeIsFile())
-    return url.ExtractFileName();
-  auto out = SiteLabel(url);
-  return out.empty() ? std::string(url.scheme()) : out;
-}
 void Page(FrameTab& tab, const GURL& url, std::string title) {
   tab.url = url.spec();
-  auto own = TitleOf(url);
-  tab.host = own.empty() ? Host(url) : own;
-  tab.title = own.empty() ? std::move(title) : own;
+  tab.host = SidebarAddress(url);
+  tab.title = url.SchemeIs("chrome") && url.host() == "yozora-shell"
+                  ? tab.host
+                  : std::move(title);
   if (tab.title.empty())
     tab.title = tab.host.empty() ? "New Tab" : tab.host;
 }

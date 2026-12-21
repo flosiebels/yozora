@@ -3,6 +3,7 @@
 
 #include "chrome/browser/ui/yozora/address.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/url_util.h"
 
 namespace yozora {
 namespace {
@@ -25,6 +26,38 @@ TEST(Address, TypedAddressesAndQueries) {
   EXPECT_FALSE(ParseAddress("vbscript:alert(1)").url.is_valid());
   EXPECT_FALSE(ParseAddress("query").Resolve("javascript:%s").is_valid());
 }
+TEST(Address, SeparatesChromiumSettingsFromYozoraAndKeepsBoardUrlsShort) {
+  url::ScopedSchemeRegistryForTests schemes;
+  url::AddStandardScheme("chrome", url::SCHEME_WITH_HOST);
+  const GURL settings("chrome://settings/privacy");
+  EXPECT_EQ(SidebarAddress(settings), "chrome://settings");
+  EXPECT_EQ(EditUrl(settings), "chrome://settings/privacy");
+  EXPECT_EQ(SidebarAddress(ParseAddress("yozora://settings").url), "Settings");
+  EXPECT_EQ(SidebarAddress(GURL("chrome://history/")), "yozora://history");
+  for (const auto* query :
+       {"page=whiteboards#board-123", "id=123&page=whiteboards",
+        "page=whiteboards&view=canvas"}) {
+    const GURL board(std::string("chrome://yozora-shell/tab.html?") + query);
+    EXPECT_EQ(SidebarAddress(board), "Whiteboards");
+    EXPECT_EQ(EditUrl(board), "yozora://whiteboards");
+  }
+}
+
+TEST(Address, ShowsReadableFilenamesAndKeepsEscapedUrlDelimiters) {
+  const GURL file("file:///tmp/Planning%20%E2%80%93%20M%C3%A1laga%202026.html");
+  EXPECT_EQ(SidebarAddress(file), "Planning – Málaga 2026.html");
+  EXPECT_EQ(SidebarAddress(GURL("file:///tmp/")), "file");
+  EXPECT_EQ(SidebarAddress(GURL("file:///tmp/A%26B.txt")), "A&B.txt");
+  EXPECT_EQ(SidebarAddress(GURL("file:///tmp/%FF.txt")), "%FF.txt");
+  EXPECT_EQ(SidebarAddress(GURL("about:blank")), "");
+  EXPECT_EQ(SidebarAddress(GURL("http://www.example.org:3000/path")),
+            "example.org:3000");
+  EXPECT_EQ(
+      EditUrl(
+          GURL("https://example.org/?q=Nord%20%26%20S%C3%BCd#%C4%8Desk%C3%BD")),
+      "example.org/?q=Nord %26 Süd#český");
+}
+
 TEST(Address, EditingAndCompleting) {
   EXPECT_EQ(EditUrl(ParseAddress("yozora://settings/").url),
             "yozora://settings");

@@ -8,9 +8,11 @@
 #include <utility>
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/i18n/case_conversion.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
+#include "base/strings/utf_string_conversions.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_commands.h"
@@ -89,6 +91,22 @@ constexpr CommandRow kCommands[] = {
     {IDC_YOZORA_PEEK_SIDEBAR, "Show Floating Sidebar", "⌥⌘S"},
     {kMakeDefault, "Set as Default Browser", ""},
 };
+
+// Keep matching case-insensitive for non-ASCII names as well as URLs.
+std::string Lowercase(std::string_view text) {
+  if (base::IsStringASCII(text))
+    return base::ToLowerASCII(text);
+  return base::UTF16ToUTF8(base::i18n::ToLower(base::UTF8ToUTF16(text)));
+}
+
+// An open tab takes precedence over bookmark and history matches even if
+// one copy includes a trailing slash or points to a different fragment.
+std::string PageKey(const GURL& url) {
+  auto key = url.GetWithoutRef().spec();
+  if (key.ends_with('/'))
+    key.pop_back();
+  return key;
+}
 
 std::vector<CommandRow> MatchingCommands(
     const std::vector<std::string>& words) {
@@ -207,7 +225,7 @@ void WindowController::Matches(int version,
     return;
   }
   const auto words =
-      base::SplitString(base::ToLowerASCII(text), base::kWhitespaceASCII,
+      base::SplitString(Lowercase(text), base::kWhitespaceASCII,
                         base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
   const auto prefix = autocomplete ? SitePrefix(text) : std::string();
   const auto frame = Snapshot();
@@ -219,8 +237,8 @@ void WindowController::Matches(int version,
       if (id == frame.selected || !frame.tabs.contains(id))
         return;
       const auto& tab = frame.tabs.at(id);
-      const auto title = base::ToLowerASCII(tab.title);
-      const auto address = base::ToLowerASCII(EditUrl(GURL(tab.url)));
+      const auto title = Lowercase(tab.title);
+      const auto address = Lowercase(EditUrl(GURL(tab.url)));
       if (std::ranges::all_of(words, [&](const auto& word) {
             return address.contains(word) || title.contains(word);
           }))
@@ -251,7 +269,7 @@ void WindowController::Matches(int version,
                      NumberToString(version);
     suggestions_.push_back({row, "tab", tab.title, "Switch to Tab", tab.icon});
     actions_[row] = id;
-    seen.insert(GURL(tab.url).GetWithoutRef().spec());
+    seen.insert(PageKey(GURL(tab.url)));
   };
   std::string top;
   if (!prefix.empty()) {
@@ -279,7 +297,7 @@ void WindowController::Matches(int version,
         add({"site", "history", title.empty() ? host : title,
              title.empty() ? std::string() : host, PageIcon(front)},
             front);
-        seen.insert(front.spec());
+        seen.insert(PageKey(front));
         completion_ = text + host.substr(prefix.size());
         break;
       }
@@ -295,12 +313,12 @@ void WindowController::Matches(int version,
          "Search with " + (engine->name.empty() ? "DuckDuckGo" : engine->name),
          {}},
         dest);
-  } else if (!top.empty() || !seen.contains(dest.GetWithoutRef().spec())) {
+  } else if (!top.empty() || !seen.contains(PageKey(dest))) {
     auto title = EditUrl(dest);
     add({"typed", "url", title.empty() ? dest.spec() : title, "Open", {}},
         dest);
   }
-  seen.insert(dest.GetWithoutRef().spec());
+  seen.insert(PageKey(dest));
   for (const auto& [rank, id] : tabs)
     if (id != top)
       addTab(id);
@@ -310,7 +328,7 @@ void WindowController::Matches(int version,
       if (room <= 0 || suggestions_.size() >= 8)
         break;
       if (page->bookmarked != bookmark || !page->url.SchemeIsHTTPOrHTTPS() ||
-          !seen.insert(page->url.GetWithoutRef().spec()).second)
+          !seen.insert(PageKey(page->url)).second)
         continue;
       pageRow(page);
       --room;
@@ -335,10 +353,10 @@ void WindowController::Suggested(int version,
   if (version != query_id_ || command_.empty() || workspace_.IsPrivate())
     return;
   const auto pattern = Template(*SearchEngine());
+  const auto query = Lowercase(ParseAddress(query_).search);
   int index = 0;
   for (const auto& term : terms) {
-    if (term.empty() || term.size() > 2048 ||
-        base::EqualsCaseInsensitiveASCII(term, ParseAddress(query_).search))
+    if (term.empty() || term.size() > 2048 || Lowercase(term) == query)
       continue;
     const auto url = Address{GURL(), term}.Resolve(pattern);
     if (!url.is_valid() ||

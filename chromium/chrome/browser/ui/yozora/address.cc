@@ -6,16 +6,51 @@
 #include <algorithm>
 #include <utility>
 #include "base/strings/escape.h"
+#include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "url/url_constants.h"
 
 namespace yozora {
 namespace {
-constexpr std::string_view kOwnPage = "chrome://yozora-shell/tab.html?page=";
-bool Own(std::string_view page) {
-  return page == "settings" || page == "archive" || page == "welcome" ||
-         page == "whiteboards";
+constexpr std::string_view kOwnPage = "chrome://yozora-shell/tab.html?";
+
+std::string_view OwnTitle(std::string_view name) {
+  if (name == "settings")
+    return "Settings";
+  if (name == "archive")
+    return "Archived Tabs";
+  if (name == "welcome")
+    return "Welcome";
+  if (name == "whiteboards")
+    return "Whiteboards";
+  return {};
+}
+
+// A board id in the fragment selects content within the Whiteboards page.
+// Keep the address of the page stable while switching boards.
+std::string OwnName(const GURL& url) {
+  if (url.spec().starts_with(kOwnPage)) {
+    for (auto part :
+         base::SplitStringPiece(url.query(), "&", base::KEEP_WHITESPACE,
+                                base::SPLIT_WANT_NONEMPTY)) {
+      if (part.starts_with("page=")) {
+        auto name = base::UnescapeURLComponent(part.substr(5),
+                                               base::UnescapeRule::NORMAL);
+        return OwnTitle(name).empty() ? std::string() : name;
+      }
+    }
+  }
+  return {};
+}
+
+// Preserve the escaped spelling on malformed input. Both controls send the
+// resulting text to the renderer as UTF-8.
+std::string Readable(std::string_view text, base::UnescapeRule::Type rules) {
+  auto decoded = base::UnescapeURLComponent(text, rules);
+  if (!base::IsStringUTF8(decoded))
+    return std::string(text);
+  return decoded;
 }
 }  // namespace
 
@@ -28,21 +63,44 @@ bool IsPlaceholder(const GURL& url) {
 std::string EditUrl(const GURL& url) {
   if (!url.is_valid() || url.IsAboutBlank())
     return {};
+  if (auto page = OwnName(url); !page.empty())
+    return "yozora://" + page;
   std::string text = url.spec();
-  if (text.starts_with(kOwnPage)) {
-    auto page = text.substr(kOwnPage.size());
-    if (Own(page))
-      return "yozora://" + page;
-  }
   if (url.SchemeIs("https"))
     text.erase(0, 8);
-  if (url.SchemeIs("chrome") && !Own(url.host()))
+  if (url.SchemeIs("chrome") && OwnTitle(url.host()).empty())
     text.replace(0, 6, "yozora");
   if (url.path() == "/" && !url.has_query() && !url.has_ref() &&
       text.ends_with('/'))
     text.pop_back();
-  return base::UnescapeURLComponent(
-      text, base::UnescapeRule::NORMAL | base::UnescapeRule::SPACES);
+  return Readable(text,
+                  base::UnescapeRule::NORMAL | base::UnescapeRule::SPACES);
+}
+
+std::string SidebarAddress(const GURL& url) {
+  if (!url.is_valid() || url.IsAboutBlank())
+    return {};
+  if (url.SchemeIs("chrome")) {
+    if (auto page = OwnName(url); !page.empty())
+      return std::string(OwnTitle(page));
+    // chrome://settings and yozora://settings open different pages.
+    return (OwnTitle(url.host()).empty() ? "yozora://" : "chrome://") +
+           std::string(url.host());
+  }
+  if (url.SchemeIsFile()) {
+    auto path = url.path();
+    auto file = path.substr(path.find_last_of('/') + 1);
+    return file.empty()
+               ? "file"
+               : Readable(file,
+                          base::UnescapeRule::NORMAL |
+                              base::UnescapeRule::SPACES |
+                              base::UnescapeRule::
+                                  URL_SPECIAL_CHARS_EXCEPT_PATH_SEPARATORS);
+  }
+  if (url.SchemeIs("about") || url.SchemeIs("data"))
+    return std::string(url.scheme());
+  return SiteLabel(url);
 }
 
 std::string SiteLabel(const GURL& url) {
@@ -96,8 +154,8 @@ Address ParseAddress(std::string_view raw) {
     auto page = base::ToLowerASCII(typed.substr(9));
     if (page.ends_with('/'))
       page.pop_back();
-    if (Own(page))
-      return {GURL(std::string(kOwnPage) + page), {}};
+    if (!OwnTitle(page).empty())
+      return {GURL(std::string(kOwnPage) + "page=" + page), {}};
     text.replace(0, 6, "chrome");
   }
   const bool spaces =
