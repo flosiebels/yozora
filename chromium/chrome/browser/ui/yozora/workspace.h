@@ -47,6 +47,8 @@ class Workspace final : public TabStripModelObserver {
   const WorkspaceState& state() const { return state_; }
   const std::string& current() const { return current_; }
   bool IsPrivate() const;
+  // The name of the theme the window is drawn in. See theme.ts.
+  std::string Theme() const;
 
   void Select(std::string id, std::optional<GURL> url = std::nullopt);
   void OpenPage(std::string_view page);
@@ -60,6 +62,7 @@ class Workspace final : public TabStripModelObserver {
   // The trusted content pages use these narrow operations. They cannot
   // replace the workspace document or write per-tab session metadata.
   void ReportError(std::string text);
+  bool SetTheme(std::string_view name);
   bool SetLittleWindows(bool on);
   bool SetArchiveHours(int hours);
   bool SetRoute(std::string pattern, std::string space);
@@ -90,6 +93,7 @@ class Workspace final : public TabStripModelObserver {
   };
   void Load();
   bool Commit();
+  void SyncColorScheme();
   void ScheduleChange();
   void Notify();
   const std::string& TabIcon(tabs::TabInterface* tab, TabInfo& info);

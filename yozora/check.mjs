@@ -541,6 +541,7 @@ try {
             if (child) return child;
           }
         }
+        const themes = find('settings-yozora-themes')?.shadowRoot;
         const icons = find('settings-yozora-icons')?.shadowRoot;
         const tabs = find('settings-yozora-tabs')?.shadowRoot;
         const links = find('settings-yozora-links')?.shadowRoot;
@@ -548,13 +549,33 @@ try {
       })()`;
       const check = expression => testing(settings, inSettings(expression));
       const run = expression => evaluate(settings, inSettings(expression));
-      const ready = await check(`icons?.querySelectorAll('input:enabled').length === 6 &&
+      const ready = await check(`themes?.querySelectorAll('input:enabled').length === 15 &&
+          icons?.querySelectorAll('input:enabled').length === 6 &&
           tabs?.querySelector('#hours:enabled') && tabs.querySelector('#quit')?.pref &&
           links?.querySelector('#addSite')?.disabled === false`);
       report(ready && (await target(settings))?.id === restored.targetId,
           'restored Settings uses the native Settings page and the current workspace');
       if (ready) {
         await capture(settings, 'settings');
+        // A theme colours the window and decides whether everything else in
+        // it, down to the web pages, is light or dark.
+        const theme = await run("themes.querySelector(':checked').value");
+        const looks = (scheme, primary) => `matchMedia('(prefers-color-scheme: ${scheme})').matches &&
+            document.documentElement.style.colorScheme === '${scheme}' &&
+            document.documentElement.style.getPropertyValue('--yz-primary') === '${primary}'`;
+        for (const [name, scheme, primary] of [
+          ['dark-blue', 'dark', 'rgb(69 115 198)'], ['light-pink', 'light', 'rgb(184 58 109)'],
+        ]) {
+          await run(`themes.querySelector('input[value=${name}]').click()`);
+          report(await testing(SHELL, looks(scheme, primary)) &&
+              await testing(OVERLAY, looks(scheme, primary)) &&
+              await check(`matchMedia('(prefers-color-scheme: ${scheme})').matches &&
+                  themes.querySelector(':checked').value === '${name}'`) &&
+              await testing(site + '/typed', `matchMedia('(prefers-color-scheme: ${scheme})').matches`),
+              'the ' + name + ' theme reaches the window, Settings and web pages');
+          await capture(settings, 'settings-' + name);
+          await capture(SHELL, 'theme-' + name);
+        }
         const original = await run("icons.querySelector(':checked').value");
         const hours = await run("tabs.querySelector('#hours').value");
         const nextHours = hours === '168' ? '24' : '168';
@@ -584,13 +605,15 @@ try {
           const firstLoad = await evaluate(settings, 'performance.timeOrigin');
           await within(settings, session => session.send('Page.reload'));
           report(await check(`performance.timeOrigin !== ${firstLoad} &&
+              themes?.querySelector(':checked')?.value === 'light-pink' &&
               icons?.querySelector(':checked')?.value === '${chosen}' &&
               tabs?.querySelector('#hours').value === '${nextHours}' &&
               !!links?.querySelector('.rule')`),
-              'persists the app icon, archive interval and website rule across reloads');
+              'persists the theme, app icon, archive interval and website rule across reloads');
           await run("links.querySelector('.rule cr-icon-button').click()");
           report(await check("!links.querySelector('.rule')"), 'removes a website rule');
         }
+        await run(`themes.querySelector('input[value=${theme}]').click()`);
         await run(`icons.querySelector('input[value=${original}]').click()`);
         await run(`(() => {
           const select = tabs.querySelector('#hours');
@@ -602,8 +625,9 @@ try {
               {width: 390, height: 840, deviceScaleFactor: 1, mobile: false});
           report(await check(`innerWidth === 390 && find('cr-toolbar').narrow &&
               document.documentElement.scrollWidth <= innerWidth &&
-              icons.querySelector('fieldset').getBoundingClientRect().right <= innerWidth`),
-              'narrow Settings wraps the icons and uses the navigation drawer');
+              [themes, icons].every(section =>
+                section.querySelector('fieldset').getBoundingClientRect().right <= innerWidth)`),
+              'narrow Settings wraps the themes and icons and uses the navigation drawer');
           await capture(settings, 'settings-narrow');
           await session.send('Emulation.clearDeviceMetricsOverride');
         });
@@ -612,6 +636,7 @@ try {
             ?.disabled === false`), 'Privacy connects to the running blocker');
         await within(settings, session => session.send('Page.navigate', {url: settings + '?search=Violet'}));
         report(await check(`!!icons?.querySelector('fieldset')?.offsetWidth &&
+            !themes?.querySelector('settings-section')?.offsetWidth &&
             !links?.querySelector('settings-section')?.offsetWidth`),
             'Settings search finds the matching Yozora section on its own');
       }

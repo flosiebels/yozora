@@ -17,13 +17,9 @@ state.system.dark = params.has('dark');
 const first = state.spaces[w.spaceId];
 
 if (scene !== 'default') {
-  const work = createSpace({id: 's_b', name: 'Work', icon: '💼',
-    theme: {colors: ['#2563eb', '#2dd4bf'], opacity: 0.5, grain: 0}});
+  const work = createSpace({id: 's_b', name: 'Work', icon: '💼'});
   state.spaceOrder.push(work.id);
   state.spaces[work.id] = work;
-  if (scene === 'theme') {
-    first.theme = {colors: ['#7c5cff', '#f472b6', '#2563eb'], opacity: 0.5, grain: 0.3};
-  }
   for (let i = 0; i < 5; i++) {
     addTab(state, 't_f' + i, {placement: 'favorite', title: 'Favorite ' + i, status: 'asleep'});
   }
@@ -80,7 +76,6 @@ if (scene.startsWith('little')) w.kind = 'little';
 if (scene === 'littleorigin') {
   w.origin = 's_b';
   a.url = 'http://example.com:8080/the%20sky/tonight';
-  first.theme = state.spaces.s_b.theme;
 }
 if (scene === 'littleempty') {
   w.activeTabId = null;
@@ -136,8 +131,6 @@ if (scene === 'icons') {
 }
 if (scene === 'capture') w.capture = 't_a';
 if (scene === 'detached') w.focused = false;
-if (scene === 'editor') w.themeEditor = w.spaceId;
-if (scene === 'othereditor') w.themeEditor = 's_b';
 
 const board = {id: 'sample', profileId: 'default', name: 'Untitled Whiteboard',
   items: [], createdAt: 1712345678901, updatedAt: 1712345678901};

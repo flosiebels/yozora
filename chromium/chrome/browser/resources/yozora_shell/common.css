@@ -7,11 +7,11 @@
  *
  * Three groups:
  *   1. Geometry — fixed. Mirrors src/model/layout.ts where the two overlap.
- *   2. Theme inputs — `--yz-text`, `--yz-primary`, `--yz-window-bg` and the
- *      `color-scheme`. Set from JavaScript per space (see common/theme.ts);
- *      the values here are the neutral defaults.
- *   3. Derived colours — computed from the inputs in CSS, so a space theme only
- *      has to supply three values for the whole UI to follow.
+ *   2. Theme inputs — `--yz-text`, `--yz-primary` and the `color-scheme`. Set
+ *      from JavaScript for the chosen theme (see theme.ts); the values here are
+ *      the neutral defaults.
+ *   3. Derived colours — computed from the inputs in CSS, so a theme only has
+ *      to supply three values for the whole UI to follow.
  */
 
 :root {
@@ -42,7 +42,6 @@
   /* ── 2. Theme inputs ───────────────────────────────────────────────────── */
   --yz-text: light-dark(rgb(0 0 0 / 80%), rgb(255 255 255 / 80%));
   --yz-primary: light-dark(#5b6b8c, #8b9bc0);
-  --yz-window-bg: light-dark(transparent, rgb(0 0 0 / 40%));
 
   /* ── 3. Derived colours ────────────────────────────────────────────────── */
   --yz-reverse: light-dark(#101010, #e2e2e2);
@@ -180,8 +179,7 @@ svg {
 
 /* Background */
 .background,
-.background-layer,
-.background-grain {
+.background-layer {
   position: absolute;
   inset: 0;
 }
@@ -194,12 +192,6 @@ svg {
   to {
     opacity: 0;
   }
-}
-
-.background-grain {
-  background-size: 155px 155px;
-  image-rendering: pixelated;
-  pointer-events: none;
 }
 
 /* Favicon */

@@ -44,6 +44,16 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   await size(390);
   await wait('document.documentElement.scrollWidth <= innerWidth');
   await screenshot('mobile');
+  // The chosen theme colours these pages as well, and one that is already open
+  // takes on another when it is looked at again.
+  await go('welcome&theme=dark-blue', '[data-item=pin]');
+  const themed = name => evaluate('getComputedStyle(document.documentElement)' +
+      '.getPropertyValue(' + JSON.stringify(name) + ')');
+  assert.equal(await themed('color-scheme'), 'dark');
+  const blue = await themed('--yz-primary');
+  await evaluate('testState.theme = "light-pink"; document.dispatchEvent(new Event("visibilitychange"))');
+  await wait('getComputedStyle(document.documentElement).colorScheme === "light"');
+  assert.notEqual(await themed('--yz-primary'), blue);
   await go('archive', '.archive-open');
   await click('Settings');
   assert.deepEqual(await evaluate('testWrites.at(-1)'), ['open', 'appearance']);
@@ -116,5 +126,5 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   await go('whiteboards', '.wb-item');
   assert.equal(await evaluate(length), 1);
   assert.deepEqual(errors, []);
-  console.log('Passed settings shortcuts, narrow layout, private mode, archive, welcome and board editing.');
+  console.log('Passed settings shortcuts, themes, narrow layout, private mode, archive, welcome and board editing.');
 });

@@ -15,7 +15,7 @@ class PrefRegistrySyncable;
 namespace yozora::prefs {
 
 // What the shell keeps between runs, exactly as it wrote it: the user's
-// spaces and what they look like, for one. The browser stores it and hands
+// spaces and the theme, for one. The browser stores it and hands
 // it back; what is in it is the shell's business.
 // What the shell keeps between runs: the spaces and the sidebar. Kept with
 // the browser's own settings, not with a profile's, because every window

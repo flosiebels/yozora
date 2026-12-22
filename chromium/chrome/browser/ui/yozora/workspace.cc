@@ -20,6 +20,8 @@
 #include "chrome/browser/resource_coordinator/tab_lifecycle_unit_external.h"
 #include "chrome/browser/sessions/session_service.h"
 #include "chrome/browser/sessions/session_service_factory.h"
+#include "chrome/browser/themes/theme_service.h"
+#include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
@@ -160,7 +162,42 @@ void Workspace::Load() {
       Remember(contents, info);
     }
   }
+  SyncColorScheme();
   ScheduleChange();
+}
+
+std::string Workspace::Theme() const {
+  auto name = state_.Theme();
+  if (!name.empty())
+    return name;
+  // Before the first choice, the mode Settings had until there were themes
+  // still counts.
+  switch (ThemeServiceFactory::GetForProfile(browser_->GetProfile())
+              ->GetBrowserColorScheme()) {
+    case ThemeService::BrowserColorScheme::kSystem:
+      return "system";
+    case ThemeService::BrowserColorScheme::kLight:
+      return "light";
+    case ThemeService::BrowserColorScheme::kDark:
+      return "dark";
+  }
+}
+
+void Workspace::SyncColorScheme() {
+  // Pages, menus and Chromium's own dialogs are light or dark with the theme.
+  // That setting belongs to a profile, whereas a theme is for all of them, so
+  // each window brings its own profile into line.
+  const auto mode = ModeOf(state_.Theme());
+  if (!mode)
+    return;
+  auto scheme = ThemeService::BrowserColorScheme::kSystem;
+  if (*mode == ThemeMode::kLight)
+    scheme = ThemeService::BrowserColorScheme::kLight;
+  else if (*mode == ThemeMode::kDark)
+    scheme = ThemeService::BrowserColorScheme::kDark;
+  auto* themes = ThemeServiceFactory::GetForProfile(browser_->GetProfile());
+  if (themes->GetBrowserColorScheme() != scheme)
+    themes->SetBrowserColorScheme(scheme);
 }
 
 bool Workspace::Commit() {
@@ -532,6 +569,8 @@ void Workspace::RetireSpare(base::WeakPtr<content::WebContents> page) {
 void Workspace::OpenPage(std::string_view page) {
   if (page == "settings") {
     Open(GURL("chrome://settings/"));
+  } else if (page == "appearance") {
+    Open(GURL("chrome://settings/appearance"));
   } else if (page == "about") {
     Open(GURL("chrome://settings/help"));
   } else if (page == "whiteboards" || page == "archive" || page == "welcome") {
@@ -806,6 +845,13 @@ bool Workspace::SetLittleWindows(bool on) {
     return false;
   state_.data().EnsureDict("settings")->Set("littleWindows", on);
   return Commit();
+}
+
+bool Workspace::SetTheme(std::string_view name) {
+  if (IsPrivate() || !state_.SetTheme(name) || !Commit())
+    return false;
+  SyncColorScheme();
+  return true;
 }
 
 bool Workspace::SetArchiveHours(int hours) {

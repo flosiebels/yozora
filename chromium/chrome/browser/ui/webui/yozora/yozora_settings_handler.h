@@ -28,6 +28,7 @@ class SettingsHandler final : public mojom::SettingsHandler {
   ~SettingsHandler() override;
 
   void GetSettings(GetSettingsCallback callback) override;
+  void SetTheme(const std::string& name, SetThemeCallback callback) override;
   void SetLittleWindows(bool on, SetLittleWindowsCallback callback) override;
   void SetArchiveHours(int32_t hours,
                        SetArchiveHoursCallback callback) override;

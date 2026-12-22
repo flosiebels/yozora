@@ -23,7 +23,6 @@ struct Space {
   std::string name;
   std::string icon;
   std::string profile;
-  std::string accent;
 };
 
 // Transient state belongs to the live tab and never enters a saved profile.
@@ -60,7 +59,11 @@ bool OrderAdjacent(std::vector<std::string>& order,
                    const std::string& left,
                    const std::string& right);
 
-bool ValidTheme(const base::DictValue& theme);
+// What a theme looks like is in theme.ts. All that matters here is the first
+// word of its name, which says whether Chromium's own UI and the pages in the
+// window are light or dark with it. Nothing for a name that is not a theme's.
+enum class ThemeMode { kSystem, kLight, kDark };
+std::optional<ThemeMode> ModeOf(std::string_view theme);
 
 class WorkspaceState {
  public:
@@ -79,10 +82,8 @@ class WorkspaceState {
   bool Owns(std::string_view id) const;
 
   std::string Add(std::string name);
-  // All normal windows share the space strip. Editing its appearance
-  // never selects the space or grants access to the profile's shortcuts.
-  base::DictValue Theme(std::string_view id) const;
-  bool SetTheme(std::string_view id, const base::DictValue& theme);
+  // All normal windows share the space strip. Changing an icon in it never
+  // selects the space or grants access to the profile's shortcuts.
   bool SetIcon(std::string_view id, std::string_view icon);
   // Return the following space, falling back to the preceding one.
   const Space* Neighbour(std::string_view id, bool same_profile) const;
@@ -115,6 +116,9 @@ class WorkspaceState {
   std::string RouteFor(const GURL& url) const;
   bool SetRoute(std::string pattern, std::string space);
   bool ToggleExtensionPin(const std::string& id);
+  // One theme for the whole browser. Empty until the first choice.
+  std::string Theme() const;
+  bool SetTheme(std::string_view name);
   bool SetArchiveHours(int hours);
   int ArchiveHours() const;
   bool needs_initial_space() const { return needs_initial_space_; }

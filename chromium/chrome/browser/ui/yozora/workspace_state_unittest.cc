@@ -83,52 +83,64 @@ TEST(WorkspaceStateTest, SidebarFollowsPaneOrderAfterSplitOrRestore) {
                                            "first"}));
 }
 
-TEST(WorkspaceStateTest, RejectsMalformedThemesBeforePainting) {
-  base::DictValue theme;
-  theme.Set("opacity", 0.5);
-  theme.Set("grain", 0.25);
-  EXPECT_FALSE(ValidTheme(theme));
-  auto* colors = theme.EnsureList("colors");
-  EXPECT_TRUE(ValidTheme(theme));
-  colors->Append("#fF901f");
-  EXPECT_TRUE(ValidTheme(theme));
-  colors->Append(1);
-  EXPECT_FALSE(ValidTheme(theme));
-  colors->clear();
-  colors->Append("#invalid");
-  EXPECT_FALSE(ValidTheme(theme));
-  colors->clear();
-  theme.Set("opacity", 1.0);
-  EXPECT_FALSE(ValidTheme(theme));
+TEST(WorkspaceStateTest, NameOfAThemeSaysWhetherItIsDark) {
+  EXPECT_EQ(ThemeMode::kSystem, ModeOf("system"));
+  EXPECT_EQ(ThemeMode::kLight, ModeOf("light"));
+  EXPECT_EQ(ThemeMode::kLight, ModeOf("light-pink"));
+  EXPECT_EQ(ThemeMode::kDark, ModeOf("dark"));
+  EXPECT_EQ(ThemeMode::kDark, ModeOf("dark-blue"));
+  for (const char* name : {"", "lightning", "darkness", "blue", "Dark",
+                           "private", "system-blue", "#152547"}) {
+    EXPECT_FALSE(ModeOf(name)) << name;
+  }
 }
 
-TEST(WorkspaceStateTest, SharedSpaceEditorLeavesProfilesAndTabsAlone) {
+TEST(WorkspaceStateTest, OneThemeForAllSpacesAndProfiles) {
   WorkspaceState state("default");
   state.Load(kSaved);
-  const auto original = state.Theme("p");
-  const auto other = state.Theme("o");
-  ASSERT_TRUE(ValidTheme(original));
-  ASSERT_TRUE(ValidTheme(other));
-  EXPECT_NE(original, other);
+  EXPECT_EQ("", state.Theme());
+  EXPECT_TRUE(state.SetTheme("dark-blue"));
+  EXPECT_FALSE(state.SetTheme("blue"));
+  EXPECT_FALSE(state.SetTheme("private"));
+  EXPECT_FALSE(state.SetTheme("light-" + std::string(40, 'x')));
+  EXPECT_EQ("dark-blue", state.Theme());
+  const auto saved = state.Serialize();
+  ASSERT_TRUE(saved);
+  WorkspaceState other("Profile 1");
+  other.Load(*saved);
+  EXPECT_EQ("dark-blue", other.Theme());
+  // The colours a space had before there were themes stay in the file, unused.
+  const auto& space = other.data().FindList("spaces")->front().GetDict();
+  EXPECT_TRUE(space.FindListByDottedPath("theme.colors"));
+  // A theme from a newer version keeps its mode. Anything else is ignored.
+  state.data().EnsureDict("settings")->Set("theme", "light-coral");
+  EXPECT_EQ("light-coral", state.Theme());
+  state.data().EnsureDict("settings")->Set("theme", "coral");
+  EXPECT_EQ("", state.Theme());
+  state.data().EnsureDict("settings")->Set("theme", 7);
+  EXPECT_EQ("", state.Theme());
+  // An unreadable document is never written over, not for a theme either.
+  state.Load(R"({"version":3,"spaces":[]})");
+  EXPECT_FALSE(state.SetTheme("dark"));
+}
+
+TEST(WorkspaceStateTest, ChangingAnotherSpaceLeavesProfilesAndTabsAlone) {
+  WorkspaceState state("default");
+  state.Load(kSaved);
   const auto shortcuts = state.data().FindDict("tabs")->Clone();
   EXPECT_FALSE(state.Owns("o"));
-  ASSERT_TRUE(state.SetTheme("o", original));
   ASSERT_TRUE(state.SetIcon("o", "⭐️"));
   ASSERT_TRUE(state.Rename("o", "Studio"));
   ASSERT_TRUE(state.Find("o"));
   EXPECT_EQ("Studio", state.Find("o")->name);
   EXPECT_EQ("⭐️", state.Find("o")->icon);
-  EXPECT_EQ(original, state.Theme("o"));
-  EXPECT_EQ(original, state.Theme("p"));
   EXPECT_FALSE(state.Owns("o"));
   EXPECT_FALSE(state.Rename("t_other", "No"));
-  EXPECT_FALSE(state.SetTheme("unknown", original));
-  EXPECT_FALSE(state.SetTheme("o", base::DictValue()));
+  EXPECT_FALSE(state.SetIcon("unknown", "⭐️"));
   EXPECT_FALSE(state.SetIcon("o", ""));
   EXPECT_EQ(shortcuts, *state.data().FindDict("tabs"));
   WorkspaceState incognito("private");
   const auto id = incognito.First().id;
-  EXPECT_FALSE(incognito.SetTheme(id, original));
   EXPECT_FALSE(incognito.SetIcon(id, "⭐️"));
   EXPECT_FALSE(incognito.Rename(id, "Other"));
 }
@@ -259,7 +271,6 @@ TEST(WorkspaceStateTest, KeepsOlderSpacesAndUnknownFields) {
   state.Load(R"({"version":1,"spaces":[{"id":"a","name":"Old"}]})");
   EXPECT_EQ("a", state.First().id);
   state.Load(kSaved);
-  EXPECT_EQ("#eacffe", state.First().accent);
   EXPECT_EQ("p", state.SpaceForShortcut("t_pin"));
   auto pins = state.Pinned("p");
   ASSERT_EQ(1u, pins.size());
@@ -353,22 +364,21 @@ TEST(WorkspaceStateTest, SpecificRoutesMatchCompleteSegmentsAndPorts) {
   EXPECT_EQ("p", state.RouteFor(GURL("https://example.com/a")));
 }
 
-TEST(WorkspaceStateTest, PrivateSpaceIsDarkAndIndependentOfSavedSpaces) {
+TEST(WorkspaceStateTest, PrivateSpaceIsIndependentOfSavedSpacesAndThemes) {
+  WorkspaceState saved("default");
+  saved.Load(kSaved);
+  ASSERT_TRUE(saved.SetTheme("light-pink"));
   WorkspaceState state("private");
-  state.Load(kSaved);
+  state.Load(*saved.Serialize());
   EXPECT_FALSE(state.Serialize());
   EXPECT_TRUE(state.Favorites().empty());
   ASSERT_EQ(1u, state.spaces().size());
   const auto& space = state.First();
   EXPECT_EQ("Private", space.name);
   EXPECT_EQ("🕶️", space.icon);
-  EXPECT_EQ("#17151c", space.accent);
-  const auto& entry = state.data().FindList("spaces")->front().GetDict();
-  const auto* theme = entry.FindDict("theme");
-  ASSERT_TRUE(theme);
-  EXPECT_TRUE(ValidTheme(*theme));
-  EXPECT_EQ(0.8, theme->FindDouble("opacity"));
-  EXPECT_EQ(0.0, theme->FindDouble("grain"));
+  EXPECT_EQ("private", state.Theme());
+  EXPECT_FALSE(state.SetTheme("light"));
+  EXPECT_EQ("private", state.Theme());
 }
 
 TEST(WorkspaceStateTest, ArchiveSkipsPrivateAndNonWebPagesAndDeduplicates) {

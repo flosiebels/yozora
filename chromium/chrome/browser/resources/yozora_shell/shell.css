@@ -13,7 +13,7 @@
   box-shadow: var(--yz-shadow-card);
 }
 
-/* In a split, a ring in the space's colour marks the pane that has the keyboard.
+/* In a split, a ring in the theme's colour marks the pane that has the keyboard.
    It is drawn just outside the card, in the gap the page view does not cover. */
 .content-card[data-active] {
   outline: 2px solid var(--yz-accent);

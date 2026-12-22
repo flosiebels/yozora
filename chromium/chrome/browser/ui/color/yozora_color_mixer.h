@@ -18,8 +18,8 @@ class ColorProvider;
 // the browser's, and stay so; this is only the colours they are drawn in.
 // The shapes that go with them are in ui/views/layout/layout_provider.cc.
 //
-// The colours are those of yozora/ui/src/ui/common/styles/tokens.css, for a
-// space that has no colour of its own. A dialog does not belong to a space.
+// The colours are those of common.css for the plain light and dark themes. A
+// dialog goes light or dark with the theme and does not take on its colour.
 void AddYozoraColorMixer(ui::ColorProvider* provider,
                          const ui::ColorProviderKey& key);
 

@@ -20,7 +20,7 @@ diff --git a/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop
 diff --git a/chrome/browser/resources/settings/BUILD.gn b/chrome/browser/resources/settings/BUILD.gn
 --- a/chrome/browser/resources/settings/BUILD.gn
 +++ b/chrome/browser/resources/settings/BUILD.gn
-@@ -509,6 +509,19 @@
+@@ -509,6 +509,21 @@
      "tooltip_mixin.ts",
      "tooltip_mixin_lit.ts",
      "window_proxy.ts",
@@ -36,11 +36,13 @@ diff --git a/chrome/browser/resources/settings/BUILD.gn b/chrome/browser/resourc
 +    "yozora/section.ts",
 +    "yozora/tabs.html.ts",
 +    "yozora/tabs.ts",
++    "yozora/themes.html.ts",
++    "yozora/themes.ts",
 +    "yozora/strings.ts",
    ]
  
    if (is_chromeos) {
-@@ -777,13 +790,19 @@
+@@ -777,13 +792,22 @@
      "site_settings/site_settings_shared_lit.css",
      "site_settings/zoom_levels.css",
      "system_page/system_page.css",
@@ -53,9 +55,12 @@ diff --git a/chrome/browser/resources/settings/BUILD.gn b/chrome/browser/resourc
      "//components/autofill/core/browser/data_model/autofill_ai:mojo_bindings_ts__generator",
    ]
    mojo_files = [
-+    # Reuse the shell's build age and uBlock helpers with the same bindings.
++    # Reuse the shell's themes, build age and uBlock helpers with the same
++    # bindings.
 +    "//chrome/browser/resources/yozora_shell/blocker.ts",
 +    "//chrome/browser/resources/yozora_shell/build.ts",
++    "//chrome/browser/resources/yozora_shell/color.ts",
++    "//chrome/browser/resources/yozora_shell/theme.ts",
 +    "$root_gen_dir/chrome/browser/ui/webui/yozora/yozora_page.mojom-webui.ts",
      "$root_gen_dir/chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom-webui.ts",
      "$root_gen_dir/chrome/browser/ui/webui/settings/search/mojom/settings_search.mojom-webui.ts",
@@ -162,28 +167,12 @@ diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.h
        </div>
  </if>
      </div>
-+<!-- Yozora supplies its own toolbar, bookmarks and tab strip. -->
++<!-- Yozora supplies its own toolbar, themes, bookmarks and tab strip. -->
 +<if expr="not is_macosx">
      <div id="toolbarRow" class="settings-row">
        <cr-link-row id="customizeToolbar" label="$i18n{customizeToolbar}"
            @click="${this.onCustomizeToolbarClick_}" external>
-@@ -59,6 +61,7 @@
-         </cr-button>
-       ` : ''}
-     </div>
-+</if>
-     <div id="colorSchemeModeRow" class="cr-row"
-         ?hidden="${!this.showColorSchemeMode_()}">
-       <div id="colorSchemeModeLabel" class="flex cr-padded-text"
-@@ -76,6 +79,7 @@
-         `)}
-       </select>
-     </div>
-+<if expr="not is_macosx">
-     <div class="hr"
-         ?hidden="${!this.showHr_(
-             this.pageVisibility_.setTheme, this.pageVisibility_.homeButton)}">
-@@ -222,6 +226,7 @@
+@@ -222,6 +224,7 @@
          ?hidden="${this.showOrganizerPanelEnabled_}">
      </settings-toggle-button>
  
@@ -191,7 +180,7 @@ diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.h
      ${this.showCtrlTabMru_ ? html`
        <settings-toggle-button class="hr" id="ctrlTabMru"
            pref-key="browser.ctrl_tab_mru" label="$i18n{ctrlTabMru}">
-@@ -262,6 +267,7 @@
+@@ -262,6 +265,7 @@
          </settings-dropdown-menu>
        </div>
      </div>
@@ -199,7 +188,7 @@ diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.h
      ${!this.showHoverCardImagesOption_ ? html`
        <div class="hr" ?hidden="${!this.pageVisibility_.hoverCard}"></div>
        <settings-toggle-button id="hoverCardMemoryUsageToggle"
-@@ -292,6 +298,7 @@
+@@ -292,6 +296,7 @@
        </div>
      ` : ''}
  
@@ -207,7 +196,7 @@ diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.h
  <if expr="is_linux">
      <div class="hr" ?hidden="${!this.pageVisibility_.bookmarksBar}"></div>
      <settings-toggle-button ?hidden="${!this.showCustomChromeFrame_}"
-@@ -329,9 +336,6 @@
+@@ -329,9 +334,6 @@
  <if expr="is_macosx">
      <settings-toggle-button class="hr" pref-key="webkit.webprefs.tabs_to_links"
          label="$i18n{tabsToLinks}">
@@ -217,6 +206,33 @@ diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.h
      </settings-toggle-button>
  </if>
    </div>
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.ts
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.ts
+@@ -70,8 +70,10 @@
+ 
+ export interface SettingsAppearancePageElement {
+   $: {
++    // <if expr="not is_macosx">
+     colorSchemeModeRow: HTMLElement,
+     colorSchemeModeSelect: HTMLSelectElement,
++    // </if>
+     defaultFontSize: SettingsDropdownMenuElement,
+     zoomLevel: HTMLSelectElement,
+   };
+@@ -622,10 +624,12 @@
+     return colorSchemeMode === this.selectedColorSchemeMode_;
+   }
+ 
++  // <if expr="not is_macosx">
+   protected onColorSchemeModeChange_(): void {
+     this.colorSchemeModeBrowserProxy_.handler.setColorSchemeMode(
+         parseInt(this.$.colorSchemeModeSelect.value, 10) as ColorSchemeMode);
+   }
++  // </if>
+ 
+   protected onZoomLevelChange_() {
+     chrome.settingsPrivate.setDefaultZoom(parseFloat(this.$.zoomLevel.value));
 diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page_index.css b/chrome/browser/resources/settings/appearance_page/appearance_page_index.css
 --- a/chrome/browser/resources/settings/appearance_page/appearance_page_index.css
 +++ b/chrome/browser/resources/settings/appearance_page/appearance_page_index.css
@@ -232,10 +248,11 @@ diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page_i
 diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page_index.html.ts b/chrome/browser/resources/settings/appearance_page/appearance_page_index.html.ts
 --- a/chrome/browser/resources/settings/appearance_page/appearance_page_index.html.ts
 +++ b/chrome/browser/resources/settings/appearance_page/appearance_page_index.html.ts
-@@ -10,6 +10,9 @@
+@@ -10,6 +10,10 @@
    return html`<!--_html_template_start_-->
  <cr-view-manager id="viewManager" class="cr-centered-card-container"
      ?show-all="${this.shouldShowAll}">
++  <settings-yozora-themes slot="view" id="themes"></settings-yozora-themes>
 +  <settings-yozora-icons slot="view" id="icons"></settings-yozora-icons>
 +  <settings-yozora-tabs slot="view" id="tabs"></settings-yozora-tabs>
 +  <settings-yozora-links slot="view" id="links"></settings-yozora-links>
@@ -245,17 +262,18 @@ diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page_i
 diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page_index.ts b/chrome/browser/resources/settings/appearance_page/appearance_page_index.ts
 --- a/chrome/browser/resources/settings/appearance_page/appearance_page_index.ts
 +++ b/chrome/browser/resources/settings/appearance_page/appearance_page_index.ts
-@@ -3,6 +3,9 @@
+@@ -3,6 +3,10 @@
  // found in the LICENSE file.
  
  import 'chrome://resources/cr_elements/cr_view_manager/cr_view_manager.js';
 +import '../yozora/icons.js';
 +import '../yozora/links.js';
 +import '../yozora/tabs.js';
++import '../yozora/themes.js';
  import './appearance_page.js';
  
  import type {CrViewManagerElement} from 'chrome://resources/cr_elements/cr_view_manager/cr_view_manager.js';
-@@ -58,19 +61,15 @@
+@@ -58,19 +62,15 @@
      // first, before switching views.
      queueMicrotask(() => {
        switch (newRoute) {
@@ -264,8 +282,8 @@ diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page_i
 -          this.$.viewManager.switchView(
 -              'parent', 'no-animation', 'no-animation');
 +          this.$.viewManager.switchViews(
-+              ['icons', 'tabs', 'links', 'parent'], 'no-animation',
-+              'no-animation');
++              ['themes', 'icons', 'tabs', 'links', 'parent'],
++              'no-animation', 'no-animation');
            break;
          case routes.FONTS:
            this.$.viewManager.switchView(

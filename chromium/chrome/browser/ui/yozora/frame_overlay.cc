@@ -3,6 +3,8 @@
 
 #include "chrome/browser/ui/yozora/frame_controls.h"
 
+#include <algorithm>
+
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -171,48 +173,26 @@ void Quit(Control& root, const FrameState& s) {
       .Span("quit-return")
       .Icon("Return");
 }
-void ThemeEditor(Control& root,
-                 const FrameState& s,
-                 const WindowLayout& layout) {
+void IconPicker(Control& root,
+                const FrameState& s,
+                const WindowLayout& layout) {
+  const auto space = std::ranges::find(s.spaces, s.icon_space, &FrameSpace::id);
+  if (space == s.spaces.end())
+    return;
   auto& panel =
-      root.Add("theme-editor-backdrop")
+      root.Add("icon-picker-backdrop")
           .Action("dismiss")
-          .Add("theme-editor")
-          .Key(s.theme_space)
-          .Attr("data-space-id", s.theme_space)
+          .Add("icon-picker")
+          .Key(space->id)
           .Attr("role", "dialog")
-          .Attr("aria-label", "Space theme")
+          .Attr("aria-label", "Icon for " + space->name)
           .Px("left", layout.dock.IsEmpty() ? 14 : layout.dock.width() + 10);
-  panel.Add("theme-pad")
-      .Attr("role", "application")
-      .Attr("aria-label", "Colour pad");
-  auto& row = panel.Add("theme-row");
-  row.Button({}, "Fewer colours", "fewer", "Minus");
-  row.Button("theme-harmony", {}, "harmony", "Blend")
-      .Tooltip("Change colour scheme");
-  row.Button({}, "More colours", "more", "Plus");
-  panel.Add("theme-presets", "fieldset").Attr("aria-label", "Presets");
-  for (bool grain : {false, true}) {
-    auto& label = panel.Add("theme-slider", "label");
-    label.Span({}, grain ? "Grain" : "Intensity");
-    label.Add({}, "input")
-        .Attr("type", "range")
-        .Attr("min", grain ? "0" : "0.3")
-        .Attr("max", grain ? "1" : "0.8")
-        .Attr("step", grain ? "0.0625" : "0.005")
-        .Action(grain ? "grain" : "opacity");
-  }
-  auto& icons = panel.Add("theme-icons", "fieldset").Attr("aria-label", "Icon");
-  for (const auto& space : s.spaces) {
-    if (space.id != s.theme_space)
-      continue;
-    for (const std::string icon :
-         {"🌙", "⭐️", "🪐", "☄️", "🌌", "🔭", "🌊", "🌿", "🔥", "🍊", "🌸", "💼",
-          "🏠", "🎧", "📚", "🧪"}) {
-      icons.Button({}, "Icon " + icon, "space-icon", {}, icon)
-          .Flag("data-selected", icon == space.icon)
-          .Text(icon);
-    }
+  for (const std::string icon :
+       {"🌙", "⭐️", "🪐", "☄️", "🌌", "🔭", "🌊", "🌿", "🔥", "🍊", "🌸", "💼",
+        "🏠", "🎧", "📚", "🧪"}) {
+    panel.Button({}, "Icon " + icon, "space-icon", {}, icon)
+        .Flag("data-selected", icon == space->icon)
+        .Text(icon);
   }
 }
 }  // namespace
@@ -271,8 +251,8 @@ void AddOverlay(Control& root,
     return;
   if (!s.command.empty())
     CommandBar(root, s, layout);
-  if (!s.theme_space.empty())
-    ThemeEditor(root, s, layout);
+  if (!s.icon_space.empty())
+    IconPicker(root, s, layout);
   if (s.quitting)
     Quit(root, s);
   auto& stage =

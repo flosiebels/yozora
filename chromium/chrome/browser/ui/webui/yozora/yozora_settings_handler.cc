@@ -54,6 +54,7 @@ void SettingsHandler::GetSettings(GetSettingsCallback callback) {
   if (auto* workspace = GetWorkspace()) {
     const auto& state = workspace->state();
     settings->can_edit_workspace = true;
+    settings->theme = workspace->Theme();
     settings->space_id = workspace->current();
     settings->archive_hours = state.ArchiveHours();
     settings->little_windows =
@@ -83,6 +84,12 @@ void SettingsHandler::GetSettings(GetSettingsCallback callback) {
     }
   }
   std::move(callback).Run(std::move(settings));
+}
+
+void SettingsHandler::SetTheme(const std::string& name,
+                               SetThemeCallback callback) {
+  auto* workspace = GetWorkspace();
+  std::move(callback).Run(workspace && workspace->SetTheme(name));
 }
 
 void SettingsHandler::SetLittleWindows(bool on,

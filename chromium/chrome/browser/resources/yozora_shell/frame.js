@@ -18,7 +18,7 @@ const repainted = gestures(root, send);
 let frame;
 function show() {
   if (!frame) return;
-  paint(root, frame, send);
+  paint(root, frame);
   repainted(frame);
 }
 client.paint.addListener(value => {
