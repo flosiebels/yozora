@@ -25,7 +25,7 @@ std::string LinkPreview(const GURL& url);
 std::string SitePrefix(std::string_view raw);
 std::string SiteLabel(const GURL& url);
 std::string PageIcon(const GURL& url);
-bool IsPlaceholder(const GURL& url);
+bool IsPlaceholder(const GURL& url, bool spare);
 
 }  // namespace yozora
 #endif  // CHROME_BROWSER_UI_YOZORA_ADDRESS_H_

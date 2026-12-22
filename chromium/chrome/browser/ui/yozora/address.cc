@@ -54,7 +54,9 @@ std::string Readable(std::string_view text, base::UnescapeRule::Type rules) {
 }
 }  // namespace
 
-bool IsPlaceholder(const GURL& url) {
+bool IsPlaceholder(const GURL& url, bool spare) {
+  if (spare && (url.is_empty() || url.IsAboutBlank()))
+    return true;
   return url.SchemeIs("chrome") &&
          (url.host() == "newtab" || url.host() == "new-tab-page" ||
           url.host() == "new-tab-page-third-party");

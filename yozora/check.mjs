@@ -588,6 +588,9 @@ try {
             '!!document.querySelector(".little-field input:focus")');
         report(Boolean(ready), 'the little window opens with its address field focused');
         if (ready) {
+          report((await targets()).some(item =>
+              item.type === 'page' && item.url === 'about:blank' && !known.has(item.id)),
+              'an empty little window uses a blank page without loading the new-tab page');
           await type(input, site + '/little');
           const keep = await testing(little,
               "document.querySelector('.little-bar-keep')?.innerText === 'Open in 🌙 Personal' && " +
@@ -609,6 +612,15 @@ try {
                 'keeping a little page moves the same live tab into the ordinary window');
             report(await testing(ordinary, '!!document.querySelector(\'[aria-label="Back"]:disabled\')'),
                 'the hidden placeholder stays out of the kept page history');
+            // The very same tab has since loaded a real page. A new, deliberate
+            // visit to about:blank must leave its row and Back button available.
+            await within(original, session => session.send('Page.navigate', {url: 'about:blank'}));
+            const blank = await testing(ordinary,
+                "!!document.querySelector('.space-pane[data-active] .tab-row[data-selected]') && " +
+                "!!document.querySelector('[aria-label=\"Back\"]:enabled')");
+            if (blank) await click(ordinary, '[aria-label="Back"]');
+            report(blank && Boolean(await until(() => target(site + '/little'))),
+                'visiting about:blank in a kept tab preserves its sidebar row and Back history');
           }
         }
       }
@@ -688,6 +700,10 @@ try {
           report(await testing(SHELL, sleeping + ' && !document.querySelector(".tab-row[data-selected]")' +
               ' && !document.body.innerText.includes("Check page unrelated")'),
               'clearing a space does not wake sleeping pins');
+          const openPages = (await targets()).filter(item => item.type === 'page');
+          report(openPages.filter(item => item.url === 'about:blank').length === 1 &&
+              !openPages.some(item => item.url.startsWith('chrome://newtab/')),
+              'clearing a space reuses a single blank placeholder');
         } else {
           report(false, 'a new page can open alongside a sleeping pin');
         }

@@ -7,6 +7,19 @@
 
 namespace yozora {
 namespace {
+TEST(Address, KeepsOrdinaryBlankPagesVisible) {
+  url::ScopedSchemeRegistryForTests schemes;
+  url::AddStandardScheme("chrome", url::SCHEME_WITH_HOST);
+  EXPECT_TRUE(IsPlaceholder(GURL(), /*spare=*/true));
+  EXPECT_FALSE(IsPlaceholder(GURL(), /*spare=*/false));
+  EXPECT_TRUE(IsPlaceholder(GURL("about:blank"), /*spare=*/true));
+  EXPECT_FALSE(IsPlaceholder(GURL("about:blank"), /*spare=*/false));
+  EXPECT_FALSE(IsPlaceholder(GURL("https://example.org/"), /*spare=*/true));
+  EXPECT_TRUE(IsPlaceholder(GURL("chrome://newtab/"), /*spare=*/false));
+  EXPECT_TRUE(IsPlaceholder(GURL("chrome://new-tab-page/"), /*spare=*/false));
+  EXPECT_TRUE(IsPlaceholder(GURL("chrome://new-tab-page-third-party/"),
+                            /*spare=*/false));
+}
 TEST(Address, TypedAddressesAndQueries) {
   EXPECT_EQ(ParseAddress("  www.example.org/docs  ").url.spec(),
             "https://www.example.org/docs");

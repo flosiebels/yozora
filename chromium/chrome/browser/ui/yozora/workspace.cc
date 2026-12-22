@@ -43,6 +43,7 @@
 #include "skia/ext/codec_utils.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/base_window.h"
+#include "url/url_constants.h"
 
 namespace yozora {
 namespace {
@@ -112,6 +113,14 @@ void Workspace::OnTabChangedAt(tabs::TabInterface* tab, TabChangeType change) {
     if (change == TabChangeType::kAll)
       entry->second.icon.reset();
     entry->second.requested_mute.reset();
+    // Once a real document has committed, a later visit to about:blank
+    // belongs to the user. A cancelled navigation must leave the spare alone.
+    if (entry->second.spare &&
+        !IsPlaceholder(tab->GetContents()->GetLastCommittedURL(),
+                       /*spare=*/true)) {
+      entry->second.spare = false;
+      Remember(tab->GetContents(), entry->second);
+    }
   }
   ScheduleChange();
 }
@@ -343,7 +352,8 @@ void Workspace::Attach(content::WebContents* contents) {
   if (stored) {
     if (auto at = stored->FindDouble("at"); at && *at > -1e12 && *at < 1e12)
       info.at = *at;
-    info.spare = stored->FindBool("spare").value_or(false);
+    info.spare = stored->FindBool("spare").value_or(false) &&
+                 IsPlaceholder(contents->GetLastCommittedURL(), /*spare=*/true);
     auto id = StringOr(*stored, "id");
     if (!id.empty() && id.size() <= 128 && !id.starts_with("f_") &&
         FindTab(id) == TabStripModel::kNoTab) {
@@ -431,10 +441,9 @@ void Workspace::Open(const GURL& url) {
 }
 
 bool Workspace::EmptyPage(content::WebContents* contents) const {
-  const auto& url = contents->GetVisibleURL();
   const auto it = tabs_.find(contents);
-  return IsPlaceholder(url) || (it != tabs_.end() && it->second.spare &&
-                                (url.is_empty() || url.IsAboutBlank()));
+  return IsPlaceholder(contents->GetVisibleURL(),
+                       it != tabs_.end() && it->second.spare);
 }
 
 // static
@@ -463,7 +472,29 @@ void Workspace::ShowEmpty() {
     model->ActivateTabAt(index);
     return;
   }
-  Open(GURL());
+  AddSpare(&browser_.get());
+}
+
+// static
+void Workspace::AddSpare(BrowserWindowInterface* browser) {
+  // An empty GURL opens Chromium's new-tab page, which an extension can
+  // override and redirect. Keep an empty space blank even with an override.
+  auto* page = chrome::AddAndReturnTabAt(browser, GURL(url::kAboutBlankURL), -1,
+                                         /*foreground=*/true);
+  if (!page)
+    return;
+  auto* workspace = From(browser);
+  if (!workspace || !workspace->tabs_.contains(page)) {
+    // A Little Window can receive its first tab before its workspace attaches.
+    SetTabData(page, R"({"spare":true})");
+    return;
+  }
+  auto& info = workspace->tabs_.at(page);
+  info.spare = true;
+  if (browser->GetTabStripModel()->GetActiveWebContents() == page)
+    workspace->last_active_[workspace->current_].clear();
+  workspace->Remember(page, info);
+  workspace->ScheduleChange();
 }
 
 void Workspace::OpenPage(std::string_view page) {

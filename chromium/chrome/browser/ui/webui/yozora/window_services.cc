@@ -49,7 +49,6 @@
 #include "chrome/browser/sessions/session_service_factory.h"
 #include "chrome/browser/shell_integration.h"
 #include "chrome/browser/ui/browser_commands.h"
-#include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
@@ -994,9 +993,7 @@ void WindowController::OpenLittleWindow(const std::optional<GURL>& url,
         ui::mojom::WindowOpenDisposition::kNewForegroundTab;
     ::Navigate(&navigation);
   } else {
-    // The browser's own page for a new tab, which the shell keeps out of
-    // sight: a window has to have a tab.
-    chrome::AddTabAt(little, GURL(), -1, /*foreground=*/true);
+    Workspace::AddSpare(little);
   }
   if (ui::BaseWindow* const window = little->GetWindow()) {
     window->Show();
