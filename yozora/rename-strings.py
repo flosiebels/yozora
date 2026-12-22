@@ -24,14 +24,14 @@ It is run by the patch stage of yozora/build.sh, after the patches are
 applied. Run again on a tree it has been run on, it changes nothing: so
 after a change to this script, the files it rewrites have to be put back to
 how Chromium has them before it is run again, and the tag yozora-base made
-anew from what it then leaves (yozora/export-patches.sh says how the tag is made). In a
+anew from what it then leaves (the patch validator says how the tag is made). In a
 build/src that has a commit from before the script first ran, that is
 `git checkout <that commit> -- <the files>`; otherwise the files are taken
 from the source archive again.
 
 No patch may change one of these files: a patch is made against the texts
 as this script leaves them, and is applied, on a fresh source, before it
-has run. yozora/export-patches.sh refuses to write one. A sentence of
+has run. the patch validator refuses to write one. A sentence of
 Chromium's that Yozora wants to read differently is changed here.
 """
 

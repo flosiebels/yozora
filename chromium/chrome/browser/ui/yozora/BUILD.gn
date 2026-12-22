@@ -1,0 +1,93 @@
+# Copyright 2026 The Yozora Authors
+# SPDX-License-Identifier: GPL-3.0-only
+
+source_set("state") {
+  sources = [
+    "address.cc",
+    "address.h",
+    "frame_controls.cc",
+    "frame_controls.h",
+    "frame_overlay.cc",
+    "frame_sidebar.cc",
+    "window_frame.cc",
+    "window_frame.h",
+    "window_layout.cc",
+    "window_layout.h",
+    "workspace_state.cc",
+    "workspace_state.h",
+  ]
+  deps = [ "//net/base:registry_controlled_domains" ]
+  public_deps = [
+    "//base",
+    "//ui/gfx/geometry",
+    "//url",
+  ]
+}
+
+source_set("yozora") {
+  public = [ "workspace.h" ]
+  public_deps = [
+    ":state",
+    "//chrome/browser/ui/tabs:tab_strip_model_observer",
+    "//components/prefs",
+    "//ui/base/unowned_user_data",
+  ]
+}
+
+source_set("impl") {
+  sources = [
+    "workspace.cc",
+    "workspace_profile.cc",
+  ]
+  deps = [
+    ":yozora",
+    "//chrome/browser:browser_process",
+    "//chrome/browser/profiles",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/resource_coordinator",
+    "//chrome/browser/resource_coordinator:mojo_bindings",
+    "//chrome/browser/sessions",
+    "//chrome/browser/ui:browser_tabstrip",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/navigator",
+    "//chrome/browser/ui/tabs",
+    "//chrome/browser/ui/tabs:tab_enums",
+    "//chrome/browser/ui/tabs:tab_strip",
+    "//chrome/browser/ui/tabs/alert:tab_alert",
+    "//chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/converters",
+    "//components/browser_apis/tab_strip/types",
+    "//skia",
+    "//chrome/browser/ui/webui/yozora",
+    "//chrome/browser/ui/webui/yozora:prefs",
+    "//chrome/browser/ui/webui/yozora:tab_data",
+    "//components/sessions",
+    "//components/split_tabs",
+    "//components/tabs:public",
+    "//content/public/browser",
+    "//ui/base",
+    "//ui/base/mojom",
+    "//ui/gfx/geometry",
+  ]
+}
+
+executable("yozora_state_tests") {
+  testonly = true
+  sources = [
+    "address_unittest.cc",
+    "whiteboards_unittest.cc",
+    "window_layout_unittest.cc",
+    "workspace_state_unittest.cc",
+  ]
+  deps = [
+    ":state",
+    "//chrome/browser/ui/webui/yozora:whiteboards",
+    "//testing/gtest",
+    "//testing/gtest:gtest_main",
+  ]
+}
+
+executable("yozora_frame_preview") {
+  testonly = true
+  sources = [ "frame_preview.cc" ]
+  deps = [ ":state" ]
+}

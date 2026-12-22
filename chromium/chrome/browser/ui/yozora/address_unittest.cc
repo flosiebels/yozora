@@ -1,0 +1,112 @@
+// Copyright 2026 The Yozora Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+#include "chrome/browser/ui/yozora/address.h"
+#include "testing/gtest/include/gtest/gtest.h"
+#include "url/url_util.h"
+
+namespace yozora {
+namespace {
+TEST(Address, KeepsOrdinaryBlankPagesVisible) {
+  url::ScopedSchemeRegistryForTests schemes;
+  url::AddStandardScheme("chrome", url::SCHEME_WITH_HOST);
+  EXPECT_TRUE(IsPlaceholder(GURL(), /*spare=*/true));
+  EXPECT_FALSE(IsPlaceholder(GURL(), /*spare=*/false));
+  EXPECT_TRUE(IsPlaceholder(GURL("about:blank"), /*spare=*/true));
+  EXPECT_FALSE(IsPlaceholder(GURL("about:blank"), /*spare=*/false));
+  EXPECT_FALSE(IsPlaceholder(GURL("https://example.org/"), /*spare=*/true));
+  EXPECT_TRUE(IsPlaceholder(GURL("chrome://newtab/"), /*spare=*/false));
+  EXPECT_TRUE(IsPlaceholder(GURL("chrome://new-tab-page/"), /*spare=*/false));
+  EXPECT_TRUE(IsPlaceholder(GURL("chrome://new-tab-page-third-party/"),
+                            /*spare=*/false));
+}
+TEST(Address, TypedAddressesAndQueries) {
+  EXPECT_EQ(ParseAddress("  www.example.org/docs  ").url.spec(),
+            "https://www.example.org/docs");
+  EXPECT_EQ(ParseAddress("localhost:5000").url.spec(),
+            "http://localhost:5000/");
+  EXPECT_EQ(ParseAddress("dev:8080/a").url.spec(), "http://dev:8080/a");
+  EXPECT_EQ(ParseAddress("dev42/").url.spec(), "http://dev42/");
+  EXPECT_EQ(ParseAddress("[::1]").url.spec(), "http://[::1]/");
+  EXPECT_EQ(ParseAddress("node.js").search, "node.js");
+  EXPECT_EQ(ParseAddress("1").search, "1");
+  EXPECT_EQ(ParseAddress("foo bar").search, "foo bar");
+  EXPECT_EQ(ParseAddress("? example.org").search, "example.org");
+  EXPECT_EQ(ParseAddress("? ").Resolve("https://example.org/?q=%s"), GURL());
+  EXPECT_EQ(ParseAddress("x & y").Resolve("https://example.org/?q=%s").spec(),
+            "https://example.org/?q=x+%26+y");
+  EXPECT_FALSE(ParseAddress("javascript:alert(1)").url.is_valid());
+  EXPECT_FALSE(ParseAddress("vbscript:alert(1)").url.is_valid());
+  EXPECT_FALSE(ParseAddress("query").Resolve("javascript:%s").is_valid());
+}
+TEST(Address, SeparatesChromiumSettingsFromYozoraAndKeepsBoardUrlsShort) {
+  url::ScopedSchemeRegistryForTests schemes;
+  url::AddStandardScheme("chrome", url::SCHEME_WITH_HOST);
+  const GURL settings("chrome://settings/privacy");
+  EXPECT_EQ(SidebarAddress(settings), "chrome://settings");
+  EXPECT_EQ(EditUrl(settings), "chrome://settings/privacy");
+  EXPECT_EQ(SidebarAddress(ParseAddress("yozora://settings").url), "Settings");
+  EXPECT_EQ(SidebarAddress(GURL("chrome://history/")), "yozora://history");
+  for (const auto* query :
+       {"page=whiteboards#board-123", "id=123&page=whiteboards",
+        "page=whiteboards&view=canvas"}) {
+    const GURL board(std::string("chrome://yozora-shell/tab.html?") + query);
+    EXPECT_EQ(SidebarAddress(board), "Whiteboards");
+    EXPECT_EQ(EditUrl(board), "yozora://whiteboards");
+  }
+}
+
+TEST(Address, ShowsReadableFilenamesAndKeepsEscapedUrlDelimiters) {
+  const GURL file("file:///tmp/Planning%20%E2%80%93%20M%C3%A1laga%202026.html");
+  EXPECT_EQ(SidebarAddress(file), "Planning – Málaga 2026.html");
+  EXPECT_EQ(SidebarAddress(GURL("file:///tmp/")), "file");
+  EXPECT_EQ(SidebarAddress(GURL("file:///tmp/A%26B.txt")), "A&B.txt");
+  EXPECT_EQ(SidebarAddress(GURL("file:///tmp/%FF.txt")), "%FF.txt");
+  EXPECT_EQ(SidebarAddress(GURL("about:blank")), "");
+  EXPECT_EQ(SidebarAddress(GURL("http://www.example.org:3000/path")),
+            "example.org:3000");
+  EXPECT_EQ(
+      EditUrl(
+          GURL("https://example.org/?q=Nord%20%26%20S%C3%BCd#%C4%8Desk%C3%BD")),
+      "example.org/?q=Nord %26 Süd#český");
+}
+
+TEST(Address, KeepsPathsAndEncodedDelimitersInTheWindowBar) {
+  const GURL page(
+      "http://www.example.org:8080/"
+      "today%27s%20sky%2Ejpg?q=%28%C3%A1%29%21%2a%26%2F#sun");
+  EXPECT_EQ(EditUrl(page),
+            "http://www.example.org:8080/today's sky.jpg?q=(á)!*%26%2F#sun");
+  EXPECT_EQ(SidebarAddress(page), "example.org:8080");
+  EXPECT_EQ(EditUrl(GURL("https://example.org/a%2527b")),
+            "example.org/a%2527b");
+  EXPECT_EQ(EditUrl(GURL("https://example.org/a%0Ab")), "example.org/a%0Ab");
+}
+
+TEST(Address, ShortensOnlyTheHoveredLinkBeforeDecoding) {
+  EXPECT_TRUE(LinkPreview(GURL()).empty());
+  EXPECT_EQ(LinkPreview(GURL("https://example.org/a%20b")), "example.org/a b");
+  const std::string prefix = "https://example.org/a%20b?q=";
+  const std::string at_limit = prefix + std::string(2000 - prefix.size(), 'a');
+  EXPECT_EQ(LinkPreview(GURL(at_limit)), EditUrl(GURL(at_limit)));
+  const GURL longer(at_limit + "last");
+  EXPECT_EQ(LinkPreview(longer), EditUrl(GURL(at_limit)) + "…");
+  EXPECT_TRUE(EditUrl(longer).ends_with("last"));
+}
+
+TEST(Address, EditingAndCompleting) {
+  EXPECT_EQ(EditUrl(ParseAddress("yozora://settings/").url),
+            "yozora://settings");
+  EXPECT_EQ(ParseAddress("yozora://whiteboards").url.spec(),
+            "chrome://yozora-shell/tab.html?page=whiteboards");
+  EXPECT_EQ(ParseAddress("yozora://history").url, GURL("chrome://history"));
+  EXPECT_EQ(EditUrl(GURL("https://foo.org/a%20b")), "foo.org/a b");
+  EXPECT_EQ(SitePrefix("https://www.Foo"), "foo");
+  EXPECT_EQ(SitePrefix("hello world"), "");
+  EXPECT_EQ(SitePrefix("foo.org/path"), "");
+  EXPECT_TRUE(PageIcon(GURL("https://example.org/"))
+                  .contains("allowGoogleServerFallback=0"));
+  EXPECT_TRUE(PageIcon(GURL("file:///private.txt")).empty());
+}
+}  // namespace
+}  // namespace yozora

@@ -5,24 +5,10 @@
  *   node yozora/check.mjs [path/to/Yozora.app]
  *   node yozora/check.mjs --after-relink [times]
  *
- * Without a path it takes the development build (build/src/out/Dev). The
- * browser is started on a profile made for the occasion and deleted after,
- * and is driven over the DevTools protocol; nothing else is needed, not even
- * a network: the pages it opens are served from this script.
- *
- * It checks what Yozora adds to ungoogled-chromium:
- *
- *   - the browser starts, and is the Chromium version Yozora is based on
- *   - uBlock Origin is there as a component, gets ready, and blocks; with
- *     Yozora's interface, that blocking can be switched off for a site
- *   - the shell page is part of the window, shows the window's tabs and
- *     follows them, has the web page laid where it says, and cannot be sent
- *     to another address by its own script
- *   - the overlay page is part of the window too, and an address that is
- *     typed opens in the tab in front
- *
- * It works on a build with the stand-in interface and on one with Yozora's
- * own, and says which it found.
+ * Runs the browser against loopback pages with a disposable profile.
+ * The default is build/src/out/Dev/Yozora.app in the macOS checkout.
+ * Exercises the native frame, its overlay, built-in pages, uBlock Origin
+ * and the Chromium version check using the DevTools protocol.
  *
  * Every line says how long its step took. When a check fails, what the
  * browser itself wrote while it ran is kept, with the steps and what was
@@ -72,7 +58,14 @@ for (let at = 0; at < words.length; at += 1) {
   }
 }
 
-const app = resolve(given ?? join(root, 'build/src/out/Dev/Yozora.app'));
+const platform = [process.env.YOZORA_PLATFORM, resolve(root, '..'),
+  resolve(root, '../yozora-macos'), join(root, 'build/yozora-macos')]
+    .find(folder => folder && existsSync(join(folder, 'flags.macos.gn')));
+if (!platform && (!given || rounds)) {
+  console.error('Set YOZORA_PLATFORM to the macOS checkout or pass the path to the app.');
+  process.exit(2);
+}
+const app = resolve(given ?? join(platform, 'build/src/out/Dev/Yozora.app'));
 const binary = join(app, 'Contents/MacOS/Yozora');
 if (!existsSync(binary)) {
   console.error(`No browser at ${app}. Build one first, or pass the path of one.`);
@@ -82,11 +75,11 @@ if (!existsSync(binary)) {
 // ─── Linked anew, then checked, a number of times ────────────────────────────
 
 if (rounds > 0) {
-  const source = join(root, 'build/src');
+  const source = join(platform, 'build/src');
   const out = dirname(app);
   // Compiled into the library most of the browser's interface is in, which is
   // the one a change of Yozora's usually has linked anew.
-  const touched = join(source, 'chrome/browser/ui/webui/yozora/yozora_shell_handler.cc');
+  const touched = join(source, 'chrome/browser/ui/webui/yozora/window_controller.cc');
   const inside = relative(source, out);
   if (inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside) || !existsSync(touched)) {
     console.error('--after-relink is for a build in build/src, where it can be linked anew.');
@@ -95,14 +88,14 @@ if (rounds > 0) {
   // As yozora/build.sh runs the build: its Python first.
   const env = {
     ...process.env,
-    PATH: `${join(root, 'build/venv/bin')}${delimiter}${process.env.PATH ?? ''}`,
+    PATH: `${join(platform, 'build/venv/bin')}${delimiter}${process.env.PATH ?? ''}`,
   };
   const failures = [];
   for (let round = 1; round <= rounds; round += 1) {
     console.log(`\n── ${round} of ${rounds}: linking anew ──`);
     const now = new Date();
     utimesSync(touched, now, now);
-    const linked = spawnSync('python3', [join(root, 'devutils/run_ninja.py'), '-C', out, 'chrome'], {
+    const linked = spawnSync('python3', [join(platform, 'devutils/run_ninja.py'), '-C', out, 'chrome'], {
       env,
       stdio: 'inherit',
     });
@@ -124,8 +117,7 @@ if (rounds > 0) {
 // The id the browser gives its own copy of uBlock Origin (see ublock.patch).
 const UBLOCK = 'chrome-extension://ncmpilanfjcjfimkboaofipndnpjhnii/';
 const YOZORA = 'chrome://yozora-shell/';
-/** The two pages of Yozora's in a window: both are told which window, in the address. */
-const SHELL = `${YOZORA}?`;
+const SHELL = YOZORA + 'shell.html';
 const OVERLAY = `${YOZORA}overlay.html`;
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -170,9 +162,18 @@ const pages = createServer((request, response) => {
     response.end('<!doctype html><title>Check page plain</title><h1>plain</h1>');
     return;
   }
+  if (name === 'article') {
+    const paragraph = '<p>Walking beside the river, we arrived at the station an hour early. ' +
+        'In the morning light the tide was low, and we could see all the way across the bay. ' +
+        'We stopped at a cafe and looked at the map before setting off along the coast.</p>';
+    response.end('<!doctype html><title>A morning walk along the river</title>' +
+        '<nav>Other walks</nav><main><article><h1>A morning walk along the river</h1>' +
+        paragraph.repeat(10) + '</article></main>');
+    return;
+  }
   // The page asks for an advertising script by its well-known address. A
   // browser that blocks never sends the request, so none leaves this Mac.
-  response.end(`<!doctype html><title>Check page ${name}</title><h1>${name}</h1>
+  response.end(`<!doctype html><title>Check page ${name}</title><h1>${name}</h1><a href="/peek">Preview</a>
 <script>
   window.advert = new Promise((done) => {
     const script = document.createElement('script');
@@ -195,6 +196,9 @@ const browser = spawn(
     `--user-data-dir=${profile}`,
     '--remote-debugging-port=0',
     '--no-first-run',
+    '--disable-background-networking',
+    '--disable-sync',
+    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost',
     '--no-default-browser-check',
     // The check is not to leave anything in the login keychain.
     '--use-mock-keychain',
@@ -207,7 +211,7 @@ const browser = spawn(
 );
 let output = '';
 browser.stderr.on('data', (chunk) => {
-  output += chunk;
+  output = (output + chunk).slice(-2000000);
 });
 // A browser that stops by itself while it is being checked has crashed, or
 // was closed by hand: either explains whatever fails after it.
@@ -252,8 +256,16 @@ async function keepLog() {
 async function stop() {
   if (failed > 0) await keepLog().catch((error) => console.error(`No log was kept: ${error}`));
   const endedByItself = ended;
-  browser.kill('SIGTERM');
-  await Promise.race([new Promise((done) => browser.once('exit', done)), wait(5000)]);
+  if (!ended && port) {
+    try {
+      const {webSocketDebuggerUrl} = await (await fetch('http://127.0.0.1:' + port + '/json/version')).json();
+      const session = await connect(webSocketDebuggerUrl);
+      await Promise.race([session.send('Browser.close').catch(() => {}), wait(1500)]);
+      session.close();
+    } catch {}
+  }
+  if (!ended && !port) browser.kill('SIGTERM');
+  if (!ended) await Promise.race([new Promise((done) => browser.once('exit', done)), wait(5000)]);
   if (browser.exitCode === null && browser.signalCode === null) browser.kill('SIGKILL');
   pages.close();
   rmSync(profile, { recursive: true, force: true });
@@ -308,9 +320,9 @@ let port = '';
 const targets = async () => (await fetch(`http://127.0.0.1:${port}/json`)).json();
 const target = async (address) => (await targets()).find((one) => one.url.startsWith(address));
 
-/** Does `work` with a connection to the target whose address starts with `address`. */
+/** Connects to the given DevTools target or the first matching URL prefix. */
 async function within(address, work) {
-  const found = await target(address);
+  const found = typeof address === 'string' ? await target(address) : address;
   if (!found) throw new Error(`Nothing is open at ${address}`);
   const connection = await connect(found.webSocketDebuggerUrl);
   try {
@@ -394,8 +406,9 @@ try {
     // ─── The shell ───────────────────────────────────────────────────────────
     const shell = await until(() => target(SHELL));
     report(Boolean(shell), 'the shell page is there');
-    report(shell?.type === 'browser_ui', 'it is part of the window, not a tab', shell?.type);
+    report(shell?.type === 'browser_ui', 'it is part of the window', shell?.type);
 
+    if (!shell) throw new Error('Missing native window surface');
     const shown = () => evaluate(SHELL, 'document.body.innerText');
     const both = await until(async () => {
       const text = await shown();
@@ -420,84 +433,352 @@ try {
     const gone = await until(async () => !(await shown()).includes('Check page second'));
     report(Boolean(gone), 'the shell follows a tab being closed');
 
-    // ─── Blocking, switched for a site ───────────────────────────────────────
-    // Yozora's interface has the blocker leave a site alone, and filter it
-    // again, from its address field. The stand-in has no such switch.
-    const real = await evaluate(SHELL, 'typeof window.yozora === "object"');
-    if (real) {
-      const plain = `${site}/plain`;
-      const opened = await control.send('Target.createTarget', { url: plain });
-      const front = () =>
-        evaluate(
-          SHELL,
-          `window.yozora.invoke('state.snapshot').then(({ state }) => {
-            const tab = state.tabs[Object.values(state.windows)[0]?.activeTabId ?? ''];
-            return tab?.url === ${JSON.stringify(plain)} && tab.status === 'ready'
-              ? { id: tab.id, blocking: tab.blocking }
-              : null;
-          })`,
-        );
-      const trusted = () => evaluate(UBLOCK, `µBlock.isTrustedSite(${JSON.stringify(plain)})`);
-      const shown = await until(front);
-      const switchTo = async (blocking) => {
-        if (!shown) return false;
-        await evaluate(
-          SHELL,
-          `window.yozora.invoke('shields.setEnabledForTab', ${JSON.stringify(shown.id)}, ${blocking})`,
-        );
-        return Boolean(
-          await until(async () => (await front())?.blocking === blocking && (await trusted()) === !blocking),
-        );
-      };
-      report(
-        Boolean(shown?.blocking) && (await trusted()) === false,
-        'a page is filtered until its site is let alone',
-      );
-      report(await switchTo(false), 'blocking is switched off for a site, and the shell is told');
-      const back = await switchTo(true);
-      report(back, 'and switched on again');
-      await control.send('Target.closeTarget', { targetId: opened.targetId });
-      // The pages opened after this ask for an advertising script, and only
-      // a blocker that is at work keeps that request on this Mac.
-      if ((await trusted()) !== false) throw new Error('blocking stayed off for the check pages');
-    }
-
-    // ─── Typing an address ───────────────────────────────────────────────────
+    const testing = async (address, expression) =>
+      Boolean(await until(() => evaluate(address, expression)));
+    const capture = async (address, label) => {
+      if (!process.env.YOZORA_PREVIEW) return;
+      const folder = resolve(process.env.YOZORA_PREVIEW);
+      mkdirSync(folder, {recursive: true});
+      const {data} = await within(address, session =>
+          session.send('Page.captureScreenshot', {format: 'png'}));
+      writeFileSync(join(folder, label + '.png'), Buffer.from(data, 'base64'));
+    };
+    report(await testing(SHELL,
+        'typeof window.yozora === "undefined" && !!document.querySelector(".tab-row[data-selected]")'),
+        'C++ supplies the active tab without a global shell API');
+    report(await testing(SHELL, '!!document.querySelector(".extension-button")'),
+        'the address field shows the built-in content blocker');
+    report(await evaluate(UBLOCK, 'µBlock.isTrustedSite(' + JSON.stringify(site) + ') === false'),
+        'the test site is filtered by default');
+    await capture(SHELL, 'window');
     const overlay = await until(() => target(OVERLAY));
-    report(overlay?.type === 'browser_ui', 'the overlay page is there, as part of the window');
+    report(overlay?.type === 'browser_ui', 'the overlay belongs to the window');
+    const click = (address, selector) => evaluate(address,
+        'document.querySelector(' + JSON.stringify(selector) + ').click()');
+    const field = 'document.querySelector("input[data-action=omnibox]")';
+    await click(SHELL, '.address-field-text');
+    const open = await testing(OVERLAY,
+        field + ' && document.activeElement === ' + field + ' && document.hasFocus() && innerWidth > 1');
+    report(open, 'the command bar opens over the page and has the keyboard');
+    if (open) {
+      await wait(300);
+      await capture(OVERLAY, 'edit');
+      await type(OVERLAY, site + '/typed');
+      const went = await until(() => target(site + '/typed'));
+      report(Boolean(went) && !(await target(site + '/first')),
+          'an edited address opens in the current tab');
+      report(await testing(OVERLAY, '!' + field), 'the command bar closes after navigation');
+    }
 
-    // The browser's own address bar is not shown. The stand-in has a field in
-    // the shell; Yozora's interface opens its command bar over the page.
-    if (real) {
-      await evaluate(SHELL, 'window.yozora.invoke("window.openCommandBar", "edit-url")');
-      const open = await until(() =>
-        evaluate(
-          OVERLAY,
-          `(() => {
-            const field = document.querySelector('input');
-            return Boolean(field) && document.activeElement === field && document.hasFocus() &&
-              innerWidth > 1;
-          })()`,
-        ),
-      );
-      report(Boolean(open), 'the command bar opens over the page and has the keyboard');
-      await evaluate(OVERLAY, 'document.querySelector("input")?.select()');
-      await type(OVERLAY, `${site}/typed`);
+    await click(SHELL, '.new-tab-row');
+    const created = await testing(OVERLAY, field + '?.value === ""');
+    report(created, 'New Tab opens an empty command bar');
+    if (created) {
+      await type(OVERLAY, site + '/third');
+      report(Boolean(await until(() => target(site + '/third'))) &&
+          Boolean(await target(site + '/typed')), 'New Tab keeps the previous page open');
+      await testing(SHELL, 'document.querySelector(".tab-row-title")?.textContent === "Check page third"');
+      const order = await evaluate(SHELL,
+          'Array.from(document.querySelectorAll(".tab-row-title"), el => el.textContent)');
+      report(order[0] === 'Check page third' && order[1] === 'Check page typed',
+          'new tabs are first in the sidebar', order.join(', '));
+      await click(SHELL, '.new-tab-row');
+      if (await testing(OVERLAY, field + '?.value === ""')) {
+        const prefix = '127.0.';
+        await within(OVERLAY, session => session.send('Input.insertText', {text: prefix}));
+        report(await testing(OVERLAY, `(() => {
+          const input = ${field};
+          return input.value === ${JSON.stringify(new URL(site).host)} &&
+              input.selectionStart === ${prefix.length} && input.selectionEnd === input.value.length &&
+              document.querySelector('.command-bar-row[data-selected]')?.dataset.kind === 'tab';
+        })()`), 'a site prefix selects just the suggested address suffix');
+        await within(OVERLAY, async session => {
+          for (const type of ['keyDown', 'keyUp']) {
+            await session.send('Input.dispatchKeyEvent', {
+              type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27,
+            });
+          }
+        });
+        await testing(OVERLAY, '!' + field);
+      } else {
+        report(false, 'the command bar reopens to complete a site address');
+      }
+      await click(SHELL, '.tab-row[data-selected] [data-action=close]');
+      report(Boolean(await until(async () => !(await target(site + '/third')))),
+          'the close button removes the live tab');
+    }
+    for (const [page, selector] of [
+      ['settings', '.own-page-icons'], ['welcome', 'h1'], ['archive', '.archive-about'],
+      ['whiteboards', '.wb-tabs'],
+    ]) {
+      const url = YOZORA + 'tab.html?page=' + page;
+      const opened = await control.send('Target.createTarget', {url});
+      const loaded = await testing(url,
+          '!!document.querySelector(' + JSON.stringify(selector) + ')');
+      report(loaded, 'loads the ' + page + ' page using its native handler');
+      report((await target(url))?.type === 'page', page + ' remains an ordinary tab');
+      if (loaded && (page === 'welcome' || page === 'settings')) {
+        report(await testing(url, '!!document.querySelector("[data-item=blocker] [role=switch]:enabled")'),
+            page + ' enables its block list switch when uBlock is ready');
+      }
+      if (loaded) await capture(url, page);
+      await control.send('Target.closeTarget', {targetId: opened.targetId});
+    }
+
+    // A real Option-click must create a peek and leave the underlying tab intact.
+    const scrim = YOZORA + 'scrim.html';
+    const page = site + '/typed';
+    if (await target(page)) {
+      const [x, y] = await evaluate(page, `(() => {
+        const rect = document.querySelector('a').getBoundingClientRect();
+        return [rect.x + rect.width / 2, rect.y + rect.height / 2];
+      })()`);
+      const peekLink = () => within(page, async session => {
+        for (const event of ['mousePressed', 'mouseReleased']) {
+          await session.send('Input.dispatchMouseEvent', {
+            type: event, x, y, button: 'left', buttons: event === 'mousePressed' ? 1 : 0,
+            modifiers: 1, clickCount: 1,
+          });
+        }
+      });
+      await peekLink();
+      const preview = await testing(scrim, '!!document.querySelector(".scrim-controls")');
+      report(preview && Boolean(await target(page)) && Boolean(await until(() => target(site + '/peek'))),
+          'Option-click opens the link in a peek above the current page');
+      if (preview) {
+        report((await target(scrim))?.type === 'browser_ui',
+            'the Peek controls belong to the window');
+        await capture(scrim, 'peek');
+        await click(scrim, '[aria-label="Close peek"]');
+        report(Boolean(await until(async () => !(await target(site + '/peek')))) &&
+            Boolean(await target(page)), 'closing the peek leaves the previous page open');
+        await peekLink();
+        if (await testing(scrim, '!!document.querySelector(".scrim-controls")')) {
+          const previewTab = await until(() => target(site + '/peek'));
+          await click(scrim, '[aria-label="Open as tab"]');
+          report(await testing(SHELL, [
+              'Array.from(document.querySelectorAll(".space-pane[data-active] .tab-row-title"))',
+              '.map(el => el.innerText).join("|").includes("Check page typed|Check page peek")',
+          ].join('')), 'Open as Tab places the peek just below the source page');
+          if (previewTab) await control.send('Target.closeTarget', {targetId: previewTab.id});
+        } else {
+          report(false, 'the same page can be previewed again');
+        }
+      }
+    }
+
+    // Little windows share surface URLs with the ordinary window. Address
+    // individual targets by their DevTools IDs while both are open.
+    const ordinary = await target(SHELL);
+    const known = new Set((await targets()).map(item => item.id));
+    await click(ordinary, '.space-pane[data-active] .new-tab-row');
+    if (await testing(OVERLAY, field + '?.value === ""')) {
+      await within(OVERLAY, session => session.send('Input.insertText', {text: 'new little'}));
+      const action = `[...document.querySelectorAll('.command-bar-row[data-kind=action]')]
+          .find(row => row.querySelector('.command-bar-row-title').innerText === 'New Little Window')`;
+      const available = await testing(OVERLAY, '!!' + action);
+      report(available, 'offers New Little Window in the command bar');
+      if (available) {
+        await evaluate(OVERLAY, action + '.click()');
+        const added = prefix => until(async () => (await targets()).find(item =>
+            item.url.startsWith(prefix) && !known.has(item.id)));
+        const little = await added(SHELL);
+        const input = await added(OVERLAY);
+        const ready = little && input && await testing(input,
+            '!!document.querySelector(".little-field input:focus")');
+        report(Boolean(ready), 'the little window opens with its address field focused');
+        if (ready) {
+          report((await targets()).some(item =>
+              item.type === 'page' && item.url === 'about:blank' && !known.has(item.id)),
+              'an empty little window uses a blank page without loading the new-tab page');
+          await type(input, site + '/little');
+          const keep = await testing(little,
+              "document.querySelector('.little-bar-keep')?.innerText === 'Open in 🌙 Personal' && " +
+              "document.querySelector('.little-bar-host')?.innerText === " + JSON.stringify(site + '/little'));
+          const original = await until(() => target(site + '/little'));
+          report(keep && Boolean(original), 'the little bar offers to keep the page in its original space');
+          if (keep && original) {
+            await capture(little, 'little');
+            await within(original, session => session.send('Runtime.evaluate', {
+              expression: 'void window.open("/extra", "_blank")', userGesture: true,
+            }));
+            report(await testing(ordinary, 'document.body.innerText.includes("Check page extra")') &&
+                await testing(little, 'document.body.innerText.includes("Check page little")'),
+                'extra links become ordinary tabs without replacing the little page');
+            await click(little, '.little-bar-keep');
+            report(Boolean(await until(async () => !(await targets()).some(item => item.id === little.id))) &&
+                await testing(ordinary, 'document.body.innerText.includes("Check page little")') &&
+                (await target(site + '/little'))?.id === original.id,
+                'keeping a little page moves the same live tab into the ordinary window');
+            report(await testing(ordinary, '!!document.querySelector(\'[aria-label="Back"]:disabled\')'),
+                'the hidden placeholder stays out of the kept page history');
+            // The very same tab has since loaded a real page. A new, deliberate
+            // visit to about:blank must leave its row and Back button available.
+            await within(original, session => session.send('Page.navigate', {url: 'about:blank'}));
+            const blank = await testing(ordinary,
+                "!!document.querySelector('.space-pane[data-active] .tab-row[data-selected]') && " +
+                "!!document.querySelector('[aria-label=\"Back\"]:enabled')");
+            if (blank) await click(ordinary, '[aria-label="Back"]');
+            report(blank && Boolean(await until(() => target(site + '/little'))),
+                'visiting about:blank in a kept tab preserves its sidebar row and Back history');
+          }
+        }
+      }
     } else {
-      await evaluate(SHELL, 'document.getElementById("address").focus()');
-      await type(SHELL, `${site}/typed`);
+      report(false, 'the command bar reopens after the tab tests');
     }
-    const went = await until(() => target(`${site}/typed`));
-    const still = await target(`${site}/first`);
-    report(
-      Boolean(went) && !still,
-      'an address that is typed opens in the tab in front',
-      real ? "Yozora's command bar" : "the stand-in's field",
-    );
-    if (real) {
-      const away = await until(() => evaluate(OVERLAY, 'innerWidth <= 1'));
-      report(Boolean(away), 'the command bar is out of the way of the page again');
+
+    // Opening the command bar moves focus to the overlay. A newly created
+    // folder must receive actual keyboard input back in the sidebar.
+    async function runAction(query, title) {
+      await click(SHELL, '.space-pane[data-active] .new-tab-row');
+      if (!(await testing(OVERLAY, field + '?.value === ""'))) return false;
+      await within(OVERLAY, session => session.send('Input.insertText', {text: query}));
+      const row = `[...document.querySelectorAll('.command-bar-row[data-kind=action]')]
+          .find(el => el.querySelector('.command-bar-row-title').innerText === ${JSON.stringify(title)})`;
+      if (!(await testing(OVERLAY, '!!' + row))) return false;
+      await evaluate(OVERLAY, row + '.click()');
+      return true;
     }
+    const folderCreated = await runAction('new folder', 'New Folder');
+    const focused = folderCreated && await testing(SHELL, `(() => {
+      const input = document.querySelector('.inline-edit:focus');
+      return input && document.hasFocus() && input.value.length > 0 &&
+          input.selectionStart === 0 && input.selectionEnd === input.value.length;
+    })()`);
+    report(focused, 'the new folder name is selected and has keyboard focus');
+    if (folderCreated) {
+      await type(SHELL, 'Saved places');
+      report(await testing(SHELL, 'document.body.innerText.includes("Saved places")'),
+          'typing replaces the default folder name');
+      report(Boolean(await until(async () => {
+        for (const page of await targets()) {
+          if (page.type === 'page' && page.url.startsWith(site + '/') &&
+              await evaluate(page, 'document.visibilityState === "visible" && document.hasFocus()')) {
+            return true;
+          }
+        }
+        return false;
+      })), 'finishing a folder name with Enter returns the keyboard to the page');
+    }
+
+    const pin = await control.send('Target.createTarget', {url: site + '/reading'});
+    const selected = `document.querySelector('.space-pane[data-active] .tab-row[data-selected]')
+        ?.innerText.includes('Check page reading')`;
+    const pinned = await testing(SHELL, selected) && await runAction('pin tab', 'Pin or Unpin Tab') &&
+        await testing(SHELL, '!!document.querySelector("[data-drop-list=pinned] .tab-row[data-selected]")');
+    report(pinned, 'a pinned tab remains visible');
+    if (pinned) {
+      const clear = '.space-pane[data-active] .tab-list-clear';
+      const cleared = async () => await testing(SHELL, '!document.querySelector(' +
+          JSON.stringify(clear) + ') && ' + selected) &&
+          (await target(site + '/reading'))?.id === pin.targetId;
+      await click(SHELL, clear);
+      report(await cleared(), 'clearing ordinary tabs keeps the active pinned page in view');
+      await control.send('Target.createTarget', {url: site + '/temporary'});
+      if (await testing(SHELL, 'document.body.innerText.includes("Check page temporary")')) {
+        await click(SHELL, clear);
+        report(await cleared(), 'clearing the active tab returns to the live pin');
+      } else {
+        report(false, 'a new tab can open after clearing ordinary tabs');
+      }
+      const pinRow = '.space-pane[data-active] [data-drop-list=pinned] .tab-row';
+      const reset = pinRow + ' [aria-label="Close and reset tab"]';
+      if (await testing(SHELL, '!!document.querySelector(' + JSON.stringify(reset) + ')')) {
+        await evaluate(site + '/reading', 'document.title = "Updated reading title"');
+        const liveTitle = 'document.querySelector(' + JSON.stringify(pinRow) +
+            ')?.innerText.includes("Updated reading title")';
+        const updated = await testing(SHELL, liveTitle);
+        await click(SHELL, reset);
+        const sleeping = '!!document.querySelector(' +
+            JSON.stringify(pinRow + ' .favicon[data-dimmed]') + ')';
+        report(updated && await testing(SHELL, sleeping + ' && ' + liveTitle),
+            'resetting a pin unloads the page and retains the current title');
+        await control.send('Target.createTarget', {url: site + '/unrelated'});
+        if (await testing(SHELL, 'document.body.innerText.includes("Check page unrelated")')) {
+          await click(SHELL, clear);
+          report(await testing(SHELL, sleeping + ' && !document.querySelector(".tab-row[data-selected]")' +
+              ' && !document.body.innerText.includes("Check page unrelated")'),
+              'clearing a space does not wake sleeping pins');
+          const openPages = (await targets()).filter(item => item.type === 'page');
+          report(openPages.filter(item => item.url === 'about:blank').length === 1 &&
+              !openPages.some(item => item.url.startsWith('chrome://newtab/')),
+              'clearing a space reuses a single blank placeholder');
+        } else {
+          report(false, 'a new page can open alongside a sleeping pin');
+        }
+        await click(SHELL, pinRow);
+        report(await testing(SHELL, selected + ' && !' + sleeping) &&
+            Boolean(await until(() => target(site + '/reading'))),
+            'selecting the sleeping pin reloads the home page');
+        report(Boolean(await until(async () => !(await targets()).some(item =>
+            item.type === 'page' && item.url === 'about:blank'), {timeout: 2000})),
+            'opening a real tab removes the placeholder from the browser tab list');
+        await control.send('Target.createTarget', {url: site + '/ordinary'});
+        if (await testing(SHELL, 'document.body.innerText.includes("Check page ordinary")')) {
+          await click(SHELL, pinRow);
+          const createdSpace = await testing(SHELL, selected) && await runAction('new space', 'New Space');
+          if (createdSpace && await testing(SHELL,
+              '!!document.querySelector(".space-pane[data-active] .inline-edit:focus")')) {
+            await type(SHELL, 'Second space');
+            await click(SHELL, '.space-button[aria-label="Personal"]');
+            report(await testing(SHELL,
+                'document.querySelector(".space-pane[data-active]")?.innerText.includes("Check page ordinary")' +
+                ' && !document.querySelector(".space-pane[data-active] .tab-row[data-selected]")' +
+                ' && !document.querySelector(".space-pane[data-active] .favicon[data-dimmed]")'),
+                'returning from a pin leaves the space open without selecting a different page');
+          } else {
+            report(false, 'a new space opens with its name focused');
+          }
+        } else {
+          report(false, 'a new page can open alongside a reloaded pin');
+        }
+      } else {
+        report(false, 'the active pin offers to close and reset');
+      }
+    }
+
+    // A site may be muted before it has played any audio. The requested
+    // mute state is useful feedback, but it does not make this a media tab.
+    await control.send('Target.createTarget', {url: site + '/silent'});
+    const silent = await testing(SHELL, 'document.body.innerText.includes("Check page silent")');
+    if (silent && await runAction('mute tab', 'Mute Tab')) {
+      await wait(350);
+      if (!await evaluate(SHELL, '!!document.querySelector(\'[aria-label="Unmute tab"]\')')) {
+        await runAction('mute tab', 'Mute Tab');
+      }
+      await control.send('Target.createTarget', {url: site + '/foreground'});
+      report(await testing(SHELL, 'document.body.innerText.includes("Check page foreground")') &&
+          await evaluate(SHELL, '!document.querySelector(".media-bar")'),
+          'muting a silent page never opens the media player');
+    } else {
+      report(false, 'the mute command is available for a silent page');
+    }
+
+    // The Reader button follows the document even when the address stays
+    // the same, as it does on a reload or in a second tab on the same URL.
+    const article = site + '/article';
+    const read = '[aria-label="Reader view"]';
+    const leave = '[aria-label="Leave reader view"]';
+    const offered = selector => testing(SHELL,
+        '!!document.querySelector(' + JSON.stringify(selector) + ')');
+    const original = await control.send('Target.createTarget', {url: article});
+    if (await offered(read)) {
+      await click(SHELL, read);
+      report(await offered(leave) &&
+          await testing(article, '!!document.documentElement.dataset.yozoraReader'),
+          'Reader View offers to return to the original page');
+      const another = await control.send('Target.createTarget', {url: article});
+      report(await offered(read), 'a second copy of the article starts outside Reader View');
+      await control.send('Target.closeTarget', {targetId: another.targetId});
+      report(await offered(leave), 'returning to the article keeps Reader View selected');
+      await within(article, session => session.send('Page.reload'));
+      report(await testing(article, '!!document.querySelector("nav")') && await offered(read),
+          'reloading the same address clears Reader View');
+    } else {
+      report(false, 'an article offers Reader View');
+    }
+    await control.send('Target.closeTarget', {targetId: original.targetId});
 
     // The page's own script cannot take the shell somewhere else.
     await evaluate(SHELL, `void (location.href = ${JSON.stringify(`${site}/elsewhere`)})`).catch(

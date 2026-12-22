@@ -1,0 +1,223 @@
+// Copyright 2026 The Yozora Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+#include "chrome/browser/ui/yozora/window_frame.h"
+
+#include "base/json/json_writer.h"
+#include "testing/gtest/include/gtest/gtest.h"
+
+namespace yozora {
+namespace {
+TEST(WindowLayoutTest, PutsBlockerFirstAndKeepsTheOrderOfOtherExtensions) {
+  FrameState frame;
+  frame.extensions = {{"notes", "  My  \n Notes ", "", true, false, true},
+                      {"walks", "Walks", ""},
+                      {"blocker", "Blocker", "", true, false, true}};
+  frame.PrepareExtensions("blocker");
+  ASSERT_EQ(3u, frame.extensions.size());
+  EXPECT_EQ("blocker", frame.extensions[0].id);
+  EXPECT_TRUE(frame.extensions[0].pinned);
+  EXPECT_EQ("notes", frame.extensions[1].id);
+  EXPECT_EQ("My Notes", frame.extensions[1].title);
+  EXPECT_TRUE(frame.extensions[1].pinned);
+  EXPECT_EQ("walks", frame.extensions[2].id);
+
+  frame.extensions.erase(frame.extensions.begin());
+  frame.PrepareExtensions("absent");
+  ASSERT_EQ(2u, frame.extensions.size());
+  EXPECT_EQ("notes", frame.extensions.front().id);
+}
+
+TEST(WindowLayoutTest, LimitsExtensionGridAfterOrderingAndKeepsWholeEmoji) {
+  FrameState frame;
+  for (int i = 0; i < 44; ++i)
+    frame.extensions.push_back({std::to_string(i), "Title", ""});
+  const std::string prefix(198, 'X');
+  frame.extensions.back().title = prefix + "🌙🌙";
+  frame.PrepareExtensions("43");
+  ASSERT_EQ(40u, frame.extensions.size());
+  EXPECT_EQ("43", frame.extensions.front().id);
+  EXPECT_EQ(prefix + "…", frame.extensions.front().title);
+  EXPECT_EQ("38", frame.extensions.back().id);
+}
+
+TEST(WindowLayoutTest, LongNamesCannotPushWarningsOutOfNotices) {
+  const std::string name(1100, 'X');
+  const FrameNotice notice(4, name + " \n  Warning", "\t Allow ", name, "",
+                           true);
+  EXPECT_EQ(std::string(59, 'X') + "…" + std::string(92, 'X') + " Warning",
+            notice.message);
+  EXPECT_EQ(std::string(999, 'X') + "…", notice.full);
+  EXPECT_EQ("Allow", notice.accept);
+  EXPECT_EQ(std::string(39, 'X') + "…", notice.cancel);
+  EXPECT_TRUE(notice.link.empty());
+  const FrameNotice empty(5, "  ", "", "", "", true);
+  EXPECT_EQ("The browser has something to ask about this page", empty.message);
+  EXPECT_EQ(empty.message, empty.full);
+  const FrameNotice emoji(6,
+                          std::string(58, 'A') + "🌙🌙" + std::string(99, 'B'),
+                          "", "", "", false);
+  EXPECT_EQ(std::string(58, 'A') + "…" + std::string(99, 'B'), emoji.message);
+}
+
+TEST(WindowLayoutTest, DockedCompactFloatingAndFullscreen) {
+  WindowMetrics m;
+  m.width = 1200;
+  m.height = 800;
+  WindowLayout dock(m);
+  EXPECT_EQ(dock.content.ToString(), gfx::Rect(230, 8, 962, 784).ToString());
+  EXPECT_EQ(dock.radius, 10);
+  EXPECT_TRUE(dock.overlay.IsEmpty());
+  m.compact = true;
+  EXPECT_EQ(WindowLayout(m).content.ToString(),
+            gfx::Rect(8, 8, 1184, 784).ToString());
+  m.floating = true;
+  WindowLayout hover(m);
+  EXPECT_EQ(hover.floating.ToString(), gfx::Rect(6, 6, 230, 788).ToString());
+  EXPECT_EQ(hover.overlay.ToString(), gfx::Rect(0, 0, 260, 800).ToString());
+  m.page_fullscreen = true;
+  WindowLayout full(m);
+  EXPECT_TRUE(full.overlay.IsEmpty());
+  EXPECT_TRUE(full.dock.IsEmpty());
+  EXPECT_EQ(full.content.ToString(), gfx::Rect(1200, 800).ToString());
+  EXPECT_EQ(full.radius, 0);
+}
+TEST(WindowLayoutTest, SplitRoundingAndPeek) {
+  WindowMetrics m;
+  m.width = 1201;
+  m.height = 780;
+  m.split = 0.5;
+  m.peek = true;
+  WindowLayout layout(m);
+  ASSERT_EQ(layout.panes.size(), 2u);
+  EXPECT_EQ(layout.panes[0].width(), 478);
+  EXPECT_EQ(layout.panes[1].width(), 477);
+  EXPECT_EQ(layout.panes[0].right() + 8, layout.panes[1].x());
+  EXPECT_EQ(layout.panes[1].right(), layout.content.right());
+  EXPECT_EQ(layout.peek.width(), 770);
+  EXPECT_EQ(layout.peek.height(), layout.content.height());
+  m.split = 0.12;
+  EXPECT_EQ(WindowLayout(m).panes[0].width(), 115);
+  m.split = -1;
+  EXPECT_EQ(WindowLayout(m).panes[0].width(), 96);
+}
+TEST(WindowLayoutTest, LittleAndPrivateFieldAvoidsWindowControls) {
+  WindowMetrics m;
+  m.width = 520;
+  m.height = 600;
+  m.kind = WindowKind::kLittle;
+  EXPECT_EQ(WindowLayout(m).field.ToString(),
+            gfx::Rect(84, 6, 218, 28).ToString());
+  m.kind = WindowKind::kPrivate;
+  EXPECT_EQ(WindowLayout(m).field.ToString(),
+            gfx::Rect(84, 40, 326, 28).ToString());
+  EXPECT_EQ(WindowLayout(m).content.y(), 74);
+  m.page_fullscreen = true;
+  EXPECT_EQ(WindowLayout(m).content.y(), 0);
+}
+TEST(WindowLayoutTest, SmallOverlaysDoNotSwallowTheWholePage) {
+  WindowMetrics m;
+  m.width = 1200;
+  m.height = 800;
+  m.find = true;
+  m.toast = true;
+  m.notices = 5;
+  WindowLayout l(m);
+  EXPECT_EQ(l.find.ToString(), gfx::Rect(808, 20, 372, 44).ToString());
+  EXPECT_EQ(l.notices.ToString(), gfx::Rect(431, 72, 560, 248).ToString());
+  EXPECT_EQ(l.toasts.ToString(), gfx::Rect(491, 330, 440, 48).ToString());
+  EXPECT_FALSE(l.overlay.Contains(gfx::Point(760, 560)));
+  m.modal = true;
+  EXPECT_TRUE(WindowLayout(m).notices.IsEmpty());
+  EXPECT_EQ(WindowLayout(m).overlay.ToString(),
+            gfx::Rect(1200, 800).ToString());
+}
+TEST(FindSessionTest, RefocusAndReplacingWithSameTextKeepCurrentMatch) {
+  FindSession find;
+  EXPECT_FALSE(find.Type("hidden", true));
+  EXPECT_TRUE(find.Request("page", true));
+  EXPECT_EQ("page", find.text());
+  const int initial = find.focus_request();
+  EXPECT_FALSE(find.Type("page", true));
+  EXPECT_FALSE(find.Request("page", true));
+  EXPECT_GT(find.focus_request(), initial);
+  const int refocus = find.focus_request();
+  const int replacement = find.replacement();
+  EXPECT_TRUE(find.Request("page", false));
+  EXPECT_EQ(find.focus_request(), refocus);
+  EXPECT_EQ(find.replacement(), replacement);
+  EXPECT_TRUE(find.Request("selected elsewhere", false));
+  EXPECT_EQ("selected elsewhere", find.text());
+  EXPECT_GT(find.replacement(), replacement);
+  EXPECT_EQ(find.focus_request(), refocus);
+  find.Close();
+  EXPECT_FALSE(find.open());
+}
+
+TEST(FindSessionTest, ClearingAndReopeningDoesNotRestoreSharedText) {
+  FindSession find;
+  EXPECT_TRUE(find.Request("", true));
+  EXPECT_TRUE(find.Type("page", true));
+  EXPECT_TRUE(find.Type("", true));
+  find.Close();
+  EXPECT_TRUE(find.Request("page", true));
+  EXPECT_TRUE(find.text().empty());
+  EXPECT_TRUE(find.Request("moon", true));
+  EXPECT_EQ("moon", find.text());
+  const std::string prefix(511, 'x');
+  EXPECT_TRUE(find.Type(prefix + "🌙", true));
+  EXPECT_EQ(prefix, find.text());
+}
+
+TEST(FindSessionTest, PrivateTermsSurviveStepsWithoutOverwritingSharedFind) {
+  FindSession find;
+  EXPECT_TRUE(find.Request("shared", true));
+  EXPECT_EQ("shared", find.text());
+  EXPECT_TRUE(find.Type("private", false));
+  EXPECT_TRUE(find.Request("shared", false));
+  EXPECT_EQ("private", find.text());
+  find.Close();
+  EXPECT_TRUE(find.Request("shared", true));
+  EXPECT_EQ("private", find.text());
+  EXPECT_TRUE(find.Request("new selection", true));
+  EXPECT_EQ("new selection", find.text());
+}
+
+TEST(WindowFrameTest, PrivateBarShowsThePrivateSpaceBadge) {
+  const WorkspaceState incognito("private");
+  const auto& space = incognito.First();
+  FrameState s;
+  s.metrics.width = 820;
+  s.metrics.height = 620;
+  s.metrics.kind = WindowKind::kPrivate;
+  s.current = space.id;
+  s.spaces.push_back({space.id, space.name, space.icon, {}, {}});
+  const auto view =
+      base::WriteJson(PaintWindow(Surface::kFrame, s, WindowLayout(s.metrics)));
+  ASSERT_TRUE(view);
+  EXPECT_TRUE(view->contains("🕶️"));
+  EXPECT_FALSE(view->contains("🌙"));
+}
+
+TEST(WindowFrameTest, KeepBothPanesMountedDuringSlide) {
+  FrameState s;
+  s.metrics.width = 820;
+  s.metrics.height = 620;
+  s.spaces = {{"first", "One", "1", {}, {}}, {"second", "Two", "2", {}, {}}};
+  s.current = "first";
+  const WindowLayout layout(s.metrics);
+  auto render = [&]() {
+    return base::WriteJson(PaintWindow(Surface::kFrame, s, layout)).value();
+  };
+  const auto before = render();
+  s.current = "second";
+  const auto after = render();
+  for (const auto* html : {&before, &after}) {
+    EXPECT_NE(html->find("\"key\":\"first\""), std::string::npos);
+    EXPECT_NE(html->find("\"key\":\"second\""), std::string::npos);
+  }
+  EXPECT_NE(before.find("\"translate\":\"100% 0\""), std::string::npos);
+  EXPECT_NE(after.find("\"translate\":\"-100% 0\""), std::string::npos);
+}
+}  // namespace
+}  // namespace yozora

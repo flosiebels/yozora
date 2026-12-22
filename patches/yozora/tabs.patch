@@ -1,0 +1,109 @@
+diff --git a/chrome/browser/resource_coordinator/tab_lifecycle_unit.cc b/chrome/browser/resource_coordinator/tab_lifecycle_unit.cc
+index 3416296524..071a91c520 100644
+--- a/chrome/browser/resource_coordinator/tab_lifecycle_unit.cc
++++ b/chrome/browser/resource_coordinator/tab_lifecycle_unit.cc
+@@ -34,6 +34,7 @@
+ #include "chrome/browser/ui/tabs/tab_change_type.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "chrome/browser/web_applications/web_app_tab_helper.h"
++#include "chrome/browser/ui/webui/yozora/yozora_tab_data.h"
+ #include "components/device_event_log/device_event_log.h"
+ #include "components/performance_manager/public/decorators/page_live_state_decorator.h"
+ #include "components/performance_manager/public/features.h"
+@@ -308,6 +309,10 @@ void TabLifecycleUnitSource::TabLifecycleUnit::FinishDiscard(
+   null_contents->GetController().CopyStateFrom(&old_contents->GetController(),
+                                                /* needs_reload */ false);
+ 
++  // What Yozora keeps about the tab stays with the tab, whichever contents
++  // it has.
++  yozora::SetTabData(raw_null_contents, yozora::GetTabData(old_contents));
++
+   AttemptFastKillForDiscard(old_contents, discard_reason);
+ 
+   // This ensures that on reload after discard, the document has
+diff --git a/chrome/browser/sessions/session_service_base.cc b/chrome/browser/sessions/session_service_base.cc
+index 59f610ada3..3a13f9457d 100644
+--- a/chrome/browser/sessions/session_service_base.cc
++++ b/chrome/browser/sessions/session_service_base.cc
+@@ -27,6 +27,7 @@
+ #include "chrome/browser/sessions/session_service_utils.h"
+ #include "chrome/browser/sessions/tab_restore_service_factory.h"
+ #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
++#include "chrome/browser/ui/webui/yozora/yozora_tab_data.h"
+ #include "chrome/browser/ui/browser_init_state.h"
+ #include "chrome/browser/ui/browser_window.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
+@@ -676,6 +677,14 @@ void SessionServiceBase::BuildCommandsForTab(
+         sessions::CreatePinnedStateCommand(session_id, true));
+   }
+ 
++  // What Yozora keeps about the tab (the space it is in, for one) is written
++  // down with it again, or a session written afresh would have lost it.
++  if (const std::string& data = yozora::GetTabData(tab); !data.empty()) {
++    command_storage_manager()->AppendRebuildCommand(
++        sessions::CreateAddTabExtraDataCommand(session_id,
++                                               yozora::kTabDataKey, data));
++  }
++
+   // Record the association between the sessionStorage namespace and the tab.
+   content::SessionStorageNamespaceHandle* session_storage_namespace =
+       tab->GetController().GetDefaultSessionStorageNamespace();
+diff --git a/chrome/browser/ui/browser_live_tab_context.cc b/chrome/browser/ui/browser_live_tab_context.cc
+index cfca5cf128..0ab3b7dd87 100644
+--- a/chrome/browser/ui/browser_live_tab_context.cc
++++ b/chrome/browser/ui/browser_live_tab_context.cc
+@@ -41,6 +41,7 @@
+ #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
+ #include "chrome/browser/ui/ui_features.h"
+ #include "chrome/browser/ui/window_metadata/window_metadata_controller.h"
++#include "chrome/browser/ui/webui/yozora/yozora_tab_data.h"
+ #include "chrome/browser/web_applications/web_app_helpers.h"
+ #include "components/saved_tab_groups/public/features.h"
+ #include "components/saved_tab_groups/public/saved_tab_group.h"
+@@ -201,6 +202,7 @@ std::map<std::string, std::string> BrowserLiveTabContext::GetExtraDataForTab(
+   tabs::TabInterface* const tab = tab_strip_model_->GetTabAtIndex(index);
+ 
+   glic::PopulateGlicExtraData(tab, &extra_data);
++  yozora::PopulateTabExtraData(tab->GetContents(), &extra_data);
+   if (auto* contextual_tasks_controller =
+           contextual_tasks::ContextualTasksPanelController::From(
+               &browser_.get())) {
+diff --git a/chrome/browser/ui/browser_tabrestore.cc b/chrome/browser/ui/browser_tabrestore.cc
+index f2a9542aea..fed328ae03 100644
+--- a/chrome/browser/ui/browser_tabrestore.cc
++++ b/chrome/browser/ui/browser_tabrestore.cc
+@@ -26,6 +26,7 @@
+ #include "chrome/browser/ui/tabs/tab_group_model.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "chrome/browser/ui/webui_browser/webui_browser.h"
++#include "chrome/browser/ui/webui/yozora/yozora_tab_data.h"
+ #include "chrome/common/buildflags.h"
+ #include "components/sessions/content/content_serialized_navigation_builder.h"
+ #include "components/tab_groups/tab_group_id.h"
+@@ -84,6 +85,7 @@ std::unique_ptr<WebContents> CreateRestoredTab(
+                                extension_app_id);
+ 
+   glic::RestoreGlicStateFromExtraData(web_contents.get(), extra_data);
++  yozora::RestoreTabDataFromExtraData(web_contents.get(), extra_data);
+   contextual_tasks::ContextualTasksTabRestoreData::RestoreFromExtraData(
+       web_contents.get(), extra_data);
+   send_tab_to_self::SendTabToSelfActivationTracker::RestoreFromExtraData(
+diff --git a/chrome/browser/ui/sessions/session_service_browser_helper.cc b/chrome/browser/ui/sessions/session_service_browser_helper.cc
+index 18329efc8f..d34dc52882 100644
+--- a/chrome/browser/ui/sessions/session_service_browser_helper.cc
++++ b/chrome/browser/ui/sessions/session_service_browser_helper.cc
+@@ -150,6 +150,14 @@ void SessionServiceBrowserHelper::OnTabStripModelChanged(
+     case TabStripModelChange::kMoved: {
+       auto* move = change.GetMove();
+       SyncHistoryWithTabs(std::min(move->from_index, move->to_index));
++      // Yozora: the tab that moved may be the one in front, or have gone
++      // past it. The session is told where the one in front is now, or the
++      // window comes back with its neighbour in front. Putting two tabs side
++      // by side moves them together, which is when this shows.
++      if (SessionServiceBase* const service = GetSessionServiceIfExisting()) {
++        service->SetSelectedTabInWindow(session_id_,
++                                        tab_strip_model->active_index());
++      }
+       break;
+     }
+     case TabStripModelChange::kReplaced: {

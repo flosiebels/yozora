@@ -1,0 +1,61 @@
+# Copyright 2026 The Yozora Authors
+# SPDX-License-Identifier: GPL-3.0-only
+
+import("//ui/webui/resources/tools/build_webui.gni")
+
+import("//ui/webui/resources/tools/generate_grd.gni")
+
+generate_grd("frame_resources") {
+  grd_prefix = "yozora_shell"
+  out_grd = "$target_gen_dir/frame.grdp"
+  input_files_base_dir = rebase_path(".", "//")
+  input_files = [
+    "drag.js",
+    "frame.js",
+    "gestures.js",
+    "glyphs.js",
+    "paint.js",
+    "page-pip.js",
+    "page-readable.js",
+    "page-reader.js",
+  ]
+}
+
+# The native controls and the in-tab pages use the same style sheets.
+build_webui("build") {
+  grd_prefix = "yozora_shell"
+  extra_grdp_files = [ "$target_gen_dir/frame.grdp" ]
+  extra_grdp_deps = [ ":frame_resources" ]
+  static_files = [
+    "common.css",
+    "overlay.css",
+    "overlay.html",
+    "scrim.html",
+    "shell.css",
+    "shell.html",
+    "sidebar.css",
+    "icons.png",
+    "pages.css",
+    "tab.html",
+  ]
+  ts_files = [
+    "board_tools.ts",
+    "board_view.ts",
+    "board_editor.ts",
+    "board_export.ts",
+    "boards.ts",
+    "build.ts",
+    "color.ts",
+    "theme.ts",
+    "theme_picker.ts",
+    "tab.ts",
+    "whiteboard.ts",
+    "whiteboard_svg.ts",
+  ]
+
+  mojo_files = [ "$root_gen_dir/chrome/browser/ui/webui/yozora/yozora_page.mojom-webui.ts" ]
+  mojo_files_deps =
+      [ "//chrome/browser/ui/webui/yozora:mojo_bindings_ts__generator" ]
+  ts_deps = [ "//ui/webui/resources/mojo:build_ts" ]
+  webui_context_type = "trusted"
+}

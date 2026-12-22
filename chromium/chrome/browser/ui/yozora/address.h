@@ -1,0 +1,31 @@
+// Copyright 2026 The Yozora Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+#ifndef CHROME_BROWSER_UI_YOZORA_ADDRESS_H_
+#define CHROME_BROWSER_UI_YOZORA_ADDRESS_H_
+
+#include <string>
+#include <string_view>
+
+#include "url/gurl.h"
+
+namespace yozora {
+
+// Keep navigation separate from suggestions. An explicit URL, a local address
+// or a pasted link must never cause a remote lookup of its text.
+struct Address {
+  GURL url;
+  std::string search;
+  GURL Resolve(std::string search_template) const;
+};
+Address ParseAddress(std::string_view text);
+std::string SidebarAddress(const GURL& url);
+std::string EditUrl(const GURL& url);
+std::string LinkPreview(const GURL& url);
+std::string SitePrefix(std::string_view raw);
+std::string SiteLabel(const GURL& url);
+std::string PageIcon(const GURL& url);
+bool IsPlaceholder(const GURL& url, bool spare);
+
+}  // namespace yozora
+#endif  // CHROME_BROWSER_UI_YOZORA_ADDRESS_H_

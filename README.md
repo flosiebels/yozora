@@ -1,34 +1,52 @@
 <div align="center">
-    <img src="yozora/icon/Assets.xcassets/AppIcon.appiconset/appicon_256.png" width="128" alt="Yozora icon">
+    <img src="yozora/icon/Assets.xcassets/AppIcon.appiconset/appicon_256.png" width="120" alt="Yozora icon">
     <h1>Yozora</h1>
-    <p><b>Yozora is a WIP and is not meant for general use!</b></p>
-    <br>
+    <p>A Chromium browser for macOS with spaces, vertical tabs and whiteboards.</p>
+    <a href="https://github.com/flosiebels/yozora/releases/latest">Download for Apple silicon</a>
 </div>
-
-## What it fetches by itself
-
-| | |
-| --- | --- |
-| uBlock Origin | Fetches newer block lists about once a day, so it keeps blocking new ads and trackers. Can be switched off. |
-| Search suggestions | Sends what you type to your search engine for better recommendations. Turned off by default. |
-| Chrome Extensions | Checked for updates every few hours, only for extensions you installed from the Chrome Web Store. |
-| Yozora itself | Asks GitHub for a newer version when it starts and every hour, and installs it when you quit. Can be switched off. |
-| Telemetry | No usage statistics or crash reports are ever sent. |
 
 ## Download
 
-[macOS (Apple Silicon)](https://github.com/flosiebels/yozora/releases/latest)
+> [!NOTE]
+> Yozora is still in development. If something breaks, please check
+> [existing issues](https://github.com/flosiebels/yozora/issues) before opening a new one.
 
-## Credits
+Yozora requires an Apple silicon Mac running macOS 13 or later.
+[Download the latest release](https://github.com/flosiebels/yozora/releases/latest),
+open the archive and drag Yozora into Applications.
 
-- [chromium](https://github.com/chromium/chromium)
-- [ungoogled-chromium](https://github.com/ungoogled-software/ungoogled-chromium)
-- [uBlock Origin](https://github.com/gorhill/uBlock)
+Yozora checks for updates automatically and installs them when you quit.
+You can turn automatic updates off in Settings.
 
-## License
+## What connects to the internet
 
-Yozora's own code, everything in [`yozora/`](yozora), is licensed under the
-[GNU General Public License v3.0](yozora/LICENSE). 
+| Feature | What it does |
+| --- | --- |
+| Content blocking | uBlock Origin refreshes its filter lists about once a day. You can disable these updates. |
+| Search suggestions | When enabled, sends what you type to your search engine. Off by default. |
+| Extensions | Checks for updates to extensions you installed from the Chrome Web Store every few hours. |
+| Browser updates | Checks GitHub at startup and once an hour when automatic updates are enabled. |
 
-The ungoogled-chromium
-files it builds on remain under the [BSD 3-Clause License](LICENSE).
+Yozora sends no usage statistics or crash reports.
+
+## Repositories
+
+- [yozora](https://github.com/flosiebels/yozora) contains the browser interface,
+  [Chromium source files](chromium) and [patches](patches/series).
+- [yozora-macos](https://github.com/flosiebels/yozora-macos) builds and packages the macOS app.
+
+## Contributing
+
+The [release notes](https://github.com/flosiebels/yozora/releases/latest)
+link to the matching macOS checkout. Start with `docs/building.md` there.
+For browser changes, edit Yozora’s files under `chromium/` or add a patch
+for an existing Chromium file. Run `./dev validate` to check the source tree.
+
+## Credits and license
+
+Yozora builds on [Chromium](https://www.chromium.org/) and
+[ungoogled-chromium](https://github.com/ungoogled-software/ungoogled-chromium).
+[uBlock Origin](https://github.com/gorhill/uBlock) provides content blocking.
+
+Yozora’s own code and patches use the [GPLv3](yozora/LICENSE).
+The original ungoogled-chromium files retain their [BSD license](LICENSE).

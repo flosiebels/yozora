@@ -1,0 +1,182 @@
+# Copyright 2026 The Yozora Authors
+# Part of Yozora, which is free software under the GNU General Public
+# License, version 3: see yozora/LICENSE in Yozora's repository.
+# SPDX-License-Identifier: GPL-3.0-only
+
+import("//mojo/public/tools/bindings/mojom.gni")
+
+source_set("yozora") {
+  sources = [
+    "yozora_app_icon.h",
+    "yozora_links.h",
+    "window_controller.h",
+    "yozora_shell_host.h",
+    "yozora_ui.h",
+    "yozora_updater.h",
+    "yozora_version.h",
+  ]
+
+  public_deps = [
+    ":mojo_bindings",
+    ":window_types",
+    "//chrome/browser/ui/yozora",
+    "//base",
+    "//chrome/browser:command_updater_impl",
+    "//chrome/browser/extensions",
+    "//chrome/browser/media/webrtc",
+    "//chrome/browser/profiles:profile_util",
+    "//chrome/browser/ui/toolbar",
+    "//chrome/common",
+    "//components/bookmarks/browser",
+    "//components/download/content/public",
+    "//components/find_in_page",
+    "//components/infobars/core",
+    "//components/omnibox/browser",
+    "//components/prefs",
+    "//components/search_engines",
+    "//content/public/browser",
+    "//extensions/browser",
+    "//mojo/public/cpp/bindings",
+    "//ui/webui",
+  ]
+}
+
+# The settings Yozora keeps in a profile. By itself, so that the code that
+# registers every profile setting can reach it without the rest.
+source_set("prefs") {
+  sources = [
+    "yozora_prefs.cc",
+    "yozora_prefs.h",
+  ]
+
+  deps = [
+    "//components/pref_registry",
+    "//components/prefs",
+  ]
+}
+
+# What Yozora keeps about a tab. By itself, so that the code that saves and
+# restores sessions can reach it without the rest.
+source_set("tab_data") {
+  sources = [
+    "yozora_tab_data.cc",
+    "yozora_tab_data.h",
+  ]
+
+  deps = [
+    "//base",
+    "//content/public/browser",
+  ]
+}
+
+source_set("impl") {
+  sources = [
+    "yozora_app_icon_mac.mm",
+    "yozora_blocker.cc",
+    "yozora_blocker.h",
+    "yozora_find_text.h",
+    "yozora_find_text_mac.mm",
+    "yozora_profiles.cc",
+    "window_controller.cc",
+    "window_board.cc",
+    "window_commands.cc",
+    "window_search.cc",
+    "window_services.cc",
+    "window_spaces.cc",
+    "window_menus.cc",
+    "yozora_page_handler.cc",
+    "yozora_page_handler.h",
+    "yozora_shell_host.cc",
+    "yozora_ui.cc",
+    "yozora_updater_mac.mm",
+    "yozora_version_mac.mm",
+
+  ]
+
+  deps = [
+    ":prefs",
+    ":tab_data",
+    ":yozora",
+    ":whiteboards",
+    "//net",
+    "//components/url_formatter",
+    "//base:build_time",
+    "//base:i18n",
+    "//chrome/app:command_ids",
+    "//chrome/browser:browser_process",
+    "//chrome/browser:primitives",
+    "//chrome/browser:shell_integration",
+    "//chrome/browser/autocomplete",
+    "//chrome/browser/bookmarks",
+    "//chrome/browser/extensions",
+    "//chrome/browser/history",
+    "//chrome/browser/lifetime",
+    "//chrome/browser/media/webrtc",
+    "//chrome/browser/profiles",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/resource_coordinator",
+    "//chrome/browser/resource_coordinator:mojo_bindings",
+    "//chrome/browser/resources/yozora_shell:resources",
+    "//chrome/browser/search_engines",
+    "//chrome/browser/sessions",
+    "//chrome/browser/ui:browser_commands",
+    "//chrome/browser/ui:browser_tabstrip",
+    "//chrome/browser/ui:bubble_anchor_util",
+    "//chrome/browser/ui:simple_message_box_headers",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/browser_window:create_browser_window",
+    "//chrome/browser/ui/exclusive_access",
+    "//chrome/browser/ui/navigator",
+    "//chrome/browser/ui/page_info",
+    "//chrome/browser/ui/tabs:tab_strip",
+    "//chrome/browser/ui/tabs/tab_strip_api",
+    "//chrome/browser/ui/webui:favicon_source",
+    "//chrome/browser/ui/webui:webui_util",
+    "//components/bookmarks/browser",
+    "//components/content_settings/browser",
+    "//components/download/content/public",
+    "//components/download/public/common:public",
+    "//components/favicon_base",
+    "//components/history/core/browser",
+    "//components/infobars/content",
+    "//components/infobars/core",
+    "//components/omnibox/browser",
+    "//components/prefs",
+    "//components/search_engines",
+    "//components/sessions",
+    "//components/split_tabs",
+    "//components/tabs:public",
+    "//components/version_info",
+    "//components/zoom",
+    "//extensions/browser",
+    "//services/network/public/mojom",
+    "//third_party/metrics_proto",
+    "//ui/base",
+    "//ui/base/mojom",
+    "//components/viz/common",
+    "//skia",
+    "//ui/gfx/codec",
+    "//ui/gfx/geometry",
+    "//url",
+  ]
+}
+
+source_set("whiteboards") {
+  sources = [
+    "yozora_whiteboards.cc",
+    "yozora_whiteboards.h",
+  ]
+  deps = [ "//url" ]
+  public_deps = [ "//base" ]
+}
+
+mojom("mojo_bindings") {
+  sources = [ "yozora_page.mojom" ]
+  public_deps = [ "//url/mojom:url_mojom_gurl" ]
+  webui_module_path = "/"
+}
+
+mojom("window_types") {
+  sources = [ "window_types.mojom" ]
+  public_deps = [ "//url/mojom:url_mojom_gurl" ]
+}

@@ -1,0 +1,1006 @@
+diff --git a/chrome/browser/renderer_host/chrome_render_widget_host_view_mac_delegate.mm b/chrome/browser/renderer_host/chrome_render_widget_host_view_mac_delegate.mm
+index efab23b347..0b571537fe 100644
+--- a/chrome/browser/renderer_host/chrome_render_widget_host_view_mac_delegate.mm
++++ b/chrome/browser/renderer_host/chrome_render_widget_host_view_mac_delegate.mm
+@@ -16,6 +16,7 @@
+ #include "chrome/browser/ui/browser_commands.h"
+ #include "chrome/browser/ui/tabs/inactive_window_mouse_event_controller.h"
+ #include "chrome/common/url_constants.h"
++#include "chrome/common/webui_url_constants.h"
+ #include "chrome/common/webui_url_utils.h"
+ #include "components/prefs/pref_service.h"
+ #include "components/spellcheck/browser/pref_names.h"
+@@ -32,6 +33,7 @@
+ #include "content/public/browser/render_widget_host_view.h"
+ #include "content/public/browser/user_browser_context.h"
+ #include "content/public/browser/web_contents.h"
++#include "content/public/common/url_constants.h"
+ #include "mojo/public/cpp/bindings/remote.h"
+ #include "services/service_manager/public/cpp/interface_provider.h"
+ #include "ui/base/mojom/window_open_disposition.mojom.h"
+@@ -398,6 +400,19 @@ - (AcceptMouseEvents)acceptsMouseEventsOption {
+     return AcceptMouseEvents::kWhenInActiveApp;
+   }
+ 
++  // Yozora: the shell's pages are the window's own interface. While a bubble
++  // of the window has the keyboard (an extension's panel, most of all), a
++  // press on them is a press and not only the window being chosen: another
++  // extension's button opens its panel with the one press. The window is
++  // still the main one then; a window behind another is chosen first, as
++  // before.
++  const GURL& yozoraURL = webContents->GetVisibleURL();
++  if (yozoraURL.SchemeIs(content::kChromeUIScheme) &&
++      yozoraURL.host() == chrome::kChromeUIYozoraShellHost &&
++      self.nsView.window.mainWindow) {
++    return AcceptMouseEvents::kWhenInActiveApp;
++  }
++
+   // If this web contents is in a tab, and the tab wants to accept mouse events
+   // while the window is inactive.
+   if (tabs::TabInterface* tab =
+diff --git a/chrome/browser/ui/views/frame/browser_frame_view_mac.mm b/chrome/browser/ui/views/frame/browser_frame_view_mac.mm
+index 107a5752a1..80275745ca 100644
+--- a/chrome/browser/ui/views/frame/browser_frame_view_mac.mm
++++ b/chrome/browser/ui/views/frame/browser_frame_view_mac.mm
+@@ -519,6 +519,13 @@ FullscreenToolbarStyle GetUserPreferredToolbarStyle(bool always_show) {
+     return;
+   }
+ 
++  // Yozora: its window has no frame of the browser's to colour. All of it is
++  // drawn by Yozora's shell, on the window's own ground (see
++  // BrowserNativeWidgetMac::AddYozoraBackdrop()), which this would cover.
++  if (GetBrowserView()->GetIsNormalType()) {
++    return;
++  }
++
+   const SkColor frame_color =
+       GetFrameColor(BrowserFrameActiveState::kUseCurrent);
+   canvas->DrawColor(frame_color);
+diff --git a/chrome/browser/ui/views/frame/browser_native_widget_mac.h b/chrome/browser/ui/views/frame/browser_native_widget_mac.h
+index 7c85a21674..71b7a1d6d5 100644
+--- a/chrome/browser/ui/views/frame/browser_native_widget_mac.h
++++ b/chrome/browser/ui/views/frame/browser_native_widget_mac.h
+@@ -109,6 +109,12 @@ class BrowserNativeWidgetMac : public views::NativeWidgetMac,
+  private:
+   bool IsGlassEligible() const;
+   void UpdateGlassEligibility(bool is_glass_eligible);
++
++  // Yozora: gives the window the system's own material for what lies under
++  // a window's content (what is behind the window, blurred) as its ground.
++  // Yozora's shell is drawn over it,
++  // see-through where it draws nothing, and tints it.
++  void AddYozoraBackdrop();
+   void UpdateBackgroundGeometry();
+   void UpdateBackgroundColor();
+   std::optional<int> GetGlassFrameHeight() const;
+@@ -132,6 +138,9 @@ class BrowserNativeWidgetMac : public views::NativeWidgetMac,
+   NSView* __strong glass_background_view_;
+   NSView* __strong tint_view_;
+   NSView* __strong opaque_background_view_;
++  // Yozora: what a Yozora window has for its ground. See
++  // AddYozoraBackdrop().
++  NSView* __strong yozora_backdrop_view_;
+ 
+   std::optional<SkColor> last_theme_color_;
+   std::optional<bool> last_is_vertical_tabs_;
+diff --git a/chrome/browser/ui/views/frame/browser_native_widget_mac.mm b/chrome/browser/ui/views/frame/browser_native_widget_mac.mm
+index 261d990252..2da23436cc 100644
+--- a/chrome/browser/ui/views/frame/browser_native_widget_mac.mm
++++ b/chrome/browser/ui/views/frame/browser_native_widget_mac.mm
+@@ -165,6 +165,17 @@ - (NSView*)hitTest:(NSPoint)point {
+ }
+ @end
+ 
++// Yozora: the ground of a Yozora window. It takes no presses: those are for
++// the pages drawn over it.
++@interface YozoraBackdropView : NSVisualEffectView
++@end
++
++@implementation YozoraBackdropView
++- (NSView*)hitTest:(NSPoint)point {
++  return nil;
++}
++@end
++
+ @interface OpaqueFrameBackgroundView : NSView
+ @end
+ 
+@@ -805,6 +816,12 @@ - (NSTouchBar*)makeTouchBar {
+       GetWidget()->RegisterPaintAsActiveChangedCallback(
+           base::BindRepeating(&BrowserNativeWidgetMac::UpdateBackgroundColor,
+                               base::Unretained(this)));
++  // Yozora draws an ordinary browser window itself, on a ground of the
++  // system's.
++  if (browser_view_->browser()->GetType() ==
++      BrowserWindowInterface::Type::TYPE_NORMAL) {
++    AddYozoraBackdrop();
++  }
+   // GlassFrameService is only available if glass frame is enabled.
+   if (auto* const glass_frame_service = GlassFrameService::GetInstance()) {
+     glass_eligibility_subscription_ =
+@@ -1037,6 +1054,33 @@ - (NSTouchBar*)makeTouchBar {
+   has_multiple_profiles_open_ = false;
+ }
+ 
++void BrowserNativeWidgetMac::AddYozoraBackdrop() {
++  if (yozora_backdrop_view_ || !GetNSWindowHost()) {
++    return;
++  }
++  NSWindow* const ns_window = GetNSWindowHost()->GetInProcessNSWindow();
++  if (!ns_window) {
++    return;
++  }
++  // What the browser's own views draw is drawn over the backdrop, and has
++  // to let it through where they draw nothing.
++  GetNSWindowHost()->SetLayerAndCompositorOpaque(false);
++
++  NSView* const content_view = [ns_window contentView];
++  NSVisualEffectView* const backdrop =
++      [[YozoraBackdropView alloc] initWithFrame:content_view.bounds];
++  backdrop.material = NSVisualEffectMaterialUnderWindowBackground;
++  backdrop.blendingMode = NSVisualEffectBlendingModeBehindWindow;
++  backdrop.state = NSVisualEffectStateFollowsWindowActiveState;
++  backdrop.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
++  yozora_backdrop_view_ = backdrop;
++  // Under everything: the window's subviews are kept in an order that has
++  // such views first (see SubviewSorter in remote_cocoa).
++  [content_view addSubview:yozora_backdrop_view_
++                positioned:NSWindowBelow
++                relativeTo:nil];
++}
++
+ bool BrowserNativeWidgetMac::IsGlassEligible() const {
+   if (auto* const glass_frame_service = GlassFrameService::GetInstance()) {
+     if (auto* const browser = browser_view_->browser()) {
+@@ -1129,6 +1173,14 @@ - (NSTouchBar*)makeTouchBar {
+ }
+ 
+ void BrowserNativeWidgetMac::UpdateBackgroundGeometry() {
++  // Yozora: its backdrop is as large as the window's content, whatever that
++  // comes to be (the window has no size yet when the backdrop is made).
++  if (yozora_backdrop_view_ && GetNSWindowHost()) {
++    if (NSWindow* const window = GetNSWindowHost()->GetInProcessNSWindow()) {
++      yozora_backdrop_view_.frame = [window contentView].bounds;
++    }
++  }
++
+   if (!glass_background_view_ || !GetNSWindowHost()) {
+     return;
+   }
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+index abfefb902f..8ecc630b4e 100644
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -187,6 +187,10 @@
+ #include "chrome/browser/ui/views/frame/top_controls_slide_controller.h"
+ #include "chrome/browser/ui/views/frame/vertical_tab_strip_background_blur_backdrop.h"
+ #include "chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h"
++#include "chrome/browser/ui/views/frame/yozora_overlay_view.h"
++#include "chrome/browser/ui/views/frame/yozora_peek_view.h"
++#include "chrome/browser/ui/views/frame/yozora_scrim_view.h"
++#include "chrome/browser/ui/views/frame/yozora_shell_view.h"
+ #include "chrome/browser/ui/views/frame/web_contents_close_handler.h"
+ #include "chrome/browser/ui/views/fullscreen_control/fullscreen_control_host.h"
+ #include "chrome/browser/ui/views/glic/glic_button_interface.h"
+@@ -954,6 +958,11 @@ BrowserView::BrowserView(BrowserWindowInterface* browser)
+       views::kElementIdentifierKey,
+       BrowserViewLayoutViews::kMainBackgroundRegionElementId);
+ 
++  // Yozora draws the window itself, under everything the browser puts in it.
++  if (browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL) {
++    yozora_shell_view_ = AddChildView(std::make_unique<YozoraShellView>(this));
++  }
++
+   top_container_ = AddChildView(std::make_unique<TopContainerView>(this));
+   top_container_insertion_index_ = GetIndexOf(top_container_.get());
+ 
+@@ -1043,6 +1052,20 @@ BrowserView::BrowserView(BrowserWindowInterface* browser)
+   // bar widget.
+   find_bar_host_view_ = AddChildView(std::make_unique<View>());
+ 
++  // Over the web page and what the browser hangs on it; under the scrims
++  // that dim the whole window. A page in a peek and the scrim beneath it
++  // come first: what the overlay shows is over those too.
++  if (yozora_shell_view_) {
++    yozora_scrim_view_ = AddChildView(std::make_unique<YozoraScrimView>(this));
++    yozora_peek_view_ =
++        AddChildView(std::make_unique<YozoraPeekView>(GetProfile()));
++    yozora_shell_view_->set_peek_view(yozora_peek_view_);
++    yozora_overlay_view_ =
++        AddChildView(std::make_unique<YozoraOverlayView>(this));
++    yozora_shell_view_->AttachSurfaces(yozora_overlay_view_,
++                                      yozora_scrim_view_);
++  }
++
+   window_scrim_view_ = AddChildView(std::make_unique<ScrimView>());
+   window_scrim_view_->layer()->SetName("BrowserView:WindowScrimView");
+ 
+@@ -1154,6 +1177,14 @@ BrowserView::~BrowserView() {
+   // before `RemoveAllChildViews()` is called to avoid dangling.
+   browser_widget_ = nullptr;
+   main_background_region_ = nullptr;
++  if (yozora_shell_view_) {
++    yozora_shell_view_->AttachSurfaces(nullptr, nullptr);
++    yozora_shell_view_->set_peek_view(nullptr);
++  }
++  yozora_shell_view_ = nullptr;
++  yozora_overlay_view_ = nullptr;
++  yozora_scrim_view_ = nullptr;
++  yozora_peek_view_ = nullptr;
+   top_container_ = nullptr;
+   web_app_frame_toolbar_ = nullptr;
+   web_app_window_title_ = nullptr;
+@@ -1921,6 +1952,12 @@ void BrowserView::SetTopControlsGestureScrollInProgress(bool in_progress) {
+ 
+ std::vector<StatusBubble*> BrowserView::GetStatusBubbles() {
+   std::vector<StatusBubble*> status_bubbles;
++  // Yozora: nothing is said in a bubble over the page. Where a link leads
++  // is shown at the foot of the sidebar, by the shell; that a page is
++  // loading, by its tab.
++  if (yozora_shell_view_) {
++    return status_bubbles;
++  }
+   for (auto* contents_web_view : GetAllVisibleContentsWebViews()) {
+     if (StatusBubble* bubble = contents_web_view->GetStatusBubble()) {
+       status_bubbles.push_back(bubble);
+@@ -2028,6 +2065,11 @@ void BrowserView::OnActiveTabChanged(content::WebContents* old_contents,
+                                      int reason) {
+   CHECK(new_contents, base::NotFatalUntil::M162);
+   TRACE_EVENT0("ui", "BrowserView::OnActiveTabChanged");
++  // A page that was shown in a peek and is now the tab in front's is shown
++  // where every tab in front is, and in one place only.
++  if (yozora_shell_view_) {
++    yozora_shell_view_->ReleasePeek(new_contents);
++  }
+   views::WebView* active_contents_view = GetActiveContentsWebView();
+   bool tab_change_in_split_view =
+       IsTabChangeInSplitView(old_contents, new_contents);
+@@ -4604,9 +4646,36 @@ void BrowserView::GetAccessiblePanes(std::vector<views::View*>* panes) {
+   }
+ }
+ 
++bool BrowserView::IsInYozoraDragRegion(const gfx::Point& point) const {
++  if (!yozora_shell_view_ || !yozora_shell_view_->GetVisible()) {
++    return false;
++  }
++  // The shell lies under the web page: where the page is, the page is what
++  // is pressed, whatever the shell has underneath it.
++  if (multi_contents_view_ &&
++      multi_contents_view_->bounds().Contains(point)) {
++    return false;
++  }
++  gfx::Point point_in_shell(point);
++  views::View::ConvertPointToTarget(this, yozora_shell_view_, &point_in_shell);
++  return yozora_shell_view_->IsDraggable(point_in_shell);
++}
++
+ bool BrowserView::ShouldDescendIntoChildForEventHandling(
+     gfx::NativeView child,
+     const gfx::Point& location) {
++  // The shell is a web page, which would take every press on it for itself.
++  // Where it says the window is to be moved by, the window takes the press.
++  if (yozora_shell_view_) {
++    gfx::Point point_in_browser_view(location);
++    views::View::ConvertPointToTarget(GetWidget()->GetRootView(), this,
++                                      &point_in_browser_view);
++    if (IsInYozoraDragRegion(point_in_browser_view) &&
++        !WidgetOwnedByAnchorContainsPoint(point_in_browser_view)) {
++      return false;
++    }
++  }
++
+   // Window for PWAs with window-controls-overlay display override should claim
+   // mouse events that fall within the draggable region.
+   web_app::AppBrowserController* controller =
+@@ -4764,6 +4833,18 @@ int BrowserView::NonClientHitTest(const gfx::Point& point) {
+   views::View::ConvertPointToTarget(parent(), this,
+                                     &point_in_browser_view_coords);
+ 
++  // In a Yozora window everything that is not the web page is the shell's,
++  // and the shell says which parts of itself move the window. Nothing of the
++  // browser's own toolbar or tab strip is on screen to ask.
++  if (yozora_shell_view_) {
++    if (IsInYozoraDragRegion(point_in_browser_view_coords)) {
++      return WidgetOwnedByAnchorContainsPoint(point_in_browser_view_coords)
++                 ? HTCLIENT
++                 : HTCAPTION;
++    }
++    return views::ClientView::NonClientHitTest(point);
++  }
++
+   // Check if the point is in the web_app_frame_toolbar_. Because this toolbar
+   // can entirely be within the window controls overlay area, this check needs
+   // to be done before the window controls overlay area check below.
+@@ -5206,6 +5287,10 @@ void BrowserView::AddedToWidget() {
+       side_panel_content_transition_scrim_view_;
+   layout_views.main_shadow_overlay = main_shadow_overlay_;
+   layout_views.main_background_region = main_background_region_;
++  layout_views.yozora_shell = yozora_shell_view_;
++  layout_views.yozora_overlay = yozora_overlay_view_;
++  layout_views.yozora_scrim = yozora_scrim_view_;
++  layout_views.yozora_peek = yozora_peek_view_;
+   layout_views.top_container = top_container_;
+   layout_views.web_app_frame_toolbar = web_app_frame_toolbar_;
+   layout_views.web_app_window_title = web_app_window_title_;
+diff --git a/chrome/browser/ui/views/frame/browser_view.h b/chrome/browser/ui/views/frame/browser_view.h
+index 39f1b1c431..45e43eb998 100644
+--- a/chrome/browser/ui/views/frame/browser_view.h
++++ b/chrome/browser/ui/views/frame/browser_view.h
+@@ -81,6 +81,10 @@ class BrowserWindowInterface;
+ class BrowserViewLayout;
+ class ContentsContainerView;
+ class ContentsWebView;
++class YozoraOverlayView;
++class YozoraPeekView;
++class YozoraScrimView;
++class YozoraShellView;
+ class CustomFloatingCorner;
+ struct DropData;
+ class ExclusiveAccessBubbleViews;
+@@ -271,6 +275,8 @@ class BrowserView : public BrowserWindow,
+ 
+   MultiContentsView* multi_contents_view() { return multi_contents_view_; }
+ 
++  YozoraShellView* yozora_shell_view() { return yozora_shell_view_; }
++
+   // Returns either the Horizontal or Vertical TabStrip.
+   TabStripRegionView* tab_strip_view() const;
+ 
+@@ -703,6 +709,10 @@ class BrowserView : public BrowserWindow,
+   bool ShouldDescendIntoChildForEventHandling(
+       gfx::NativeView child,
+       const gfx::Point& location) override;
++
++  // Whether `point`, in this view's coordinates, is on a part of Yozora's
++  // shell that moves the window when dragged.
++  bool IsInYozoraDragRegion(const gfx::Point& point) const;
+   bool RotatePaneFocusFromView(views::View* focused_view,
+                                bool forward,
+                                bool enable_wrapping) override;
+@@ -1143,6 +1153,17 @@ class BrowserView : public BrowserWindow,
+   // side_panel are displayed on.
+   raw_ptr<views::View> main_background_region_ = nullptr;
+ 
++  // Yozora's shell: a page that lies under everything else in the window and
++  // draws all of it that is not a web page. Only in an ordinary browser
++  // window; null in a popup, an app window and the like.
++  raw_ptr<YozoraShellView> yozora_shell_view_ = nullptr;
++  // And its overlay: what Yozora shows over the web page, above it.
++  raw_ptr<YozoraOverlayView> yozora_overlay_view_ = nullptr;
++  // A page shown over the web page in a peek, and the scrim between the
++  // two: both under the overlay.
++  raw_ptr<YozoraScrimView> yozora_scrim_view_ = nullptr;
++  raw_ptr<YozoraPeekView> yozora_peek_view_ = nullptr;
++
+   // The view that contains the primary UI (Toolbar, BookmarksBar, InfoBar,
+   // WebContents, and Side panel).
+   raw_ptr<ShadowOverlayView> main_shadow_overlay_ = nullptr;
+diff --git a/chrome/browser/ui/views/frame/contents_container_view.cc b/chrome/browser/ui/views/frame/contents_container_view.cc
+index a478082322..381aa68bad 100644
+--- a/chrome/browser/ui/views/frame/contents_container_view.cc
++++ b/chrome/browser/ui/views/frame/contents_container_view.cc
+@@ -196,6 +196,9 @@ std::vector<views::View*> ContentsContainerView::GetAccessiblePanes() {
+ void ContentsContainerView::UpdateBorderAndOverlay(bool is_in_split,
+                                                    bool is_active,
+                                                    bool is_highlighted) {
++  if (yozora_plain_in_split_) {
++    is_in_split = false;
++  }
+   const bool split_changed = is_in_split != is_in_split_;
+   is_in_split_ = is_in_split;
+ 
+diff --git a/chrome/browser/ui/views/frame/contents_container_view.h b/chrome/browser/ui/views/frame/contents_container_view.h
+index e3ae9d104d..90a4d42033 100644
+--- a/chrome/browser/ui/views/frame/contents_container_view.h
++++ b/chrome/browser/ui/views/frame/contents_container_view.h
+@@ -123,6 +123,10 @@ class ContentsContainerView : public views::View,
+                               bool is_active,
+                               bool is_highlighted);
+ 
++  // Yozora: beside another page this one looks as it does alone. What marks
++  // a split is drawn around the pages, by the shell.
++  void set_yozora_plain_in_split(bool plain) { yozora_plain_in_split_ = plain; }
++
+   void ShowCaptureContentsBorder();
+   void HideCaptureContentsBorder();
+   void SetCaptureContentsBorderLocation(
+@@ -167,6 +171,7 @@ class ContentsContainerView : public views::View,
+       const views::SizeBounds& size_bounds) const override;
+ 
+   bool is_in_split_ = false;
++  bool yozora_plain_in_split_ = false;
+ 
+   raw_ptr<BrowserView> browser_view_ = nullptr;
+ 
+diff --git a/chrome/browser/ui/views/frame/layout/browser_view_layout.h b/chrome/browser/ui/views/frame/layout/browser_view_layout.h
+index c84c47a119..f1b9e58047 100644
+--- a/chrome/browser/ui/views/frame/layout/browser_view_layout.h
++++ b/chrome/browser/ui/views/frame/layout/browser_view_layout.h
+@@ -26,6 +26,7 @@ class SidePanelAnimationContentView;
+ class TabStrip;
+ class TabStripRegionView;
+ class VerticalTabStripRegionView;
++class YozoraShellView;
+ class VerticalTabStripBackgroundBlurBackdrop;
+ class WebAppFrameToolbarView;
+ 
+@@ -63,6 +64,16 @@ struct BrowserViewLayoutViews {
+   raw_ptr<views::View> window_scrim = nullptr;
+   raw_ptr<views::View> side_panel_content_transition_scrim = nullptr;
+   raw_ptr<views::View> main_background_region = nullptr;
++  // Yozora's shell. When there is one, it is the whole window, the web page
++  // goes where it says, and the browser's own toolbar and tab strip are not
++  // shown.
++  raw_ptr<YozoraShellView> yozora_shell = nullptr;
++  // And its overlay, shown over the web page where the shell says.
++  raw_ptr<views::View> yozora_overlay = nullptr;
++  // A page shown over the web page in a peek, and the scrim between the
++  // two.
++  raw_ptr<views::View> yozora_scrim = nullptr;
++  raw_ptr<views::View> yozora_peek = nullptr;
+   raw_ptr<views::View> main_shadow_overlay = nullptr;
+   raw_ptr<views::View> top_container = nullptr;
+   raw_ptr<WebAppFrameToolbarView> web_app_frame_toolbar = nullptr;
+diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+index 87b2cca2a3..35c4620945 100644
+--- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+@@ -5,6 +5,7 @@
+ #include "chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.h"
+ 
+ #include <algorithm>
++#include <initializer_list>
+ #include <memory>
+ #include <optional>
+ #include <utility>
+@@ -42,6 +43,7 @@
+ #include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
+ #include "chrome/browser/ui/views/frame/vertical_tab_strip_background_blur_backdrop.h"
+ #include "chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h"
++#include "chrome/browser/ui/views/frame/yozora_shell_view.h"
+ #include "chrome/browser/ui/views/infobars/infobar_container_view.h"
+ #include "chrome/browser/ui/views/side_panel/side_panel.h"
+ #include "chrome/browser/ui/views/side_panel/side_panel_animation_content_view.h"
+@@ -1428,9 +1430,166 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+                     is_scrim_visible);
+   }
+ 
++  if (views().yozora_shell) {
++    ApplyYozoraLayout(layout, browser_params);
++  }
++
+   return layout;
+ }
+ 
++void BrowserViewTabbedLayoutImpl::ApplyYozoraLayout(
++    ProposedLayout& layout,
++    const BrowserLayoutParams& browser_params) const {
++  YozoraShellView* const shell = views().yozora_shell;
++  const gfx::Rect window = browser_params.visual_client_area;
++
++  const auto place = [&layout](views::View* view, const gfx::Rect& bounds,
++                               bool visible) {
++    layout.children[view] = ProposedLayout(bounds, visible);
++  };
++
++  // The shell is the whole window, and draws all of it that is not the page.
++  place(shell, window, true);
++
++  // So nothing of the browser's own frame is shown.
++  const std::initializer_list<views::View*> frame = {
++      views().horizontal_tab_strip_region_view,
++      views().vertical_tab_strip_region_view,
++      views().vertical_tab_strip_background_blur_backdrop,
++      views().vertical_tab_strip_top_corner,
++      views().vertical_tab_strip_bottom_corner,
++      views().main_background_region,
++      views().main_shadow_overlay,
++      views().organizer_tray,
++  };
++  for (views::View* view : frame) {
++    if (view && IsParentedTo(view, views().browser_view)) {
++      place(view, gfx::Rect(), false);
++    }
++  }
++
++  // The page goes where the shell says, which it says in its own
++  // coordinates.
++  gfx::Rect content = shell->GetContentBounds(gfx::Rect(window.size()));
++  content.Offset(window.OffsetFromOrigin());
++
++  // The browser's toolbar is not shown either. But what the browser hangs
++  // from the toolbar's buttons is still placed by them: the list of
++  // downloads, an extension's panel, the offer to save a password. So the
++  // toolbar keeps its size and lies unseen over the upper edge of the page,
++  // reaching a little way into it, its trailing end a little short of the
++  // page's. Those things then hang into the page from its upper trailing
++  // corner, where a toolbar would have had them, clear of the page's own
++  // edge, and not into the corner of the window.
++  views::View* const top_container = views().top_container;
++  if (top_container && IsParentedTo(top_container, views().browser_view)) {
++    constexpr int kInset = 10;
++    const gfx::Point corner(content.right() - kInset, content.y() + kInset);
++    const auto proposed = layout.children.find(top_container);
++    if (proposed != layout.children.end()) {
++      gfx::Rect& bounds = proposed->second.bounds;
++      bounds.set_origin(gfx::Point(corner.x() - bounds.width(),
++                                   corner.y() - bounds.height()));
++      proposed->second.visibility = false;
++    } else {
++      place(top_container, gfx::Rect(corner, gfx::Size()), false);
++    }
++  }
++
++  // What the browser hangs on the page goes into that place with it: a side
++  // panel takes its width from the trailing side, an info bar its height
++  // from the top.
++  if (views().side_panel &&
++      IsParentedToAndVisible(views().side_panel, views().browser_view)) {
++    if (const ProposedLayout* const side_panel =
++            layout.GetLayoutFor(views().side_panel)) {
++      const int width = std::min(side_panel->bounds.width(), content.width());
++      place(views().side_panel,
++            gfx::Rect(content.right() - width, content.y(), width,
++                      content.height()),
++            true);
++      content.set_width(content.width() - width);
++    }
++  }
++  if (IsParentedTo(views().infobar_container, views().browser_view)) {
++    // What an info bar has to say, the shell says in its own way where it
++    // can (see WindowController::GetNotices). The bar itself is shown only for
++    // a page that has one the shell cannot be told.
++    const bool infobar_visible =
++        delegate().IsInfobarVisible() && !shell->ShowsNotices();
++    gfx::Rect infobar_bounds;
++    if (infobar_visible) {
++      const int height =
++          std::min(views().infobar_container->GetPreferredSize().height(),
++                   content.height());
++      infobar_bounds =
++          gfx::Rect(content.x(), content.y(), content.width(), height);
++      content.Inset(gfx::Insets::TLBR(height, 0, 0, 0));
++    }
++    place(views().infobar_container, infobar_bounds, infobar_visible);
++  }
++
++  content.set_width(std::max(content.width(), 1));
++  content.set_height(std::max(content.height(), 1));
++  // When the shell has no page to show there, it draws the place empty. The
++  // browser's layout takes the page view to be there and visible at all
++  // times, so the view is not hidden but put out of sight: a single point
++  // beyond the window's far corner.
++  if (!shell->content_shown()) {
++    content = gfx::Rect(window.bottom_right(), gfx::Size(1, 1));
++  }
++  place(views().multi_contents_view, content, true);
++
++  // What Yozora shows over the page goes where the shell says. A view over a
++  // web page takes every press within its bounds, so one that shows nothing
++  // is made as good as absent: a single point in the corner of the window,
++  // which the window's round corner cuts off anyway. It is not hidden. A
++  // hidden page stops drawing, and when shown again shows what it showed
++  // last until it has drawn: the address typed last time, for a moment.
++  if (views().yozora_overlay) {
++    gfx::Rect overlay;
++    if (shell->overlay_bounds()) {
++      overlay = *shell->overlay_bounds();
++      overlay.Offset(window.OffsetFromOrigin());
++      overlay.Intersect(window);
++    }
++    if (overlay.IsEmpty()) {
++      overlay = gfx::Rect(window.origin(), gfx::Size(1, 1));
++    }
++    place(views().yozora_overlay, overlay, true);
++  }
++
++  // A page in a peek goes where the shell says, over the web page; the
++  // scrim lies between the two, over the whole place of the web page. With
++  // no peek the peek's view is not shown, and the scrim, like the overlay,
++  // is a single point rather than hidden.
++  if (views().yozora_peek && views().yozora_scrim) {
++    gfx::Rect peek;
++    if (shell->peek_bounds()) {
++      peek = *shell->peek_bounds();
++      peek.Offset(window.OffsetFromOrigin());
++      peek.Intersect(window);
++    }
++    const bool peeking = !peek.IsEmpty();
++    place(views().yozora_peek, peek, peeking);
++    place(views().yozora_scrim,
++          peeking ? content : gfx::Rect(window.origin(), gfx::Size(1, 1)),
++          true);
++  }
++
++  // A card on the window: every corner round, nothing clipped for the sake
++  // of an animation the browser's own frame would be running, and no line
++  // where its toolbar would end.
++  views().multi_contents_view->SetBackgroundRadii(
++      gfx::RoundedCornersF(shell->content_corner_radius()));
++  // Two pages side by side are two such cards, with the shell's gap between
++  // them (LAYOUT.splitGap in the shell's code).
++  constexpr int kSplitGap = 8;
++  views().multi_contents_view->SetYozoraSplitGap(kSplitGap);
++  views().multi_contents_view->SetTargetContentBounds(std::nullopt);
++  views().multi_contents_view->SetShouldShowTopSeparator(false);
++}
++
+ gfx::Rect BrowserViewTabbedLayoutImpl::CalculateTopContainerLayout(
+     ProposedLayout& layout,
+     BrowserLayoutParams params,
+diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.h b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.h
+index 462a89218b..7b4c3743a3 100644
+--- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.h
++++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.h
+@@ -34,6 +34,12 @@ class BrowserViewTabbedLayoutImpl : public BrowserViewLayoutImpl {
+   gfx::Size GetMinimumSize(const views::View* host) const override;
+   ProposedLayout CalculateProposedLayout(
+       const BrowserLayoutParams& params) const override;
++
++  // Rearranges `layout` for a window with Yozora's shell in it: the shell is
++  // the whole window, the page goes where the shell says, and the browser's
++  // own toolbar and tab strip are not shown.
++  void ApplyYozoraLayout(ProposedLayout& layout,
++                         const BrowserLayoutParams& browser_params) const;
+   gfx::Rect CalculateTopContainerLayout(ProposedLayout& layout,
+                                         BrowserLayoutParams params,
+                                         bool needs_exclusion) const override;
+diff --git a/chrome/browser/ui/views/frame/multi_contents_view.cc b/chrome/browser/ui/views/frame/multi_contents_view.cc
+index a756f076ff..1d0a05e2c1 100644
+--- a/chrome/browser/ui/views/frame/multi_contents_view.cc
++++ b/chrome/browser/ui/views/frame/multi_contents_view.cc
+@@ -231,6 +231,8 @@ void MultiContentsView::SetBackgroundRadii(const gfx::RoundedCornersF& radii) {
+     GetActiveContentsContainerView()->SetRoundedCorners(radii);
+     GetInactiveContentsContainerView()->SetRoundedCorners(
+         gfx::RoundedCornersF());
++  } else if (yozora_split_gap_) {
++    UpdateContentsBorderAndOverlay();
+   }
+ }
+ 
+@@ -508,7 +510,8 @@ views::ProposedLayout MultiContentsView::CalculateProposedLayout(
+   gfx::Rect available_space = gfx::Rect(width, height);
+ 
+   const bool show_background =
+-      drop_target_view_->GetVisible() || IsInSplitView();
++      drop_target_view_->GetVisible() ||
++      (IsInSplitView() && !yozora_split_gap_);
+   layouts.child_layouts.emplace_back(background_view_.get(), show_background,
+                                      available_space);
+ 
+@@ -744,6 +747,9 @@ MultiContentsView::ViewSizes MultiContentsView::GetViewSizes(
+     sizes.resize = GetSplitLayout() == split_tabs::SplitTabLayout::kSideBySide
+                        ? resize_area_->GetPreferredSize().width()
+                        : resize_area_->GetPreferredSize().height();
++    if (yozora_split_gap_) {
++      sizes.resize = *yozora_split_gap_;
++    }
+     sizes.start = std::round(visual_data_.split_ratio() *
+                              (available_size - sizes.resize));
+     sizes.end = available_size - sizes.start - sizes.resize;
+@@ -801,7 +807,8 @@ void MultiContentsView::UpdateContentsBorderAndOverlay() {
+         contents_container_view->contents_view() == GetActiveContentsView();
+     contents_container_view->SetRoundedCorners(
+         is_in_split
+-            ? kSplitViewContentRoundedCorners
++            ? (yozora_split_gap_ ? GetBackgroundRadii()
++                                 : kSplitViewContentRoundedCorners)
+             : (is_active ? GetBackgroundRadii() : gfx::RoundedCornersF()));
+     contents_container_view->UpdateBorderAndOverlay(
+         is_in_split, is_active, is_active && active_contents_view_highlighted_);
+@@ -852,8 +859,23 @@ void MultiContentsView::SetShouldShowTopSeparator(bool should_show) {
+   InvalidateLayout(/*avoid_propagate_during_layout=*/true);
+ }
+ 
++void MultiContentsView::SetYozoraSplitGap(int gap) {
++  if (yozora_split_gap_ == gap) {
++    return;
++  }
++  yozora_split_gap_ = gap;
++  split_view_insets_ = gfx::Insets();
++  for (auto& contents_container_view : contents_container_views_) {
++    contents_container_view->set_yozora_plain_in_split(true);
++  }
++  UpdateContentsBorderAndOverlay();
++  // Called during BrowserView layout: see SetSplitViewInsets().
++  InvalidateLayout(/*avoid_propagate_during_layout=*/true);
++}
++
+ void MultiContentsView::SetSplitViewInsets(const gfx::Insets& insets) {
+-  if (split_view_insets_ == insets) {
++  // Yozora's two pages have nothing around them: see SetYozoraSplitGap().
++  if (yozora_split_gap_ || split_view_insets_ == insets) {
+     return;
+   }
+   split_view_insets_ = insets;
+diff --git a/chrome/browser/ui/views/frame/multi_contents_view.h b/chrome/browser/ui/views/frame/multi_contents_view.h
+index e39f000c2a..4a2dbbb258 100644
+--- a/chrome/browser/ui/views/frame/multi_contents_view.h
++++ b/chrome/browser/ui/views/frame/multi_contents_view.h
+@@ -187,6 +187,13 @@ class MultiContentsView
+ 
+   void SetShouldShowTopSeparator(bool should_show);
+   void SetSplitViewInsets(const gfx::Insets& insets);
++
++  // Yozora: its shell draws the frame each page of a split sits in, the gap
++  // between the two and which of them is in use. With a gap set, the two
++  // pages are laid out with exactly that between them and nothing around
++  // them, each with the corners of the page of a window that shows one, and
++  // without this view's own background, outline and toolbar.
++  void SetYozoraSplitGap(int gap);
+   const gfx::Insets& split_view_insets_for_testing() const {
+     return split_view_insets_;
+   }
+@@ -339,6 +346,9 @@ class MultiContentsView
+   // Insets of the start and end contents view when in split view.
+   gfx::Insets split_view_insets_;
+ 
++  // See SetYozoraSplitGap().
++  std::optional<int> yozora_split_gap_;
++
+   bool active_contents_view_highlighted_ = false;
+ 
+   std::optional<int> min_contents_size_for_testing_;
+diff --git a/chrome/browser/ui/window_feature_controller/window_feature_controller.cc b/chrome/browser/ui/window_feature_controller/window_feature_controller.cc
+index 4380222265..f5bdac8353 100644
+--- a/chrome/browser/ui/window_feature_controller/window_feature_controller.cc
++++ b/chrome/browser/ui/window_feature_controller/window_feature_controller.cc
+@@ -61,6 +61,12 @@ bool WindowFeatureController::IsTrustedSource() const {
+ 
+ #if BUILDFLAG(IS_MAC)
+ bool WindowFeatureController::UsesImmersiveFullscreenMode() const {
++  // Yozora: a window that fills the screen is the same window, larger. It
++  // has no toolbar or row of tabs to put into a window of their own that
++  // slides in from the top, which is what this mode is.
++  if (browser_type_ == BrowserWindowInterface::Type::TYPE_NORMAL) {
++    return false;
++  }
+   const bool is_pwa = app_controller_ != nullptr;
+   const bool is_tabbed_window =
+       CanSupportWindowFeature(WindowFeature::kFeatureTabStrip);
+@@ -68,6 +74,9 @@ bool WindowFeatureController::UsesImmersiveFullscreenMode() const {
+ }
+ 
+ bool WindowFeatureController::UsesImmersiveFullscreenTabbedMode() const {
++  if (browser_type_ == BrowserWindowInterface::Type::TYPE_NORMAL) {
++    return false;
++  }
+   const bool is_pwa = app_controller_ != nullptr;
+   const bool is_tabbed_window =
+       CanSupportWindowFeature(WindowFeature::kFeatureTabStrip);
+diff --git a/components/remote_cocoa/app_shim/browser_native_widget_window_mac.h b/components/remote_cocoa/app_shim/browser_native_widget_window_mac.h
+index 48fec9db47..95fed993f9 100644
+--- a/components/remote_cocoa/app_shim/browser_native_widget_window_mac.h
++++ b/components/remote_cocoa/app_shim/browser_native_widget_window_mac.h
+@@ -23,6 +23,20 @@ REMOTE_COCOA_APP_SHIM_EXPORT
+ // (see https://crbug.com/373722654)
+ @property(nonatomic)
+     NSTitlebarAccessoryViewController* thinTitlebarViewController;
++
++// How far the window's own buttons (close, minimise, zoom) are moved in from
++// where the window would have them, to the trailing side and downwards. A
++// Yozora window moves them when the sidebar they sit on moves.
++@property(nonatomic) NSPoint yozoraWindowButtonOffset;
++
++// Yozora: rectangles where a drag on a page moves the window while a click
++// still goes to the page. In content coordinates, from the top left.
++// See -sendEvent:.
++@property(nonatomic, copy) NSArray<NSValue*>* yozoraPageDragAreas;
++
++// The same for the top of the floating sidebar. A double-click there also
++// does the system's title bar double-click action.
++@property(nonatomic, copy) NSArray<NSValue*>* yozoraBarDragAreas;
+ @end
+ 
+ #endif  // COMPONENTS_REMOTE_COCOA_APP_SHIM_BROWSER_NATIVE_WIDGET_WINDOW_MAC_H_
+diff --git a/components/remote_cocoa/app_shim/browser_native_widget_window_mac.mm b/components/remote_cocoa/app_shim/browser_native_widget_window_mac.mm
+index e15fff288a..da4dfcd125 100644
+--- a/components/remote_cocoa/app_shim/browser_native_widget_window_mac.mm
++++ b/components/remote_cocoa/app_shim/browser_native_widget_window_mac.mm
+@@ -14,12 +14,17 @@
+ namespace {
+ // Workaround for https://crbug.com/1369643
+ const double kThinControllerHeight = 0.5;
++
++// Yozora: how far the pointer must move before a held press becomes a
++// window drag. See -[BrowserNativeWidgetWindow sendEvent:].
++const CGFloat kYozoraWindowDragDistance = 4.0;
+ }  // namespace
+ @interface NSWindow (PrivateBrowserNativeWidgetAPI)
+ + (Class)frameViewClassForStyleMask:(NSUInteger)windowStyle;
+ @end
+ 
+ @interface NSThemeFrame (PrivateBrowserNativeWidgetAPI)
++- (void)_tileTitlebarAndRedisplay:(BOOL)redisplay;
+ - (CGFloat)_titlebarHeight;
+ - (CGFloat)_minXTitlebarWidgetInset;
+ - (CGFloat)_getCachedWindowCornerRadius;
+@@ -54,7 +59,22 @@ - (void)layout {
+ // Note that while this has an effect on the location of the window control
+ // widgets, this is also an important part of the functioning of immersive
+ // fullscreen and must not be removed lest that break.
++// The buttons are centred in the height of the title bar, so moving them
++// down by an amount is making the title bar taller by twice that.
++- (CGFloat)yozoraTitlebarHeightAddition {
++  if (_inFullScreen) {
++    return 0;
++  }
++  auto* window = base::apple::ObjCCast<BrowserNativeWidgetWindow>(self.window);
++  return window ? 2 * window.yozoraWindowButtonOffset.y : 0;
++}
++
+ - (CGFloat)_titlebarHeight {
++  return [self titlebarHeightWithoutYozoraOffset] +
++         [self yozoraTitlebarHeightAddition];
++}
++
++- (CGFloat)titlebarHeightWithoutYozoraOffset {
+   auto* window = base::apple::ObjCCast<NativeWidgetMacNSWindow>(self.window);
+   remote_cocoa::NativeWidgetNSWindowBridge* bridge = window.bridge;
+   if (!bridge) {
+@@ -78,13 +98,15 @@ - (CGFloat)_titlebarHeight {
+ }
+ 
+ - (CGFloat)_minXTitlebarWidgetInset {
++  auto* window = base::apple::ObjCCast<BrowserNativeWidgetWindow>(self.window);
++  const CGFloat offset = window ? window.yozoraWindowButtonOffset.x : 0;
+   if (@available(macOS 26, *)) {
+     // On macOS 26, position the leading window widget the same distance from
+     // the leading edge of the window as it is from the top of the window. That
+     // way the window corner can be adjusted to make the widget concentric.
+-    return 13.0;
++    return 13.0 + offset;
+   }
+-  return [super _minXTitlebarWidgetInset];
++  return [super _minXTitlebarWidgetInset] + offset;
+ }
+ 
+ // Override -_getCachedWindowCornerRadius rather than -_cornerRadius because the
+@@ -162,9 +184,146 @@ - (void)maybeShowTrafficLights {
+ 
+ @end
+ 
+-@implementation BrowserNativeWidgetWindow
++// Private API for window fill.
++@interface NSWindow (YozoraWindowFill)
++- (void)_zoomFill:(id)sender;
++@end
++
++@implementation BrowserNativeWidgetWindow {
++  // Yozora: a mouse-down held back until it is known to be a click or a
++  // window drag. See -sendEvent:.
++  NSEvent* __strong _yozoraHeldPress;
++  BOOL _yozoraHeldPressOnBar;
++}
+ 
+ @synthesize thinTitlebarViewController = _thinTitlebarViewController;
++@synthesize yozoraWindowButtonOffset = _yozoraWindowButtonOffset;
++@synthesize yozoraPageDragAreas = _yozoraPageDragAreas;
++@synthesize yozoraBarDragAreas = _yozoraBarDragAreas;
++
++- (void)setYozoraWindowButtonOffset:(NSPoint)offset {
++  if (NSEqualPoints(offset, _yozoraWindowButtonOffset)) {
++    return;
++  }
++  _yozoraWindowButtonOffset = offset;
++  // The frame works out where the buttons go when it lays its title bar out,
++  // which it has no reason to do again by itself.
++  NSView* const frame = self.contentView.superview;
++  if ([frame respondsToSelector:@selector(_tileTitlebarAndRedisplay:)]) {
++    [(NSThemeFrame*)frame _tileTitlebarAndRedisplay:YES];
++  } else {
++    frame.needsLayout = YES;
++  }
++}
++
++// Whether `press` (a left mouse-down) is in one of the drag areas.
++- (BOOL)yozoraPressMayMoveWindow:(NSEvent*)press {
++  _yozoraHeldPressOnBar = NO;
++  // Control-click opens a context menu, so it is never held.
++  if ((_yozoraPageDragAreas.count == 0 && _yozoraBarDragAreas.count == 0) ||
++      !self.movable || (self.styleMask & NSWindowStyleMaskFullScreen) ||
++      (press.modifierFlags & NSEventModifierFlagControl)) {
++    return NO;
++  }
++  NSView* const content = self.contentView;
++  const NSPoint point = [content convertPoint:press.locationInWindow
++                                     fromView:nil];
++  // The areas count y from the top, the view from the bottom.
++  const NSPoint from_top = NSMakePoint(point.x, NSHeight(content.frame) - point.y);
++  BOOL inside = NO;
++  for (NSValue* area in _yozoraBarDragAreas) {
++    if (NSPointInRect(from_top, area.rectValue)) {
++      inside = YES;
++      _yozoraHeldPressOnBar = YES;
++      break;
++    }
++  }
++  if (!inside) {
++    for (NSValue* area in _yozoraPageDragAreas) {
++      if (NSPointInRect(from_top, area.rectValue)) {
++        inside = YES;
++        break;
++      }
++    }
++  }
++  if (!inside) {
++    return NO;
++  }
++  // The close, minimise and zoom buttons lie over the floating sidebar.
++  for (NSWindowButton kind : {NSWindowCloseButton, NSWindowMiniaturizeButton,
++                              NSWindowZoomButton}) {
++    NSButton* const button = [self standardWindowButton:kind];
++    if (button && !button.hidden &&
++        NSPointInRect([button convertPoint:press.locationInWindow fromView:nil],
++                      button.bounds)) {
++      return NO;
++    }
++  }
++  // Only where a page would get the press. nil is a real title bar area;
++  // the content view itself is browser UI drawn over the page.
++  NSView* const taker = [content hitTest:press.locationInWindow];
++  return taker && taker != content;
++}
++
++// Does the system's title bar double-click action. Same logic as in
++// -[NativeWidgetMacNSWindow sendEvent:].
++- (void)yozoraPressedTwiceOnBar {
++  NSString* const action = [NSUserDefaults.standardUserDefaults
++      stringForKey:@"AppleActionOnDoubleClick"];
++  if ([action isEqualToString:@"Fill"] &&
++      [self respondsToSelector:@selector(_zoomFill:)]) {
++    [self _zoomFill:nil];
++  } else if (!action || [action isEqualToString:@"Maximize"]) {
++    [self performZoom:nil];
++  } else if ([action isEqualToString:@"Minimize"]) {
++    [self performMiniaturize:nil];
++  }
++}
++
++// Yozora: a mouse-down in a drag area (see yozoraPageDragAreas) is held
++// back. If the pointer then moves, the window is dragged and the page never
++// sees the press. If the button is released first, the page gets the
++// mouse-down and the mouse-up.
++- (void)sendEvent:(NSEvent*)event {
++  switch (event.type) {
++    case NSEventTypeLeftMouseDown:
++      _yozoraHeldPress = [self yozoraPressMayMoveWindow:event] ? event : nil;
++      if (_yozoraHeldPress) {
++        // The held press cannot activate the window, so do it here.
++        if (!self.keyWindow) {
++          [self makeKeyAndOrderFront:nil];
++        }
++        return;
++      }
++      break;
++    case NSEventTypeLeftMouseDragged:
++      if (_yozoraHeldPress) {
++        const NSPoint from = _yozoraHeldPress.locationInWindow;
++        const NSPoint to = event.locationInWindow;
++        if (hypot(to.x - from.x, to.y - from.y) >= kYozoraWindowDragDistance) {
++          _yozoraHeldPress = nil;
++          [self performWindowDragWithEvent:event];
++        }
++        return;
++      }
++      break;
++    case NSEventTypeLeftMouseUp:
++      if (_yozoraHeldPress) {
++        NSEvent* const press = _yozoraHeldPress;
++        _yozoraHeldPress = nil;
++        // Double-click on the floating sidebar's top.
++        if (_yozoraHeldPressOnBar && event.clickCount == 2) {
++          [self yozoraPressedTwiceOnBar];
++          return;
++        }
++        [super sendEvent:press];
++      }
++      break;
++    default:
++      break;
++  }
++  [super sendEvent:event];
++}
+ 
+ // NSWindow (PrivateAPI) overrides.
+ 

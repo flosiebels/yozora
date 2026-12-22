@@ -1,0 +1,11 @@
+name: Chromium sources
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - run: ./dev validate
+      - run: python3 -m unittest discover devutils/tests
