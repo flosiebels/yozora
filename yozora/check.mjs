@@ -639,6 +639,15 @@ try {
       await type(SHELL, 'Saved places');
       report(await testing(SHELL, 'document.body.innerText.includes("Saved places")'),
           'typing replaces the default folder name');
+      report(Boolean(await until(async () => {
+        for (const page of await targets()) {
+          if (page.type === 'page' && page.url.startsWith(site + '/') &&
+              await evaluate(page, 'document.visibilityState === "visible" && document.hasFocus()')) {
+            return true;
+          }
+        }
+        return false;
+      })), 'finishing a folder name with Enter returns the keyboard to the page');
     }
 
     const pin = await control.send('Target.createTarget', {url: site + '/reading'});

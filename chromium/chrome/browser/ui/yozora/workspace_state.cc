@@ -18,6 +18,12 @@ namespace {
 
 constexpr char kDefault[] = "default";
 constexpr size_t kMaxDocument = 1024 * 1024;
+constexpr size_t kMaxPinnedExtensions = 100;
+
+bool IsExtensionId(std::string_view id) {
+  return id.size() == 32 &&
+         std::ranges::all_of(id, [](char c) { return c >= 'a' && c <= 'p'; });
+}
 
 // Saved tabs keep the PNG the tab strip displayed at their home page.
 // Never interpret an arbitrary saved string as a URL to fetch when resting.
@@ -166,6 +172,14 @@ void WorkspaceState::Load(std::string_view stored) {
               ((version == 1 || version == 2) && parsed->FindList("spaces"));
   data_ = parsed && writable_ ? std::move(*parsed) : base::DictValue();
   data_.Set("version", 2);
+  if (auto* pins = data_.FindListByDottedPath("settings.pinnedExtensions")) {
+    std::set<std::string> seen;
+    pins->EraseIf([&](const base::Value& value) {
+      const auto* id = value.GetIfString();
+      return !id || !IsExtensionId(*id) ||
+             seen.size() >= kMaxPinnedExtensions || !seen.insert(*id).second;
+    });
+  }
   needs_initial_space_ = false;
   UpdateSpaces();
   if (std::ranges::none_of(
@@ -807,6 +821,20 @@ bool WorkspaceState::SetRoute(std::string pattern, std::string space) {
     entry.Set("pattern", pattern);
     entry.Set("spaceId", space);
     routes->Append(std::move(entry));
+  }
+  return true;
+}
+
+bool WorkspaceState::ToggleExtensionPin(const std::string& id) {
+  if (!writable_ || !IsExtensionId(id))
+    return false;
+  auto* pins = data_.EnsureDict("settings")->EnsureList("pinnedExtensions");
+  if (Contains(pins, id)) {
+    Unlink(pins, id);
+  } else {
+    if (pins->size() >= kMaxPinnedExtensions)
+      return false;
+    pins->Append(id);
   }
   return true;
 }

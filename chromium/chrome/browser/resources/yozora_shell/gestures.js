@@ -255,7 +255,13 @@ export function gestures(root, send) {
     const el = e.target;
     const key = e.key;
     if (el.matches?.('.inline-edit')) {
-      if (key === 'Enter' || key === 'Escape') rename(el, key === 'Escape');
+      if (key === 'Enter' || key === 'Escape') {
+        e.preventDefault();
+        rename(el, key === 'Escape');
+        // A keyboard edit borrows focus from the page. A pointer blur
+        // already has a destination and must leave focus there.
+        send('focus-page');
+      }
       e.stopPropagation();
       return;
     }

@@ -32,11 +32,12 @@ void TopBar(Control& sidebar, const FrameState& s, const FrameTab* tab) {
     icon("Reload", "reload", "RotateCw", !tab);
 }
 void ExtensionButton(Control& parent, const Extension& e, bool menu) {
+  const std::string title = e.title.empty() ? "Extension" : e.title;
   auto& b = parent
                 .Button(menu ? "extension-menu-open" : "extension-button",
-                        e.title, "extension", {}, e.id)
+                        title, "extension", {}, e.id)
                 .Key(e.id)
-                .Tooltip(e.title)
+                .Tooltip(title)
                 .Attr("data-extension", e.id)
                 .Flag("data-idle", !e.enabled)
                 .Flag("data-open", e.open)
@@ -75,7 +76,8 @@ void Extensions(Control& sidebar, Control& field, const FrameState& s) {
                        .Flag("data-open", item.open);
       ExtensionButton(tile, item, true);
       tile.Button("extension-menu-pin",
-                  (item.pinned ? "Unpin " : "Pin ") + item.title,
+                  (item.pinned ? "Unpin " : "Pin ") +
+                      (item.title.empty() ? "Extension" : item.title),
                   "pin-extension", "Pin", item.id)
           .Aria("aria-pressed", item.pinned)
           .Tooltip(item.pinned ? "Unpin" : "Pin under the address field");

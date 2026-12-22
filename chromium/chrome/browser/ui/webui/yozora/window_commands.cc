@@ -640,12 +640,8 @@ void WindowController::Activate(mojom::GesturePtr e) {
     if (it == buttons.end())
       return;
     if (name == "pin-extension") {
-      auto* list = saved.EnsureDict("settings")->EnsureList("pinnedExtensions");
-      if (!list->EraseIf([&](const auto& v) {
-            return v.is_string() && v.GetString() == id;
-          }))
-        list->Append(id);
-      workspace_.Commit();
+      if (!IsLittleWindow(browser_) && state.ToggleExtensionPin(id))
+        workspace_.Commit();
     } else if (name == "extension-menu")
       host->ShowExtensionButtonMenu(id);
     else {

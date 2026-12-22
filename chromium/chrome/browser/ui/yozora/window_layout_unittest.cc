@@ -8,6 +8,39 @@
 
 namespace yozora {
 namespace {
+TEST(WindowLayoutTest, PutsBlockerFirstAndKeepsTheOrderOfOtherExtensions) {
+  FrameState frame;
+  frame.extensions = {{"notes", "  My  \n Notes ", "", true, false, true},
+                      {"walks", "Walks", ""},
+                      {"blocker", "Blocker", "", true, false, true}};
+  frame.PrepareExtensions("blocker");
+  ASSERT_EQ(3u, frame.extensions.size());
+  EXPECT_EQ("blocker", frame.extensions[0].id);
+  EXPECT_TRUE(frame.extensions[0].pinned);
+  EXPECT_EQ("notes", frame.extensions[1].id);
+  EXPECT_EQ("My Notes", frame.extensions[1].title);
+  EXPECT_TRUE(frame.extensions[1].pinned);
+  EXPECT_EQ("walks", frame.extensions[2].id);
+
+  frame.extensions.erase(frame.extensions.begin());
+  frame.PrepareExtensions("absent");
+  ASSERT_EQ(2u, frame.extensions.size());
+  EXPECT_EQ("notes", frame.extensions.front().id);
+}
+
+TEST(WindowLayoutTest, LimitsExtensionGridAfterOrderingAndKeepsWholeEmoji) {
+  FrameState frame;
+  for (int i = 0; i < 44; ++i)
+    frame.extensions.push_back({std::to_string(i), "Title", ""});
+  const std::string prefix(198, 'X');
+  frame.extensions.back().title = prefix + "🌙🌙";
+  frame.PrepareExtensions("43");
+  ASSERT_EQ(40u, frame.extensions.size());
+  EXPECT_EQ("43", frame.extensions.front().id);
+  EXPECT_EQ(prefix + "…", frame.extensions.front().title);
+  EXPECT_EQ("38", frame.extensions.back().id);
+}
+
 TEST(WindowLayoutTest, LongNamesCannotPushWarningsOutOfNotices) {
   const std::string name(1100, 'X');
   const FrameNotice notice(4, name + " \n  Warning", "\t Allow ", name, "",

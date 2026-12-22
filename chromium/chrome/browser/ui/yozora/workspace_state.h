@@ -114,6 +114,7 @@ class WorkspaceState {
   std::string SpaceForShortcut(std::string_view id) const;
   std::string RouteFor(const GURL& url) const;
   bool SetRoute(std::string pattern, std::string space);
+  bool ToggleExtensionPin(const std::string& id);
   bool SetArchiveHours(int hours);
   int ArchiveHours() const;
   bool needs_initial_space() const { return needs_initial_space_; }

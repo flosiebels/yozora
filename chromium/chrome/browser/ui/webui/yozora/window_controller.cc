@@ -16,6 +16,7 @@
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/extensions/yozora_ublock_origin.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -337,6 +338,7 @@ FrameState WindowController::Snapshot() {
         frame.extensions.push_back(
             {e->id, e->title, e->icon, e->enabled, e->open, pin});
       }
+      frame.PrepareExtensions(kUBlockOriginId);
     }
   }
   if (metrics.kind != WindowKind::kLittle) {

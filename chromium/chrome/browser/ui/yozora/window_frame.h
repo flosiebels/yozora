@@ -148,6 +148,7 @@ struct FrameState {
   double built_at = 0;
   int toast_id = 0;
   int edit_id = 0;
+  void PrepareExtensions(std::string_view blocker);
   const FrameTab* Find(std::string_view id) const;
 };
 

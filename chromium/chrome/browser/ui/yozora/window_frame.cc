@@ -3,8 +3,12 @@
 
 #include "chrome/browser/ui/yozora/window_frame.h"
 
+#include <algorithm>
+
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
+#include "base/strings/utf_string_conversions.h"
+#include "base/third_party/icu/icu_utf.h"
 #include "chrome/browser/ui/yozora/address.h"
 #include "chrome/browser/ui/yozora/frame_controls.h"
 
@@ -202,6 +206,27 @@ void Frame(Control& root, const FrameState& state, const WindowLayout& layout) {
     shell.Add("shell-covered no-drag").Bounds(layout.overlay);
 }
 }  // namespace
+
+void FrameState::PrepareExtensions(std::string_view blocker) {
+  // Put the built-in blocker first in both the menu and the pinned row.
+  // Keep Chromium's order for all other actions, including toolbar pins.
+  auto own = std::ranges::find(extensions, blocker, &Extension::id);
+  if (own != extensions.end() && own != extensions.begin())
+    std::rotate(extensions.begin(), own, own + 1);
+  if (extensions.size() > 40)
+    extensions.resize(40);
+  for (auto& action : extensions) {
+    auto title =
+        base::CollapseWhitespace(base::UTF8ToUTF16(action.title), false);
+    if (title.size() > 200) {
+      title.resize(199);
+      if (CBU16_IS_LEAD(title.back()))
+        title.pop_back();
+      title += u"…";
+    }
+    action.title = base::UTF16ToUTF8(title);
+  }
+}
 
 const FrameTab* FrameState::Find(std::string_view id) const {
   const auto found = tabs.find(id);

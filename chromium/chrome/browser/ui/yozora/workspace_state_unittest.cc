@@ -391,6 +391,36 @@ TEST(WorkspaceStateTest, ArchiveSkipsPrivateAndNonWebPagesAndDeduplicates) {
 
 }  // namespace
 
+TEST(WorkspaceStateSettingsTest, KeepsUniqueExtensionPinsOutOfPrivateWindows) {
+  WorkspaceState state("default");
+  const std::string first(32, 'a'), second(32, 'p');
+  EXPECT_FALSE(state.ToggleExtensionPin("notes"));
+  EXPECT_FALSE(state.ToggleExtensionPin(std::string(32, 'q')));
+  EXPECT_TRUE(state.ToggleExtensionPin(first));
+  auto* pins = state.data().FindListByDottedPath("settings.pinnedExtensions");
+  ASSERT_TRUE(pins);
+  pins->Append(first);
+  pins->Append(false);
+  pins->Append("bad");
+  pins->Append(second);
+  auto saved = state.Serialize();
+  ASSERT_TRUE(saved);
+  state.Load(*saved);
+  pins = state.data().FindListByDottedPath("settings.pinnedExtensions");
+  ASSERT_TRUE(pins);
+  ASSERT_EQ(2u, pins->size());
+  EXPECT_EQ(first, (*pins)[0].GetString());
+  EXPECT_EQ(second, (*pins)[1].GetString());
+  EXPECT_TRUE(state.ToggleExtensionPin(first));
+  ASSERT_EQ(1u, pins->size());
+  EXPECT_EQ(second, (*pins)[0].GetString());
+  WorkspaceState incognito("private");
+  incognito.Load(*saved);
+  EXPECT_FALSE(incognito.ToggleExtensionPin(first));
+  EXPECT_FALSE(
+      incognito.data().FindListByDottedPath("settings.pinnedExtensions"));
+}
+
 TEST(WorkspaceStateSettingsTest, ValidatesChangesBeforePersisting) {
   WorkspaceState state("default");
   auto id = state.First().id;
