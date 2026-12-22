@@ -78,7 +78,6 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
         if (failed.delete(board.id)) refreshTabs();
       } catch {
         failed.add(board.id);
-        notify('“' + board.name + '” has unsaved changes. Keep this tab open.');
         refreshTabs();
       } finally {
         --pending;
@@ -87,6 +86,15 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
   }
 
   function refreshTabs() {
+    page.querySelector('.wb-unsaved')?.remove();
+    if (active && failed.has(active.id)) {
+      const alert = document.createElement('p');
+      alert.className = 'wb-unsaved';
+      alert.role = 'alert';
+      alert.textContent = 'This whiteboard could not be saved: it has grown too large, or the disk is full. ' +
+          'Its latest changes are lost when this window is closed. Taking things off it may help.';
+      tabs.after(alert);
+    }
     tabs.replaceChildren();
     for (const board of ordered()) {
       const row = box(tabs, 'wb-tab');
@@ -95,7 +103,7 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
       pick.role = 'tab';
       pick.title = 'Double-click to rename';
       pick.setAttribute('aria-selected', String(active === board));
-      pick.textContent = board.name + (failed.has(board.id) ? ' · Unsaved' : '');
+      pick.textContent = board.name;
       pick.ondblclick = () => {
         const name = document.createElement('input');
         name.className = 'wb-tab-name';
@@ -161,7 +169,22 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
     history.replaceState(null, '', location.pathname + location.search + (board ? '#' + board.id : ''));
     if (board) {
       const panel = box(page, 'wb');
-      dispose = editBoard(panel, board, () => persist(board), notify);
+      let timeout = 0;
+      const tell = (message: string) => {
+        panel.querySelector('.wb-said')?.remove();
+        const text = document.createElement('output');
+        text.className = 'wb-said';
+        text.setAttribute('aria-live', 'polite');
+        text.textContent = message;
+        panel.append(text);
+        window.clearTimeout(timeout);
+        timeout = window.setTimeout(() => text.remove(), 2200);
+      };
+      const stop = editBoard(panel, board, () => persist(board), tell);
+      dispose = () => {
+        window.clearTimeout(timeout);
+        stop();
+      };
     } else {
       const empty = box(page, 'wb-empty');
       const p = document.createElement('p');

@@ -98,6 +98,7 @@ class Workspace final : public TabStripModelObserver {
   bool CanSplit(content::WebContents* first,
                 content::WebContents* second) const;
   void ReconcileSplits();
+  void PlaceAfter(const TabInfo& anchor, const TabInfo& next);
   void RememberOrder(const std::vector<std::string>& ids);
   void Attach(content::WebContents* contents);
   void Remember(content::WebContents* contents, const TabInfo& info);

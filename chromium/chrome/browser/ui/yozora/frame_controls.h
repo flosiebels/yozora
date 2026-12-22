@@ -50,6 +50,7 @@ class Control {
 };
 
 void AddFavicon(Control& parent, const FrameTab& tab);
+void AddDownloads(Control& parent, const FrameState& state);
 void AddTabRow(Control& parent,
                const FrameState& state,
                const FrameTab& tab,

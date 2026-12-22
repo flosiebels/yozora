@@ -3,6 +3,7 @@
 
 #include "chrome/browser/ui/yozora/window_frame.h"
 
+#include "base/strings/string_number_conversions.h"
 #include "chrome/browser/ui/yozora/address.h"
 #include "chrome/browser/ui/yozora/frame_controls.h"
 
@@ -13,6 +14,7 @@ void LittleBar(Control& root,
                const FrameState& state,
                const WindowLayout& layout) {
   const bool priv = state.metrics.kind == WindowKind::kPrivate;
+  std::string_view badge;
   auto& bar =
       root.Add("little-bar drag", "header").Px("height", layout.top_bar);
   if (priv) {
@@ -26,17 +28,54 @@ void LittleBar(Control& root,
                      .Attr("data-drop-list", "tabs")
                      .Attr("data-drop-axis", "x")
                      .Attr("data-space-id", state.current);
+    bool empty = true;
     for (const auto& space : state.spaces) {
       if (space.id != state.current)
         continue;
-      for (const auto& id : space.tabs) {
-        if (auto* tab = state.Find(id))
+      badge = space.icon;
+      for (size_t i = 0; i < space.tabs.size();) {
+        const auto* tab = state.Find(space.tabs[i++]);
+        if (!tab)
+          continue;
+        empty = false;
+        if (tab->split.empty()) {
           AddTabRow(tabs, state, *tab, true);
+          continue;
+        }
+        auto& group = tabs.Add("tab-strip-split").Key(tab->split);
+        const size_t start = i - 1;
+        bool selected = false;
+        for (;;) {
+          selected |= tab->id == state.selected;
+          AddTabRow(group, state, *tab, true);
+          const auto* next =
+              i < space.tabs.size() ? state.Find(space.tabs[i]) : nullptr;
+          if (!next || next->split != tab->split)
+            break;
+          tab = next;
+          ++i;
+        }
+        group.Flag("data-selected", selected)
+            .Style("--tab-strip-parts", base::NumberToString(i - start));
       }
     }
+    if (empty) {
+      auto& tab = tabs.Add("tab-strip-tab no-drag")
+                      .Attr("role", "tab")
+                      .Attr("tabindex", "0")
+                      .Aria("aria-selected", true)
+                      .Flag("data-selected", true)
+                      .Action("new-tab");
+      tab.Span("favicon").Icon("Moon", "favicon-fallback");
+      tab.Span("tab-strip-title", "New Tab");
+      tab.Button("tab-strip-button tab-strip-close", "Close window",
+                 "close-empty-window", "X");
+    }
     strip.Button("tab-strip-new no-drag", "New Tab", "new-tab", "Plus")
-        .Tooltip("New Tab (⌘T)");
+        .Tooltip("New Tab (⌘T)")
+        .Flag("data-open", !empty && state.command == "new-tab");
     strip.Add("tab-strip-room").Attr("data-double", "new-tab");
+    AddDownloads(strip, state);
   }
   const auto* active = state.Find(state.selected);
   auto& field = bar.Button("little-field little-bar-field no-drag",
@@ -56,7 +95,7 @@ void LittleBar(Control& root,
                      .Px("top", 54)
                      .Px("right", 8)
                      .Px("max-width", 92);
-    side.Span({}, "🌙").Attr("aria-hidden", "true");
+    side.Span({}, badge).Attr("aria-hidden", "true");
     side.Span({}, "Private");
   } else if (active) {
     bar.Button("little-bar-side little-bar-keep no-drag", {}, "keep",

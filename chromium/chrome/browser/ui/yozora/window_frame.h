@@ -6,6 +6,7 @@
 
 #include <map>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/values.h"
@@ -59,8 +60,16 @@ struct Suggestion {
 };
 
 struct FrameNotice {
+  FrameNotice(int id,
+              std::string_view text,
+              std::string_view accept_label,
+              std::string_view cancel_label,
+              std::string_view link_label,
+              bool closeable);
+
   int id;
   std::string message;
+  std::string full;
   std::string accept;
   std::string cancel;
   std::string link;

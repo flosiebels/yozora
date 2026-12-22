@@ -486,6 +486,7 @@ try {
       const loaded = await testing(url,
           '!!document.querySelector(' + JSON.stringify(selector) + ')');
       report(loaded, 'loads the ' + page + ' page using its native handler');
+      report((await target(url))?.type === 'page', page + ' remains an ordinary tab');
       if (loaded) await capture(url, page);
       await control.send('Target.closeTarget', {targetId: opened.targetId});
     }
@@ -498,7 +499,7 @@ try {
         const rect = document.querySelector('a').getBoundingClientRect();
         return [rect.x + rect.width / 2, rect.y + rect.height / 2];
       })()`);
-      await within(page, async session => {
+      const peekLink = () => within(page, async session => {
         for (const event of ['mousePressed', 'mouseReleased']) {
           await session.send('Input.dispatchMouseEvent', {
             type: event, x, y, button: 'left', buttons: event === 'mousePressed' ? 1 : 0,
@@ -506,14 +507,29 @@ try {
           });
         }
       });
+      await peekLink();
       const preview = await testing(scrim, '!!document.querySelector(".scrim-controls")');
       report(preview && Boolean(await target(page)) && Boolean(await until(() => target(site + '/peek'))),
           'Option-click opens the link in a peek above the current page');
       if (preview) {
+        report((await target(scrim))?.type === 'browser_ui',
+            'the Peek controls belong to the window');
         await capture(scrim, 'peek');
         await click(scrim, '[aria-label="Close peek"]');
         report(Boolean(await until(async () => !(await target(site + '/peek')))) &&
             Boolean(await target(page)), 'closing the peek leaves the previous page open');
+        await peekLink();
+        if (await testing(scrim, '!!document.querySelector(".scrim-controls")')) {
+          const previewTab = await until(() => target(site + '/peek'));
+          await click(scrim, '[aria-label="Open as tab"]');
+          report(await testing(SHELL, [
+              'Array.from(document.querySelectorAll(".space-pane[data-active] .tab-row-title"))',
+              '.map(el => el.innerText).join("|").includes("Check page typed|Check page peek")',
+          ].join('')), 'Open as Tab places the peek just below the source page');
+          if (previewTab) await control.send('Target.closeTarget', {targetId: previewTab.id});
+        } else {
+          report(false, 'the same page can be previewed again');
+        }
       }
     }
 
@@ -557,11 +573,60 @@ try {
                 await testing(ordinary, 'document.body.innerText.includes("Check page little")') &&
                 (await target(site + '/little'))?.id === original.id,
                 'keeping a little page moves the same live tab into the ordinary window');
+            report(await testing(ordinary, '!!document.querySelector(\'[aria-label="Back"]:disabled\')'),
+                'the hidden placeholder stays out of the kept page history');
           }
         }
       }
     } else {
       report(false, 'the command bar reopens after the tab tests');
+    }
+
+    // Opening the command bar moves focus to the overlay. A newly created
+    // folder must receive actual keyboard input back in the sidebar.
+    async function runAction(query, title) {
+      await click(SHELL, '.space-pane[data-active] .new-tab-row');
+      if (!(await testing(OVERLAY, field + '?.value === ""'))) return false;
+      await within(OVERLAY, session => session.send('Input.insertText', {text: query}));
+      const row = `[...document.querySelectorAll('.command-bar-row[data-kind=action]')]
+          .find(el => el.querySelector('.command-bar-row-title').innerText === ${JSON.stringify(title)})`;
+      if (!(await testing(OVERLAY, '!!' + row))) return false;
+      await evaluate(OVERLAY, row + '.click()');
+      return true;
+    }
+    const folderCreated = await runAction('new folder', 'New Folder');
+    const focused = folderCreated && await testing(SHELL, `(() => {
+      const input = document.querySelector('.inline-edit:focus');
+      return input && document.hasFocus() && input.value.length > 0 &&
+          input.selectionStart === 0 && input.selectionEnd === input.value.length;
+    })()`);
+    report(focused, 'the new folder name is selected and has keyboard focus');
+    if (folderCreated) {
+      await type(SHELL, 'Saved places');
+      report(await testing(SHELL, 'document.body.innerText.includes("Saved places")'),
+          'typing replaces the default folder name');
+    }
+
+    const pin = await control.send('Target.createTarget', {url: site + '/reading'});
+    const selected = `document.querySelector('.space-pane[data-active] .tab-row[data-selected]')
+        ?.innerText.includes('Check page reading')`;
+    const pinned = await testing(SHELL, selected) && await runAction('pin tab', 'Pin or Unpin Tab') &&
+        await testing(SHELL, '!!document.querySelector("[data-drop-list=pinned] .tab-row[data-selected]")');
+    report(pinned, 'a pinned tab remains visible');
+    if (pinned) {
+      const clear = '.space-pane[data-active] .tab-list-clear';
+      const cleared = async () => await testing(SHELL, '!document.querySelector(' +
+          JSON.stringify(clear) + ') && ' + selected) &&
+          (await target(site + '/reading'))?.id === pin.targetId;
+      await click(SHELL, clear);
+      report(await cleared(), 'clearing ordinary tabs keeps the active pinned page in view');
+      await control.send('Target.createTarget', {url: site + '/temporary'});
+      if (await testing(SHELL, 'document.body.innerText.includes("Check page temporary")')) {
+        await click(SHELL, clear);
+        report(await cleared(), 'clearing the active tab returns to the live pin');
+      } else {
+        report(false, 'a new tab can open after clearing ordinary tabs');
+      }
     }
 
     // The page's own script cannot take the shell somewhere else.

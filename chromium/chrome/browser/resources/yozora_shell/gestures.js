@@ -157,7 +157,7 @@ export function gestures(root, send) {
   root.addEventListener('pointercancel', release);
   root.addEventListener('pointerup', e => {
     release(e);
-    if (!e.target.closest('.sidebar') ||
+    if (!e.target.closest('.sidebar,.tab-strip') ||
         e.target.closest('.extension-button,.extensions,.inline-edit')) return;
     clearTimeout(returnFocus);
     returnFocus = setTimeout(() => {
@@ -165,6 +165,11 @@ export function gestures(root, send) {
     });
   });
   root.addEventListener('wheel', e => {
+    const strip = e.target.closest('.tab-strip-tabs');
+    if (strip && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      strip.scrollLeft += e.deltaY;
+      return;
+    }
     if (!e.target.closest('.sidebar') || Math.abs(e.deltaX) < Math.abs(e.deltaY) * 1.5) return;
     const now = performance.now();
     if (now < blockedUntil) {

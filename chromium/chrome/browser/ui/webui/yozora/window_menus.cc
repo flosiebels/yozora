@@ -263,17 +263,27 @@ void WindowController::Choose(std::string action, std::string id) {
            contents && !workspace_.IsPrivate()) {
     auto site = action.substr(action.find(' ') + 1);
     if (!site.empty() && site == BlockerSiteOf(contents))
-      SetBlockerOn(contents, site, action.starts_with("block "),
-                   base::DoNothing());
+      SetBlockerOn(
+          contents, site, action.starts_with("block "),
+          base::BindOnce(
+              [](base::WeakPtr<WindowController> self, const std::string& id,
+                 bool done) {
+                if (self && !done && self->selected_ == id)
+                  self->Toast("Blocking could not be switched for this page");
+              },
+              weak_factory_.GetWeakPtr(), id));
   } else if (action.starts_with("open "))
     OpenDownload(action.substr(5));
   else if (action.starts_with("show "))
     ShowDownloadInFolder(action.substr(5));
   else if (action == "all")
     chrome::ExecuteCommand(browser_, IDC_SHOW_DOWNLOADS);
-  else if (action == "make-default" && !workspace_.IsPrivate()) {
-    base::MakeRefCounted<shell_integration::DefaultBrowserWorker>()
-        ->StartSetAsDefault(base::DoNothing());
+  else if (action == "make-default") {
+    if (workspace_.IsPrivate())
+      Toast("Open an ordinary window to make Yozora the default browser");
+    else
+      base::MakeRefCounted<shell_integration::DefaultBrowserWorker>()
+          ->StartSetAsDefault(base::DoNothing());
   } else if (action == "add-page" || action == "capture") {
     BeginBoardAction(id, action == "capture");
   } else if (action == "close") {

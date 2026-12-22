@@ -35,6 +35,9 @@
 #include "components/tabs/public/split_tab_data.h"
 #include "components/tabs/public/tab_alert.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/favicon_status.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/web_contents.h"
 #include "skia/ext/codec_utils.h"
 #include "third_party/skia/include/core/SkBitmap.h"
@@ -189,6 +192,15 @@ const std::string& Workspace::TabIcon(tabs::TabInterface* tab, TabInfo& info) {
   auto* active = browser_->GetTabStripModel()->GetActiveWebContents();
   const bool selected = active == tab->GetContents();
   if (!info.icon || info.icon_active != selected) {
+    // Chromium 159 also supplies a themed bitmap for the default globe.
+    // Keep Yozora's own fallback when the page provided no actual icon.
+    auto* entry = tab->GetContents()->GetController().GetLastCommittedEntry();
+    if (!entry ||
+        (!entry->GetFavicon().valid && !entry->GetURL().SchemeIs("chrome"))) {
+      info.icon_active = selected;
+      info.icon = std::string();
+      return *info.icon;
+    }
     // Match the same themed 1x bitmap sent to the old window by the native
     // tab strip, including chrome:// icons and monochrome site icons.
     const auto& colors =
@@ -250,23 +262,27 @@ void Workspace::ReconcileSplits() {
       model->RemoveSplit(id);
       continue;
     }
-    if (IsPrivate())
-      continue;  // Private windows follow Chromium's tab strip directly.
-    const auto& left = tabs_.at(members[0]->GetContents());
-    const auto& right = tabs_.at(members[1]->GetContents());
-    std::vector<const TabInfo*> entries;
-    for (int i = 0; i < model->count(); ++i) {
-      auto it = tabs_.find(model->GetWebContentsAt(i));
-      if (it != tabs_.end() && it->second.space == left.space)
-        entries.push_back(&it->second);
-    }
-    std::ranges::stable_sort(entries, {}, &TabInfo::at);
-    std::vector<std::string> order;
-    for (const auto* entry : entries)
-      order.push_back(entry->id);
-    if (AlignSplit(order, left.id, right.id))
-      RememberOrder(order);
+    PlaceAfter(tabs_.at(members[0]->GetContents()),
+               tabs_.at(members[1]->GetContents()));
   }
+}
+
+void Workspace::PlaceAfter(const TabInfo& anchor, const TabInfo& next) {
+  if (IsPrivate())
+    return;  // Private windows follow Chromium's tab strip directly.
+  auto* model = browser_->GetTabStripModel();
+  std::vector<const TabInfo*> entries;
+  for (int i = 0; i < model->count(); ++i) {
+    auto it = tabs_.find(model->GetWebContentsAt(i));
+    if (it != tabs_.end() && it->second.space == anchor.space)
+      entries.push_back(&it->second);
+  }
+  std::ranges::stable_sort(entries, {}, &TabInfo::at);
+  std::vector<std::string> order;
+  for (const auto* entry : entries)
+    order.push_back(entry->id);
+  if (OrderAdjacent(order, anchor.id, next.id))
+    RememberOrder(order);
 }
 
 void Workspace::RememberOrder(const std::vector<std::string>& ids) {
@@ -610,21 +626,39 @@ void Workspace::CreateFolder(std::string space, std::string name) {
 void Workspace::ClearTabs() {
   auto* model = browser_->GetTabStripModel();
   std::vector<base::WeakPtr<content::WebContents>> closing;
+  bool closing_active = false;
+  int remaining = TabStripModel::kNoTab;
+  double recent = -1;
   for (int i = 0; i < model->count(); ++i) {
     auto* contents = model->GetWebContentsAt(i);
     const auto it = tabs_.find(contents);
-    if (it != tabs_.end() && it->second.space == current_ &&
-        !EmptyPage(contents) && !model->IsTabPinned(i) &&
-        !state_.IsFavorite(it->second.id) &&
-        state_.SpaceForShortcut(it->second.id).empty()) {
+    if (it == tabs_.end() || it->second.space != current_ ||
+        EmptyPage(contents) || state_.IsFavorite(it->second.id))
+      continue;
+    if (model->IsTabPinned(i) ||
+        !state_.SpaceForShortcut(it->second.id).empty()) {
+      if (it->second.seen > recent) {
+        remaining = i;
+        recent = it->second.seen;
+      }
+    } else {
       closing.push_back(contents->GetWeakPtr());
+      closing_active |= i == model->active_index();
     }
   }
-  if (closing.empty()) {
-    return;
+
+  // Clearing ordinary tabs must leave an open pin or favorite in view.
+  // If the current tab goes, prefer the last live pin in this space.
+  auto weak = weak_.GetWeakPtr();
+  if (closing_active) {
+    if (remaining == TabStripModel::kNoTab)
+      ShowEmpty();
+    else
+      model->ActivateTabAt(remaining);
   }
-  ShowEmpty();
   for (auto& tab : closing) {
+    if (!weak)
+      return;
     int index =
         tab ? model->GetIndexOfWebContents(tab.get()) : TabStripModel::kNoTab;
     if (index != TabStripModel::kNoTab) {

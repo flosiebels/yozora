@@ -54,11 +54,11 @@ struct Shortcut {
   std::string icon = {};
 };
 
-// Keep the left pane's place in the sidebar, even when the pages were
-// opened in the opposite order. Returns true if the order changed.
-bool AlignSplit(std::vector<std::string>& order,
-                const std::string& left,
-                const std::string& right);
+// Place a promoted Peek or the right pane of a split just below the
+// originating tab. Returns true if the order changed.
+bool OrderAdjacent(std::vector<std::string>& order,
+                   const std::string& left,
+                   const std::string& right);
 
 bool ValidTheme(const base::DictValue& theme);
 

@@ -37,7 +37,7 @@ if (scene !== 'default') {
     title: 'A long title that should fade instead of truncating at the edge', audible: true,
   });
   if (scene === 'loading') b.status = 'loading';
-  if (['split', 'second', 'edge'].includes(scene)) {
+  if (['split', 'second', 'edge', 'privatesplit'].includes(scene)) {
     const ratio = scene === 'edge' ? 0.12 : scene === 'second' ? 0.61 : 0.5;
     a.splitId = b.splitId = 'pair';
     state.splits.pair = {id: 'pair', tabIds: ['t_a', 't_b'], sizes: [ratio, 1 - ratio]};
@@ -64,7 +64,17 @@ if (scene === 'emptycompact') {
   w.activeTabId = null;
 }
 if (scene === 'narrow' || scene === 'wide') w.sidebar.width = scene === 'narrow' ? 169 : 500;
-if (scene.startsWith('private')) w.kind = 'private';
+if (scene.startsWith('private')) {
+  w.kind = 'private';
+  first.name = 'Private';
+  first.icon = '🕶️';
+  first.theme = {colors: ['#17151c'], opacity: 0.8, grain: 0};
+}
+if (scene === 'privateempty') {
+  first.tabs = [];
+  w.activeTabId = null;
+}
+if (scene === 'privateopening') w.commandBar = {mode: 'new-tab', initialText: ''};
 if (scene === 'privatepath') a.url = 'https://www.example.com/trip/ideas?q=ma%C3%B1ana';
 if (scene.startsWith('little')) w.kind = 'little';
 if (scene === 'littleorigin') {
@@ -96,6 +106,8 @@ if (scene === 'extensions' || scene === 'installed') {
     id: i ? 'b' : 'a', title, enabled: true, icon: '', hasPanel: true, open: false,
   }));
   state.settings.pinnedExtensions = ['a'];
+}
+if (scene === 'extensions' || scene === 'installed' || scene === 'privatedownload') {
   state.downloads = {d: {id: 'd', filename: 'File', status: 'progressing',
     receivedBytes: 100, totalBytes: 200, canOpen: false}};
   state.downloadOrder = ['d'];
@@ -129,8 +141,9 @@ if (scene === 'editor') w.themeEditor = w.spaceId;
 const board = {id: 'sample', profileId: 'default', name: 'Untitled Whiteboard',
   items: [], createdAt: 1712345678901, updatedAt: 1712345678901};
 if (params.get('view') === 'page') {
-  Object.assign(state.system, {defaultBrowser: true, chromeVersion: '159.0.8154.112',
-    appVersion: '0.1.2', updatesItself: true, builtAt: null});
+  const local = params.has('manual');
+  Object.assign(state.system, {defaultBrowser: !local, chromeVersion: '159.0.8154.112',
+    appVersion: '0.1.2', updatesItself: !local, builtAt: local ? Date.now() - 37 * 86400000 : null});
   Object.assign(state.settings, {shields: {known: true, updateLists: true},
     searchSuggestions: false, confirmToQuit: true, automaticUpdates: true,
     appIcon: 'sunset', littleWindows: false,

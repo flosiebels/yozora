@@ -132,7 +132,9 @@ void Address(Control& sidebar, const FrameState& s, const FrameTab* tab) {
     field
         .Button(cls, "Pop-ups were blocked on this page. Show them", "popups",
                 "PanelTopClose")
-        .Tooltip("Pop-ups were blocked on this page");
+        .Tooltip(
+            "Pop-ups were blocked on this page: open one, or allow them for "
+            "this site");
   if (web && (s.readable || s.reading))
     field
         .Button(cls, s.reading ? "Leave reader view" : "Reader view", "reader",
@@ -218,8 +220,10 @@ void Row(Control& parent,
                           : "tab-row-button tab-row-audio",
                t.muted ? "Unmute tab" : "Mute tab", "mute",
                t.muted ? "VolumeX" : "Volume2", t.id);
-  Label(row, s, horizontal ? "tab-strip-title" : "tab-row-title", t.id, t.title,
-        "Tab name");
+  if (horizontal)
+    row.Span("tab-strip-title", t.title);
+  else
+    Label(row, s, "tab-row-title", t.id, t.title, "Tab name");
   if (pinned && t.away)
     row.Button("tab-row-button tab-row-hover", "Back to pinned page", "home",
                "CornerUpLeft", t.id)
@@ -325,23 +329,7 @@ void SpacePane(Control& strip,
 void Footer(Control& sidebar, const FrameState& s) {
   auto& bar = sidebar.Add("sidebar-footer no-drag");
   auto& left = bar.Add("sidebar-footer-side");
-  if (s.downloads) {
-    const bool run = s.download_progress >= 0;
-    auto& downloads =
-        left.Button("downloads-button no-drag",
-                    run ? "Downloads, " +
-                              NumberToString(static_cast<int>(
-                                  std::round(s.download_progress * 100))) +
-                              "% complete"
-                        : "Downloads",
-                    "downloads")
-            .Tooltip("Downloads")
-            .Flag("data-running", run);
-    if (run)
-      downloads.Icon("Progress", "downloads-ring")
-          .Attr("data-progress", NumberToString(s.download_progress));
-    downloads.Icon("ArrowDownToLine");
-  }
+  AddDownloads(left, s);
   auto& switcher = bar.Add("space-switcher")
                        .Attr("role", "tablist")
                        .Attr("aria-label", "Spaces");
@@ -363,6 +351,27 @@ void Footer(Control& sidebar, const FrameState& s) {
       .Tooltip("New…");
 }
 }  // namespace
+
+void AddDownloads(Control& parent, const FrameState& s) {
+  if (s.downloads) {
+    const bool run = s.download_progress >= 0;
+    auto& downloads =
+        parent
+            .Button("downloads-button no-drag",
+                    run ? "Downloads, " +
+                              NumberToString(static_cast<int>(
+                                  std::round(s.download_progress * 100))) +
+                              "% complete"
+                        : "Downloads",
+                    "downloads")
+            .Tooltip("Downloads")
+            .Flag("data-running", run);
+    if (run)
+      downloads.Icon("Progress", "downloads-ring")
+          .Attr("data-progress", NumberToString(s.download_progress));
+    downloads.Icon("ArrowDownToLine");
+  }
+}
 
 void AddFavicon(Control& parent, const FrameTab& tab) {
   auto& icon = parent.Span("favicon").Flag("data-dimmed", !tab.awake);

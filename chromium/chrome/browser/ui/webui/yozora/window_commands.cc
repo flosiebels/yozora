@@ -202,6 +202,15 @@ void WindowController::EndPeek(bool expand, bool split) {
   if (auto* host = ShellHost::FromWebContents(shell_contents_))
     host->SetPeek(nullptr, gfx::Rect(), 0);
   Schedule();
+  if (expand || split) {
+    // A promoted Peek belongs immediately below the source tab. When the
+    // source is a pin or favorite, leave it first in the ordinary list.
+    auto* source = TabContents(selected_);
+    auto* promoted = TabContents(id);
+    if (workspace_.CanSplit(source, promoted))
+      workspace_.PlaceAfter(workspace_.tabs_.at(source),
+                            workspace_.tabs_.at(promoted));
+  }
   if (split)
     SplitTabs(selected_, id, base::DoNothing());
   if (expand || split)
@@ -387,9 +396,12 @@ bool WindowController::Command(int code) {
                 if (!self || self->selected_ != id)
                   return;
                 if (script == mojom::PageScript::kReader) {
-                  self->reading_ = answer == "reading" || answer == "entered" ||
-                                   answer == "true";
+                  self->reading_ = answer == "entered";
+                  if (answer != "entered" && answer != "left")
+                    self->Toast("This page has no article to show by itself");
                   self->Schedule();
+                } else if (answer != "true") {
+                  self->Toast("This page has no video to float");
                 }
               },
               weak_factory_.GetWeakPtr(), selected_, script));
@@ -454,7 +466,11 @@ void WindowController::Activate(mojom::GesturePtr e) {
       info.icon.reset();
   } else if (name == "activate")
     Select(id);
-  else if (name == "close") {
+  else if (name == "close-empty-window") {
+    if (workspace_.IsPrivate() && selected_.empty())
+      browser_->GetWindow()->Close();
+    return;
+  } else if (name == "close") {
     Close(id);
     return;
   } else if (name == "mute") {

@@ -13,6 +13,7 @@
 #include "base/time/time.h"
 #include "chrome/browser/ui/yozora/address.h"
 #include "chrome/browser/ui/yozora/window_frame.h"
+#include "chrome/browser/ui/yozora/workspace_state.h"
 
 namespace yozora {
 namespace {
@@ -52,7 +53,8 @@ FrameState Scene(std::string_view scene, int width, int height) {
     b.audible = true;
     b.loading = scene == "loading";
     state.spaces.front().tabs.push_back(b.id);
-    if (scene == "split" || scene == "edge" || scene == "second") {
+    if (scene == "split" || scene == "edge" || scene == "second" ||
+        scene == "privatesplit") {
       a.split = b.split = "pair";
       m.split = scene == "edge" ? 0.12 : scene == "second" ? 0.61 : 0.5;
       if (scene == "second") {
@@ -110,10 +112,29 @@ FrameState Scene(std::string_view scene, int width, int height) {
   }
   if (scene == "narrow" || scene == "wide")
     m.sidebar = scene == "narrow" ? 169 : 500;
+  if (scene == "privateempty") {
+    state.spaces.front().tabs.clear();
+    state.selected.clear();
+    m.page_visible = false;
+  }
+  if (scene == "privateopening") {
+    state.command = "new-tab";
+    m.modal = true;
+  }
   if (scene == "privatepath")
     a.url = "https://www.example.com/trip/ideas?q=ma%C3%B1ana";
-  if (scene.starts_with("private"))
+  if (scene.starts_with("private")) {
     m.kind = WindowKind::kPrivate;
+    const WorkspaceState incognito("private");
+    state.spaces.front().name = incognito.First().name;
+    state.spaces.front().icon = incognito.First().icon;
+    state.theme = incognito.data()
+                      .FindList("spaces")
+                      ->front()
+                      .GetDict()
+                      .FindDict("theme")
+                      ->Clone();
+  }
   if (scene.starts_with("little"))
     m.kind = WindowKind::kLittle;
   if (scene == "peek")
@@ -163,6 +184,9 @@ FrameState Scene(std::string_view scene, int width, int height) {
     state.extensions.push_back({"a", "Ad blocker", "", true, false, true});
     state.extensions.push_back({"b", "Notes", "", true, false, false});
     state.extensions_open = scene == "extensions";
+  }
+  if (scene == "extensions" || scene == "installed" ||
+      scene == "privatedownload") {
     state.downloads = true;
     state.download_progress = 0.5;
   }
@@ -225,19 +249,32 @@ int main(int argc, char** argv) {
                     width > 16384 || height < 240 || height > 16384))
     return 1;
   base::DictValue output;
-  for (std::string_view name :
-       {"default",      "tabs",         "theme",      "compact",
-        "private",      "little",       "split",      "loading",
-        "fullscreen",   "work",         "floating",   "peek",
-        "newtab",       "quit",         "find",       "toast",
-        "editor",       "extensions",   "installed",  "notice",
-        "folder",       "closed",       "edit",       "busy",
-        "capture",      "splitcommand", "detached",   "hovered",
-        "privatefield", "littlefield",  "address",    "results",
-        "media",        "paused",       "combined",   "edge",
-        "emptycompact", "narrow",       "wide",       "second",
-        "icons",        "fresh",        "aging",      "stale",
-        "littleorigin", "littleempty",  "privatepath"}) {
+  for (std::string_view name : {"default",        "tabs",
+                                "theme",          "compact",
+                                "private",        "little",
+                                "split",          "loading",
+                                "fullscreen",     "work",
+                                "floating",       "peek",
+                                "newtab",         "quit",
+                                "find",           "toast",
+                                "editor",         "extensions",
+                                "installed",      "notice",
+                                "folder",         "closed",
+                                "edit",           "busy",
+                                "capture",        "splitcommand",
+                                "detached",       "hovered",
+                                "privatefield",   "littlefield",
+                                "address",        "results",
+                                "media",          "paused",
+                                "combined",       "edge",
+                                "emptycompact",   "narrow",
+                                "wide",           "second",
+                                "icons",          "fresh",
+                                "aging",          "stale",
+                                "littleorigin",   "littleempty",
+                                "privatepath",    "privateempty",
+                                "privateopening", "privatedownload",
+                                "privatesplit"}) {
     auto state = yozora::Scene(name, width, height);
     const yozora::WindowLayout layout(state.metrics);
     auto* entry = output.EnsureDict(name);

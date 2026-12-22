@@ -310,6 +310,8 @@ FrameState WindowController::Snapshot() {
             {e->id, e->title, e->icon, e->enabled, e->open, pin});
       }
     }
+  }
+  if (metrics.kind != WindowKind::kLittle) {
     auto downloads = GetDownloads();
     frame.downloads = !downloads.empty();
     double bytes = 0, total = 0;
@@ -391,7 +393,8 @@ void WindowController::Paint() {
       }
     }
   }
-  if (frame.metrics.compact && !frame.metrics.page_visible)
+  if (frame.metrics.compact &&
+      (!frame.metrics.page_visible || !editing_.empty()))
     floating_ = true;
   if (!frame.metrics.compact)
     floating_ = false;
@@ -408,6 +411,14 @@ void WindowController::Paint() {
   if (clients_.contains(Surface::kOverlay)) {
     host->SetOverlay(layout.overlay,
                      m.modal || m.find || (!editing_.empty() && m.compact));
+  }
+  // A rename can begin in a native menu or the command bar. Closing the
+  // overlay gives the page focus, so focus the docked editor once after
+  // that handoff. Later paints must leave the user's focus alone.
+  if (focused_edit_ != editing_) {
+    focused_edit_ = editing_;
+    if (!editing_.empty() && !m.compact && !m.modal && !m.find)
+      shell_contents_->Focus();
   }
   if (m.peek || host->IsPeeking())
     host->SetPeek(m.peek ? TabContents(peek_) : nullptr, layout.peek,

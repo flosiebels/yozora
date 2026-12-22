@@ -95,9 +95,9 @@ void TabPlayback::Toggle(base::TimeTicks now) {
   settling_until_ = now + base::Seconds(3);
 }
 
-bool AlignSplit(std::vector<std::string>& order,
-                const std::string& left,
-                const std::string& right) {
+bool OrderAdjacent(std::vector<std::string>& order,
+                   const std::string& left,
+                   const std::string& right) {
   const auto a = std::ranges::find(order, left);
   const auto b = std::ranges::find(order, right);
   if (a == order.end() || b == order.end() || a == b || a + 1 == b)
@@ -144,6 +144,20 @@ WorkspaceState::WorkspaceState(std::string profile)
 WorkspaceState::~WorkspaceState() = default;
 
 void WorkspaceState::Load(std::string_view stored) {
+  if (profile_ == "private") {
+    // Private windows always start with their own uncoloured, dark space.
+    // They neither import regular spaces nor produce a saved document.
+    writable_ = false;
+    needs_initial_space_ = false;
+    data_.clear();
+    auto space = NewSpace(profile_, NewId("s_"), "Private", "🕶️");
+    auto* theme = space.EnsureDict("theme");
+    theme->EnsureList("colors")->Append("#17151c");
+    theme->Set("opacity", 0.8);
+    data_.EnsureList("spaces")->Append(std::move(space));
+    UpdateSpaces();
+    return;
+  }
   auto parsed = stored.size() <= kMaxDocument
                     ? base::JSONReader::ReadDict(stored, base::JSON_PARSE_RFC)
                     : std::nullopt;
@@ -158,9 +172,8 @@ void WorkspaceState::Load(std::string_view stored) {
           spaces_, [&](const Space& s) { return s.profile == profile_; })) {
     needs_initial_space_ = true;
     const bool first = profile_ == kDefault && !Find("s_personal");
-    data_.EnsureList("spaces")->Append(
-        NewSpace(profile_, first ? "s_personal" : NewId("s_"),
-                 profile_ == "private" ? "Private" : "Personal", "🌙"));
+    data_.EnsureList("spaces")->Append(NewSpace(
+        profile_, first ? "s_personal" : NewId("s_"), "Personal", "🌙"));
     UpdateSpaces();
   }
 }

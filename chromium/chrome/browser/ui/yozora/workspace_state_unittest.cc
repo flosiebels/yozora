@@ -69,16 +69,16 @@ TEST(WorkspaceStateTest, PausedMediaAndDismissedPlayersFollowTheirOwnTabs) {
 
 TEST(WorkspaceStateTest, SidebarFollowsPaneOrderAfterSplitOrRestore) {
   std::vector<std::string> ids{"recent", "second", "other", "first", "end"};
-  EXPECT_TRUE(AlignSplit(ids, "first", "second"));
+  EXPECT_TRUE(OrderAdjacent(ids, "first", "second"));
   EXPECT_EQ(ids, (std::vector<std::string>{"recent", "other", "first", "second",
                                            "end"}));
-  EXPECT_FALSE(AlignSplit(ids, "first", "second"));
-  EXPECT_TRUE(AlignSplit(ids, "recent", "end"));
+  EXPECT_FALSE(OrderAdjacent(ids, "first", "second"));
+  EXPECT_TRUE(OrderAdjacent(ids, "recent", "end"));
   EXPECT_EQ(ids, (std::vector<std::string>{"recent", "end", "other", "first",
                                            "second"}));
-  EXPECT_FALSE(AlignSplit(ids, "first", "missing"));
-  EXPECT_FALSE(AlignSplit(ids, "first", "first"));
-  EXPECT_TRUE(AlignSplit(ids, "second", "first"));
+  EXPECT_FALSE(OrderAdjacent(ids, "first", "missing"));
+  EXPECT_FALSE(OrderAdjacent(ids, "first", "first"));
+  EXPECT_TRUE(OrderAdjacent(ids, "second", "first"));
   EXPECT_EQ(ids, (std::vector<std::string>{"recent", "end", "other", "second",
                                            "first"}));
 }
@@ -320,6 +320,24 @@ TEST(WorkspaceStateTest, SpecificRoutesMatchCompleteSegmentsAndPorts) {
   ASSERT_TRUE(removed);
   state.Load(*removed);
   EXPECT_EQ("p", state.RouteFor(GURL("https://example.com/a")));
+}
+
+TEST(WorkspaceStateTest, PrivateSpaceIsDarkAndIndependentOfSavedSpaces) {
+  WorkspaceState state("private");
+  state.Load(kSaved);
+  EXPECT_FALSE(state.Serialize());
+  EXPECT_TRUE(state.Favorites().empty());
+  ASSERT_EQ(1u, state.spaces().size());
+  const auto& space = state.First();
+  EXPECT_EQ("Private", space.name);
+  EXPECT_EQ("🕶️", space.icon);
+  EXPECT_EQ("#17151c", space.accent);
+  const auto& entry = state.data().FindList("spaces")->front().GetDict();
+  const auto* theme = entry.FindDict("theme");
+  ASSERT_TRUE(theme);
+  EXPECT_TRUE(ValidTheme(*theme));
+  EXPECT_EQ(0.8, theme->FindDouble("opacity"));
+  EXPECT_EQ(0.0, theme->FindDouble("grain"));
 }
 
 TEST(WorkspaceStateTest, ArchiveSkipsPrivateAndNonWebPagesAndDeduplicates) {

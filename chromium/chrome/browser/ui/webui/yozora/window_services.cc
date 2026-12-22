@@ -922,14 +922,16 @@ void WindowController::Navigate(const GURL& url) {
   // As from the browser's own address bar: the visit counts as an address
   // that was typed, which is what the browser later goes by when it ranks
   // the places a user goes to.
-  browser_->OpenURL(
-      content::OpenURLParams(
-          url, content::Referrer(),
-          ui::mojom::WindowOpenDisposition::kCurrentTab,
-          ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED |
-                                    ui::PAGE_TRANSITION_FROM_ADDRESS_BAR),
-          /*is_renderer_initiated=*/false),
-      /*navigation_handle_callback=*/{});
+  content::OpenURLParams params(
+      url, content::Referrer(), ui::mojom::WindowOpenDisposition::kCurrentTab,
+      ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED |
+                                ui::PAGE_TRANSITION_FROM_ADDRESS_BAR),
+      /*is_renderer_initiated=*/false);
+  // A hidden new tab keeps an empty window alive. It must not turn into
+  // a Back destination when the first real page is opened or kept.
+  if (auto* active = browser_->GetTabStripModel()->GetActiveWebContents())
+    params.should_replace_current_entry = workspace_.EmptyPage(active);
+  browser_->OpenURL(params, /*navigation_handle_callback=*/{});
 }
 
 void WindowController::FocusPage() {

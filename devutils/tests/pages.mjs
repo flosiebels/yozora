@@ -54,6 +54,12 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   await wait('document.querySelector(".welcome-bar input").checked');
   await click('Pin 1 page');
   await wait('document.body.innerText.includes("1 page is pinned")');
+  await go('welcome&manual', '[data-item=pin]');
+  await wait('document.body.innerText.includes("Never. This build")');
+  assert.equal(await evaluate('!!document.querySelector("[data-item=updates] button")'), false);
+  await go('settings&manual', '.own-page-icons');
+  await wait('document.body.innerText.includes("This build is 5 weeks old")');
+  assert.equal(await evaluate('!!document.querySelector("[data-item=updates]")'), false);
   await go('settings&private=1', '.own-page-icons');
   assert.equal(await evaluate('document.querySelectorAll("input:enabled,[role=switch]").length'), 0);
   await go('whiteboards&private=1', '.own-page-column');
@@ -70,6 +76,20 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   }
   const length = 'JSON.parse(JSON.parse(localStorage.boards)[0]).items.length';
   await wait(length + '=== 1 && document.querySelectorAll(".wb-handle").length === 8');
+  // A failed save must leave the document editable and the warning
+  // visible until a later write succeeds.
+  await evaluate('window.rejectWrite = true');
+  await pick('Undo (⌘Z)');
+  // Writes may finish before the next animation frame enables Redo.
+  await wait('!!document.querySelector(".wb-unsaved[role=alert]") && ' +
+      '!document.querySelector(".wb-item") && !!document.querySelector("button[aria-label^=Redo]:enabled")');
+  assert.equal(await evaluate(length), 1);
+  const savedAt = 'JSON.parse(JSON.parse(localStorage.boards)[0]).updatedAt';
+  const previous = await evaluate(savedAt);
+  await evaluate('window.rejectWrite = false');
+  await pick('Redo (⇧⌘Z)');
+  await wait('!document.querySelector(".wb-unsaved") && !!document.querySelector(".wb-item")');
+  assert.ok(await evaluate(savedAt) > previous);
   await pick('Undo (⌘Z)');
   await wait(length + '=== 0 && !document.querySelector(".wb-item")');
   await pick('Redo (⇧⌘Z)');

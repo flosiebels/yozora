@@ -377,6 +377,7 @@ class WindowController final
   bool reading_ = false;
   bool readable_ = false;
   std::string editing_;
+  std::string focused_edit_;
   std::string selected_;
   std::string hovered_;
   std::string peek_;

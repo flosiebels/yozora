@@ -20,11 +20,14 @@ const binary = process.env.CHROME_BIN || (process.platform === 'darwin'
   ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
   : 'google-chrome');
 const fixture = () => {
+  const params = new URLSearchParams(location.search);
+  const local = params.has('manual');
   const state = {
     incognito: location.search.includes('private=1'), profile: 'Default',
-    archiveHours: 24, littleWindows: false, updates: true, automaticUpdates: true,
+    archiveHours: 24, littleWindows: false, updates: !local, automaticUpdates: true,
     appIcon: 'sunset', searchSuggestions: false, confirmToQuit: true,
-    version: '0.1.2', chromiumVersion: '159.0.8154.112', built: 0,
+    version: '0.1.2', chromiumVersion: '159.0.8154.112',
+    built: local ? Date.now() - 37 * 86400000 : 0,
     spaceId: 's_a', spaces: [
       {id: 's_a', name: 'Personal', icon: '🌙', profile: 'default'},
       {id: 's_b', name: 'Work', icon: '💼', profile: 'default'},
@@ -39,7 +42,7 @@ const fixture = () => {
     async getPageState() {return {state};},
     async getBookmarksBar() {return {entries: [{title: 'Reading', url: 'https://example.org/', children: []}]};},
     async pinBookmarks(indices) {return {count: indices.length};},
-    async isDefaultBrowser() {return {isDefault: true};},
+    async isDefaultBrowser() {return {isDefault: !local};},
     async getBlockerUpdates() {return {known: true, on: true};},
     async readWhiteboards() {
       if (new URLSearchParams(location.search).get('scene') === 'board') {
@@ -50,6 +53,7 @@ const fixture = () => {
     },
     async writeWhiteboard(id, text, revision) {
       writes.push(['board', id, revision]);
+      if (globalThis.rejectWrite) return {done: false};
       localStorage.setItem('boards', JSON.stringify([text]));
       return {done: true};
     },

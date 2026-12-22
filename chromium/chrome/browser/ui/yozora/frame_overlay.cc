@@ -4,10 +4,30 @@
 #include "chrome/browser/ui/yozora/frame_controls.h"
 
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
+#include "base/strings/utf_string_conversions.h"
+#include "base/third_party/icu/icu_utf.h"
 
 namespace yozora {
 namespace {
 using base::NumberToString;
+
+std::u16string PlainText(std::string_view text) {
+  return base::CollapseWhitespace(base::UTF8ToUTF16(text), false);
+}
+
+std::u16string_view Prefix(std::u16string_view text, size_t count) {
+  if (CBU16_IS_LEAD(text[count - 1]))
+    --count;
+  return text.substr(0, count);
+}
+
+std::string ClipNotice(std::u16string_view text, size_t limit) {
+  if (text.size() <= limit)
+    return base::UTF16ToUTF8(text);
+  return base::UTF16ToUTF8(Prefix(text, limit - 1)) + "…";
+}
+
 void CommandBar(Control& root,
                 const FrameState& s,
                 const WindowLayout& layout) {
@@ -109,7 +129,7 @@ void Notices(Control& stage, const FrameState& s, const gfx::Rect& rect) {
     const auto id = NumberToString(item.id);
     auto& n =
         notices.Add("notice").Key(id).Attr("role", "alert").Px("height", 64);
-    n.Add({}, "p").Tooltip(item.message).Text(item.message);
+    n.Add({}, "p").Tooltip(item.full).Text(item.message);
     if (!item.link.empty())
       n.Button("notice-link", {}, "notice-link", {}, id).Text(item.link);
     if (!item.cancel.empty())
@@ -193,6 +213,38 @@ void ThemeEditor(Control& root,
   }
 }
 }  // namespace
+
+FrameNotice::FrameNotice(int id,
+                         std::string_view text,
+                         std::string_view accept_label,
+                         std::string_view cancel_label,
+                         std::string_view link_label,
+                         bool closeable)
+    : id(id),
+      accept(ClipNotice(PlainText(accept_label), 40)),
+      cancel(ClipNotice(PlainText(cancel_label), 40)),
+      link(ClipNotice(PlainText(link_label), 40)),
+      closeable(closeable) {
+  auto plain = PlainText(text);
+  if (plain.empty())
+    plain = u"The browser has something to ask about this page";
+  full = ClipNotice(plain, 1000);
+
+  // The actual warning often follows an extension or page name. Preserve
+  // the last 100 characters so a long name cannot push it off the card.
+  if (plain.size() <= 160) {
+    message = full;
+    return;
+  }
+  std::u16string_view tail(plain);
+  tail.remove_prefix(tail.size() - 100);
+  if (CBU16_IS_TRAIL(tail.front()))
+    tail.remove_prefix(1);
+  message = base::UTF16ToUTF8(
+                base::TrimWhitespace(Prefix(plain, 59), base::TRIM_TRAILING)) +
+            "…" +
+            base::UTF16ToUTF8(base::TrimWhitespace(tail, base::TRIM_LEADING));
+}
 
 void AddScrim(Control& root, const WindowLayout& layout) {
   if (layout.peek.IsEmpty())

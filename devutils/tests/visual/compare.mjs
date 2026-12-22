@@ -35,12 +35,21 @@ const standard = [
     'board-page-light-100-' + action),
   'settings-page-light-100-scroll650', 'settings-page-light-100-scroll1550',
   'welcome-page-light-100-scroll800',
+  ...['light', 'dark'].flatMap(scheme => [
+    'welcome-page-' + scheme + '-100-scroll0-manual',
+    'welcome-page-' + scheme + '-100-scroll740-manual',
+    'settings-page-' + scheme + '-100-scroll710-manual',
+    'settings-page-' + scheme + '-100-scroll1450-manual',
+  ]),
   ...animate.flatMap(view => times.map(time => view + '-light-' + time)),
   'extensions-frame-light-92-open', 'extensions-frame-dark-92-open',
   'notice-overlay-light-110', 'notice-overlay-dark-110', 'folder-frame-light-119',
   'closed-frame-light-119', 'edit-frame-light-119', 'busy-frame-light-119',
   'hovered-frame-light-119', 'capture-overlay-light-119', 'splitcommand-overlay-light-119',
   'detached-frame-dark-119',
+  ...['privateempty', 'privatesplit', 'privatedownload', 'privateopening'].flatMap(scene =>
+    [scene + '-frame-light-98', scene + '-frame-dark-98']),
+  'privateopening-overlay-dark-44',
   'privatepath-frame-light-94', 'privatepath-frame-dark-96',
   'privatefield-overlay-light-76', 'privatefield-overlay-dark-80',
   'littleorigin-frame-light-95', 'littleorigin-frame-dark-122',
@@ -69,15 +78,20 @@ const standard = [
 const retina = [
   'icons-frame-light-87', 'icons-frame-dark-128', 'fresh-frame-dark-78', 'aging-frame-light-70',
   'tabs-frame-dark-101', 'split-frame-dark-102', 'compact-frame-dark-101',
+  'privateempty-frame-dark-101', 'privatesplit-frame-light-101',
+  'privatedownload-frame-dark-101', 'privateopening-frame-light-101',
   'private-frame-light-101', 'little-frame-dark-101', 'fullscreen-frame-dark-102',
   'floating-overlay-dark-105', 'work-frame-dark-105', 'peek-scrim-dark-101',
   'newtab-overlay-light-90', 'find-overlay-dark-104', 'editor-overlay-dark-105',
   'quit-overlay-dark-105', 'swipe-frame-dark-145', 'theme-frame-light-101',
+  'settings-page-light-0-toggle', 'settings-page-light-45-toggle',
+  'settings-page-light-95-toggle', 'settings-page-light-160-toggle',
   'settings-page-dark-101', 'board-page-dark-101-shape', 'welcome-page-light-101',
   'board-page-dark-101-pen', 'whiteboards-page-light-101', 'archive-page-dark-101',
 ];
 const small = [
   'icons-frame-light', 'stale-frame-dark',
+  'privateempty-frame-light-88', 'privatesplit-frame-dark-160',
   'tabs-frame-light', 'split-frame-light', 'compact-frame-light', 'private-frame-dark',
   'littleorigin-frame-dark', 'littleempty-overlay-light', 'little-frame-light', 'fullscreen-frame-light', 'floating-overlay-light', 'work-frame-light',
   'peek-scrim-light', 'newtab-overlay-light', 'find-overlay-dark', 'editor-overlay-light',
@@ -138,13 +152,13 @@ async function freeze(time) {
 
 async function capture(browser, test, legacy) {
   const {tab, wait, evaluate, origin, errors} = browser;
-  const [scene, view = 'frame', scheme = 'light', ms = '100', action = ''] = test.split('-');
+  const [scene, view = 'frame', scheme = 'light', ms = '100', action = '', mode] = test.split('-');
   const name = legacy ? 'legacy' : {frame: 'shell', page: 'tab', overlay: 'overlay', scrim: 'scrim'}[view];
   const move = (x, y) => tab('Input.dispatchMouseEvent', {type: 'mouseMoved', x, y});
   await move(-10, -10);
   const page = scene === 'board' ? 'whiteboards' : scene;
   const url = origin + '/' + name + '.html?scene=' + scene + '&view=' + view +
-    '&page=' + page + '&' + scheme + '&action=' + action;
+    '&page=' + page + '&' + scheme + '&action=' + action + (mode === 'manual' ? '&manual' : '');
   await tab('Emulation.setEmulatedMedia', {
     features: [{name: 'prefers-color-scheme', value: scheme}],
   });

@@ -119,6 +119,13 @@ YozoraUI::~YozoraUI() = default;
 
 WEB_UI_CONTROLLER_TYPE_IMPL(YozoraUI)
 
+YozoraUI::DisplayDisposition YozoraUI::GetDisplayDisposition() const {
+  // The frame and ordinary in-tab pages share the same WebUI origin.
+  return WindowController::IsSurface(web_ui()->GetWebContents())
+             ? DisplayDisposition::kUIElement
+             : DisplayDisposition::kRegularPage;
+}
+
 void YozoraUI::BindInterface(
     mojo::PendingReceiver<mojom::PageHandler> receiver) {
   if (WindowController::IsSurface(web_ui()->GetWebContents()))

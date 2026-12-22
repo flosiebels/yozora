@@ -131,6 +131,11 @@ async function preferences(state: PageState) {
   toggle('suggestions', Setting.kSearchSuggestions, state.searchSuggestions, mutable);
   if (state.updates) {
     toggle('updates', Setting.kAutomaticUpdates, state.automaticUpdates, mutable);
+  } else if (welcome) {
+    about('updates').textContent =
+        'Never. This build of Yozora does not update itself and looks nowhere for a newer one. ' +
+        'It knows how old it is, and says so when it is time for a newer one.';
+    button('updates').remove();
   } else {
     item('updates').remove();
   }
@@ -395,7 +400,7 @@ async function chooseBookmarks() {
     report(0);
     return;
   }
-  actions.append(apply, control('Cancel', close), note);
+  actions.append(apply, control('Not now', close), note);
   panel.append(element('p', '',
     'This is on the bookmarks bar. Tick what is to be pinned. An import puts everything it brought onto the bar, most of it into a folder of its own, which can be large.'),
     list, actions);

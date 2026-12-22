@@ -8,6 +8,25 @@
 
 namespace yozora {
 namespace {
+TEST(WindowLayoutTest, LongNamesCannotPushWarningsOutOfNotices) {
+  const std::string name(1100, 'X');
+  const FrameNotice notice(4, name + " \n  Warning", "\t Allow ", name, "",
+                           true);
+  EXPECT_EQ(std::string(59, 'X') + "…" + std::string(92, 'X') + " Warning",
+            notice.message);
+  EXPECT_EQ(std::string(999, 'X') + "…", notice.full);
+  EXPECT_EQ("Allow", notice.accept);
+  EXPECT_EQ(std::string(39, 'X') + "…", notice.cancel);
+  EXPECT_TRUE(notice.link.empty());
+  const FrameNotice empty(5, "  ", "", "", "", true);
+  EXPECT_EQ("The browser has something to ask about this page", empty.message);
+  EXPECT_EQ(empty.message, empty.full);
+  const FrameNotice emoji(6,
+                          std::string(58, 'A') + "🌙🌙" + std::string(99, 'B'),
+                          "", "", "", false);
+  EXPECT_EQ(std::string(58, 'A') + "…" + std::string(99, 'B'), emoji.message);
+}
+
 TEST(WindowLayoutTest, DockedCompactFloatingAndFullscreen) {
   WindowMetrics m;
   m.width = 1200;
@@ -80,6 +99,22 @@ TEST(WindowLayoutTest, SmallOverlaysDoNotSwallowTheWholePage) {
   EXPECT_EQ(WindowLayout(m).overlay.ToString(),
             gfx::Rect(1200, 800).ToString());
 }
+TEST(WindowFrameTest, PrivateBarShowsThePrivateSpaceBadge) {
+  const WorkspaceState incognito("private");
+  const auto& space = incognito.First();
+  FrameState s;
+  s.metrics.width = 820;
+  s.metrics.height = 620;
+  s.metrics.kind = WindowKind::kPrivate;
+  s.current = space.id;
+  s.spaces.push_back({space.id, space.name, space.icon, {}, {}});
+  const auto view =
+      base::WriteJson(PaintWindow(Surface::kFrame, s, WindowLayout(s.metrics)));
+  ASSERT_TRUE(view);
+  EXPECT_TRUE(view->contains("🕶️"));
+  EXPECT_FALSE(view->contains("🌙"));
+}
+
 TEST(WindowFrameTest, KeepBothPanesMountedDuringSlide) {
   FrameState s;
   s.metrics.width = 820;

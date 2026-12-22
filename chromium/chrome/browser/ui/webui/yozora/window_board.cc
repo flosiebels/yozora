@@ -42,7 +42,8 @@ void WindowController::BeginBoardAction(std::string id, bool capture) {
   auto* page = TabContents(id);
   if (workspace_.IsPrivate() || !page || id != selected_ ||
       !page->GetLastCommittedURL().SchemeIsHTTPOrHTTPS()) {
-    Toast("There is no page here to put on a whiteboard");
+    Toast(capture ? "There is no page here to take a picture of"
+                  : "There is no page here to put on a whiteboard");
     return;
   }
   if (capture) {
@@ -79,13 +80,16 @@ void WindowController::SaveBoardCard(std::string id,
                              workspace_.state().profile(), url,
                              base::UTF16ToUTF8(page->GetTitle()));
   auto done = base::BindOnce(
-      [](base::WeakPtr<WindowController> self, std::string message) {
-        if (self)
-          self->Toast(message.empty()
-                          ? "Could not save this page to a whiteboard"
-                          : std::move(message));
+      [](base::WeakPtr<WindowController> self, bool capture,
+         std::string message) {
+        if (!self)
+          return;
+        if (message.empty())
+          message = capture ? "No picture could be taken of this page"
+                            : "There is no page here to put on a whiteboard";
+        self->Toast(std::move(message));
       },
-      weak_factory_.GetWeakPtr());
+      weak_factory_.GetWeakPtr(), part.has_value());
   if (!part) {
     WhiteboardFiles()->PostTaskAndReplyWithResult(
         FROM_HERE, base::BindOnce(std::move(save), gfx::Size(), SkBitmap()),

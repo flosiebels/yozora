@@ -28,6 +28,7 @@ class YozoraUI final : public ui::MojoWebUIController {
  public:
   explicit YozoraUI(content::WebUI* web_ui);
   ~YozoraUI() override;
+  DisplayDisposition GetDisplayDisposition() const override;
 
   void BindInterface(mojo::PendingReceiver<mojom::PageHandler> receiver);
 

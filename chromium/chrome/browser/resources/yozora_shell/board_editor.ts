@@ -23,7 +23,9 @@ interface Drag {
   points: number[];
 }
 
-let clip: BoardItem[] = [];
+// The board clipboard stays in this tab. A captured image belongs to
+// its source board's directory and cannot be referenced by a different board.
+let clip: {boardId: string, items: BoardItem[]} = {boardId: '', items: []};
 
 export function editBoard(panel: HTMLElement, board: Whiteboard,
                           persist: () => void, notify: (message: string) => void) {
@@ -337,13 +339,24 @@ export function editBoard(panel: HTMLElement, board: Whiteboard,
       if (e.shiftKey) history(redo, undo);
       else history(undo, redo);
     } else if (command && key === 'a') {
+      choose('select');
       view.select = new Set(board.items.map(item => item.id));
       view.draw();
     } else if (command && (key === 'c' || key === 'x')) {
-      clip = view.selected();
+      const items = view.selected();
+      if (!items.length) return;
+      clip = {boardId: board.id, items};
       if (key === 'x') remove();
-    } else if (command && key === 'v' && clip.length) {
-      add(copiesOf(clip, uid));
+    } else if (command && key === 'v' && clip.items.length) {
+      const transferable = clip.boardId === board.id ?
+          clip.items : clip.items.filter(item => item.kind !== 'capture');
+      if (transferable.length < clip.items.length) {
+        notify('Pictures of pages stay on their whiteboard');
+      }
+      if (!transferable.length) return;
+      clip = {boardId: board.id, items: copiesOf(transferable, uid)};
+      choose('select');
+      add(clip.items);
     } else if (command && key === 'd') {
       add(copiesOf(view.selected(), uid));
     } else if (key === 'enter' && view.select.size === 1) {

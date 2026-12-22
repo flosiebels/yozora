@@ -228,10 +228,7 @@ async function exportItems(view: BoardView, kind: string, notify: (message: stri
   const selected = view.selected();
   const picture = await pictureOf(view.board.id,
       selected.length ? selected : view.board.items, lookOf(view.surface));
-  if (!picture) {
-    notify('Add something to your board first.');
-    return;
-  }
+  if (!picture) return;
   if (kind === 'SVG') {
     save(new Blob([picture.svg], {type: 'image/svg+xml'}), fileName(view.board.name, 'svg'));
     return;
@@ -240,13 +237,13 @@ async function exportItems(view: BoardView, kind: string, notify: (message: stri
   if (image && kind === 'Copy') {
     try {
       await navigator.clipboard.write([new ClipboardItem({'image/png': image})]);
-      notify('Copied as an image.');
+      notify('Copied');
     } catch {
-      notify('Clipboard unavailable. Save as a PNG instead.');
+      notify('It could not be copied');
     }
   } else if (image) {
     save(image, fileName(view.board.name, 'png'));
   } else {
-    notify('Could not export this board.');
+    notify('The picture could not be made');
   }
 }
