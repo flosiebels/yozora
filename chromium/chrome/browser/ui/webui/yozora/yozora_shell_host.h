@@ -41,6 +41,10 @@ class ShellHost {
   virtual void SetOverlay(const std::optional<gfx::Rect>& bounds,
                           bool takes_keyboard) = 0;
 
+  // Begins to load the overlay's page, if that is still to be done: there is
+  // something for it to show.
+  virtual void LoadOverlay() = 0;
+
   // Gives the keyboard to the web page in front.
   virtual void FocusPage() = 0;
 

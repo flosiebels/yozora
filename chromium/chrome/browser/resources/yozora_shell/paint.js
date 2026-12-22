@@ -14,7 +14,9 @@ const attributes = /^(?:aria-[a-z-]+|data-[a-z-]+|type|role|alt|title|tabindex|p
 const tags = new Set(['div', 'aside', 'nav', 'header', 'section', 'span', 'label',
   'input', 'button', 'kbd', 'fieldset', 'p', 'img', 'h2', 'search']);
 const old = new WeakMap();
+const identities = new WeakMap();
 const fills = new WeakMap();
+const notes = new WeakMap();
 // The stylesheet has a way in and a way out for these, [data-arriving] and
 // [data-leaving], for when the parent is already on screen. Painted along
 // with it, as in a second window, they are simply there.
@@ -23,6 +25,7 @@ const moving = new Set(['update-card squircle no-drag', 'update-title',
 const leaving = new WeakSet();
 
 function background(box, theme) {
+  if (fills.get(box)?.theme === theme) return;
   const bg = theme.gradient ?
       'url("' + gradientImage(theme.gradient) + '") center / 100% 100% no-repeat' :
       theme.background;
@@ -39,6 +42,7 @@ function background(box, theme) {
     }
     fills.set(box, {bg, layer});
   }
+  fills.get(box).theme = theme;
   let grain = box.querySelector('.background-grain');
   if (theme.grain <= 0) {
     grain?.remove();
@@ -53,14 +57,34 @@ function background(box, theme) {
   }
 }
 
-export function paintTheme(theme, accent, systemDark = dark.matches) {
+// Every element inherits these, so setting them again would restyle the page.
+let themed = {};
+function paintTheme(theme, accent, systemDark = dark.matches) {
+  const from = JSON.stringify([theme, accent, systemDark]);
+  if (themed.from === from) return themed.current;
   const current = resolveTheme({colors: [], opacity: 0.5, grain: 0, ...theme},
       {systemDark, translucent: true, accent: accent || null});
   const style = document.documentElement.style;
   style.colorScheme = current.scheme;
   style.setProperty('--yz-text', current.text);
   style.setProperty('--yz-primary', current.primary);
+  themed = {from, current};
   return current;
+}
+
+// After the first one, a drawing only says how it differs from the one before.
+// In a list, [first, count] stands for controls that stayed as they were and
+// [index, changes] for one that did not. What stayed is the same object as
+// before, so patch() can tell without looking inside.
+export function applyChanges(before, changes) {
+  return changes.flatMap(c => {
+    if (!Array.isArray(c)) return [c];
+    const [index, what] = c;
+    if (typeof what === 'number') return before.slice(index, index + what);
+    const now = {...before[index], ...what};
+    if (what.children) now.children = applyChanges(before[index].children || [], what.children);
+    return [now];
+  });
 }
 
 // Never parse markup from the browser or a site. In particular URLs, titles
@@ -79,9 +103,16 @@ function create(c) {
       const saved = old.get(el);
       if (saved) old.set(replacement, saved);
       el.replaceWith(replacement);
+      const tile = replacement.closest('.favorite');
+      if (tile) tint(tile);
     });
   }
   return el;
+}
+
+function tint(tile) {
+  const src = tile.querySelector('img')?.src;
+  tile.style.setProperty('--tile-icon', src ? 'url("' + src.replaceAll('"', '%22') + '")' : 'none');
 }
 
 function update(el, c, prev) {
@@ -111,14 +142,11 @@ function update(el, c, prev) {
     el.lastElementChild.setAttribute('stroke-dashoffset',
         Math.PI * 26 * (1 - Math.max(0.03, Number(attrs['data-progress']))));
   }
-  if (c.children || prev?.children) patch(el, c.children || []);
+  if (c.children !== prev?.children) patch(el, c.children || []);
   if (attrs['data-initial'] !== undefined) {
     el.textContent = Array.from(attrs['data-initial'])[0] || '?';
   }
-  if (c.classes === 'favorite squircle') {
-    const src = el.querySelector('img')?.src;
-    el.style.setProperty('--tile-icon', src ? 'url("' + src.replaceAll('"', '%22') + '")' : 'none');
-  }
+  if (c.classes === 'favorite squircle') tint(el);
   // A new shared find string replaces the local edit without stealing
   // keyboard focus from the page. Ordinary result updates leave it alone.
   if (prev && attrs['data-action'] === 'find' &&
@@ -149,15 +177,23 @@ const staying = el => {
   return el;
 };
 
+function identity(c) {
+  let id = identities.get(c);
+  if (!id) {
+    id = JSON.stringify([c.tag, c.classes, c.glyph, c.key, c.tag === 'img' ? c.attrs?.src : null]);
+    identities.set(c, id);
+  }
+  return id;
+}
+
 function patch(parent, controls) {
   const wanted = new Map();
   const occurrences = new Map();
   for (const c of controls) {
-    const prefix = JSON.stringify([c.tag, c.classes, c.glyph, c.key,
-        c.tag === 'img' ? c.attrs?.src : null]);
-    const count = occurrences.get(prefix) || 0;
-    occurrences.set(prefix, count + 1);
-    wanted.set(prefix + '/' + count, c);
+    const id = identity(c);
+    const count = occurrences.get(id) || 0;
+    occurrences.set(id, count + 1);
+    wanted.set(count ? id + '/' + count : id, c);
   }
   const live = new Map();
   for (const el of [...parent.childNodes]) {
@@ -173,6 +209,7 @@ function patch(parent, controls) {
     const before = old.get(el)?.control;
     if (el !== next) parent.insertBefore(el, next);
     next = staying(el.nextSibling);
+    if (before === c) continue;
     if (c.tag !== 'img' || el instanceof HTMLImageElement) update(el, c, before);
     if (shown && !before && moving.has(c.classes)) el.dataset.arriving = '';
     old.set(el, {key, control: c});
@@ -260,7 +297,9 @@ function editor(panel, theme, send) {
   const [fewer, harmony, more] = panel.querySelectorAll('.theme-row button');
   fewer.disabled = !colored;
   harmony.disabled = !colored || !ui.harmony.offsets.length;
-  harmony.append(colored ? ui.harmony.name : 'No colour');
+  ui.name ??= document.createTextNode('');
+  ui.name.data = colored ? ui.harmony.name : 'No colour';
+  if (harmony.lastChild !== ui.name) harmony.append(ui.name);
   more.disabled = colored && !resizeHarmony(ui.harmony, 1);
   for (const input of panel.querySelectorAll('input[type=range]')) {
     if (!input.matches(':active')) input.value = theme[input.dataset.action];
@@ -279,14 +318,16 @@ export function paint(root, frame, send, systemDark) {
 
 export function refreshBuildNote(root, builtAt) {
   const note = root.querySelector('.build-note:not([data-leaving])');
-  if (note) {
-    const info = buildNote(buildAgeDays(builtAt, Date.now()));
-    note.style.display = info ? '' : 'none';
-    note.hidden = !info;
-    if (info) {
-      note.dataset.level = info.level;
-      note.title = info.long;
-      note.textContent = info.short;
-    }
+  if (!note) return;
+  const info = buildNote(buildAgeDays(builtAt, Date.now()));
+  const long = info?.long ?? '';
+  if (notes.get(note) === long) return;
+  notes.set(note, long);
+  note.style.display = info ? '' : 'none';
+  note.hidden = !info;
+  if (info) {
+    note.dataset.level = info.level;
+    note.title = info.long;
+    note.textContent = info.short;
   }
 }

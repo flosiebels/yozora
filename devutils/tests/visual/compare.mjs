@@ -238,6 +238,10 @@ async function capture(browser, test, legacy) {
   return {motion, image: Buffer.from(data, 'base64')};
 }
 
+// A page is told what changed since its last drawing. That it then shows what
+// the scenes below show, each drawn by itself, is checked first.
+if (process.argv.length <= 3) await import('./changes.mjs');
+
 const sets = process.argv.length > 3 ? [[1200, 800, 1, process.argv.slice(3)]] :
   [[1200, 800, 1, standard], [1200, 800, 2, retina], [884, 612, 1, small]];
 const failed = [];

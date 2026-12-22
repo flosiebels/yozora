@@ -4,6 +4,7 @@
 #include "chrome/browser/ui/yozora/window_frame.h"
 
 #include <algorithm>
+#include <utility>
 
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -233,34 +234,49 @@ const FrameTab* FrameState::Find(std::string_view id) const {
   return found == tabs.end() ? nullptr : &found->second;
 }
 
+SurfacePainter::SurfacePainter(Surface surface) : surface_(surface) {}
+SurfacePainter::~SurfacePainter() = default;
+
+std::optional<base::DictValue> SurfacePainter::Paint(
+    const FrameState& state,
+    const WindowLayout& layout) {
+  auto drawing = std::make_unique<Drawing>();
+  switch (surface_) {
+    case Surface::kFrame:
+      Frame(drawing->root(), state, layout);
+      break;
+    case Surface::kOverlay:
+      AddOverlay(drawing->root(), state, layout);
+      break;
+    case Surface::kScrim:
+      AddScrim(drawing->root(), layout);
+      break;
+  }
+  base::DictValue details;
+  details.Set("theme", state.theme.Clone());
+  details.Set("accent", state.accent);
+  details.Set("builtAt", state.built_at);
+  details.Set("panelClosedByWindow", state.panel_closed_by_window);
+  details.Set("pinned", !state.metrics.page_visible);
+  if (surface_ == Surface::kOverlay) {
+    if (!state.theme_space.empty() && state.theme_space != state.current)
+      details.Set("editorTheme", state.editor_theme.Clone());
+    details.Set("query", state.query);
+    details.Set("completion", state.completion);
+  }
+  auto controls = drawing->Since(drawing_.get());
+  if (!controls && details == details_)
+    return std::nullopt;
+  drawing_ = std::move(drawing);
+  details_ = details.Clone();
+  if (controls)
+    details.Set("controls", *std::move(controls));
+  return details;
+}
+
 base::DictValue PaintWindow(Surface surface,
                             const FrameState& state,
                             const WindowLayout& layout) {
-  Control root;
-  switch (surface) {
-    case Surface::kFrame:
-      Frame(root, state, layout);
-      break;
-    case Surface::kOverlay:
-      AddOverlay(root, state, layout);
-      break;
-    case Surface::kScrim:
-      AddScrim(root, layout);
-      break;
-  }
-  base::DictValue result;
-  result.Set("controls", root.TakeChildren());
-  result.Set("theme", state.theme.Clone());
-  result.Set("accent", state.accent);
-  result.Set("builtAt", state.built_at);
-  result.Set("panelClosedByWindow", state.panel_closed_by_window);
-  result.Set("pinned", !state.metrics.page_visible);
-  if (surface == Surface::kOverlay) {
-    if (!state.theme_space.empty() && state.theme_space != state.current)
-      result.Set("editorTheme", state.editor_theme.Clone());
-    result.Set("query", state.query);
-    result.Set("completion", state.completion);
-  }
-  return result;
+  return *SurfacePainter(surface).Paint(state, layout);
 }
 }  // namespace yozora

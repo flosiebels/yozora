@@ -1,0 +1,167 @@
+diff --git a/chrome/browser/sessions/session_restore.cc b/chrome/browser/sessions/session_restore.cc
+index 88f54cf..10c9f81 100644
+--- a/chrome/browser/sessions/session_restore.cc
++++ b/chrome/browser/sessions/session_restore.cc
+@@ -86,6 +86,7 @@
+ #include "chrome/browser/ui/ui_features.h"
+ #include "chrome/browser/ui/waap/window_creation.h"
+ #include "chrome/browser/ui/webui/whats_new/whats_new_util.h"
++#include "chrome/browser/ui/webui/yozora/yozora_early_shell.h"
+ #include "chrome/browser/ui/webui_browser/webui_browser.h"
+ #include "chrome/browser/ui/window_metadata/window_metadata_controller.h"
+ #include "chrome/browser/web_applications/web_app_provider.h"
+@@ -412,6 +413,7 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
+         loop.Run();
+         quit_closure_for_sync_restore_ = base::OnceClosure();
+       }
++      yozora::SendShellAhead(profile_);
+       BrowserWindowInterface* browser =
+           ProcessSessionWindowsAndNotify(&windows_, active_window_id_);
+       delete this;
+diff --git a/chrome/browser/ui/autofill/chrome_autofill_client.cc b/chrome/browser/ui/autofill/chrome_autofill_client.cc
+index 96fb277..69888d3 100644
+--- a/chrome/browser/ui/autofill/chrome_autofill_client.cc
++++ b/chrome/browser/ui/autofill/chrome_autofill_client.cc
+@@ -28,6 +28,7 @@
+ #include "base/strings/utf_string_conversions.h"
+ #include "base/task/sequenced_task_runner.h"
+ #include "base/task/single_thread_task_runner.h"
++#include "base/task/task_traits.h"
+ #include "base/time/time.h"
+ #include "build/build_config.h"
+ #include "chrome/browser/account_settings/account_setting_service_factory.h"
+@@ -192,6 +193,7 @@
+ #include "components/unified_consent/pref_names.h"
+ #include "components/variations/service/google_groups_manager.h"
+ #include "components/variations/service/variations_service.h"
++#include "content/public/browser/browser_thread.h"
+ #include "content/public/browser/navigation_controller.h"
+ #include "content/public/browser/navigation_entry.h"
+ #include "content/public/browser/page_navigator.h"
+@@ -1488,7 +1490,22 @@ ChromeAutofillClient::ChromeAutofillClient(content::WebContents* web_contents)
+                                    ? GetEntityDataManager()
+                                    : nullptr;
+       edm && edm->ShouldUpdateReauthAvailability()) {
+-    edm->SetReauthAvailability(SupportsDeviceReauth(*this));
++    // Yozora: the system takes about ten milliseconds to answer, and the first
++    // tab would wait for it while the browser starts. It is asked when there is
++    // nothing better to do: until then re-auth is taken to be available.
++    content::GetUIThreadTaskRunner({base::TaskPriority::BEST_EFFORT})
++        ->PostTask(FROM_HERE,
++                   base::BindOnce(
++                       [](base::WeakPtr<ChromeAutofillClient> self) {
++                         EntityDataManager* const manager =
++                             self ? self->GetEntityDataManager() : nullptr;
++                         if (manager &&
++                             manager->ShouldUpdateReauthAvailability()) {
++                           manager->SetReauthAvailability(
++                               SupportsDeviceReauth(*self));
++                         }
++                       },
++                       weak_ptr_factory_.GetWeakPtr()));
+   }
+ }
+ 
+diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+index a692124..f27af6a 100644
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -201,6 +201,11 @@ bool CanHostWebUIOmnibox(BrowserWindowInterface* browser, bool is_popup_mode) {
+   if (!browser) {
+     return true;
+   }
++  // Yozora: a window with tabs does not show this bar, its command bar takes
++  // the place, so no page is loaded to show suggestions in that never appear.
++  if (browser->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL) {
++    return false;
++  }
+   return !web_app::AppBrowserController::IsWebApp(browser) &&
+          browser->GetType() != BrowserWindowInterface::Type::TYPE_DEVTOOLS;
+ }
+diff --git a/chrome/common/profiler/thread_profiler_platform_configuration.cc b/chrome/common/profiler/thread_profiler_platform_configuration.cc
+index a86616d..b36beb4 100644
+--- a/chrome/common/profiler/thread_profiler_platform_configuration.cc
++++ b/chrome/common/profiler/thread_profiler_platform_configuration.cc
+@@ -132,9 +132,11 @@ bool DefaultPlatformConfiguration::IsEnabledForThread(
+ 
+ bool DefaultPlatformConfiguration::IsSupportedForChannel(
+     std::optional<version_info::Channel> release_channel) const {
+-  // The profiler is always supported for local builds and the CQ.
++  // Yozora: a build with no channel, as every one of Yozora's is, is what
++  // people use, and not a developer's own. The profiles would go to Google
++  // and are never sent; taking them woke every process ten times a second.
+   if (!release_channel) {
+-    return true;
++    return browser_test_mode_enabled();
+   }
+ 
+ #if BUILDFLAG(IS_CHROMEOS)
+diff --git a/components/policy/core/common/policy_loader_mac.mm b/components/policy/core/common/policy_loader_mac.mm
+index e120dc6..03da911 100644
+--- a/components/policy/core/common/policy_loader_mac.mm
++++ b/components/policy/core/common/policy_loader_mac.mm
+@@ -143,6 +143,13 @@ bool ShouldHonorPolicies() {
+   // Load policy for the registered components.
+   LoadPolicyForDomain(POLICY_DOMAIN_EXTENSIONS, "extensions", &bundle);
+ 
++  // Yozora: with no policy set there is none to filter, and no need to know
++  // whether the machine is managed. Finding that out runs /usr/bin/profiles
++  // and waits for it, here on the main thread and before the first window.
++  if (chrome_policy.empty()) {
++    return bundle;
++  }
++
+   // When the feature flag is enabled, use the new ManagementService-based
+   // mechanism. When disabled, fall back to the original ShouldHonorPolicies()
+   // behavior for safety.
+diff --git a/content/app_shim_remote_cocoa/render_widget_host_view_cocoa.mm b/content/app_shim_remote_cocoa/render_widget_host_view_cocoa.mm
+index 05a83d4..3d41fb3 100644
+--- a/content/app_shim_remote_cocoa/render_widget_host_view_cocoa.mm
++++ b/content/app_shim_remote_cocoa/render_widget_host_view_cocoa.mm
+@@ -3094,7 +3094,11 @@ - (void)stopSpeaking:(id)sender {
+ }
+ 
+ - (void)cancelComposition {
+-  [NSSpellChecker.sharedSpellChecker dismissCorrectionIndicatorForView:self];
++  // Yozora: where there is no spell checker yet, there is no indicator. Making
++  // one takes a few milliseconds, and a new window comes by here.
++  if (NSSpellChecker.sharedSpellCheckerExists) {
++    [NSSpellChecker.sharedSpellChecker dismissCorrectionIndicatorForView:self];
++  }
+   // Don't show an indicator for a pending correction once the input session is
+   // cancelled, e.g. because focus moved.
+   _pendingCorrectionResult = nil;
+diff --git a/extensions/browser/api/storage/settings_storage_quota_enforcer.cc b/extensions/browser/api/storage/settings_storage_quota_enforcer.cc
+index 5479984..3a36928 100644
+--- a/extensions/browser/api/storage/settings_storage_quota_enforcer.cc
++++ b/extensions/browser/api/storage/settings_storage_quota_enforcer.cc
+@@ -114,6 +114,14 @@ ValueStore::ReadResult SettingsStorageQuotaEnforcer::Get() {
+ 
+ ValueStore::WriteResult SettingsStorageQuotaEnforcer::Set(
+     WriteOptions options, const std::string& key, const base::Value& value) {
++  // Yozora: a write that no quota applies to need not know how much is
++  // stored. Finding that out reads all of the store and writes it out again
++  // as JSON, which at every start took a content blocker's compiled lists,
++  // tens of megabytes, through it. It is still done when somebody asks.
++  if ((options & IGNORE_QUOTA) && !usage_calculated_) {
++    return HandleResult(delegate_->Set(options, key, value));
++  }
++
+   LazyCalculateUsage();
+   size_t new_used_total = used_total_;
+   std::map<std::string, size_t> new_used_per_setting = used_per_setting_;
+@@ -142,6 +150,14 @@ ValueStore::WriteResult SettingsStorageQuotaEnforcer::Set(
+ ValueStore::WriteResult SettingsStorageQuotaEnforcer::Set(
+     WriteOptions options,
+     const base::DictValue& values) {
++  // Yozora: a write that no quota applies to need not know how much is
++  // stored. Finding that out reads all of the store and writes it out again
++  // as JSON, which at every start took a content blocker's compiled lists,
++  // tens of megabytes, through it. It is still done when somebody asks.
++  if ((options & IGNORE_QUOTA) && !usage_calculated_) {
++    return HandleResult(delegate_->Set(options, values));
++  }
++
+   LazyCalculateUsage();
+   size_t new_used_total = used_total_;
+   std::map<std::string, size_t> new_used_per_setting = used_per_setting_;

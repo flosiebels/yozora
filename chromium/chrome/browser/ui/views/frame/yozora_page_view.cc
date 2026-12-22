@@ -5,24 +5,49 @@
 
 #include "chrome/browser/ui/views/frame/yozora_page_view.h"
 
+#include <memory>
+#include <utility>
+
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/frame/yozora_shell_view.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
+#include "content/public/browser/site_instance.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 
-YozoraPageView::YozoraPageView(BrowserView* browser_view)
+namespace {
+
+// The pages of a window are one program in several places, so they are given
+// one process: it is started once and not three times, and holds one copy of
+// what they have in common. Another window's have a process of their own.
+std::unique_ptr<content::WebContents> BesideShell(BrowserView* browser_view) {
+  return content::WebContents::Create(content::WebContents::CreateParams(
+      browser_view->GetProfile(),
+      browser_view->yozora_shell_view()->web_contents()->GetSiteInstance()));
+}
+
+}  // namespace
+
+YozoraPageView::YozoraPageView(BrowserView* browser_view,
+                               std::unique_ptr<content::WebContents> page)
     : views::WebView(browser_view->GetProfile()), browser_view_(browser_view) {
-  // The page asks which window it is in as soon as it loads, so it is told
-  // before it does.
+  SetOwnedWebContents(std::move(page));
   webui::SetBrowserWindowInterface(GetWebContents(), browser_view->browser());
+}
+
+YozoraPageView::YozoraPageView(BrowserView* browser_view, const GURL& url)
+    : YozoraPageView(browser_view, BesideShell(browser_view)) {
+  url_ = url;
 }
 
 YozoraPageView::~YozoraPageView() = default;
 
-void YozoraPageView::Load(const GURL& url) {
-  LoadInitialURL(url);
+void YozoraPageView::Load() {
+  if (!url_.is_empty()) {
+    LoadInitialURL(std::exchange(url_, GURL()));
+  }
 }
 
 bool YozoraPageView::HandleKeyboardEvent(

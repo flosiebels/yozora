@@ -79,21 +79,24 @@ diff --git a/chrome/browser/chrome_browser_main_mac.mm b/chrome/browser/chrome_b
 index 091cd3a0f3..c2b8877408 100644
 --- a/chrome/browser/chrome_browser_main_mac.mm
 +++ b/chrome/browser/chrome_browser_main_mac.mm
-@@ -32,6 +32,7 @@
+@@ -32,6 +32,8 @@
  #include "chrome/browser/mac/metrics.h"
  #include "chrome/browser/ui/cocoa/main_menu_builder.h"
  #include "chrome/browser/ui/cocoa/renderer_context_menu/chrome_swizzle_services_menu_updater.h"
++#include "chrome/browser/ui/webui/yozora/yozora_early_shell.h"
 +#include "chrome/browser/ui/webui/yozora/yozora_updater.h"
  #include "chrome/browser/updater/updater.h"
  #include "chrome/common/channel_info.h"
  #include "chrome/common/chrome_paths.h"
-@@ -179,6 +180,11 @@
+@@ -179,6 +181,13 @@
  void ChromeBrowserMainPartsMac::PostProfileInit(Profile* profile,
                                                  bool is_initial_profile) {
    ChromeBrowserMainPartsPosix::PostProfileInit(profile, is_initial_profile);
 +
-+  // Yozora: looks for a newer version of the browser, now and every hour.
++  // Yozora: has the page that draws the first window load while the browser
++  // starts, and looks for a newer version of it, now and every hour.
 +  if (is_initial_profile) {
++    yozora::LoadShellEarly(profile);
 +    yozora::StartUpdater();
 +  }
  }
@@ -200,10 +203,11 @@ diff --git a/chrome/browser/sessions/BUILD.gn b/chrome/browser/sessions/BUILD.gn
 index 632a2c262b..a23d1e3c7b 100644
 --- a/chrome/browser/sessions/BUILD.gn
 +++ b/chrome/browser/sessions/BUILD.gn
-@@ -164,6 +164,7 @@ source_set("impl") {
+@@ -164,6 +164,8 @@ source_set("impl") {
        "//chrome/browser/ui/webui/tab_strip_internals",
        "//chrome/browser/ui/webui/tab_strip_internals:impl",
        "//chrome/browser/ui/webui/whats_new",
++      "//chrome/browser/ui/webui/yozora",
 +      "//chrome/browser/ui/webui/yozora:tab_data",
        "//chrome/browser/ui/webui_browser:headers",
        "//chrome/browser/ui/window_feature_controller",

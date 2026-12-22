@@ -325,8 +325,8 @@ class WindowController final
   // number is forgotten when the bar is taken away.
   base::flat_map<uintptr_t, int32_t> notice_ids_;
   int32_t last_notice_id_ = 0;
-  // The page has asked for a tab's notices, and so shows them.
-  bool takes_notices_ = false;
+  // The overlay shows a tab's notices, or will once it has loaded.
+  bool takes_notices_ = true;
 
   // Tells of extensions being added and taken away.
   base::ScopedObservation<extensions::ExtensionRegistry,
@@ -364,7 +364,7 @@ class WindowController final
   base::WeakPtr<content::WebContents> scrim_;
   mojo::ReceiverSet<mojom::SurfaceHandler, Surface> receivers_;
   std::map<Surface, mojo::Remote<mojom::SurfaceClient>> clients_;
-  std::map<Surface, std::string> painted_;
+  std::map<Surface, SurfacePainter> painters_;
   bool pending_ = false;
   gfx::Size size_;
   bool first_frame_ = true;

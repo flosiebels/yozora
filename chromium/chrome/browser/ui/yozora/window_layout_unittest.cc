@@ -3,11 +3,88 @@
 
 #include "chrome/browser/ui/yozora/window_frame.h"
 
+#include <algorithm>
+#include <random>
+#include <string>
+#include <utility>
+#include <vector>
+
 #include "base/json/json_writer.h"
+#include "base/strings/string_number_conversions.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace yozora {
 namespace {
+// What applyChanges() in paint.js makes of `changes` to the controls it has.
+base::ListValue Apply(const base::ListValue& before,
+                      const base::ListValue& changes) {
+  base::ListValue now;
+  for (const auto& change : changes) {
+    if (change.is_dict()) {
+      now.Append(change.Clone());
+      continue;
+    }
+    const auto& reference = change.GetList();
+    const int index = reference[0].GetInt();
+    if (reference[1].is_int()) {
+      for (int i = 0; i < reference[1].GetInt(); ++i)
+        now.Append(before[index + i].Clone());
+      continue;
+    }
+    const auto& old = before[index].GetDict();
+    auto control = old.Clone();
+    for (const auto [name, value] : reference[1].GetDict())
+      control.Set(name, value.Clone());
+    if (const auto* children = reference[1].GetDict().FindList("children")) {
+      const base::ListValue none;
+      const auto* kept = old.FindList("children");
+      control.Set("children", Apply(kept ? *kept : none, *children));
+    }
+    // A control that is sent whole leaves out what it has none of.
+    for (const char* name : {"text", "attrs", "style", "children"}) {
+      const auto* value = control.Find(name);
+      if (value && ((value->is_string() && value->GetString().empty()) ||
+                    (value->is_dict() && value->GetDict().empty()) ||
+                    (value->is_list() && value->GetList().empty()))) {
+        control.Remove(name);
+      }
+    }
+    now.Append(std::move(control));
+  }
+  return now;
+}
+
+// The window of one surface's page, kept up to date by what it is sent.
+class Page {
+ public:
+  explicit Page(Surface surface) : surface_(surface), painter_(surface) {}
+
+  // How much was sent; nothing if there was nothing to say.
+  size_t Paint(const FrameState& state) {
+    const WindowLayout layout(state.metrics);
+    size_t sent = 0;
+    if (const auto changes = painter_.Paint(state, layout)) {
+      sent = base::WriteJson(*changes).value().size();
+      base::ListValue controls;
+      if (const auto* list = changes->FindList("controls"))
+        controls = Apply(controls_, *list);
+      else
+        controls = controls_.Clone();
+      shown_ = changes->Clone();
+      controls_ = controls.Clone();
+      shown_.Set("controls", std::move(controls));
+    }
+    EXPECT_EQ(PaintWindow(surface_, state, layout), shown_);
+    return sent;
+  }
+
+ private:
+  const Surface surface_;
+  SurfacePainter painter_;
+  base::ListValue controls_;
+  base::DictValue shown_;
+};
+
 TEST(WindowLayoutTest, PutsBlockerFirstAndKeepsTheOrderOfOtherExtensions) {
   FrameState frame;
   frame.extensions = {{"notes", "  My  \n Notes ", "", true, false, true},
@@ -352,6 +429,201 @@ TEST(WindowFrameTest, KeepBothPanesMountedDuringSlide) {
   }
   EXPECT_NE(before.find("\"translate\":\"100% 0\""), std::string::npos);
   EXPECT_NE(after.find("\"translate\":\"-100% 0\""), std::string::npos);
+}
+
+TEST(WindowFrameTest, SendsOnlyWhatChanged) {
+  FrameState s;
+  s.metrics.width = 1200;
+  s.metrics.height = 800;
+  s.spaces = {{"home", "Home", "1", {}, {}}};
+  s.current = "home";
+  for (int i = 0; i < 100; ++i) {
+    const auto id = base::NumberToString(i);
+    s.tabs[id] = {id, "Tab " + id, "https://example.com/" + id, "example.com",
+                  "data:image/png;base64," + std::string(3000, 'A')};
+    s.spaces[0].tabs.push_back(id);
+  }
+  s.selected = "3";
+  Page page(Surface::kFrame);
+  EXPECT_GT(page.Paint(s), 300000u);
+  EXPECT_EQ(page.Paint(s), 0u);
+  s.selected = "70";
+  EXPECT_LT(page.Paint(s), 2000u);
+  s.tabs["50"].title = "Another title";
+  EXPECT_LT(page.Paint(s), 1000u);
+  auto& tabs = s.spaces[0].tabs;
+  std::rotate(tabs.begin() + 10, tabs.begin() + 11, tabs.begin() + 60);
+  EXPECT_LT(page.Paint(s), 1000u);
+  tabs.erase(tabs.begin() + 20);
+  EXPECT_LT(page.Paint(s), 1000u);
+  s.accent = "#ff0000";
+  EXPECT_LT(page.Paint(s), 1000u);
+}
+
+TEST(WindowFrameTest, ChangesAddUpToTheWholeFrame) {
+  // Always the same walk, so that a failure can be repeated.
+  std::minstd_rand random(7);
+  auto below = [&](size_t n) { return static_cast<size_t>(random() % n); };
+  auto coin = [&] { return below(2) == 0; };
+  FrameState s;
+  s.metrics.width = 1200;
+  s.metrics.height = 800;
+  s.spaces = {{"one", "One", "1", {}, {}},
+              {"two", "Two", "2", {}, {}},
+              {"three", "Three", "3", {}, {}}};
+  s.current = "one";
+  int last = 0;
+  auto add = [&] {
+    const auto id = "t" + base::NumberToString(++last);
+    s.tabs[id] = {id, "Tab " + id, "https://example.com/" + id, "example.com"};
+    return id;
+  };
+  // In and out of a list, and from place to place within it.
+  auto shuffle = [&](auto& list, auto make) {
+    const size_t at = below(list.size() + 1);
+    switch (below(4)) {
+      case 0:
+      case 1:
+        list.insert(list.begin() + at, make());
+        break;
+      case 2:
+        if (at < list.size())
+          list.erase(list.begin() + at);
+        break;
+      case 3:
+        if (at < list.size())
+          std::rotate(list.begin() + std::min(at, below(list.size())),
+                      list.begin() + at, list.end());
+        break;
+    }
+    if (list.size() > 12)
+      list.erase(list.begin() + 3, list.begin() + 7);
+  };
+  auto shortcut = [&]() -> Shortcut {
+    if (below(3))
+      return {add(), "Saved", GURL("https://example.com/")};
+    Shortcut folder{"f" + base::NumberToString(++last), "Folder", GURL()};
+    folder.is_folder = true;
+    folder.collapsed = coin();
+    folder.children.push_back({add(), "Inside", GURL("https://example.com/")});
+    return folder;
+  };
+  const std::vector<std::string> commands = {"", "", "new-tab", "edit-url"};
+  Page pages[] = {Page(Surface::kFrame), Page(Surface::kOverlay),
+                  Page(Surface::kScrim)};
+  for (int step = 0; step < 1500; ++step) {
+    SCOPED_TRACE(step);
+    for (size_t many = below(3); many < 3; ++many) {
+      auto& space = s.spaces[below(s.spaces.size())];
+      switch (below(20)) {
+        case 0:
+        case 1:
+        case 2:
+          shuffle(space.tabs, add);
+          break;
+        case 3:
+          shuffle(space.pinned, shortcut);
+          break;
+        case 4:
+          shuffle(s.favorites, [&]() -> Shortcut {
+            return {add(), "Kept", GURL("https://example.com/")};
+          });
+          break;
+        case 5:
+          s.current = space.id;
+          break;
+        case 6:
+        case 7:
+          if (!space.tabs.empty())
+            s.selected = space.tabs[below(space.tabs.size())];
+          break;
+        case 8:
+        case 9:
+          if (!s.tabs.empty()) {
+            auto& tab = std::next(s.tabs.begin(), below(s.tabs.size()))->second;
+            tab.title = "Title " + base::NumberToString(below(9));
+            tab.loading = coin();
+            tab.audible = coin();
+            tab.awake = coin();
+            tab.icon = coin() ? "data:image/png;base64,AAAA" : "";
+          }
+          break;
+        case 10:
+          s.hovered = coin() ? "example.com/" + base::NumberToString(step) : "";
+          break;
+        case 11:
+          s.metrics.compact = coin();
+          s.metrics.floating = coin();
+          s.metrics.sidebar = 169 + static_cast<int>(below(300));
+          break;
+        case 12:
+          s.command = commands[below(commands.size())];
+          s.metrics.modal = !s.command.empty();
+          break;
+        case 13:
+        case 14:
+          s.query = std::string(below(4), 'q');
+          shuffle(s.suggestions, [&]() -> Suggestion {
+            const auto id = "s" + base::NumberToString(++last);
+            return {id, coin() ? "history" : "tab", "Row " + id, "Detail", ""};
+          });
+          break;
+        case 15:
+          shuffle(s.notices, [&] {
+            return FrameNotice(++last, "Something", "Allow", "Block", "",
+                               coin());
+          });
+          s.metrics.notices = static_cast<int>(s.notices.size());
+          break;
+        case 16:
+          s.toast = coin() ? "Said something" : "";
+          s.metrics.toast = !s.toast.empty();
+          s.toast_id = step;
+          break;
+        case 17:
+          s.downloads = coin();
+          s.download_progress = coin() ? 0.5 : -1;
+          s.media = coin() ? s.selected : "";
+          break;
+        case 18:
+          s.metrics.find = coin();
+          s.find_text = std::string(below(3), 'f');
+          s.matches = static_cast<int>(below(5));
+          break;
+        case 19:
+          s.theme.Set("opacity", static_cast<double>(below(10)) / 10);
+          s.editing = coin() ? s.selected : "";
+          break;
+      }
+    }
+    for (auto& page : pages)
+      page.Paint(s);
+    if (HasFailure())
+      return;
+  }
+}
+
+TEST(WindowFrameTest, DeepestFoldersCanBeWritten) {
+  FrameState s;
+  s.metrics.width = 1200;
+  s.metrics.height = 800;
+  s.spaces = {{"home", "Home", "1", {}, {}}};
+  s.current = "home";
+  // As deep as Workspace lets folders be put into each other.
+  std::vector<Shortcut>* inside = &s.spaces[0].pinned;
+  for (int depth = 0; depth <= 13; ++depth) {
+    Shortcut folder{"f" + base::NumberToString(depth), "Folder", GURL()};
+    folder.is_folder = true;
+    inside->push_back(std::move(folder));
+    inside = &inside->back().children;
+  }
+  Page page(Surface::kFrame);
+  EXPECT_GT(page.Paint(s), 0u);
+  inside->push_back({"t", "Tab", GURL("https://example.com/")});
+  s.tabs["t"] = {"t", "Tab", "https://example.com/", "example.com"};
+  EXPECT_GT(page.Paint(s), 0u);
+  s.tabs["t"].title = "Changed";
+  EXPECT_GT(page.Paint(s), 0u);
 }
 }  // namespace
 }  // namespace yozora

@@ -118,6 +118,7 @@ class YozoraShellView : public YozoraPageView, public yozora::ShellHost {
   std::string GetAccentColor() const override;
   void SetWindowControls(bool visible, int inset) override;
   void SetPressDragAreas(const std::vector<gfx::Rect>& areas) override;
+  void LoadOverlay() override;
   std::vector<yozora::mojom::ExtensionButtonPtr> GetExtensionButtons() override;
   void PressExtensionButton(const std::string& id,
                             const std::optional<gfx::Rect>& button) override;
@@ -174,6 +175,7 @@ class YozoraShellView : public YozoraPageView, public yozora::ShellHost {
 
   std::unique_ptr<yozora::WindowController> controller_;
   raw_ptr<YozoraOverlayView> overlay_view_ = nullptr;
+  raw_ptr<YozoraScrimView> scrim_view_ = nullptr;
   raw_ptr<YozoraPeekView> peek_view_ = nullptr;
   std::optional<gfx::Rect> peek_bounds_;
 
@@ -182,7 +184,7 @@ class YozoraShellView : public YozoraPageView, public yozora::ShellHost {
   float content_corner_radius_ = kDefaultCornerRadius;
   bool content_shown_ = true;
   // The shell's page has loaded.
-  bool loaded_ = false;
+  bool loaded_;
   // What the shell had drawn when it first said there is a page to show has
   // reached the screen, or was asked to and is now awaited.
   bool drawn_ = false;

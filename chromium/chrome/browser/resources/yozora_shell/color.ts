@@ -129,20 +129,34 @@ function fromOklab([lightness, a, b]: Lab): Rgb {
  * Mixes two colours in OKLab, where equal steps look equal. Gradients mixed
  * this way pass through clean intermediate colours instead of the muddy grey
  * that plain RGB interpolation produces between, say, blue and orange.
+ *
+ * Returns the mix by the amount of `to` in it: for the many pixels of a
+ * gradient the two are converted once.
  */
-export function mixOklab(from: Rgb, to: Rgb, amount: number): Rgb {
+export function mixOklab(from: Rgb, to: Rgb): (amount: number) => Rgb {
   const a = toOklab(from);
   const b = toOklab(to);
-  const t = clamp01(amount);
-  return fromOklab([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
+  const step: Lab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  return (amount) => {
+    const t = clamp01(amount);
+    return fromOklab([a[0] + step[0] * t, a[1] + step[1] * t, a[2] + step[2] * t]);
+  };
 }
 
-/** Mixes in linear light, the physically correct way to layer one colour over another. */
-export function mixLinear(from: Rgb, to: Rgb, amount: number): Rgb {
-  const t = clamp01(amount);
-  const channel = (index: 0 | 1 | 2) =>
-    fromLinear(toLinear(from[index]) + (toLinear(to[index]) - toLinear(from[index])) * t);
-  return [channel(0), channel(1), channel(2)];
+/**
+ * Mixes `to` into other colours in linear light, the physically correct way to
+ * layer one colour over another.
+ */
+export function mixLinear(to: Rgb): (from: Rgb, amount: number) => Rgb {
+  const over = [toLinear(to[0]), toLinear(to[1]), toLinear(to[2])] as const;
+  return (from, amount) => {
+    const t = clamp01(amount);
+    const channel = (index: 0 | 1 | 2) => {
+      const under = toLinear(from[index]);
+      return fromLinear(under + (over[index] - under) * t);
+    };
+    return [channel(0), channel(1), channel(2)];
+  };
 }
 
 // ─── Contrast ────────────────────────────────────────────────────────────────

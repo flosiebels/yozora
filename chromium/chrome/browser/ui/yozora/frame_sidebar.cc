@@ -166,7 +166,8 @@ Control& Tab(Control& parent,
                   .Attr("tabindex", active ? "0" : "-1")
                   .Aria("aria-selected", active)
                   .Attr("data-node-id", tab.id)
-                  .Flag(segment ? "data-focused" : "data-selected", active)
+                  .Flag(segment ? Name("data-focused") : Name("data-selected"),
+                        active)
                   .Flag("data-loading", tab.loading)
                   .Tooltip(tab.title)
                   .Action("activate", tab.id)

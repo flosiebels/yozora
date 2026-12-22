@@ -5,6 +5,8 @@
 #define CHROME_BROWSER_UI_YOZORA_WINDOW_FRAME_H_
 
 #include <map>
+#include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -154,11 +156,33 @@ struct FrameState {
   const FrameTab* Find(std::string_view id) const;
 };
 
+class Drawing;
+
 // Keep stable keys on animated controls. Moving to a space changes the
 // translate of its existing pane instead of replacing its subtree.
 base::DictValue PaintWindow(Surface surface,
                             const FrameState& state,
                             const WindowLayout& layout);
+
+// Paints one surface again and again. Its page keeps what it was sent, so a
+// paint only holds what changed since the one before. With a hundred tabs
+// that is a few hundred bytes for most changes instead of half a megabyte.
+class SurfacePainter {
+ public:
+  explicit SurfacePainter(Surface surface);
+  ~SurfacePainter();
+  SurfacePainter(const SurfacePainter&) = delete;
+  SurfacePainter& operator=(const SurfacePainter&) = delete;
+
+  // Empty if the surface shows all of this already.
+  std::optional<base::DictValue> Paint(const FrameState& state,
+                                       const WindowLayout& layout);
+
+ private:
+  const Surface surface_;
+  std::unique_ptr<Drawing> drawing_;
+  base::DictValue details_;
+};
 
 }  // namespace yozora
 #endif  // CHROME_BROWSER_UI_YOZORA_WINDOW_FRAME_H_

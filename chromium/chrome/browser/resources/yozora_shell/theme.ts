@@ -155,7 +155,7 @@ export function resolveTheme(theme: SpaceTheme, context: ThemeContext): Resolved
   if (context.translucent && dark !== context.systemDark) windowAlpha = Math.max(windowAlpha, 0.86);
 
   const spec: GradientSpec = { colors, layerAlpha, windowAlpha, underlay };
-  const [r, g, b] = gradientPixel(spec, 0, 0);
+  const [r, g, b] = gradientOf(spec)(0, 0);
 
   return {
     scheme: dark ? 'dark' : 'light',
@@ -180,19 +180,22 @@ const THIRD_COLOR_MAX = 0.9;
  * The background colour at a point, with `u` and `v` running 0–1 across and
  * down the window. Returned without alpha; the layer's alpha is uniform.
  */
-export function gradientPixel(spec: GradientSpec, u: number, v: number): Rgb {
+export function gradientOf(spec: GradientSpec): (u: number, v: number) => Rgb {
   const [first, second, third] = spec.colors;
-  if (!first) return spec.underlay;
+  if (!first) return () => spec.underlay;
 
-  let color: Rgb = first;
-  if (second) {
-    const { dx, dy, ax, ay } = DIAGONAL;
-    const along = clamp01(((u - ax) * dx + (v - ay) * dy) / (dx * dx + dy * dy));
-    color = mixOklab(first, second, clamp01(along / SECOND_COLOR_END));
-  }
-  if (third) color = mixLinear(color, third, THIRD_COLOR_MAX * v);
-
-  return blend(color, spec.underlay, spec.layerAlpha);
+  const { dx, dy, ax, ay } = DIAGONAL;
+  const across = second && mixOklab(first, second);
+  const over = third && mixLinear(third);
+  return (u, v) => {
+    let color: Rgb = first;
+    if (across) {
+      const along = clamp01(((u - ax) * dx + (v - ay) * dy) / (dx * dx + dy * dy));
+      color = across(clamp01(along / SECOND_COLOR_END));
+    }
+    if (over) color = over(color, THIRD_COLOR_MAX * v);
+    return blend(color, spec.underlay, spec.layerAlpha);
+  };
 }
 
 /**
@@ -206,9 +209,10 @@ export function renderGradient(
 ): Uint8ClampedArray {
   const pixels = new Uint8ClampedArray(width * height * 4);
   const alpha = Math.round(spec.windowAlpha * 255);
+  const colorAt = gradientOf(spec);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const [r, g, b] = gradientPixel(spec, x / (width - 1 || 1), y / (height - 1 || 1));
+      const [r, g, b] = colorAt(x / (width - 1 || 1), y / (height - 1 || 1));
       const offset = (y * width + x) * 4;
       pixels[offset] = r;
       pixels[offset + 1] = g;
@@ -291,14 +295,24 @@ export function grainImage(): string {
   return grainCache;
 }
 
-function toDataUrl(width: number, height: number, pixels: Uint8ClampedArray): string {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext('2d');
-  if (!context) return '';
-  const image = context.createImageData(width, height);
-  image.data.set(pixels);
-  context.putImageData(image, 0, 0);
-  return canvas.toDataURL('image/png');
+/**
+ * A picture as a data URL, from its RGBA pixels. Written as a bitmap by hand,
+ * which is little more than the pixels themselves: a canvas is set up with the
+ * GPU even to be read straight back, and a window's first frame waits for it.
+ */
+export function toDataUrl(width: number, height: number, pixels: Uint8ClampedArray): string {
+  const start = 14 + 108;
+  const bytes = new Uint8Array(start + pixels.length);
+  const header = new DataView(bytes.buffer);
+  const write = (offset: number, ...values: number[]) =>
+    values.forEach((value, index) => header.setUint32(offset + index * 4, value, true));
+  header.setUint16(0, 0x424d); // "BM"
+  write(2, bytes.length, 0, start);
+  // Rows from the top down (a negative height), one plane of 32-bit pixels,
+  // and then which bits of a pixel are its red, green, blue and alpha, and
+  // that they are sRGB.
+  write(14, 108, width, -height, 1 | (32 << 16), 3, pixels.length, 0, 0, 0, 0);
+  write(54, 0xff, 0xff00, 0xff0000, 0xff000000, 0x73524742);
+  bytes.set(pixels, start);
+  return `data:image/bmp;base64,${(bytes as Uint8Array & {toBase64(): string}).toBase64()}`;
 }

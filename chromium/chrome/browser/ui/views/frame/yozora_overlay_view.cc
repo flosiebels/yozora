@@ -14,11 +14,10 @@
 #include "url/gurl.h"
 
 YozoraOverlayView::YozoraOverlayView(BrowserView* browser_view)
-    : YozoraPageView(browser_view) {
+    : YozoraPageView(browser_view, GURL(chrome::kChromeUIYozoraOverlayURL)) {
   // The web page shows through wherever the overlay draws nothing.
   GetWebContents()->SetPageBaseBackgroundColor(SK_ColorTRANSPARENT);
   GetWebContents()->SetSupportsDraggableRegions(true);
-  Load(GURL(chrome::kChromeUIYozoraOverlayURL));
 }
 
 YozoraOverlayView::~YozoraOverlayView() = default;

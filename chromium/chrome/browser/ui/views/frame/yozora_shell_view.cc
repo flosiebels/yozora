@@ -29,7 +29,7 @@
 #include "chrome/browser/ui/views/frame/yozora_window_controls.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/browser/ui/webui/yozora/window_controller.h"
-#include "chrome/common/webui_url_constants.h"
+#include "chrome/browser/ui/webui/yozora/yozora_early_shell.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
@@ -38,7 +38,6 @@
 #include "extensions/browser/extension_registry.h"
 #include "extensions/common/extension.h"
 #include "third_party/blink/public/mojom/page/draggable_region.mojom.h"
-#include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
@@ -54,7 +53,6 @@
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/controls/menu/menu_runner.h"
 #include "ui/views/widget/widget.h"
-#include "url/gurl.h"
 
 // A menu of the system's own, shown for the shell: its lines, and what to
 // say when one was chosen or none was.
@@ -137,15 +135,10 @@ class YozoraShellView::Menu : public ui::SimpleMenuModel::Delegate {
 };
 
 YozoraShellView::YozoraShellView(BrowserView* browser_view)
-    : YozoraPageView(browser_view) {
-  content::WebContents* const contents = GetWebContents();
-  yozora::ShellHost::Set(contents, this);
-  // The page marks the parts of itself that move the window (app-region).
-  contents->SetSupportsDraggableRegions(true);
-  // The window's ground shows through wherever the shell draws nothing, and
-  // through what it draws thinly: the shell tints it, it does not cover it.
-  contents->SetPageBaseBackgroundColor(SK_ColorTRANSPARENT);
-  Load(GURL(chrome::kChromeUIYozoraShellURL));
+    : YozoraPageView(browser_view,
+                     yozora::TakeShell(browser_view->GetProfile())),
+      loaded_(web_contents()->IsDocumentOnLoadCompletedInPrimaryMainFrame()) {
+  yozora::ShellHost::Set(web_contents(), this);
 }
 
 YozoraShellView::~YozoraShellView() {
@@ -173,6 +166,7 @@ void YozoraShellView::AttachSurfaces(YozoraOverlayView* overlay,
                                      YozoraScrimView* scrim) {
   controller_.reset();
   overlay_view_ = overlay;
+  scrim_view_ = scrim;
   if (overlay && scrim) {
     overlay->set_draggable_region_changed(base::BindRepeating(
         &YozoraShellView::UpdatePageDragAreas, weak_factory_.GetWeakPtr()));
@@ -180,6 +174,25 @@ void YozoraShellView::AttachSurfaces(YozoraOverlayView* overlay,
         browser_view()->browser(), GetWebContents(), overlay->GetWebContents(),
         scrim->GetWebContents());
     controller_->Resize(size());
+    // A little window may open with nothing but what its overlay shows. That
+    // it is one is known when it has been made.
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(
+            [](base::WeakPtr<YozoraShellView> self) {
+              if (self && yozora::WindowController::IsLittleWindow(
+                              self->browser_view()->browser())) {
+                self->LoadOverlay();
+              }
+            },
+            weak_factory_.GetWeakPtr()));
+  }
+}
+
+void YozoraShellView::LoadOverlay() {
+  if (overlay_view_ && scrim_view_) {
+    overlay_view_->Load();
+    scrim_view_->Load();
   }
 }
 
@@ -209,6 +222,23 @@ void YozoraShellView::SetContentBounds(const gfx::Rect& bounds,
   if (content_bounds_ == bounds && content_corner_radius_ == corner_radius &&
       content_shown_ == shown) {
     return;
+  }
+  // The overlay shares the shell's process, and is not needed for drawing the
+  // window: it waits until that has been done, or a second at most.
+  if (!content_bounds_) {
+    GetWebContents()->GetPrimaryMainFrame()->InsertVisualStateCallback(
+        base::BindOnce(
+            [](base::WeakPtr<YozoraShellView> self, bool drawn) {
+              if (self) {
+                self->LoadOverlay();
+              }
+            },
+            weak_factory_.GetWeakPtr()));
+    base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
+        FROM_HERE,
+        base::BindOnce(&YozoraShellView::LoadOverlay,
+                       weak_factory_.GetWeakPtr()),
+        base::Seconds(1));
   }
   content_bounds_ = bounds;
   content_corner_radius_ = corner_radius;

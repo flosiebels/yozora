@@ -151,13 +151,13 @@ void WindowController::Watch(mojo::PendingRemote<mojom::SurfaceClient> client) {
   auto& pipe = clients_[kind];
   pipe.reset();
   pipe.Bind(std::move(client));
-  painted_.erase(kind);
+  painters_.erase(kind);
   pipe.set_disconnect_handler(base::BindOnce(
       [](base::WeakPtr<WindowController> self, Surface kind) {
         if (!self)
           return;
         self->clients_.erase(kind);
-        self->painted_.erase(kind);
+        self->painters_.erase(kind);
         if (kind == Surface::kOverlay) {
           self->takes_notices_ = false;
           if (auto* host = ShellHost::FromWebContents(self->shell_contents_)) {
@@ -439,17 +439,17 @@ void WindowController::Paint() {
     floating_ = false;
   const WindowLayout layout(frame.metrics);
   for (auto& [kind, client] : clients_) {
-    auto serialized = base::WriteJson(PaintWindow(kind, frame, layout));
-    if (!serialized || *serialized == painted_[kind])
-      continue;
-    painted_[kind] = *serialized;
-    client->Paint(*serialized);
+    auto& painter = painters_.try_emplace(kind, kind).first->second;
+    if (const auto changes = painter.Paint(frame, layout))
+      client->Paint(base::WriteJson(*changes).value());
   }
   const auto& m = frame.metrics;
   host->SetContentBounds(layout.content, layout.radius, m.page_visible);
   if (clients_.contains(Surface::kOverlay)) {
     host->SetOverlay(layout.overlay,
                      m.modal || m.find || (!editing_.empty() && m.compact));
+  } else if (!layout.overlay.IsEmpty()) {
+    host->LoadOverlay();
   }
   // A rename can begin in a native menu or the command bar. Closing the
   // overlay gives the page focus, so focus the docked editor once after

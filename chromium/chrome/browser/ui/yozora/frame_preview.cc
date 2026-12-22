@@ -4,6 +4,7 @@
 // Standalone visual test fixture. It links the production view code without
 // a browser process, WebContents, network access or a user profile.
 #include <iostream>
+#include <map>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -281,12 +282,37 @@ FrameState Scene(std::string_view scene, int width, int height) {
 }  // namespace
 }  // namespace yozora
 
+// Prints every scene as it is drawn by itself. With names of scenes after the
+// size, prints what a window that is shown those in turn is sent instead: all
+// of the first, and then what each changes.
 int main(int argc, char** argv) {
   int width = 1200, height = 800;
-  if (argc != 1 && (argc != 3 || !base::StringToInt(argv[1], &width) ||
+  if (argc != 1 && (argc < 3 || !base::StringToInt(argv[1], &width) ||
                     !base::StringToInt(argv[2], &height) || width < 320 ||
                     width > 16384 || height < 240 || height > 16384))
     return 1;
+  if (argc > 3) {
+    std::map<std::string, yozora::SurfacePainter> painters;
+    painters.try_emplace("frame", yozora::Surface::kFrame);
+    painters.try_emplace("overlay", yozora::Surface::kOverlay);
+    painters.try_emplace("scrim", yozora::Surface::kScrim);
+    base::ListValue steps;
+    for (int i = 3; i < argc; ++i) {
+      auto state = yozora::Scene(argv[i], width, height);
+      const yozora::WindowLayout layout(state.metrics);
+      base::DictValue step;
+      for (auto& [name, painter] : painters) {
+        if (auto changes = painter.Paint(state, layout))
+          step.Set(name, std::move(*changes));
+      }
+      steps.Append(std::move(step));
+    }
+    auto json = base::WriteJson(steps);
+    if (!json)
+      return 1;
+    std::cout << *json << std::endl;
+    return 0;
+  }
   base::DictValue output;
   for (std::string_view name : {"default",        "tabs",
                                 "theme",          "compact",

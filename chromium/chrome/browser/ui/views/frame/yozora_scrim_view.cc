@@ -12,10 +12,9 @@
 #include "url/gurl.h"
 
 YozoraScrimView::YozoraScrimView(BrowserView* browser_view)
-    : YozoraPageView(browser_view) {
+    : YozoraPageView(browser_view, GURL(chrome::kChromeUIYozoraScrimURL)) {
   // The web page shows through, dimmed as far as the scrim page dims it.
   GetWebContents()->SetPageBaseBackgroundColor(SK_ColorTRANSPARENT);
-  Load(GURL(chrome::kChromeUIYozoraScrimURL));
 }
 
 YozoraScrimView::~YozoraScrimView() = default;

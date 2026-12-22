@@ -62,6 +62,7 @@
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/tab_muted_utils.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/webui/yozora/yozora_early_shell.h"
 #include "chrome/browser/ui/webui/yozora/yozora_find_text.h"
 #include "chrome/browser/ui/webui/yozora/yozora_links.h"
 #include "chrome/browser/ui/webui/yozora/yozora_prefs.h"
@@ -236,6 +237,12 @@ WindowController::WindowController(BrowserWindowInterface* browser,
       overlay_(overlay->GetWeakPtr()),
       scrim_(scrim->GetWeakPtr()) {
   Handlers()[browser_] = this;
+  if (ShellInWaiting* const early = ShellInWaiting::FromWebContents(frame)) {
+    if (early->handler) {
+      receivers_.Add(this, std::move(early->handler), Surface::kFrame);
+    }
+    frame->RemoveUserData(ShellInWaiting::UserDataKey());
+  }
   if (HasSidebar(browser_)) {
     revealed_for_update_ = floating_ = std::exchange(g_reveal_update, false);
   }
@@ -307,7 +314,7 @@ bool WindowController::IsSurface(content::WebContents* c) {
         window->scrim_.get() == c)
       return true;
   }
-  return false;
+  return ShellInWaiting::FromWebContents(c);
 }
 
 void WindowController::Bind(
@@ -325,6 +332,9 @@ void WindowController::Bind(
       window->receivers_.Add(window, std::move(receiver), *surface);
       return;
     }
+  }
+  if (ShellInWaiting* const early = ShellInWaiting::FromWebContents(c)) {
+    early->handler = std::move(receiver);
   }
 }
 

@@ -6,6 +6,7 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_FRAME_YOZORA_PAGE_VIEW_H_
 #define CHROME_BROWSER_UI_VIEWS_FRAME_YOZORA_PAGE_VIEW_H_
 
+#include <memory>
 #include <string>
 
 #include "base/functional/callback_forward.h"
@@ -28,6 +29,9 @@ class YozoraPageView : public views::WebView {
   YozoraPageView(const YozoraPageView&) = delete;
   YozoraPageView& operator=(const YozoraPageView&) = delete;
   ~YozoraPageView() override;
+
+  // Begins to load the page, unless that has been done.
+  void Load();
 
   // content::WebContentsDelegate, by way of views::WebView:
   bool HandleKeyboardEvent(content::WebContents* source,
@@ -55,15 +59,19 @@ class YozoraPageView : public views::WebView {
                     blink::DragOperationsMask operations_allowed) override;
 
  protected:
-  explicit YozoraPageView(BrowserView* browser_view);
-
-  // Loads `url`. Called by the subclass once it has prepared the contents.
-  void Load(const GURL& url);
+  // Shows `page`, which is loading: the shell's (see yozora::TakeShell).
+  YozoraPageView(BrowserView* browser_view,
+                 std::unique_ptr<content::WebContents> page);
+  // Shows the page at `url`, once it is loaded. For the pages beside the
+  // shell, which are given its process.
+  YozoraPageView(BrowserView* browser_view, const GURL& url);
 
   BrowserView* browser_view() { return browser_view_; }
 
  private:
   raw_ptr<BrowserView> browser_view_;
+  // The page that is still to be loaded, if it is.
+  GURL url_;
 
   // Keys the page has no use for are the window's: the browser's shortcuts
   // work with the keyboard in Yozora's interface as they do with it in a web
