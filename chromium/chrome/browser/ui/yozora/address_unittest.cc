@@ -70,6 +70,17 @@ TEST(Address, KeepsPathsAndEncodedDelimitersInTheWindowBar) {
   EXPECT_EQ(EditUrl(GURL("https://example.org/a%0Ab")), "example.org/a%0Ab");
 }
 
+TEST(Address, ShortensOnlyTheHoveredLinkBeforeDecoding) {
+  EXPECT_TRUE(LinkPreview(GURL()).empty());
+  EXPECT_EQ(LinkPreview(GURL("https://example.org/a%20b")), "example.org/a b");
+  const std::string prefix = "https://example.org/a%20b?q=";
+  const std::string at_limit = prefix + std::string(2000 - prefix.size(), 'a');
+  EXPECT_EQ(LinkPreview(GURL(at_limit)), EditUrl(GURL(at_limit)));
+  const GURL longer(at_limit + "last");
+  EXPECT_EQ(LinkPreview(longer), EditUrl(GURL(at_limit)) + "…");
+  EXPECT_TRUE(EditUrl(longer).ends_with("last"));
+}
+
 TEST(Address, EditingAndCompleting) {
   EXPECT_EQ(EditUrl(ParseAddress("yozora://settings/").url),
             "yozora://settings");

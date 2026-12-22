@@ -659,8 +659,12 @@ bool WindowController::TakeTargetURL(BrowserWindowInterface* browser,
   if (found == Handlers().end()) {
     return false;
   }
-  found->second->hovered_ = EditUrl(url);
-  found->second->Schedule();
+  auto* window = found->second;
+  auto text = LinkPreview(url);
+  if (text != window->hovered_) {
+    window->hovered_ = std::move(text);
+    window->Schedule();
+  }
   return true;
 }
 

@@ -162,6 +162,15 @@ const pages = createServer((request, response) => {
     response.end('<!doctype html><title>Check page plain</title><h1>plain</h1>');
     return;
   }
+  if (name === 'article') {
+    const paragraph = '<p>Walking beside the river, we arrived at the station an hour early. ' +
+        'In the morning light the tide was low, and we could see all the way across the bay. ' +
+        'We stopped at a cafe and looked at the map before setting off along the coast.</p>';
+    response.end('<!doctype html><title>A morning walk along the river</title>' +
+        '<nav>Other walks</nav><main><article><h1>A morning walk along the river</h1>' +
+        paragraph.repeat(10) + '</article></main>');
+    return;
+  }
   // The page asks for an advertising script by its well-known address. A
   // browser that blocks never sends the request, so none leaves this Mac.
   response.end(`<!doctype html><title>Check page ${name}</title><h1>${name}</h1><a href="/peek">Preview</a>
@@ -717,6 +726,31 @@ try {
     } else {
       report(false, 'the mute command is available for a silent page');
     }
+
+    // The Reader button follows the document even when the address stays
+    // the same, as it does on a reload or in a second tab on the same URL.
+    const article = site + '/article';
+    const read = '[aria-label="Reader view"]';
+    const leave = '[aria-label="Leave reader view"]';
+    const offered = selector => testing(SHELL,
+        '!!document.querySelector(' + JSON.stringify(selector) + ')');
+    const original = await control.send('Target.createTarget', {url: article});
+    if (await offered(read)) {
+      await click(SHELL, read);
+      report(await offered(leave) &&
+          await testing(article, '!!document.documentElement.dataset.yozoraReader'),
+          'Reader View offers to return to the original page');
+      const another = await control.send('Target.createTarget', {url: article});
+      report(await offered(read), 'a second copy of the article starts outside Reader View');
+      await control.send('Target.closeTarget', {targetId: another.targetId});
+      report(await offered(leave), 'returning to the article keeps Reader View selected');
+      await within(article, session => session.send('Page.reload'));
+      report(await testing(article, '!!document.querySelector("nav")') && await offered(read),
+          'reloading the same address clears Reader View');
+    } else {
+      report(false, 'an article offers Reader View');
+    }
+    await control.send('Target.closeTarget', {targetId: original.targetId});
 
     // The page's own script cannot take the shell somewhere else.
     await evaluate(SHELL, `void (location.href = ${JSON.stringify(`${site}/elsewhere`)})`).catch(

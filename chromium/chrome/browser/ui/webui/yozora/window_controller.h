@@ -185,6 +185,8 @@ class WindowController final
   void AnswerNotice(const std::string& tab_id,
                     int32_t id,
                     mojom::NoticeAnswer answer);
+  void ToggleReader();
+  void CollectReader(content::WebContents* contents, FrameState& frame);
   void CollectIndicators(content::WebContents* contents, FrameState& frame);
   std::vector<mojom::DownloadPtr> GetDownloads();
   void LookForMissingDownloads();
@@ -375,8 +377,6 @@ class WindowController final
   bool panel_closed_by_window_ = false;
   bool quitting_ = false;
   FindSession find_;
-  bool reading_ = false;
-  bool readable_ = false;
   std::string editing_;
   std::string focused_edit_;
   std::string selected_;
@@ -392,8 +392,6 @@ class WindowController final
   std::string extension_;
   std::string capture_tab_;
   GURL capture_url_;
-  std::string reader_tab_;
-  GURL reader_url_;
   int matches_ = 0;
   int match_ = 0;
   int toast_id_ = 0;

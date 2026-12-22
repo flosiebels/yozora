@@ -21,6 +21,7 @@ struct Address {
 Address ParseAddress(std::string_view text);
 std::string SidebarAddress(const GURL& url);
 std::string EditUrl(const GURL& url);
+std::string LinkPreview(const GURL& url);
 std::string SitePrefix(std::string_view raw);
 std::string SiteLabel(const GURL& url);
 std::string PageIcon(const GURL& url);

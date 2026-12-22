@@ -25,11 +25,40 @@
 #include "components/prefs/pref_service.h"
 #include "components/tabs/public/split_tab_data.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/document_user_data.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 
 namespace yozora {
 namespace {
+// Reader mode changes one document in place. Two tabs with the same URL
+// are independent, and a reload gets fresh state even at the same address.
+class ReaderState final : public content::DocumentUserData<ReaderState> {
+ public:
+  ~ReaderState() override = default;
+  base::WeakPtr<ReaderState> GetWeakPtr() { return weak_factory_.GetWeakPtr(); }
+
+  bool checked = false;
+  bool readable = false;
+  bool reading = false;
+
+ private:
+  friend content::DocumentUserData<ReaderState>;
+  explicit ReaderState(content::RenderFrameHost* host)
+      : DocumentUserData(host) {}
+  DOCUMENT_USER_DATA_KEY_DECL();
+  base::WeakPtrFactory<ReaderState> weak_factory_{this};
+};
+DOCUMENT_USER_DATA_KEY_IMPL(ReaderState);
+
+ReaderState* ReaderFor(content::WebContents* tab) {
+  if (!tab || !tab->GetLastCommittedURL().SchemeIsHTTPOrHTTPS() ||
+      !tab->GetPrimaryMainFrame()->IsRenderFrameLive())
+    return nullptr;
+  return ReaderState::GetOrCreateForCurrentDocument(tab->GetPrimaryMainFrame());
+}
+
 void Page(FrameTab& tab, const GURL& url, std::string title) {
   tab.url = url.spec();
   tab.host = SidebarAddress(url);
@@ -59,6 +88,56 @@ void Populate(FrameState& frame, const std::vector<Shortcut>& nodes) {
   }
 }
 }  // namespace
+
+void WindowController::CollectReader(content::WebContents* contents,
+                                     FrameState& frame) {
+  if (contents->IsLoading())
+    return;
+  auto* page = ReaderFor(contents);
+  if (!page)
+    return;
+  frame.readable = page->readable;
+  frame.reading = page->reading;
+  if (page->checked)
+    return;
+  page->checked = true;
+  RunPageScript(
+      selected_, mojom::PageScript::kReadable,
+      base::BindOnce(
+          [](base::WeakPtr<WindowController> self,
+             base::WeakPtr<ReaderState> state, const std::string& answer) {
+            if (state && answer == "true") {
+              state->readable = true;
+              if (self)
+                self->Schedule();
+            }
+          },
+          weak_factory_.GetWeakPtr(), page->GetWeakPtr()));
+}
+
+void WindowController::ToggleReader() {
+  auto* page = ReaderFor(TabContents(selected_));
+  if (!page) {
+    Toast("This page has no article to show by itself");
+    return;
+  }
+  RunPageScript(
+      selected_, mojom::PageScript::kReader,
+      base::BindOnce(
+          [](base::WeakPtr<WindowController> self,
+             base::WeakPtr<ReaderState> state, std::string id,
+             const std::string& answer) {
+            if (!state)
+              return;
+            state->reading = answer == "entered";
+            if (!self || self->selected_ != id)
+              return;
+            if (!state->reading && answer != "left")
+              self->Toast("This page has no article to show by itself");
+            self->Schedule();
+          },
+          weak_factory_.GetWeakPtr(), page->GetWeakPtr(), selected_));
+}
 
 bool WindowController::Connected() const {
   const auto it = clients_.find(Surface::kFrame);
@@ -245,29 +324,7 @@ FrameState WindowController::Snapshot() {
     CollectIndicators(active, frame);
     if (clients_.contains(Surface::kOverlay))
       CollectNotices(active, frame);
-    const GURL& url = active->GetLastCommittedURL();
-    if (!active->IsLoading() &&
-        (reader_tab_ != selected_ || reader_url_ != url)) {
-      reader_tab_ = selected_;
-      reader_url_ = url;
-      reading_ = readable_ = false;
-      if (url.SchemeIsHTTPOrHTTPS()) {
-        RunPageScript(
-            selected_, mojom::PageScript::kReadable,
-            base::BindOnce(
-                [](base::WeakPtr<WindowController> self, std::string id,
-                   GURL url, const std::string& answer) {
-                  if (self && self->reader_tab_ == id &&
-                      self->reader_url_ == url && answer == "true") {
-                    self->readable_ = true;
-                    self->Schedule();
-                  }
-                },
-                weak_factory_.GetWeakPtr(), selected_, url));
-      }
-    }
-    frame.readable = readable_;
-    frame.reading = reading_;
+    CollectReader(active, frame);
   }
   if (metrics.kind == WindowKind::kNormal) {
     const auto* pinned =

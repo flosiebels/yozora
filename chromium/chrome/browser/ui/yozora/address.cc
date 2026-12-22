@@ -96,6 +96,16 @@ std::string EditUrl(const GURL& url) {
                   base::UnescapeRule::NORMAL | base::UnescapeRule::SPACES);
 }
 
+std::string LinkPreview(const GURL& url) {
+  // The target comes from a page. Bound it before decoding or sending it
+  // with every frame, just as the old status label did. The address field
+  // and navigation still use the full URL.
+  constexpr size_t kMaxLinkLength = 2000;
+  if (!url.is_valid() || url.spec().size() <= kMaxLinkLength)
+    return EditUrl(url);
+  return EditUrl(GURL(url.spec().substr(0, kMaxLinkLength) + "…"));
+}
+
 std::string SidebarAddress(const GURL& url) {
   if (!url.is_valid() || url.IsAboutBlank())
     return {};

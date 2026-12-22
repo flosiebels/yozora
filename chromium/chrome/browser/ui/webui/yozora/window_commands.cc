@@ -427,29 +427,18 @@ bool WindowController::Command(int code) {
       UnsplitTab(selected_);
       break;
     case IDC_YOZORA_READER:
-    case IDC_YOZORA_PICTURE_IN_PICTURE: {
-      const auto script = code == IDC_YOZORA_READER
-                              ? mojom::PageScript::kReader
-                              : mojom::PageScript::kPictureInPicture;
-      RunPageScript(
-          selected_, script,
-          base::BindOnce(
-              [](base::WeakPtr<WindowController> self, std::string id,
-                 mojom::PageScript script, const std::string& answer) {
-                if (!self || self->selected_ != id)
-                  return;
-                if (script == mojom::PageScript::kReader) {
-                  self->reading_ = answer == "entered";
-                  if (answer != "entered" && answer != "left")
-                    self->Toast("This page has no article to show by itself");
-                  self->Schedule();
-                } else if (answer != "true") {
-                  self->Toast("This page has no video to float");
-                }
-              },
-              weak_factory_.GetWeakPtr(), selected_, script));
+      ToggleReader();
       break;
-    }
+    case IDC_YOZORA_PICTURE_IN_PICTURE:
+      RunPageScript(selected_, mojom::PageScript::kPictureInPicture,
+                    base::BindOnce(
+                        [](base::WeakPtr<WindowController> self, std::string id,
+                           const std::string& answer) {
+                          if (self && self->selected_ == id && answer != "true")
+                            self->Toast("This page has no video to float");
+                        },
+                        weak_factory_.GetWeakPtr(), selected_));
+      break;
     case IDC_YOZORA_NEW_LITTLE_WINDOW:
       if (!workspace_.IsPrivate())
         OpenLittleWindow(std::nullopt, window->little ? window->origin_space
