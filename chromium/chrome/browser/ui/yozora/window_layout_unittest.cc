@@ -204,6 +204,7 @@ TEST(WindowFrameTest, UpdateReplacesBuildAgeAboveTheFooter) {
   EXPECT_FALSE(available.contains("build-note"));
   EXPECT_FALSE(available.contains("progressbar"));
   EXPECT_TRUE(available.contains("show-update"));
+  EXPECT_FALSE(available.contains("restart-to-update"));
   EXPECT_LT(available.find("space-strip"), available.find("update-card"));
   EXPECT_LT(available.find("update-card"), available.find("sidebar-footer"));
 
@@ -212,7 +213,10 @@ TEST(WindowFrameTest, UpdateReplacesBuildAgeAboveTheFooter) {
   EXPECT_FALSE(render().contains("update-card"));
   const auto floating = render(Surface::kOverlay);
   EXPECT_TRUE(floating.contains("Update ready"));
-  EXPECT_TRUE(floating.contains("will install when you quit"));
+  EXPECT_TRUE(floating.contains("Click to restart"));
+  EXPECT_TRUE(floating.contains("Restart now to install Yozora 0.2.2."));
+  EXPECT_TRUE(floating.contains("restart-to-update"));
+  EXPECT_FALSE(floating.contains("show-update"));
   EXPECT_FALSE(floating.contains("progressbar"));
   s.update = {};
   EXPECT_FALSE(render(Surface::kOverlay).contains("update-card"));
@@ -231,30 +235,54 @@ TEST(WindowFrameTest, UpdateProgressFollowsSparkleStages) {
                PaintWindow(Surface::kFrame, s, WindowLayout(s.metrics)))
         .value();
   };
+  // How many of the three parts are finished, and how many are under way.
+  auto count = [](std::string_view view, std::string_view mark) {
+    int found = 0;
+    for (size_t at = view.find(mark); at != view.npos;
+         at = view.find(mark, at + mark.size())) {
+      ++found;
+    }
+    return found;
+  };
+  const auto available = render(Stage::kAvailable);
+  EXPECT_EQ(0, count(available, "data-done"));
+  EXPECT_EQ(0, count(available, "data-current"));
+  EXPECT_FALSE(available.contains("data-busy"));
+
   EXPECT_FALSE(render(Stage::kDownloading).contains("update-size"));
   s.update.download_size = "184 MB";
   const auto downloading = render(Stage::kDownloading);
   EXPECT_TRUE(downloading.contains("Downloading…"));
   EXPECT_TRUE(downloading.contains("184 MB"));
+  EXPECT_TRUE(downloading.contains("data-busy"));
   EXPECT_TRUE(downloading.contains("progressbar"));
   EXPECT_FALSE(downloading.contains("aria-valuenow"));
-  EXPECT_FALSE(downloading.contains("data-done"));
-  EXPECT_FALSE(downloading.contains("update-chevron"));
+  EXPECT_EQ(0, count(downloading, "data-done"));
+  EXPECT_EQ(1, count(downloading, "data-current"));
+  EXPECT_FALSE(downloading.contains("update-cue"));
 
   const auto unpacking = render(Stage::kUnpacking);
   EXPECT_TRUE(unpacking.contains("Unpacking…"));
   EXPECT_FALSE(unpacking.contains("184 MB"));
-  EXPECT_TRUE(unpacking.contains("data-done"));
-  EXPECT_EQ(unpacking.find("data-done"), unpacking.rfind("data-done"));
+  EXPECT_EQ(1, count(unpacking, "data-done"));
+  EXPECT_EQ(1, count(unpacking, "data-current"));
   const auto preparing = render(Stage::kPreparing);
-  EXPECT_TRUE(preparing.contains("Preparing update"));
-  EXPECT_LT(preparing.find("data-done"), preparing.rfind("data-done"));
-  EXPECT_TRUE(preparing.contains("data-current"));
+  EXPECT_TRUE(preparing.contains("Preparing…"));
+  EXPECT_EQ(2, count(preparing, "data-done"));
+  EXPECT_EQ(1, count(preparing, "data-current"));
+
+  const auto ready = render(Stage::kReady);
+  EXPECT_EQ(3, count(ready, "data-done"));
+  EXPECT_EQ(0, count(ready, "data-current"));
+  EXPECT_FALSE(ready.contains("data-busy"));
+  EXPECT_FALSE(ready.contains("progressbar"));
 
   const auto installing = render(Stage::kInstalling);
   EXPECT_TRUE(installing.contains("Installing…"));
   EXPECT_TRUE(installing.contains("progressbar"));
-  EXPECT_FALSE(installing.contains("update-chevron"));
+  EXPECT_EQ(0, count(installing, "data-done"));
+  EXPECT_EQ(3, count(installing, "data-current"));
+  EXPECT_FALSE(installing.contains("update-cue"));
 }
 
 TEST(WindowFrameTest, PrivateBarShowsThePrivateSpaceBadge) {

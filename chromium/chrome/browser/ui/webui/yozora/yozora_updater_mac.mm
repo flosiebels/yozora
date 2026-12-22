@@ -14,6 +14,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/sys_string_conversions.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/lifetime/application_lifetime_desktop.h"
 #include "chrome/browser/ui/webui/yozora/yozora_prefs.h"
 #include "chrome/common/chrome_switches.h"
 #include "components/prefs/pref_service.h"
@@ -49,6 +50,8 @@ using UpdateStage = yozora::BrowserUpdate::Stage;
 - (void)setAutomatic:(BOOL)automatic;
 - (BOOL)runs;
 - (yozora::BrowserUpdate)availableUpdate;
+- (void)restartToInstall;
+- (void)closingAllBrowsers:(BOOL)closing;
 - (base::CallbackListSubscription)observeUpdates:
     (base::RepeatingClosure)callback;
 @end
@@ -57,7 +60,10 @@ using UpdateStage = yozora::BrowserUpdate::Stage;
   // Sparkle's updater with its own windows. Nil in a build without a feed.
   SPUStandardUpdaterController* __strong _sparkle;
   yozora::BrowserUpdate _update;
-  BOOL _scheduledOnQuit;
+  // Installs the update that is ready and starts the browser again. Set for
+  // as long as there is one; Sparkle allows it to be asked more than once.
+  void (^_install)(void);
+  base::CallbackListSubscription _closing;
   base::RepeatingClosureList _changes;
 }
 
@@ -84,6 +90,10 @@ using UpdateStage = yozora::BrowserUpdate::Stage;
                                       updaterDelegate:self
                                    userDriverDelegate:nil];
   _sparkle.updater.automaticallyChecksForUpdates = automatic;
+  _closing = chrome::AddClosingAllBrowsersCallback(
+      base::BindRepeating(^(bool closing) {
+        [[YozoraUpdater shared] closingAllBrowsers:closing];
+      }));
   [_sparkle startUpdater];
   // Sparkle by itself looks an hour after it last looked, which need not be
   // now: a browser that is started again within the hour would not ask.
@@ -104,8 +114,26 @@ using UpdateStage = yozora::BrowserUpdate::Stage;
   auto update = _update;
   update.can_show = !update.version.empty() &&
                     update.stage != UpdateStage::kInstalling &&
-                    _sparkle.updater.canCheckForUpdates;
+                    (_install || _sparkle.updater.canCheckForUpdates);
   return update;
+}
+
+// Sparkle asks the browser to quit, which may still be refused: by a page
+// that wants to stay, or for a download that is not finished.
+- (void)restartToInstall {
+  if (!_install || _update.stage != UpdateStage::kReady) {
+    return;
+  }
+  _update.stage = UpdateStage::kInstalling;
+  _changes.Notify();
+  _install();
+}
+
+- (void)closingAllBrowsers:(BOOL)closing {
+  if (!closing && _install && _update.stage == UpdateStage::kInstalling) {
+    _update.stage = UpdateStage::kReady;
+    _changes.Notify();
+  }
 }
 
 - (base::CallbackListSubscription)observeUpdates:
@@ -115,14 +143,10 @@ using UpdateStage = yozora::BrowserUpdate::Stage;
 
 // SPUUpdaterDelegate. Sparkle reports both automatic and manual checks here.
 - (void)updater:(SPUUpdater*)updater didFindValidUpdate:(SUAppcastItem*)item {
-  std::string version;
+  _update = {};
   base::TruncateUTF8ToByteSize(
-      base::SysNSStringToUTF8(item.displayVersionString), 64, &version);
-  // Reviewing a staged update reports the same release a second time.
-  // Keep the ready state until the user makes a choice in Sparkle.
-  if (_update.stage != UpdateStage::kReady || _update.version != version) {
-    _update = {.version = std::move(version)};
-  }
+      base::SysNSStringToUTF8(item.displayVersionString), 64,
+      &_update.version);
   _changes.Notify();
 }
 
@@ -162,34 +186,51 @@ using UpdateStage = yozora::BrowserUpdate::Stage;
 - (BOOL)updater:(SPUUpdater*)updater
        willInstallUpdateOnQuit:(SUAppcastItem*)item
     immediateInstallationBlock:(void (^)(void))install {
-  _scheduledOnQuit = YES;
-  // Leave the scheduler and installation in Sparkle's hands.
-  return NO;
+  // Saying yes keeps this check open, and `install` works only while it is.
+  // Sparkle looks for nothing newer until the browser has been started
+  // again, and still installs the update if the browser is simply quit.
+  _install = [install copy];
+  _update.stage = UpdateStage::kReady;
+  _changes.Notify();
+  return YES;
 }
 
 - (void)updater:(SPUUpdater*)updater
     didFinishUpdateCycleForUpdateCheck:(NSInteger)check
                                  error:(NSError*)error {
-  const bool scheduled = std::exchange(_scheduledOnQuit, NO);
+  // An update that is ready keeps its check open. One whose check ends was
+  // skipped or dismissed, or could not be installed.
+  _install = nil;
   if (_update.version.empty()) {
     return;
   }
-  // Only a successful silent download outlives its check. At this point
-  // Sparkle can present it again. A skipped or dismissed offer goes away.
-  if (scheduled && !error) {
-    _update.stage = UpdateStage::kReady;
-  } else {
-    _update = {};
-  }
+  _update = {};
   _changes.Notify();
 }
 
 - (void)checkForUpdates:(id)sender {
-  [_sparkle checkForUpdates:sender];
+  if (!_install) {
+    [_sparkle checkForUpdates:sender];
+    return;
+  }
+  // Sparkle has nothing to show while an update waits to be installed.
+  NSAlert* alert = [[NSAlert alloc] init];
+  alert.messageText =
+      [NSString stringWithFormat:@"Yozora %@ is ready",
+                                 base::SysUTF8ToNSString(_update.version)];
+  alert.informativeText =
+      @"Restart now to install it. It also installs when you quit.";
+  [alert addButtonWithTitle:@"Restart"];
+  // macOS gives Escape only to a button that says Cancel.
+  [alert addButtonWithTitle:@"Later"].keyEquivalent = @"\e";
+  if ([alert runModal] == NSAlertFirstButtonReturn) {
+    [self restartToInstall];
+  }
 }
 
 - (BOOL)validateMenuItem:(NSMenuItem*)item {
-  return _sparkle && _sparkle.updater.canCheckForUpdates;
+  return _install ? _update.stage == UpdateStage::kReady
+                  : _sparkle && _sparkle.updater.canCheckForUpdates;
 }
 
 @end
@@ -229,6 +270,10 @@ void ShowAvailableUpdate() {
   if (AvailableUpdate().can_show) {
     [[YozoraUpdater shared] checkForUpdates:nil];
   }
+}
+
+void RestartToUpdate() {
+  [[YozoraUpdater shared] restartToInstall];
 }
 
 }  // namespace yozora

@@ -34,6 +34,11 @@ BrowserUpdate AvailableUpdate();
 base::CallbackListSubscription ObserveUpdates(base::RepeatingClosure callback);
 void ShowAvailableUpdate();
 
+// Installs the update that is ready and starts the browser again. Does
+// nothing if none is. The browser can still be kept open: see
+// BrowserUpdate::Stage::kReady, which it then goes back to.
+void RestartToUpdate();
+
 }  // namespace yozora
 
 #ifdef __OBJC__

@@ -328,27 +328,30 @@ void SpacePane(Control& strip,
     segment.Button({}, "Close tab", "close", "X", id);
   }
 }
+// The work on an update comes in three parts: how many are finished, and how
+// many are under way. They count steps, not elapsed time or bytes.
 struct UpdateStep {
+  std::string_view stage;
   std::string_view title;
-  std::string_view icon;
-  int completed;
+  int done;
+  int working;
 };
 
 UpdateStep DescribeUpdate(BrowserUpdate::Stage stage) {
   using Stage = BrowserUpdate::Stage;
   switch (stage) {
     case Stage::kAvailable:
-      return {"Update available", "ArrowUp", 0};
+      return {"available", "Update available", 0, 0};
     case Stage::kDownloading:
-      return {"Downloading…", "ArrowDownToLine", 0};
+      return {"downloading", "Downloading…", 0, 1};
     case Stage::kUnpacking:
-      return {"Unpacking…", "RotateCw", 1};
+      return {"unpacking", "Unpacking…", 1, 1};
     case Stage::kPreparing:
-      return {"Preparing update", "RotateCw", 2};
+      return {"preparing", "Preparing…", 2, 1};
     case Stage::kReady:
-      return {"Update ready", "ArrowUp", 3};
+      return {"ready", "Update ready", 3, 0};
     case Stage::kInstalling:
-      return {"Installing…", "RotateCw", 0};
+      return {"installing", "Installing…", 0, 3};
   }
 }
 
@@ -356,40 +359,45 @@ void UpdateCard(Control& sidebar, const BrowserUpdate& update) {
   using Stage = BrowserUpdate::Stage;
   const auto step = DescribeUpdate(update.stage);
   const bool ready = update.stage == Stage::kReady;
-  const bool busy = !ready && update.stage != Stage::kAvailable;
+  const bool busy = step.working > 0;
   const std::string release = "Yozora " + update.version;
   auto& card = sidebar.Add("update-card squircle no-drag")
                    .Attr("aria-live", "polite")
                    .Attr("aria-atomic", "true")
+                   .Attr("data-stage", step.stage)
                    .Flag("data-busy", busy);
   auto& action =
-      card.Button("update-action squircle", {}, "show-update")
+      card.Button("update-action squircle", {},
+                  ready ? "restart-to-update" : "show-update")
           .Flag("disabled", !update.can_show)
-          .Attr("aria-haspopup", "dialog")
-          .Tooltip(ready ? release + " will install when you quit" : release);
-  action.Span("update-icon").Icon(step.icon);
+          .Tooltip(ready ? "Restart now to install " + release +
+                               ". It also installs when you quit."
+                         : release);
+  if (!ready)
+    action.Attr("aria-haspopup", "dialog");
+  // Keyed by what they say, so that new words can take over from the old.
   auto& copy = action.Span("update-copy");
   copy.Span("update-title", step.title).Key(step.title);
-  auto& version = copy.Span("update-version", release);
+  const std::string note = ready ? "Click to restart" : release;
+  copy.Span("update-note", note).Key(note);
   if (update.stage == Stage::kDownloading && !update.download_size.empty())
-    version.Span("update-size", " · " + update.download_size);
+    copy.Span("update-size", update.download_size);
   if (update.can_show)
-    action.Icon("ChevronRight", "update-chevron");
+    action.Icon(ready ? "RotateCw" : "ChevronRight", "update-cue");
 
-  // The three segments count completed steps, not elapsed time or bytes.
-  // Keep the track mounted so it can fill and fold away when ready.
-  auto& track = card.Span("update-progress");
+  // Beside the button, which would hide its progress from a screen reader.
+  auto& dial = card.Span("update-dial");
   if (busy) {
-    track.Attr("role", "progressbar").Attr("aria-label", step.title);
+    dial.Attr("role", "progressbar").Attr("aria-label", step.title);
   } else {
-    track.Attr("aria-hidden", "true");
+    dial.Attr("aria-hidden", "true");
   }
-  const int steps = update.stage == Stage::kInstalling ? 1 : 3;
-  for (int i = 0; i < steps; ++i) {
-    track.Span("update-segment")
-        .Flag("data-done", i < step.completed)
-        .Flag("data-current", busy && i == step.completed);
+  for (int i = 0; i < 3; ++i) {
+    dial.Span("update-step")
+        .Flag("data-done", i < step.done)
+        .Flag("data-current", i >= step.done && i < step.done + step.working);
   }
+  dial.Icon("ArrowUp", "update-arrow");
 }
 
 void Footer(Control& sidebar, const FrameState& s) {

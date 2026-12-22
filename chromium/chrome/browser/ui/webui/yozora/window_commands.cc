@@ -550,6 +550,8 @@ void WindowController::Activate(mojom::GesturePtr e) {
     workspace_.OpenPage("about");
   else if (name == "show-update")
     ShowAvailableUpdate();
+  else if (name == "restart-to-update")
+    RestartToUpdate();
   else if (name == "new-tab")
     Command(IDC_NEW_TAB);
   else if (name == "edit-url")
