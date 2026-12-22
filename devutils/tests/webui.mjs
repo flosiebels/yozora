@@ -38,12 +38,17 @@ const fixture = () => {
   };
   const writes = [];
   globalThis.testWrites = writes;
+  globalThis.testBlocker = {known: !params.has('starting'), on: true};
   return {
     async getPageState() {return {state};},
     async getBookmarksBar() {return {entries: [{title: 'Reading', url: 'https://example.org/', children: []}]};},
     async pinBookmarks(indices) {return {count: indices.length};},
     async isDefaultBrowser() {return {isDefault: !local};},
-    async getBlockerUpdates() {return {known: true, on: true};},
+    async getBlockerUpdates() {return {...globalThis.testBlocker};},
+    async setBlockerUpdates(on) {
+      globalThis.testBlocker.on = on;
+      return {done: true};
+    },
     async readWhiteboards() {
       if (new URLSearchParams(location.search).get('scene') === 'board') {
         return {texts: [JSON.stringify({id: 'sample', profileId: 'default',
@@ -101,7 +106,9 @@ export async function browse(respond, check, flags = []) {
     const path = new URL(request.url, 'http://127.0.0.1').pathname.slice(1);
     let item;
     try {
-      item = respond(path);
+      item = path === 'ready.html'
+          ? ['text/html', '<!doctype html><title>Test window</title>']
+          : respond(path);
     } catch (error) {
       response.writeHead(500).end();
       errors.push(String(error));
@@ -163,7 +170,11 @@ export async function browse(respond, check, flags = []) {
   }
 
   try {
-    const {targetId} = await send('Target.createTarget', {url: 'about:blank'});
+    // A blank tab can be parked outside Yozora's visible page area. Give
+    // the test a real local document before dispatching its first pointer
+    // event, including when CHROME_BIN points at the previous browser.
+    const ready = origin + '/ready.html';
+    const {targetId} = await send('Target.createTarget', {url: ready});
     const {sessionId} = await send('Target.attachToTarget', {targetId, flatten: true});
     const tab = (method, params) => send(method, params, sessionId);
     const evaluate = async expression => {
@@ -179,6 +190,10 @@ export async function browse(respond, check, flags = []) {
       throw new Error('Condition failed ' + expression + '\n' + errors.join('\n') +
           '\n' + await evaluate('document.body?.innerText'));
     };
+    await tab('Page.bringToFront');
+    await wait('location.href === ' + JSON.stringify(ready) +
+        ' && document.readyState === "complete" && !document.hidden');
+    await evaluate('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
     await check({origin, tab, evaluate, wait, errors});
   } catch (error) {
     console.error(logs);

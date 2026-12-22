@@ -49,6 +49,17 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   await go('archive', '.archive-open');
   await evaluate('document.querySelector(".archive-open").click()');
   await wait('document.body.innerText.includes("Nothing has been archived")');
+  await go('welcome&starting', '[data-item=blocker]');
+  const lists = 'document.querySelector("[data-item=blocker] [role=switch]")';
+  await wait(lists + '.disabled && document.body.innerText.includes("The blocker is still starting")');
+  await evaluate('testBlocker.known = true');
+  await wait('!' + lists + '.disabled && !document.body.innerText.includes("The blocker is still starting")');
+  await evaluate('testBlocker.on = false; window.dispatchEvent(new Event("focus"))');
+  await wait(lists + '.getAttribute("aria-checked") === "false"');
+  await evaluate('testBlocker.on = true; document.dispatchEvent(new Event("visibilitychange"))');
+  await wait(lists + '.getAttribute("aria-checked") === "true"');
+  await pick('Keep the block lists up to date');
+  await wait('!testBlocker.on && !' + lists + '.disabled');
   await go('welcome', '[data-item=pin]');
   await click('Pin them…');
   await wait('document.querySelector(".welcome-bar input").checked');

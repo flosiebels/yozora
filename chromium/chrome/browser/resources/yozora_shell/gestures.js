@@ -231,6 +231,13 @@ export function gestures(root, send) {
     if (e.isComposing) return;
     if (el.dataset.action === 'omnibox') {
       query = el.value;
+      // While focus is moving into the overlay Blink can still report
+      // the old, empty selection. Only correct a complete insertion.
+      // Editing in the middle or deleting a suffix must keep its caret.
+      if (e.inputType === 'insertText' && e.data === query && query &&
+          el.selectionStart === 0 && el.selectionEnd === 0) {
+        el.setSelectionRange(query.length, query.length);
+      }
       if (el.closest('.little-field')) return;
       completing = !e.inputType?.startsWith('delete') && el.selectionStart === query.length;
       select(query.trim() ? 0 : -1);

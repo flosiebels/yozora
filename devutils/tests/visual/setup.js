@@ -137,6 +137,7 @@ if (scene === 'icons') {
 if (scene === 'capture') w.capture = 't_a';
 if (scene === 'detached') w.focused = false;
 if (scene === 'editor') w.themeEditor = w.spaceId;
+if (scene === 'othereditor') w.themeEditor = 's_b';
 
 const board = {id: 'sample', profileId: 'default', name: 'Untitled Whiteboard',
   items: [], createdAt: 1712345678901, updatedAt: 1712345678901};

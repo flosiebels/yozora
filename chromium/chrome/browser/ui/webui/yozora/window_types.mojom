@@ -32,15 +32,6 @@ struct SearchEngine {
   string search_url;
 };
 
-struct Notice {
-  int32 id;
-  string message;
-  string accept_label;
-  string cancel_label;
-  string link_label;
-  bool closeable;
-};
-
 enum NoticeAnswer {
   kAccept,
   kCancel,
@@ -61,14 +52,6 @@ enum ExtensionPanelGone {
   kOther,
   kWindowUsed,
   kButtonPressed,
-};
-
-struct TabIndicators {
-  bool popups_blocked;
-  bool camera;
-  bool microphone;
-  int32 zoom_percent;
-  bool zoomed;
 };
 
 struct Download {

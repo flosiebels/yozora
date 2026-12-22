@@ -99,6 +99,57 @@ TEST(WindowLayoutTest, SmallOverlaysDoNotSwallowTheWholePage) {
   EXPECT_EQ(WindowLayout(m).overlay.ToString(),
             gfx::Rect(1200, 800).ToString());
 }
+TEST(FindSessionTest, RefocusAndReplacingWithSameTextKeepCurrentMatch) {
+  FindSession find;
+  EXPECT_FALSE(find.Type("hidden", true));
+  EXPECT_TRUE(find.Request("page", true));
+  EXPECT_EQ("page", find.text());
+  const int initial = find.focus_request();
+  EXPECT_FALSE(find.Type("page", true));
+  EXPECT_FALSE(find.Request("page", true));
+  EXPECT_GT(find.focus_request(), initial);
+  const int refocus = find.focus_request();
+  const int replacement = find.replacement();
+  EXPECT_TRUE(find.Request("page", false));
+  EXPECT_EQ(find.focus_request(), refocus);
+  EXPECT_EQ(find.replacement(), replacement);
+  EXPECT_TRUE(find.Request("selected elsewhere", false));
+  EXPECT_EQ("selected elsewhere", find.text());
+  EXPECT_GT(find.replacement(), replacement);
+  EXPECT_EQ(find.focus_request(), refocus);
+  find.Close();
+  EXPECT_FALSE(find.open());
+}
+
+TEST(FindSessionTest, ClearingAndReopeningDoesNotRestoreSharedText) {
+  FindSession find;
+  EXPECT_TRUE(find.Request("", true));
+  EXPECT_TRUE(find.Type("page", true));
+  EXPECT_TRUE(find.Type("", true));
+  find.Close();
+  EXPECT_TRUE(find.Request("page", true));
+  EXPECT_TRUE(find.text().empty());
+  EXPECT_TRUE(find.Request("moon", true));
+  EXPECT_EQ("moon", find.text());
+  const std::string prefix(511, 'x');
+  EXPECT_TRUE(find.Type(prefix + "🌙", true));
+  EXPECT_EQ(prefix, find.text());
+}
+
+TEST(FindSessionTest, PrivateTermsSurviveStepsWithoutOverwritingSharedFind) {
+  FindSession find;
+  EXPECT_TRUE(find.Request("shared", true));
+  EXPECT_EQ("shared", find.text());
+  EXPECT_TRUE(find.Type("private", false));
+  EXPECT_TRUE(find.Request("shared", false));
+  EXPECT_EQ("private", find.text());
+  find.Close();
+  EXPECT_TRUE(find.Request("shared", true));
+  EXPECT_EQ("private", find.text());
+  EXPECT_TRUE(find.Request("new selection", true));
+  EXPECT_EQ("new selection", find.text());
+}
+
 TEST(WindowFrameTest, PrivateBarShowsThePrivateSpaceBadge) {
   const WorkspaceState incognito("private");
   const auto& space = incognito.First();

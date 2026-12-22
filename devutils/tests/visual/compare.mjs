@@ -24,7 +24,7 @@ const comparisons = resolve(process.env.YOZORA_PREVIEW ?? 'build/visual-diffs');
 
 const times = [0, 45, 95, 165, 240];
 const animate = ['swipe-frame', 'newtab-overlay', 'quit-overlay', 'floating-overlay',
-  'toast-overlay', 'peek-scrim', 'find-overlay', 'editor-overlay', 'loading-frame'];
+  'toast-overlay', 'peek-scrim', 'find-overlay', 'editor-overlay', 'othereditor-overlay', 'loading-frame'];
 const standard = [
   'default', 'tabs', 'tabs-frame-dark', 'theme', 'compact', 'private', 'little', 'split',
   'loading', 'fullscreen', 'work', 'floating-overlay', 'peek-scrim', 'newtab-overlay',
@@ -82,7 +82,7 @@ const retina = [
   'privatedownload-frame-dark-101', 'privateopening-frame-light-101',
   'private-frame-light-101', 'little-frame-dark-101', 'fullscreen-frame-dark-102',
   'floating-overlay-dark-105', 'work-frame-dark-105', 'peek-scrim-dark-101',
-  'newtab-overlay-light-90', 'find-overlay-dark-104', 'editor-overlay-dark-105',
+  'newtab-overlay-light-90', 'find-overlay-dark-104', 'editor-overlay-dark-105', 'othereditor-overlay-light-105',
   'quit-overlay-dark-105', 'swipe-frame-dark-145', 'theme-frame-light-101',
   'settings-page-light-0-toggle', 'settings-page-light-45-toggle',
   'settings-page-light-95-toggle', 'settings-page-light-160-toggle',
@@ -94,7 +94,7 @@ const small = [
   'privateempty-frame-light-88', 'privatesplit-frame-dark-160',
   'tabs-frame-light', 'split-frame-light', 'compact-frame-light', 'private-frame-dark',
   'littleorigin-frame-dark', 'littleempty-overlay-light', 'little-frame-light', 'fullscreen-frame-light', 'floating-overlay-light', 'work-frame-light',
-  'peek-scrim-light', 'newtab-overlay-light', 'find-overlay-dark', 'editor-overlay-light',
+  'peek-scrim-light', 'newtab-overlay-light', 'find-overlay-dark', 'editor-overlay-light', 'othereditor-overlay-dark',
   'quit-overlay-light', 'swipe-frame-light', 'theme-frame-dark', 'settings-page-light',
   'board-page-dark', 'welcome-page-light', 'whiteboards-page-light', 'archive-page-dark',
 ].map(scene => scene + '-109');

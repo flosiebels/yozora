@@ -102,6 +102,37 @@ TEST(WorkspaceStateTest, RejectsMalformedThemesBeforePainting) {
   EXPECT_FALSE(ValidTheme(theme));
 }
 
+TEST(WorkspaceStateTest, SharedSpaceEditorLeavesProfilesAndTabsAlone) {
+  WorkspaceState state("default");
+  state.Load(kSaved);
+  const auto original = state.Theme("p");
+  const auto other = state.Theme("o");
+  ASSERT_TRUE(ValidTheme(original));
+  ASSERT_TRUE(ValidTheme(other));
+  EXPECT_NE(original, other);
+  const auto shortcuts = state.data().FindDict("tabs")->Clone();
+  EXPECT_FALSE(state.Owns("o"));
+  ASSERT_TRUE(state.SetTheme("o", original));
+  ASSERT_TRUE(state.SetIcon("o", "⭐️"));
+  ASSERT_TRUE(state.Rename("o", "Studio"));
+  ASSERT_TRUE(state.Find("o"));
+  EXPECT_EQ("Studio", state.Find("o")->name);
+  EXPECT_EQ("⭐️", state.Find("o")->icon);
+  EXPECT_EQ(original, state.Theme("o"));
+  EXPECT_EQ(original, state.Theme("p"));
+  EXPECT_FALSE(state.Owns("o"));
+  EXPECT_FALSE(state.Rename("t_other", "No"));
+  EXPECT_FALSE(state.SetTheme("unknown", original));
+  EXPECT_FALSE(state.SetTheme("o", base::DictValue()));
+  EXPECT_FALSE(state.SetIcon("o", ""));
+  EXPECT_EQ(shortcuts, *state.data().FindDict("tabs"));
+  WorkspaceState incognito("private");
+  const auto id = incognito.First().id;
+  EXPECT_FALSE(incognito.SetTheme(id, original));
+  EXPECT_FALSE(incognito.SetIcon(id, "⭐️"));
+  EXPECT_FALSE(incognito.Rename(id, "Other"));
+}
+
 TEST(WorkspaceStateTest, DragPreservesOrderNameAndOriginalHome) {
   WorkspaceState state("default");
   state.Load(kSaved);

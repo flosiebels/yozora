@@ -60,23 +60,31 @@ void Workspace::SwitchProfile(const Space& space, std::optional<GURL> url) {
   }
   auto path =
       ProfilePathOf(space.profile == "default" ? "Default" : space.profile);
-  if (path.empty() || path == browser_->GetProfile()->GetPath()) {
+  if (path.empty()) {
+    ReportError(
+        "The profile of that space is gone. Give it another in the space’s "
+        "menu.");
     return;
   }
+  if (path == browser_->GetProfile()->GetPath())
+    return;
   profiles::SwitchToProfile(
       path, /*always_create=*/false,
       base::BindOnce(
-          [](std::string id, std::optional<GURL> url,
-             BrowserWindowInterface* browser) {
+          [](base::WeakPtr<Workspace> from, std::string id,
+             std::optional<GURL> url, BrowserWindowInterface* browser) {
             if (auto* destination = Workspace::From(browser);
                 destination && destination->state().Owns(id)) {
               destination->Select(id, std::move(url));
               if (browser->GetWindow()) {
                 browser->GetWindow()->Activate();
               }
+            } else if (from) {
+              from->ReportError(
+                  "No window could be opened for that space’s profile");
             }
           },
-          space.id, std::move(url)));
+          GetWeakPtr(), space.id, std::move(url)));
 }
 
 }  // namespace yozora

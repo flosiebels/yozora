@@ -110,7 +110,8 @@ void Find(Control& stage, const FrameState& s, const gfx::Rect& rect) {
                   .Flag("data-nothing", !s.find_text.empty() && !s.matches);
   bar.Icon("Search", "find-bar-icon");
   bar.Input("find", "Find in page", s.find_text)
-      .Key("find-" + NumberToString(s.edit_id));
+      .Key("find-" + NumberToString(s.find_focus))
+      .Attr("data-replaced", NumberToString(s.find_replacement));
   if (!s.find_text.empty())
     bar.Span("find-bar-count",
              s.matches == 0
@@ -177,6 +178,8 @@ void ThemeEditor(Control& root,
       root.Add("theme-editor-backdrop")
           .Action("dismiss")
           .Add("theme-editor")
+          .Key(s.theme_space)
+          .Attr("data-space-id", s.theme_space)
           .Attr("role", "dialog")
           .Attr("aria-label", "Space theme")
           .Px("left", layout.dock.IsEmpty() ? 14 : layout.dock.width() + 10);
@@ -201,7 +204,7 @@ void ThemeEditor(Control& root,
   }
   auto& icons = panel.Add("theme-icons", "fieldset").Attr("aria-label", "Icon");
   for (const auto& space : s.spaces) {
-    if (space.id != s.current)
+    if (space.id != s.theme_space)
       continue;
     for (const std::string icon :
          {"🌙", "⭐️", "🪐", "☄️", "🌌", "🔭", "🌊", "🌿", "🔥", "🍊", "🌸", "💼",
@@ -268,7 +271,7 @@ void AddOverlay(Control& root,
     return;
   if (!s.command.empty())
     CommandBar(root, s, layout);
-  if (s.editing_theme)
+  if (!s.theme_space.empty())
     ThemeEditor(root, s, layout);
   if (s.quitting)
     Quit(root, s);

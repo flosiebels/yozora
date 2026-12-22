@@ -8,8 +8,9 @@
 ## Development
 
 [yozora-macos](https://github.com/flosiebels/yozora-macos) builds and packages the
-browser on macOS. Clone it recursively for a pinned, reproducible checkout. The
-browser code lives here.
+browser on macOS. For a released version, check out the macOS tooling commit
+linked in its release notes and run `git submodule update --init --recursive`.
+That pins the browser source and its Chromium dependencies together.
 
 - `chromium/` mirrors Chromium paths for files we own. Edit them directly.
 - `patches/series` orders the changes to existing Chromium files. Use quilt
@@ -57,6 +58,11 @@ private, and Retina layouts. Differences are saved under
 `build/visual-diffs` in the platform checkout. The separate `yozora/check.mjs`
 test covers real browser and profile integration.
 
+To compare both implementations on a specific Chromium engine, set
+`CHROME_BIN` to an absolute path to the executable inside a Yozora or Chrome
+bundle. The test starts its own headless process with a disposable profile,
+a local-only server and background networking disabled.
+
 ## What it fetches by itself
 
 | | |
@@ -69,7 +75,11 @@ test covers real browser and profile integration.
 
 ## Download
 
-[macOS (Apple Silicon)](https://github.com/flosiebels/yozora/releases/latest)
+[macOS releases for Apple Silicon](https://github.com/flosiebels/yozora/releases)
+
+Standalone downloads are listed alongside automatic updates. Look for the
+version number in the release title. The Latest badge tracks the automatic
+update feed.
 
 ## Credits
 

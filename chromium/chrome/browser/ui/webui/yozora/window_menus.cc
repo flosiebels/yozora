@@ -89,8 +89,8 @@ void WindowController::PresentMenu(std::string name, std::string id) {
     const auto* space = state.Find(id);
     if (!space)
       return;
-    row("rename", "Rename…", state.Owns(id));
-    row("theme", "Edit Theme…", state.Owns(id));
+    row("rename", "Rename…");
+    row("theme", "Edit Theme…");
     divider();
     row("", "Profile", false);
     for (const auto& profile : BrowserProfiles())
@@ -242,9 +242,9 @@ void WindowController::Choose(std::string action, std::string id) {
     Command(IDC_YOZORA_NEW_SPACE);
   else if (action == "rename")
     editing_ = id;
-  else if (action == "theme" && state.Owns(id)) {
-    workspace_.Select(id);
-    Command(IDC_YOZORA_EDIT_THEME);
+  else if (action == "theme" && space) {
+    command_.clear();
+    editing_theme_ = ThemeTarget{id, workspace_.current()};
   } else if (action == "delete-space" && space) {
     RequestSpaceChange(id, std::nullopt);
     return;
@@ -313,7 +313,7 @@ void WindowController::Choose(std::string action, std::string id) {
     else
       Select(id);
   } else if (action == "mute" && contents)
-    SetTabMuted(id, !contents->IsAudioMuted());
+    ToggleMute(id);
   else if (action == "unload" && contents &&
            contents != browser_->GetTabStripModel()->GetActiveWebContents()) {
     auto* unit =

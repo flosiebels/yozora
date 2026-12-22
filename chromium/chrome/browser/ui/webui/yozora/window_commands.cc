@@ -14,6 +14,7 @@
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/resource_coordinator/tab_lifecycle_unit_external.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -66,13 +67,13 @@ void WindowController::Dismiss() {
     ++query_id_;
     suggestion_timer_.Stop();
   } else if (editing_theme_)
-    editing_theme_ = false;
+    editing_theme_.reset();
   else if (!editing_.empty())
     editing_.clear();
   else if (extensions_open_)
     extensions_open_ = false;
-  else if (finding_text_) {
-    finding_text_ = false;
+  else if (find_.open()) {
+    find_.Close();
     StopFinding(selected_, true);
   } else if (!peek_.empty()) {
     EndPeek(false, false);
@@ -111,7 +112,7 @@ void WindowController::Close(const std::string& id) {
           workspace_.EmptyPage(contents))
         continue;
       const int at = model->GetIndexOfWebContents(contents);
-      if (info.seen > recent) {
+      if (info.seen > recent && !Workspace::Asleep(contents)) {
         recent = info.seen;
         next = at;
       }
@@ -134,6 +135,45 @@ void WindowController::Close(const std::string& id) {
     index = workspace_.FindTab(id);
     if (index < 0)
       return;
+  }
+  const auto& state = workspace_.state();
+  if (state.IsFavorite(id) || state.Owns(state.SpaceForShortcut(id))) {
+    auto* contents = model->GetWebContentsAt(index);
+    const auto* homes = state.data().FindDict("tabs");
+    const auto* saved = homes ? homes->FindDict(id) : nullptr;
+    const auto* home =
+        saved ? saved->FindStringByDottedPath("home.url") : nullptr;
+    // As in the previous sidebar, start the return to the saved address
+    // before unloading. The tab keeps its last committed title, favicon and
+    // history in this window. Never rewrite the pinned URL or custom name.
+    const GURL url(home ? *home : std::string());
+    if (contents != model->GetActiveWebContents() && url.is_valid() &&
+        url.SchemeIsHTTPOrHTTPS()) {
+      if (Workspace::Asleep(contents))
+        return;
+      if (contents->GetVisibleURL() != url) {
+        auto weak = weak_factory_.GetWeakPtr();
+        auto tab = contents->GetWeakPtr();
+        content::NavigationController::LoadURLParams params(url);
+        params.transition_type = ui::PAGE_TRANSITION_AUTO_BOOKMARK;
+        contents->GetController().LoadURLWithParams(params);
+        if (!weak || !tab || contents == model->GetActiveWebContents())
+          return;
+        index = model->GetIndexOfWebContents(contents);
+        if (index == TabStripModel::kNoTab)
+          return;
+      }
+      auto* unit =
+          resource_coordinator::TabLifecycleUnitExternal::FromWebContents(
+              contents);
+      if (unit &&
+          unit->DiscardTab(::mojom::LifecycleUnitDiscardReason::EXTERNAL))
+        return;
+    }
+    // Without a lifecycle unit fall back to the saved shortcut. Do not
+    // offer to reopen it as an ordinary tab.
+    model->CloseWebContentsAt(index, CLOSE_USER_GESTURE);
+    return;
   }
   model->CloseWebContentsAt(index,
                             CLOSE_CREATE_HISTORICAL_TAB | CLOSE_USER_GESTURE);
@@ -161,23 +201,25 @@ void WindowController::Select(const std::string& id) {
     visit(visit, state.Pinned(workspace_.current()));
 }
 
-void WindowController::Find(bool forward) {
+void WindowController::Find(bool forward, bool refocus) {
   if (selected_.empty())
     return;
-  if (!finding_text_) {
-    find_text_ = workspace_.IsPrivate() ? std::string() : SharedFindText();
-    finding_text_ = true;
-    if (find_text_.size() > 512)
-      find_text_.clear();
-    ++edit_id_;
-  }
-  if (!find_text_.empty())
-    FindInTab(selected_, find_text_, forward);
+  if (!find_.open())
+    matches_ = match_ = 0;
+  // Use Selection for Find works in every window. FindInTab only writes
+  // back to macOS from a regular profile.
+  if (find_.Request(SharedFindText(), refocus))
+    SearchPage(forward);
+  Schedule();
+}
+
+void WindowController::SearchPage(bool forward) {
+  if (!find_.text().empty())
+    FindInTab(selected_, find_.text(), forward);
   else {
     matches_ = match_ = 0;
     StopFinding(selected_, false);
   }
-  Schedule();
 }
 
 void WindowController::Peek(const GURL& url) {
@@ -264,7 +306,7 @@ bool WindowController::Command(int code) {
     case IDC_YOZORA_NEW_SPLIT: {
       if (!peek_.empty())
         EndPeek(false, false);
-      editing_theme_ = false;
+      editing_theme_.reset();
       quitting_ = false;
       if ((code == IDC_NEW_TAB && command_ == "new-tab") ||
           (code == IDC_YOZORA_NEW_SPLIT && command_ == "split") ||
@@ -353,7 +395,8 @@ bool WindowController::Command(int code) {
     case IDC_YOZORA_EDIT_THEME:
       if (sidebar) {
         command_.clear();
-        editing_theme_ = true;
+        editing_theme_ =
+            ThemeTarget{workspace_.current(), workspace_.current()};
       }
       break;
     case IDC_YOZORA_TOGGLE_PIN:
@@ -363,7 +406,7 @@ bool WindowController::Command(int code) {
       break;
     case IDC_YOZORA_TOGGLE_MUTE:
       if (active)
-        SetTabMuted(selected_, !active->IsAudioMuted());
+        ToggleMute(selected_);
       break;
     case IDC_YOZORA_CLEAR_TABS:
       if (sidebar)
@@ -415,9 +458,7 @@ bool WindowController::Command(int code) {
     case IDC_FIND:
     case IDC_FIND_NEXT:
     case IDC_FIND_PREVIOUS:
-      if (code == IDC_FIND)
-        ++edit_id_;
-      Find(code != IDC_FIND_PREVIOUS);
+      Find(code != IDC_FIND_PREVIOUS, code == IDC_FIND);
       break;
     default:
       return false;
@@ -474,8 +515,7 @@ void WindowController::Activate(mojom::GesturePtr e) {
     Close(id);
     return;
   } else if (name == "mute") {
-    if (auto* tab = TabContents(id))
-      SetTabMuted(id, !tab->IsAudioMuted());
+    ToggleMute(id);
   } else if (name == "play" || name == "dismiss-media") {
     auto entry = workspace_.tabs_.find(TabContents(id));
     if (entry == workspace_.tabs_.end() || !entry->second.playback.visible())
@@ -559,6 +599,13 @@ void WindowController::Activate(mojom::GesturePtr e) {
                                  169, 500));
         settings->Set("sidebarHidden",
                       legacy->FindBool("sidebarHidden").value_or(false));
+        if (const auto* fronts = legacy->FindDict("fronts")) {
+          for (const auto [space, tab] : *fronts) {
+            if (state.Owns(space) && tab.is_string() &&
+                tab.GetString().size() <= 128)
+              workspace_.last_active_.try_emplace(space, tab.GetString());
+          }
+        }
         workspace_.Commit();
         const auto space_id = StringOr(*legacy, "spaceId");
         auto* active = browser_->GetTabStripModel()->GetActiveWebContents();
@@ -621,17 +668,15 @@ void WindowController::Activate(mojom::GesturePtr e) {
                      std::clamp(e->height, 1, 512));
       host->PressExtensionButton(id, rect);
     }
-  } else if (name == "find" && finding_text_) {
-    find_text_ = text.substr(0, 512);
-    if (!base::IsStringUTF8(find_text_))
-      find_text_.clear();
+  } else if (name == "find" && find_.open()) {
+    if (find_.Type(text, !workspace_.IsPrivate()))
+      SearchPage(true);
+  } else if (name == "next" && find_.open())
     Find(true);
-  } else if (name == "next" && finding_text_)
-    Find(true);
-  else if (name == "previous" && finding_text_)
+  else if (name == "previous" && find_.open())
     Find(false);
   else if (name == "close-find") {
-    finding_text_ = false;
+    find_.Close();
     StopFinding(selected_, true);
   } else if (name == "ask-quit" && quitting_)
     g_browser_process->local_state()->SetBoolean(::prefs::kConfirmToQuitEnabled,
@@ -660,15 +705,18 @@ void WindowController::Activate(mojom::GesturePtr e) {
                  : name == "notice-link"   ? mojom::NoticeAnswer::kLink
                                            : mojom::NoticeAnswer::kDismiss);
   } else if ((name == "theme" || name == "space-icon") && editing_theme_) {
-    auto* space = state.Find(workspace_.current());
-    if (!space)
+    if (editing_theme_->opened_in != workspace_.current())
       return;
-    auto theme = name == "theme"
-                     ? base::JSONReader::ReadDict(text, base::JSON_PARSE_RFC)
-                     : std::optional<base::DictValue>(Snapshot().theme.Clone());
-    if (theme && ValidTheme(*theme))
-      workspace_.EditSpace(space->id, space->name,
-                           name == "space-icon" ? id : space->icon, *theme);
+    const auto& target = editing_theme_->space;
+    if (name == "theme") {
+      if (id != target)
+        return;
+      auto theme = base::JSONReader::ReadDict(text, base::JSON_PARSE_RFC);
+      if (theme && state.SetTheme(target, *theme))
+        workspace_.Commit();
+    } else if (state.SetIcon(target, id)) {
+      workspace_.Commit();
+    }
   } else
     return;
   Schedule();

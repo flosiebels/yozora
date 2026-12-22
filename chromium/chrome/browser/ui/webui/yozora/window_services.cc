@@ -228,6 +228,8 @@ WindowController::WindowController(BrowserWindowInterface* browser,
       overlay_(overlay->GetWeakPtr()),
       scrim_(scrim->GetWeakPtr()) {
   Handlers()[browser_] = this;
+  workspace_.on_error_ =
+      base::BindRepeating(&WindowController::Toast, weak_factory_.GetWeakPtr());
   workspace_changed_ = workspace_.Observe(
       base::BindRepeating(&WindowController::Schedule, base::Unretained(this)));
   became_active_ = browser_->RegisterDidBecomeActive(base::BindRepeating(
@@ -591,7 +593,8 @@ void WindowController::OnFindResultAvailable(
     return;
   }
   const find_in_page::FindNotificationDetails& result = finder->find_result();
-  if (web_contents == browser_->GetTabStripModel()->GetActiveWebContents()) {
+  if (find_.open() && !find_.text().empty() &&
+      web_contents == browser_->GetTabStripModel()->GetActiveWebContents()) {
     matches_ = std::max(result.number_of_matches(), 0);
     match_ = std::max(result.active_match_ordinal(), 0);
     Schedule();
@@ -695,11 +698,16 @@ bool WindowController::TakePeek(BrowserWindowInterface* browser,
   return true;
 }
 
-void WindowController::SetTabMuted(const std::string& tab_id, bool muted) {
-  if (content::WebContents* const contents = TabContents(tab_id)) {
-    SetTabAudioMuted(contents, muted, TabMutedReason::kAudioIndicator,
-                     std::string());
-  }
+void WindowController::ToggleMute(const std::string& tab_id) {
+  auto* contents = TabContents(tab_id);
+  auto it = workspace_.tabs_.find(contents);
+  if (!contents || it == workspace_.tabs_.end())
+    return;
+  auto& info = it->second;
+  info.requested_mute = !info.requested_mute.value_or(info.muted);
+  SetTabAudioMuted(contents, *info.requested_mute,
+                   TabMutedReason::kAudioIndicator, std::string());
+  Schedule();
 }
 
 void WindowController::SetTabPlaying(const std::string& tab_id, bool playing) {
@@ -1134,14 +1142,11 @@ int32_t WindowController::NoticeIdOf(const infobars::InfoBar* infobar) {
   return found->second;
 }
 
-void WindowController::GetNotices(const std::string& tab_id,
-                                  GetNoticesCallback callback) {
-  std::vector<mojom::NoticePtr> notices;
-  infobars::ContentInfoBarManager* const bars = BarsOf(TabContents(tab_id));
-  if (!bars) {
-    std::move(callback).Run(std::move(notices));
+void WindowController::CollectNotices(content::WebContents* contents,
+                                      FrameState& frame) {
+  infobars::ContentInfoBarManager* const bars = BarsOf(contents);
+  if (!bars)
     return;
-  }
   if (!notices_.IsObservingSource(bars)) {
     notices_.AddObservation(bars);
   }
@@ -1157,23 +1162,18 @@ void WindowController::GetNotices(const std::string& tab_id,
       const ConfirmInfoBarDelegate* const bar =
           infobar->delegate()->AsConfirmInfoBarDelegate();
       const int buttons = bar->GetButtons();
-      auto notice = mojom::Notice::New();
-      notice->id = NoticeIdOf(infobar);
-      notice->message = base::UTF16ToUTF8(bar->GetMessageText());
-      if (buttons & ConfirmInfoBarDelegate::BUTTON_OK) {
-        notice->accept_label = base::UTF16ToUTF8(
-            bar->GetButtonLabel(ConfirmInfoBarDelegate::BUTTON_OK));
-      }
-      if (buttons & ConfirmInfoBarDelegate::BUTTON_CANCEL) {
-        notice->cancel_label = base::UTF16ToUTF8(
-            bar->GetButtonLabel(ConfirmInfoBarDelegate::BUTTON_CANCEL));
-      }
-      notice->link_label = base::UTF16ToUTF8(bar->GetLinkText());
-      notice->closeable = bar->IsCloseable();
-      notices.push_back(std::move(notice));
+      auto label = [bar,
+                    buttons](ConfirmInfoBarDelegate::InfoBarButton button) {
+        return buttons & button ? base::UTF16ToUTF8(bar->GetButtonLabel(button))
+                                : std::string();
+      };
+      frame.notices.emplace_back(
+          NoticeIdOf(infobar), base::UTF16ToUTF8(bar->GetMessageText()),
+          label(ConfirmInfoBarDelegate::BUTTON_OK),
+          label(ConfirmInfoBarDelegate::BUTTON_CANCEL),
+          base::UTF16ToUTF8(bar->GetLinkText()), bar->IsCloseable());
     }
   }
-  std::move(callback).Run(std::move(notices));
 }
 
 void WindowController::AnswerNotice(const std::string& tab_id,
@@ -1343,28 +1343,18 @@ void WindowController::LocationBarUpdated(content::WebContents* contents) {
   }
 }
 
-void WindowController::GetTabIndicators(const std::string& tab_id,
-                                        GetTabIndicatorsCallback callback) {
-  auto indicators = mojom::TabIndicators::New();
-  indicators->zoom_percent = 100;
-  content::WebContents* const contents = TabContents(tab_id);
-  if (!contents) {
-    std::move(callback).Run(std::move(indicators));
-    return;
-  }
-  const content_settings::PageSpecificContentSettings* const settings =
+void WindowController::CollectIndicators(content::WebContents* contents,
+                                         FrameState& frame) {
+  const auto* settings =
       content_settings::PageSpecificContentSettings::GetForFrame(
           contents->GetPrimaryMainFrame());
-  indicators->popups_blocked =
+  frame.popups =
       settings && settings->IsContentBlocked(ContentSettingsType::POPUPS);
-  indicators->camera = capture_->IsCapturingVideo(contents);
-  indicators->microphone = capture_->IsCapturingAudio(contents);
-  if (const zoom::ZoomController* const zoom =
-          zoom::ZoomController::FromWebContents(contents)) {
-    indicators->zoom_percent = zoom->GetZoomPercent();
-    indicators->zoomed = !zoom->IsAtDefaultZoom();
-  }
-  std::move(callback).Run(std::move(indicators));
+  frame.camera = capture_->IsCapturingVideo(contents);
+  frame.microphone = capture_->IsCapturingAudio(contents);
+  if (const auto* zoom = zoom::ZoomController::FromWebContents(contents);
+      zoom && !zoom->IsAtDefaultZoom())
+    frame.zoom = zoom->GetZoomPercent();
 }
 
 void WindowController::OnIsCapturingVideoChanged(

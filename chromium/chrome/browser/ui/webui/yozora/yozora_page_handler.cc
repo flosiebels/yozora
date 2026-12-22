@@ -351,9 +351,20 @@ void PageHandler::SetBlockerUpdates(bool on,
     std::move(callback).Run(false);
     return;
   }
+  auto* workspace = GetWorkspace();
+  auto result = base::BindOnce(
+      [](base::WeakPtr<Workspace> window, SetBlockerUpdatesCallback reply,
+         bool done) {
+        if (!done && window)
+          window->ReportError(
+              "The block lists were not switched: try again in a moment");
+        std::move(reply).Run(done);
+      },
+      workspace ? workspace->GetWeakPtr() : base::WeakPtr<Workspace>(),
+      std::move(callback));
   yozora::SetBlockerUpdates(
       profile, on,
-      mojo::WrapCallbackWithDefaultInvokeIfNotRun(std::move(callback), false));
+      mojo::WrapCallbackWithDefaultInvokeIfNotRun(std::move(result), false));
 }
 
 void PageHandler::IsDefaultBrowser(IsDefaultBrowserCallback callback) {

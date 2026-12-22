@@ -238,17 +238,49 @@ std::string WorkspaceState::Add(std::string name) {
   return id;
 }
 
-bool WorkspaceState::Edit(std::string_view id,
-                          std::string name,
-                          std::string icon,
-                          const base::DictValue& theme) {
-  if (!Owns(id) || name.empty() || name.size() > 320 || icon.size() > 64) {
-    return false;
+base::DictValue WorkspaceState::Theme(std::string_view id) const {
+  base::DictValue result;
+  result.Set("colors", base::ListValue());
+  result.Set("opacity", 0.5);
+  result.Set("grain", 0.0);
+  const auto* spaces = data_.FindList("spaces");
+  if (id.empty() || !spaces)
+    return result;
+  for (const auto& value : *spaces) {
+    const auto* entry = value.GetIfDict();
+    if (!entry || StringOr(*entry, "id") != id)
+      continue;
+    const auto* theme = entry->FindDict("theme");
+    const auto* colors = theme ? theme->FindList("colors") : nullptr;
+    if (!colors)
+      break;
+    base::DictValue saved;
+    saved.Set("colors", colors->Clone());
+    saved.Set("opacity", theme->FindDouble("opacity").value_or(0.5));
+    saved.Set("grain", theme->FindDouble("grain").value_or(0.0));
+    if (ValidTheme(saved))
+      return saved;
+    break;
   }
-  auto* item = Record(id);
-  item->Set("name", std::move(name));
-  item->Set("icon", std::move(icon));
-  item->Set("theme", theme.Clone());
+  return result;
+}
+
+bool WorkspaceState::SetTheme(std::string_view id,
+                              const base::DictValue& theme) {
+  if (!writable_ || !Find(id) || !ValidTheme(theme))
+    return false;
+  auto* saved = Record(id)->EnsureDict("theme");
+  saved->Set("colors", theme.FindList("colors")->Clone());
+  saved->Set("opacity", *theme.FindDouble("opacity"));
+  saved->Set("grain", *theme.FindDouble("grain"));
+  UpdateSpaces();
+  return true;
+}
+
+bool WorkspaceState::SetIcon(std::string_view id, std::string_view icon) {
+  if (!writable_ || !Find(id) || icon.empty() || icon.size() > 64)
+    return false;
+  Record(id)->Set("icon", icon);
   UpdateSpaces();
   return true;
 }
@@ -466,8 +498,8 @@ bool WorkspaceState::Rename(std::string_view id, std::string name) {
   auto text = base::TrimWhitespaceASCII(name, base::TRIM_ALL);
   if (text.size() > 320)
     return false;
-  if (Owns(id)) {
-    if (text.empty())
+  if (Find(id)) {
+    if (!writable_ || text.empty())
       return false;
     Record(id)->Set("name", text);
     UpdateSpaces();

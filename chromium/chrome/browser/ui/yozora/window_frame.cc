@@ -4,10 +4,43 @@
 #include "chrome/browser/ui/yozora/window_frame.h"
 
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
 #include "chrome/browser/ui/yozora/address.h"
 #include "chrome/browser/ui/yozora/frame_controls.h"
 
 namespace yozora {
+
+bool FindSession::Request(std::string_view shared, bool focus) {
+  const bool fresh = !open_;
+  open_ = true;
+  if (fresh || focus)
+    ++focus_request_;
+  if (!shared.empty() && shared.size() <= 512 && shared != last_shared_) {
+    last_shared_ = shared;
+    if (text_ != shared) {
+      text_ = shared;
+      ++replacement_;
+      return true;
+    }
+  }
+  return fresh || !focus;
+}
+
+bool FindSession::Type(std::string_view text, bool share) {
+  if (!open_)
+    return false;
+  std::string query;
+  base::TruncateUTF8ToByteSize(text, 512, &query);
+  if (query == text_)
+    return false;
+  text_.swap(query);
+  // Private searches and clearing the bar leave macOS's Find pasteboard
+  // unchanged. Its old value must not replace the local query on Next.
+  if (share && !text_.empty())
+    last_shared_ = text_;
+  return true;
+}
+
 namespace {
 
 void LittleBar(Control& root,
@@ -198,6 +231,8 @@ base::DictValue PaintWindow(Surface surface,
   result.Set("panelClosedByWindow", state.panel_closed_by_window);
   result.Set("pinned", !state.metrics.page_visible);
   if (surface == Surface::kOverlay) {
+    if (!state.theme_space.empty() && state.theme_space != state.current)
+      result.Set("editorTheme", state.editor_theme.Clone());
     result.Set("query", state.query);
     result.Set("completion", state.completion);
   }

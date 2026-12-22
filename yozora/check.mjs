@@ -473,6 +473,27 @@ try {
           'Array.from(document.querySelectorAll(".tab-row-title"), el => el.textContent)');
       report(order[0] === 'Check page third' && order[1] === 'Check page typed',
           'new tabs are first in the sidebar', order.join(', '));
+      await click(SHELL, '.new-tab-row');
+      if (await testing(OVERLAY, field + '?.value === ""')) {
+        const prefix = '127.0.';
+        await within(OVERLAY, session => session.send('Input.insertText', {text: prefix}));
+        report(await testing(OVERLAY, `(() => {
+          const input = ${field};
+          return input.value === ${JSON.stringify(new URL(site).host)} &&
+              input.selectionStart === ${prefix.length} && input.selectionEnd === input.value.length &&
+              document.querySelector('.command-bar-row[data-selected]')?.dataset.kind === 'tab';
+        })()`), 'a site prefix selects just the suggested address suffix');
+        await within(OVERLAY, async session => {
+          for (const type of ['keyDown', 'keyUp']) {
+            await session.send('Input.dispatchKeyEvent', {
+              type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27,
+            });
+          }
+        });
+        await testing(OVERLAY, '!' + field);
+      } else {
+        report(false, 'the command bar reopens to complete a site address');
+      }
       await click(SHELL, '.tab-row[data-selected] [data-action=close]');
       report(Boolean(await until(async () => !(await target(site + '/third')))),
           'the close button removes the live tab');
@@ -487,6 +508,10 @@ try {
           '!!document.querySelector(' + JSON.stringify(selector) + ')');
       report(loaded, 'loads the ' + page + ' page using its native handler');
       report((await target(url))?.type === 'page', page + ' remains an ordinary tab');
+      if (loaded && (page === 'welcome' || page === 'settings')) {
+        report(await testing(url, '!!document.querySelector("[data-item=blocker] [role=switch]:enabled")'),
+            page + ' enables its block list switch when uBlock is ready');
+      }
       if (loaded) await capture(url, page);
       await control.send('Target.closeTarget', {targetId: opened.targetId});
     }
@@ -627,6 +652,70 @@ try {
       } else {
         report(false, 'a new tab can open after clearing ordinary tabs');
       }
+      const pinRow = '.space-pane[data-active] [data-drop-list=pinned] .tab-row';
+      const reset = pinRow + ' [aria-label="Close and reset tab"]';
+      if (await testing(SHELL, '!!document.querySelector(' + JSON.stringify(reset) + ')')) {
+        await evaluate(site + '/reading', 'document.title = "Updated reading title"');
+        const liveTitle = 'document.querySelector(' + JSON.stringify(pinRow) +
+            ')?.innerText.includes("Updated reading title")';
+        const updated = await testing(SHELL, liveTitle);
+        await click(SHELL, reset);
+        const sleeping = '!!document.querySelector(' +
+            JSON.stringify(pinRow + ' .favicon[data-dimmed]') + ')';
+        report(updated && await testing(SHELL, sleeping + ' && ' + liveTitle),
+            'resetting a pin unloads the page and retains the current title');
+        await control.send('Target.createTarget', {url: site + '/unrelated'});
+        if (await testing(SHELL, 'document.body.innerText.includes("Check page unrelated")')) {
+          await click(SHELL, clear);
+          report(await testing(SHELL, sleeping + ' && !document.querySelector(".tab-row[data-selected]")' +
+              ' && !document.body.innerText.includes("Check page unrelated")'),
+              'clearing a space does not wake sleeping pins');
+        } else {
+          report(false, 'a new page can open alongside a sleeping pin');
+        }
+        await click(SHELL, pinRow);
+        report(await testing(SHELL, selected + ' && !' + sleeping) &&
+            Boolean(await until(() => target(site + '/reading'))),
+            'selecting the sleeping pin reloads the home page');
+        await control.send('Target.createTarget', {url: site + '/ordinary'});
+        if (await testing(SHELL, 'document.body.innerText.includes("Check page ordinary")')) {
+          await click(SHELL, pinRow);
+          const createdSpace = await testing(SHELL, selected) && await runAction('new space', 'New Space');
+          if (createdSpace && await testing(SHELL,
+              '!!document.querySelector(".space-pane[data-active] .inline-edit:focus")')) {
+            await type(SHELL, 'Second space');
+            await click(SHELL, '.space-button[aria-label="Personal"]');
+            report(await testing(SHELL,
+                'document.querySelector(".space-pane[data-active]")?.innerText.includes("Check page ordinary")' +
+                ' && !document.querySelector(".space-pane[data-active] .tab-row[data-selected]")' +
+                ' && !document.querySelector(".space-pane[data-active] .favicon[data-dimmed]")'),
+                'returning from a pin leaves the space open without selecting a different page');
+          } else {
+            report(false, 'a new space opens with its name focused');
+          }
+        } else {
+          report(false, 'a new page can open alongside a reloaded pin');
+        }
+      } else {
+        report(false, 'the active pin offers to close and reset');
+      }
+    }
+
+    // A site may be muted before it has played any audio. The requested
+    // mute state is useful feedback, but it does not make this a media tab.
+    await control.send('Target.createTarget', {url: site + '/silent'});
+    const silent = await testing(SHELL, 'document.body.innerText.includes("Check page silent")');
+    if (silent && await runAction('mute tab', 'Mute Tab')) {
+      await wait(350);
+      if (!await evaluate(SHELL, '!!document.querySelector(\'[aria-label="Unmute tab"]\')')) {
+        await runAction('mute tab', 'Mute Tab');
+      }
+      await control.send('Target.createTarget', {url: site + '/foreground'});
+      report(await testing(SHELL, 'document.body.innerText.includes("Check page foreground")') &&
+          await evaluate(SHELL, '!document.querySelector(".media-bar")'),
+          'muting a silent page never opens the media player');
+    } else {
+      report(false, 'the mute command is available for a silent page');
     }
 
     // The page's own script cannot take the shell somewhere else.

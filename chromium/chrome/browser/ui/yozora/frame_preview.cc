@@ -128,12 +128,7 @@ FrameState Scene(std::string_view scene, int width, int height) {
     const WorkspaceState incognito("private");
     state.spaces.front().name = incognito.First().name;
     state.spaces.front().icon = incognito.First().icon;
-    state.theme = incognito.data()
-                      .FindList("spaces")
-                      ->front()
-                      .GetDict()
-                      .FindDict("theme")
-                      ->Clone();
+    state.theme = incognito.Theme(incognito.First().id);
   }
   if (scene.starts_with("little"))
     m.kind = WindowKind::kLittle;
@@ -176,9 +171,17 @@ FrameState Scene(std::string_view scene, int width, int height) {
     m.toast = true;
     state.toast = "Copied URL";
   }
-  if (scene == "editor") {
+  if (scene == "editor" || scene == "othereditor") {
     m.modal = true;
-    state.editing_theme = true;
+    state.theme_space = state.current;
+    if (scene == "othereditor") {
+      state.theme_space = "s_b";
+      base::ListValue work;
+      work.Append("#2563eb");
+      work.Append("#2dd4bf");
+      state.editor_theme = state.theme.Clone();
+      state.editor_theme.Set("colors", std::move(work));
+    }
   }
   if (scene == "extensions" || scene == "installed") {
     state.extensions.push_back({"a", "Ad blocker", "", true, false, true});
@@ -274,7 +277,7 @@ int main(int argc, char** argv) {
                                 "littleorigin",   "littleempty",
                                 "privatepath",    "privateempty",
                                 "privateopening", "privatedownload",
-                                "privatesplit"}) {
+                                "privatesplit",   "othereditor"}) {
     auto state = yozora::Scene(name, width, height);
     const yozora::WindowLayout layout(state.metrics);
     auto* entry = output.EnsureDict(name);

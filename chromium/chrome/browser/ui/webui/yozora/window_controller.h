@@ -113,7 +113,8 @@ class WindowController final
   void Close(const std::string& id);
   void Select(const std::string& id);
   void Dismiss();
-  void Find(bool forward);
+  void Find(bool forward, bool refocus = false);
+  void SearchPage(bool forward);
   void Peek(const GURL& url);
   void EndPeek(bool expand, bool split);
   void Toast(std::string text);
@@ -149,10 +150,6 @@ class WindowController final
   using GetTopSitesCallback = GetSuggestionsCallback;
   using GetSearchSuggestionsCallback =
       base::OnceCallback<void(const std::vector<std::string>&)>;
-  using GetNoticesCallback =
-      base::OnceCallback<void(std::vector<mojom::NoticePtr>)>;
-  using GetTabIndicatorsCallback =
-      base::OnceCallback<void(mojom::TabIndicatorsPtr)>;
   void ShowMenu(std::vector<mojom::MenuItemPtr> items,
                 ShowMenuCallback callback);
   void Confirm(const std::string& title,
@@ -172,7 +169,7 @@ class WindowController final
   void StopFinding(const std::string& tab_id, bool keep_selection);
   void ShowSiteInfo();
   void ShowBlockedPopups();
-  void SetTabMuted(const std::string& tab_id, bool muted);
+  void ToggleMute(const std::string& tab_id);
   void SetTabPlaying(const std::string& tab_id, bool playing);
   void GetSuggestions(const std::string& text, GetSuggestionsCallback callback);
   void GetTopSites(GetTopSitesCallback callback);
@@ -184,12 +181,11 @@ class WindowController final
   void OpenLittleWindow(const std::optional<GURL>& url,
                         const std::string& space_id);
   void KeepLittleTab(const std::string& tab_id, KeepLittleTabCallback callback);
-  void GetNotices(const std::string& tab_id, GetNoticesCallback callback);
+  void CollectNotices(content::WebContents* contents, FrameState& frame);
   void AnswerNotice(const std::string& tab_id,
                     int32_t id,
                     mojom::NoticeAnswer answer);
-  void GetTabIndicators(const std::string& tab_id,
-                        GetTabIndicatorsCallback callback);
+  void CollectIndicators(content::WebContents* contents, FrameState& frame);
   std::vector<mojom::DownloadPtr> GetDownloads();
   void LookForMissingDownloads();
   void OpenDownload(const std::string& id);
@@ -369,11 +365,16 @@ class WindowController final
   std::optional<std::pair<bool, int>> last_controls_;
   bool floating_ = false;
   bool instant_ = false;
-  bool editing_theme_ = false;
+  // The footer menu can edit a different space without switching profiles.
+  struct ThemeTarget {
+    std::string space;
+    std::string opened_in;
+  };
+  std::optional<ThemeTarget> editing_theme_;
   bool extensions_open_ = false;
   bool panel_closed_by_window_ = false;
   bool quitting_ = false;
-  bool finding_text_ = false;
+  FindSession find_;
   bool reading_ = false;
   bool readable_ = false;
   std::string editing_;
@@ -387,7 +388,6 @@ class WindowController final
   std::string initial_text_;
   std::string query_;
   std::string completion_;
-  std::string find_text_;
   std::string toast_;
   std::string extension_;
   std::string capture_tab_;

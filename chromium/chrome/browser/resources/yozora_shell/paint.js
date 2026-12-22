@@ -113,6 +113,13 @@ function update(el, c, prev) {
     const src = el.querySelector('img')?.src;
     el.style.setProperty('--tile-icon', src ? 'url("' + src.replaceAll('"', '%22') + '")' : 'none');
   }
+  // A new shared find string replaces the local edit without stealing
+  // keyboard focus from the page. Ordinary result updates leave it alone.
+  if (prev && attrs['data-action'] === 'find' &&
+      attrs['data-replaced'] !== prev.attrs?.['data-replaced']) {
+    el.value = attrs.value;
+    el.setSelectionRange(0, el.value.length);
+  }
   if (c.tag === 'input' && !prev && !['range', 'checkbox'].includes(el.type)) {
     queueMicrotask(() => {
       if (el.isConnected) {el.focus(); el.select();}
@@ -159,7 +166,9 @@ function editor(panel, theme, send) {
     const set = changes => {
       ui.theme = {...ui.theme, ...changes};
       cancelAnimationFrame(ui.frame);
-      ui.frame = requestAnimationFrame(() => send('theme', '', JSON.stringify(ui.theme)));
+      ui.frame = requestAnimationFrame(() => {
+        if (panel.isConnected) send('theme', panel.dataset.spaceId, JSON.stringify(ui.theme));
+      });
     };
     const choose = (point, harmony) => {
       ui.point = point;
@@ -239,7 +248,7 @@ export function paint(root, frame, send, systemDark) {
   patch(root, frame.controls);
   for (const box of root.querySelectorAll('.background')) background(box, current);
   const panel = root.querySelector('.theme-editor');
-  if (panel) editor(panel, frame.theme, send);
+  if (panel) editor(panel, frame.editorTheme ?? frame.theme, send);
   refreshBuildNote(root, frame.builtAt);
 }
 

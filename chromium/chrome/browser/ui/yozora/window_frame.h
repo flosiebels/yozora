@@ -17,6 +17,27 @@ namespace yozora {
 
 enum class Surface { kFrame, kOverlay, kScrim };
 
+// Opening the Mac find bar selects its text. Stepping advances the search.
+// Typing the same text over a selection is neither of those operations.
+class FindSession {
+ public:
+  bool Request(std::string_view shared, bool focus);
+  bool Type(std::string_view text, bool share);
+  void Close() { open_ = false; }
+
+  bool open() const { return open_; }
+  const std::string& text() const { return text_; }
+  int focus_request() const { return focus_request_; }
+  int replacement() const { return replacement_; }
+
+ private:
+  bool open_ = false;
+  std::string text_;
+  std::string last_shared_;
+  int focus_request_ = 0;
+  int replacement_ = 0;
+};
+
 struct FrameTab {
   std::string id;
   std::string title;
@@ -97,6 +118,8 @@ struct FrameState {
   std::string completion;
   std::string initial_text;
   std::string find_text;
+  int find_focus = 0;
+  int find_replacement = 0;
   std::string toast;
   std::string accent;
   base::DictValue theme;
@@ -111,7 +134,8 @@ struct FrameState {
   bool microphone = false;
   bool quitting = false;
   bool ask_to_quit = true;
-  bool editing_theme = false;
+  std::string theme_space;
+  base::DictValue editor_theme;
   bool capture = false;
   bool downloads = false;
   bool instant = false;

@@ -17,6 +17,7 @@
 #include "base/time/time.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/resource_coordinator/tab_lifecycle_unit_external.h"
 #include "chrome/browser/sessions/session_service.h"
 #include "chrome/browser/sessions/session_service_factory.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
@@ -106,10 +107,11 @@ Workspace* Workspace::From(BrowserWindowInterface* browser) {
 }
 
 void Workspace::OnTabChangedAt(tabs::TabInterface* tab, TabChangeType change) {
-  if (change == TabChangeType::kAll) {
-    auto entry = tabs_.find(tab->GetContents());
-    if (entry != tabs_.end())
+  auto entry = tabs_.find(tab->GetContents());
+  if (entry != tabs_.end()) {
+    if (change == TabChangeType::kAll)
       entry->second.icon.reset();
+    entry->second.requested_mute.reset();
   }
   ScheduleChange();
 }
@@ -229,6 +231,8 @@ void Workspace::UpdateSound(tabs::TabInterface* tab,
     info.audible = contents->IsCurrentlyAudible();
     info.muted = contents->IsAudioMuted();
   }
+  // The pending choice updates the button only. A silent page receiving
+  // a mute command must not create a player in the sidebar.
   info.playback.Observe(contents->GetLastCommittedURL(),
                         info.audible || info.muted, now);
 }
@@ -371,6 +375,7 @@ void Workspace::OnActiveChanged(content::WebContents* contents) {
   if (!state_.IsFavorite(info.id) && state_.Owns(info.space)) {
     current_ = info.space;
   }
+  last_active_[current_] = EmptyPage(contents) ? std::string() : info.id;
   Remember(contents, info);
 }
 
@@ -379,6 +384,8 @@ void Workspace::OnTabStripModelChanged(
     const TabStripModelChange& change,
     const TabStripSelectionChange& selection) {
   splits_dirty_ = true;
+  for (auto& [contents, info] : tabs_)
+    info.requested_mute.reset();
   if (change.type() == TabStripModelChange::kInserted) {
     // Batches keep Chromium's internal order. In a regular window the
     // entire batch goes above the other tabs in the current space.
@@ -430,7 +437,18 @@ bool Workspace::EmptyPage(content::WebContents* contents) const {
                                 (url.is_empty() || url.IsAboutBlank()));
 }
 
+// static
+bool Workspace::Asleep(content::WebContents* contents) {
+  // WasDiscarded also stays true for the document reloaded on activation.
+  // Only an unloaded tab should still have its dimmed icon.
+  auto* unit =
+      resource_coordinator::TabLifecycleUnitExternal::FromWebContents(contents);
+  return unit ? unit->GetTabState() == ::mojom::LifecycleUnitState::DISCARDED
+              : contents->WasDiscarded();
+}
+
 void Workspace::ShowEmpty() {
+  last_active_[current_].clear();
   // A single hidden tab keeps an empty window alive. It follows the
   // selected space, and stops being a placeholder as soon as it navigates.
   auto* model = browser_->GetTabStripModel();
@@ -464,21 +482,37 @@ void Workspace::Select(std::string id, std::optional<GURL> url) {
     SwitchProfile(*space, std::move(url));
     return;
   }
+  auto* model = browser_->GetTabStripModel();
+  const auto active = tabs_.find(model->GetActiveWebContents());
+  if (!url && current_ == id && active != tabs_.end() &&
+      (active->second.space == id || state_.IsFavorite(active->second.id))) {
+    return;
+  }
+  if (id != current_ && active != tabs_.end() && !EmptyPage(active->first) &&
+      (active->second.space == current_ ||
+       state_.IsFavorite(active->second.id))) {
+    last_active_[current_] = active->second.id;
+  }
   current_ = id;
   ScheduleChange();
   if (url) {
     Open(*url);
     return;
   }
-  auto* model = browser_->GetTabStripModel();
+  // A pin or favorite is outside the list of ordinary tabs. When it was
+  // last in front, switching back should not wake it or reveal an unrelated
+  // ordinary page. Use timestamps only for restored tabs with no front.
+  const auto remembered = last_active_.find(id);
   int target = TabStripModel::kNoTab;
   double latest = -1;
   for (const auto& [contents, info] : tabs_) {
-    if (info.space == id && info.seen > latest && !state_.IsFavorite(info.id) &&
-        !EmptyPage(contents)) {
-      target = model->GetIndexOfWebContents(contents);
-      latest = info.seen;
-    }
+    if (info.space != id || info.seen <= latest || EmptyPage(contents) ||
+        state_.IsFavorite(info.id) ||
+        !state_.SpaceForShortcut(info.id).empty() ||
+        (remembered != last_active_.end() && remembered->second != info.id))
+      continue;
+    target = model->GetIndexOfWebContents(contents);
+    latest = info.seen;
   }
   if (target == TabStripModel::kNoTab) {
     ShowEmpty();
@@ -576,15 +610,6 @@ void Workspace::CreateSpace(std::string name) {
   }
 }
 
-void Workspace::EditSpace(std::string id,
-                          std::string name,
-                          std::string icon,
-                          const base::DictValue& theme) {
-  if (state_.Edit(id, std::move(name), std::move(icon), theme)) {
-    Commit();
-  }
-}
-
 // Only reached after a confirmed change has been saved. Operate on the exact
 // pages that belonged to this space before the preference listeners ran.
 void Workspace::FinishDeparture(
@@ -637,7 +662,7 @@ void Workspace::ClearTabs() {
       continue;
     if (model->IsTabPinned(i) ||
         !state_.SpaceForShortcut(it->second.id).empty()) {
-      if (it->second.seen > recent) {
+      if (it->second.seen > recent && !Asleep(contents)) {
         remaining = i;
         recent = it->second.seen;
       }
@@ -703,6 +728,11 @@ void Workspace::ArchiveIdleTabs() {
       model->CloseWebContentsAt(i, CLOSE_CREATE_HISTORICAL_TAB);
     }
   }
+}
+
+void Workspace::ReportError(std::string text) {
+  if (on_error_)
+    on_error_.Run(std::move(text));
 }
 
 void Workspace::SetLittleWindows(bool on) {

@@ -44,6 +44,8 @@ source_set("impl") {
     "//chrome/browser:browser_process",
     "//chrome/browser/profiles",
     "//chrome/browser/profiles:profile",
+    "//chrome/browser/resource_coordinator",
+    "//chrome/browser/resource_coordinator:mojo_bindings",
     "//chrome/browser/sessions",
     "//chrome/browser/ui:browser_tabstrip",
     "//chrome/browser/ui/browser_window",

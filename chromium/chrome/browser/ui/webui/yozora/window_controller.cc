@@ -47,6 +47,7 @@ void Populate(FrameState& frame, const std::vector<Shortcut>& nodes) {
     }
     if (auto it = frame.tabs.find(item.id); it != frame.tabs.end()) {
       it->second.away =
+          it->second.awake &&
           GURL(it->second.url).GetWithoutRef() != item.url.GetWithoutRef();
       continue;
     }
@@ -123,6 +124,9 @@ FrameState WindowController::Snapshot() {
       saved.FindBoolByDottedPath("settings.sidebarHidden").value_or(false) &&
       metrics.kind == WindowKind::kNormal;
   metrics.floating = floating_;
+  if (editing_theme_ && (editing_theme_->opened_in != workspace_.current() ||
+                         !state.Find(editing_theme_->space)))
+    editing_theme_.reset();
   metrics.modal = quitting_ || editing_theme_ || !command_.empty();
   frame.focused = window->active;
   frame.current = workspace_.current();
@@ -146,25 +150,11 @@ FrameState WindowController::Snapshot() {
                               {}});
     }
   }
-  if (const auto* values = saved.FindList("spaces")) {
-    for (const auto& value : *values) {
-      const auto* entry = value.GetIfDict();
-      if (entry && StringOr(*entry, "id") == frame.current) {
-        if (auto* theme = entry->FindDict("theme"))
-          frame.theme = theme->Clone();
-        break;
-      }
-    }
-  }
-  if (!frame.theme.FindDouble("opacity"))
-    frame.theme.Set("opacity", 0.5);
-  if (!frame.theme.FindDouble("grain"))
-    frame.theme.Set("grain", 0.0);
-  if (!ValidTheme(frame.theme)) {
-    frame.theme = base::DictValue();
-    frame.theme.Set("colors", base::ListValue());
-    frame.theme.Set("grain", 0.0);
-    frame.theme.Set("opacity", 0.5);
+  frame.theme = state.Theme(frame.current);
+  if (editing_theme_) {
+    frame.theme_space = editing_theme_->space;
+    if (frame.theme_space != frame.current)
+      frame.editor_theme = state.Theme(frame.theme_space);
   }
 
   auto* model = browser_->GetTabStripModel();
@@ -190,9 +180,9 @@ FrameState WindowController::Snapshot() {
     Page(tab, url, base::UTF16ToUTF8(contents->GetTitle()));
     tab.icon = workspace_.TabIcon(model->GetTabAtIndex(i), info);
     tab.loading = contents->IsLoading();
-    tab.awake = !contents->WasDiscarded() || contents == active;
+    tab.awake = contents == active || !Workspace::Asleep(contents);
     workspace_.UpdateSound(model->GetTabAtIndex(i), info, now);
-    tab.muted = info.muted;
+    tab.muted = info.requested_mute.value_or(info.muted);
     tab.audible = info.audible;
     tab.playing = info.playback.playing();
     const auto rank = std::pair(tab.playing, info.seen);
@@ -236,9 +226,9 @@ FrameState WindowController::Snapshot() {
   for (const auto& space : frame.spaces)
     Populate(frame, space.pinned);
   if (frame.selected != selected_) {
-    if (finding_text_ && !selected_.empty())
-      StopFinding(selected_, false);
-    finding_text_ = false;
+    if (find_.open() && !selected_.empty())
+      StopFinding(selected_, true);
+    find_.Close();
     matches_ = match_ = 0;
     hovered_.clear();
     selected_ = frame.selected;
@@ -252,28 +242,9 @@ FrameState WindowController::Snapshot() {
         BookmarkModelFactory::GetForBrowserContext(browser_->GetProfile());
     frame.bookmarked = bookmarks && bookmarks->loaded() &&
                        bookmarks->IsBookmarked(active->GetVisibleURL());
-    GetTabIndicators(
-        selected_,
-        base::BindOnce(
-            [](FrameState* state, mojom::TabIndicatorsPtr indicators) {
-              state->popups = indicators->popups_blocked;
-              state->camera = indicators->camera;
-              state->microphone = indicators->microphone;
-              if (indicators->zoomed)
-                state->zoom = indicators->zoom_percent;
-            },
-            base::Unretained(&frame)));
-    if (clients_.contains(Surface::kOverlay)) {
-      GetNotices(selected_,
-                 base::BindOnce(
-                     [](FrameState* s, std::vector<mojom::NoticePtr> notices) {
-                       for (const auto& n : notices)
-                         s->notices.push_back({n->id, n->message,
-                                               n->accept_label, n->cancel_label,
-                                               n->link_label, n->closeable});
-                     },
-                     base::Unretained(&frame)));
-    }
+    CollectIndicators(active, frame);
+    if (clients_.contains(Surface::kOverlay))
+      CollectNotices(active, frame);
     const GURL& url = active->GetLastCommittedURL();
     if (!active->IsLoading() &&
         (reader_tab_ != selected_ || reader_url_ != url)) {
@@ -338,11 +309,12 @@ FrameState WindowController::Snapshot() {
   frame.command = command_;
   frame.edit_id = edit_id_;
   frame.initial_text = initial_text_;
-  frame.find_text = find_text_;
+  frame.find_text = find_.text();
+  frame.find_focus = find_.focus_request();
+  frame.find_replacement = find_.replacement();
   frame.toast = toast_;
   frame.toast_id = toast_id_;
   frame.quitting = quitting_;
-  frame.editing_theme = editing_theme_;
   if (active && !capture_tab_.empty() &&
       capture_url_ != active->GetLastCommittedURL())
     capture_tab_.clear();
@@ -353,7 +325,7 @@ FrameState WindowController::Snapshot() {
   frame.suggestions = suggestions_;
   frame.query = query_;
   frame.completion = completion_;
-  metrics.find = finding_text_;
+  metrics.find = find_.open();
   metrics.toast = !toast_.empty();
   metrics.notices = static_cast<int>(frame.notices.size());
 #if defined(OFFICIAL_BUILD)

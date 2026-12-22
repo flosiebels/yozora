@@ -79,10 +79,11 @@ class WorkspaceState {
   bool Owns(std::string_view id) const;
 
   std::string Add(std::string name);
-  bool Edit(std::string_view id,
-            std::string name,
-            std::string icon,
-            const base::DictValue& theme);
+  // All normal windows share the space strip. Editing its appearance
+  // never selects the space or grants access to the profile's shortcuts.
+  base::DictValue Theme(std::string_view id) const;
+  bool SetTheme(std::string_view id, const base::DictValue& theme);
+  bool SetIcon(std::string_view id, std::string_view icon);
   // Return the following space, falling back to the preceding one.
   const Space* Neighbour(std::string_view id, bool same_profile) const;
   // Prepare the new document without changing this window until any required

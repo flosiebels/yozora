@@ -95,33 +95,51 @@ function toggle(key: string, setting: Setting, on: boolean, enabled: boolean) {
   };
 }
 
-async function blocking() {
+function blocking() {
   const el = button('blocker');
   const description = about('blocker');
   const original = description.textContent;
+  let delay = 250;
+  let timer = 0;
+  let writing = false;
+  let request = 0;
   const refresh = async () => {
-    if (!el.isConnected) return;
-    if (document.visibilityState === 'hidden') {
-      window.setTimeout(refresh, 5000);
-      return;
-    }
+    window.clearTimeout(timer);
+    const latest = ++request;
+    if (!el.isConnected || document.hidden || writing) return;
     const {known, on} = await handler.getBlockerUpdates();
+    if (latest !== request || !el.isConnected) return;
     el.disabled = !known;
-    el.setAttribute('aria-checked', String(on));
+    if (known) el.setAttribute('aria-checked', String(on));
     description.textContent = original + (known ? '' :
         ' The blocker is still starting: this can be switched in a moment.');
-    if (!known) window.setTimeout(refresh, 5000);
+    if (known) {
+      delay = 250;
+    } else {
+      // The first window can open before uBlock has read its settings.
+      // Retry promptly at startup, then at most once every five seconds.
+      timer = window.setTimeout(refresh, delay);
+      delay = Math.min(5000, delay * 2);
+    }
   };
   el.disabled = true;
   el.onclick = async () => {
-    el.disabled = true;
+    ++request;
+    writing = el.disabled = true;
     const value = el.getAttribute('aria-checked') !== 'true';
     const {done} = await handler.setBlockerUpdates(value);
-    if (done) el.setAttribute('aria-checked', String(value));
-    el.disabled = false;
-    if (!done) await refresh();
+    writing = false;
+    if (done) {
+      el.setAttribute('aria-checked', String(value));
+      el.disabled = false;
+    } else {
+      await refresh();
+    }
   };
-  await refresh();
+  // The setting can change in another tab or in the extension itself.
+  document.addEventListener('visibilitychange', refresh);
+  window.addEventListener('focus', refresh);
+  void refresh();
 }
 
 async function preferences(state: PageState) {
@@ -139,7 +157,7 @@ async function preferences(state: PageState) {
   } else {
     item('updates').remove();
   }
-  if (mutable) void blocking();
+  if (mutable) blocking();
   else button('blocker').remove();
 
   for (const key of ['search', 'extensions', 'store', 'passwords', 'privacy', 'import', 'settings', 'archived', 'welcome']) {

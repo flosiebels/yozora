@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "base/callback_list.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/timer/timer.h"
@@ -54,14 +55,11 @@ class Workspace final : public TabStripModelObserver {
   void MoveActive(std::string space);
   void ToggleShortcut(bool favorite, std::string folder = {});
   void CreateSpace(std::string name);
-  void EditSpace(std::string id,
-                 std::string name,
-                 std::string icon,
-                 const base::DictValue& theme);
   void CreateFolder(std::string space, std::string name);
   void ClearTabs();
   // The trusted content pages use these narrow operations. They cannot
   // replace the workspace document or write per-tab session metadata.
+  void ReportError(std::string text);
   void SetLittleWindows(bool on);
   void SetArchiveHours(int hours);
   bool SetRoute(std::string pattern, std::string space);
@@ -85,6 +83,7 @@ class Workspace final : public TabStripModelObserver {
     bool spare = false;
     bool audible = false;
     bool muted = false;
+    std::optional<bool> requested_mute = std::nullopt;
     TabPlayback playback = {};
     std::optional<std::string> icon = std::nullopt;
     bool icon_active = false;
@@ -112,6 +111,7 @@ class Workspace final : public TabStripModelObserver {
   int FindTab(std::string_view id) const;
   void Open(const GURL& url);
   bool EmptyPage(content::WebContents* contents) const;
+  static bool Asleep(content::WebContents* contents);
   void ShowEmpty();
   double FirstPosition() const;
   void SwitchProfile(const Space& space, std::optional<GURL> url);
@@ -129,12 +129,16 @@ class Workspace final : public TabStripModelObserver {
   ui::ScopedUnownedUserData<Workspace> scoped_;
   WorkspaceState state_;
   std::string current_;
+  // The last page in front is per window, even for a favorite that can be
+  // viewed from more than one space. An empty value means no page in front.
+  std::map<std::string, std::string> last_active_;
   std::map<content::WebContents*, TabInfo> tabs_;
   bool pending_change_ = false;
   bool splits_dirty_ = true;
   bool writing_ = false;
   PrefChangeRegistrar prefs_;
   base::RepeatingClosureList changes_;
+  base::RepeatingCallback<void(std::string)> on_error_;
   base::RepeatingTimer archive_timer_;
   base::WeakPtrFactory<Workspace> weak_{this};
 };
