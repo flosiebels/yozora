@@ -30,11 +30,7 @@ class PageHandler final : public mojom::PageHandler {
 
   void OpenDestination(const std::string& destination) override;
   void GetPageState(GetPageStateCallback callback) override;
-  void SetSetting(mojom::Setting setting, bool on) override;
-  void SetArchiveHours(int32_t hours) override;
-  void SetRoute(const std::string& pattern,
-                const std::string& space_id,
-                SetRouteCallback callback) override;
+  void SetSearchSuggestions(bool on) override;
   void RestoreArchived(const std::string& id,
                        RestoreArchivedCallback callback) override;
   void ForgetArchived(const std::string& id) override;
@@ -44,9 +40,6 @@ class PageHandler final : public mojom::PageHandler {
                     PinBookmarksCallback callback) override;
   void IsDefaultBrowser(IsDefaultBrowserCallback callback) override;
   void SetAsDefaultBrowser() override;
-  void SetAppIcon(const std::string& name) override;
-  void GetBlockerUpdates(GetBlockerUpdatesCallback callback) override;
-  void SetBlockerUpdates(bool on, SetBlockerUpdatesCallback callback) override;
   void ReadWhiteboards(ReadWhiteboardsCallback callback) override;
   void WriteWhiteboard(const std::string& id,
                        const std::string& text,

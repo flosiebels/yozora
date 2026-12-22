@@ -146,19 +146,16 @@ diff --git a/components/webui/chrome_urls/resources/app.ts b/components/webui/ch
 index 1fbdbc2e15..240f4ead8a 100644
 --- a/components/webui/chrome_urls/resources/app.ts
 +++ b/components/webui/chrome_urls/resources/app.ts
-@@ -178,6 +178,16 @@ export class ChromeUrlsAppElement extends CrLitElement {
+@@ -178,6 +178,13 @@ export class ChromeUrlsAppElement extends CrLitElement {
    protected isChromeUrlsUrl_(info: WebuiUrlInfo): boolean {
      return info.url === 'chrome://chrome-urls';
    }
 +
 +  // Yozora: an address as the browser's window shows it and as it is typed
 +  // there, yozora:// for chrome://. The links still lead to chrome://, which
-+  // is what the browser goes to. Chromium's settings keep chrome://, because
-+  // yozora://settings is Yozora's own settings page.
++  // is what the browser goes to.
 +  protected shown_(url: Url): string {
-+    return /^chrome:\/\/settings(\/|$)/.test(url) ?
-+        url :
-+        url.replace(/^chrome:\/\//, 'yozora://');
++    return url.replace(/^chrome:\/\//, 'yozora://');
 +  }
  }
  

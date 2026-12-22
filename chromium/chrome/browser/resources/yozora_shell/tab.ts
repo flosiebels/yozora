@@ -2,19 +2,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import {showBoards} from './boards.js';
-import {buildAgeDays, buildAgeLabel, buildNote} from './build.js';
+import {watchBlocker} from './blocker.js';
 import {resolveTheme} from './theme.js';
 import type {BookmarkEntry, PageState} from './yozora_page.mojom-webui.js';
-import {PageHandler, Setting} from './yozora_page.mojom-webui.js';
+import {PageHandler, SettingsHandler} from './yozora_page.mojom-webui.js';
 
 const handler = PageHandler.getRemote();
 const main = document.querySelector<HTMLElement>('#page')!;
 const titles = new Map([
-  ['settings', 'Settings'], ['archive', 'Archived Tabs'],
+  ['archive', 'Archived Tabs'],
   ['welcome', 'Welcome'], ['whiteboards', 'Whiteboards'],
 ]);
-const name = new URLSearchParams(location.search).get('page') || 'settings';
-const page = titles.has(name) ? name : 'settings';
+const page = new URLSearchParams(location.search).get('page') || '';
 const scheme = matchMedia('(prefers-color-scheme: dark)');
 
 function theme(state: PageState) {
@@ -71,12 +70,8 @@ function status(message: string) {
   expiry = window.setTimeout(() => toast.textContent = '', 4000);
 }
 
-function toggle(key: string, setting: Setting, on: boolean, enabled: boolean) {
+function toggle(key: string, on: boolean, apply: (on: boolean) => void) {
   const el = button(key);
-  if (!enabled) {
-    el.remove();
-    return;
-  }
   const label = about(key);
   const original = label.textContent;
   function show() {
@@ -90,103 +85,54 @@ function toggle(key: string, setting: Setting, on: boolean, enabled: boolean) {
   show();
   el.onclick = () => {
     on = !on;
-    handler.setSetting(setting, on);
+    apply(on);
     show();
   };
 }
 
-function blocking() {
-  const el = button('blocker');
-  const description = about('blocker');
-  const original = description.textContent;
-  let delay = 250;
-  let timer = 0;
-  let writing = false;
-  let request = 0;
-  const refresh = async () => {
-    window.clearTimeout(timer);
-    const latest = ++request;
-    if (!el.isConnected || document.hidden || writing) return;
-    const {known, on} = await handler.getBlockerUpdates();
-    if (latest !== request || !el.isConnected) return;
-    el.disabled = !known;
-    if (known) el.setAttribute('aria-checked', String(on));
-    description.textContent = original + (known ? '' :
-        ' The blocker is still starting: this can be switched in a moment.');
-    if (known) {
-      delay = 250;
-    } else {
-      // The first window can open before uBlock has read its settings.
-      // Retry promptly at startup, then at most once every five seconds.
-      timer = window.setTimeout(refresh, delay);
-      delay = Math.min(5000, delay * 2);
+async function welcome(state: PageState) {
+  const settings = SettingsHandler.getRemote();
+  const {state: prefs} = await settings.getSettings();
+  if (state.incognito) {
+    for (const key of ['suggestions', 'updates', 'blocker', 'pin']) {
+      button(key).remove();
     }
-  };
-  el.disabled = true;
-  el.onclick = async () => {
-    ++request;
-    writing = el.disabled = true;
-    const value = el.getAttribute('aria-checked') !== 'true';
-    const {done} = await handler.setBlockerUpdates(value);
-    writing = false;
-    if (done) {
-      el.setAttribute('aria-checked', String(value));
-      el.disabled = false;
-    } else {
-      await refresh();
+  } else {
+    toggle('suggestions', state.searchSuggestions, on => handler.setSearchSuggestions(on));
+    if (prefs.updates) {
+      toggle('updates', prefs.automaticUpdates, on => void settings.setAutomaticUpdates(on));
     }
-  };
-  // The setting can change in another tab or in the extension itself.
-  document.addEventListener('visibilitychange', refresh);
-  window.addEventListener('focus', refresh);
-  void refresh();
-}
-
-async function preferences(state: PageState) {
-  const ordinary = !state.incognito && !state.little;
-  const welcome = page === 'welcome';
-  const mutable = !state.incognito && (welcome || ordinary);
-  toggle('suggestions', Setting.kSearchSuggestions, state.searchSuggestions, mutable);
-  if (state.updates) {
-    toggle('updates', Setting.kAutomaticUpdates, state.automaticUpdates, mutable);
-  } else if (welcome) {
+    const el = button('blocker');
+    const description = about('blocker');
+    const original = description.textContent;
+    el.disabled = true;
+    const blocker = watchBlocker(settings, (on, saving) => {
+      el.disabled = on === null || saving;
+      if (on !== null) el.setAttribute('aria-checked', String(on));
+      description.textContent = original + (on === null ?
+          ' The blocker is still starting. Try again in a moment.' : '');
+    });
+    el.onclick = async () => {
+      if (!await blocker.set(el.getAttribute('aria-checked') !== 'true')) {
+        status('Could not update the block list setting. Try again in a moment.');
+      }
+    };
+    button('pin').onclick = () => void chooseBookmarks();
+  }
+  if (!prefs.updates) {
     about('updates').textContent =
         'Never. This build of Yozora does not update itself and looks nowhere for a newer one. ' +
         'It knows how old it is, and says so when it is time for a newer one.';
-    button('updates').remove();
-  } else {
-    item('updates').remove();
+    button('updates')?.remove();
   }
-  if (mutable) blocking();
-  else button('blocker').remove();
-
-  for (const key of ['search', 'extensions', 'store', 'passwords', 'privacy', 'import', 'settings', 'archived', 'welcome']) {
-    const row = item(key);
-    if (!row) continue;
-    const destination = key === 'archived' ? 'archive' :
-        welcome && key === 'settings' ? 'preferences' : key;
-    button(key).onclick = () => handler.openDestination(destination);
-  }
-  if (welcome) {
-    button('pin').onclick = () => void chooseBookmarks();
-    if (state.incognito) button('pin').remove();
-  } else {
-    settings(state, ordinary);
-  }
+  button('import').onclick = () => handler.openDestination('import');
+  button('settings').onclick = () => handler.openDestination('settings');
   const refresh = async () => {
     const {isDefault} = await handler.isDefaultBrowser();
     const row = item('default');
-    if (!row) return;
-    if (!welcome) {
-      row.querySelector('strong')!.textContent = isDefault ?
-          'Yozora is your default browser' : 'Open links with Yozora';
-    }
-    about('default').textContent = welcome ?
-        (isDefault ? 'Yozora is your default browser: links from other apps open here.' :
-          'Links you press in other apps open in your default browser. macOS asks before it changes that.') :
-        (isDefault ? 'Links you press in other apps open here.' : state.incognito ?
-          'Links you press in other apps open in another browser. Open an ordinary window to change this: a private window changes nothing on this Mac.' :
-          'Links you press in other apps open in another browser. macOS will ask you to confirm the change.');
+    about('default').textContent = isDefault ?
+        'Yozora is your default browser. Links from other apps open here.' :
+        'Links you press in other apps open in your default browser. macOS asks before it changes that.';
     row.querySelector('button')?.remove();
     if (!isDefault && !state.incognito) {
       row.append(control('Make Default…', () => handler.setAsDefaultBrowser()));
@@ -194,94 +140,6 @@ async function preferences(state: PageState) {
   };
   window.addEventListener('focus', refresh);
   await refresh();
-}
-
-function settings(state: PageState, ordinary: boolean) {
-  toggle('little', Setting.kLittleWindows, state.littleWindows, ordinary);
-  toggle('quit', Setting.kConfirmToQuit, state.confirmToQuit, !state.incognito);
-  const pick = main.querySelector<HTMLSelectElement>('[data-hours]')!;
-  if (ordinary) {
-    pick.value = String(state.archiveHours);
-    pick.onchange = () => handler.setArchiveHours(Number(pick.value));
-  } else {
-    pick.remove();
-  }
-  const count = state.archived.length;
-  about('archived').textContent = count ?
-      count + (count === 1 ? ' tab' : ' tabs') + ' closed for you, to open again.' :
-      'Nothing has been archived.';
-  const group = main.querySelector('fieldset')!;
-  group.disabled = state.incognito;
-  for (const el of group.querySelectorAll('input')) {
-    el.checked = el.value === (state.appIcon || 'sunset');
-    el.onchange = () => handler.setAppIcon(el.value);
-  }
-  const age = buildAgeDays(state.built, Date.now());
-  const version = state.chromiumVersion ? ' ' + state.chromiumVersion : '';
-  item('build').querySelector('strong')!.textContent =
-      (state.version ? 'Yozora ' + state.version + ', built' : 'Built') +
-      ' on Chromium' + version + (age ? ', ' + buildAgeLabel(age) + ' ago' : '');
-  const timing = 'Chromium fixes security bugs about every two weeks, so a build is good for about four';
-  about('build').textContent = buildNote(age)?.long ??
-      ((state.updates ? '' : 'Yozora does not update itself, and looks nowhere for a newer build. ') +
-       timing + (state.updates || state.built ?
-          ': after that it says here, and in the sidebar, that it is time for a newer one.' :
-          '. This build does not know when it was built, so it cannot say when it has become old.'));
-  main.querySelector('.own-page-foot')!.replaceChildren(
-      'Yozora is built on Chromium', version, ", as ungoogled-chromium has it, with uBlock Origin. Yozora's own code is free software under the GNU General Public License, version 3.");
-  routes(state, ordinary);
-}
-
-function routes(state: PageState, ordinary: boolean) {
-  const form = main.querySelector('form')!;
-  const input = form.querySelector('input')!;
-  const spaces = form.querySelector('select')!;
-  const note = form.querySelector('span')!;
-  const explanation = note.textContent;
-  const refresh = (data: PageState) => {
-    for (const row of main.querySelectorAll('[data-route]')) row.remove();
-    for (const route of data.routes) {
-      const row = element('div', 'own-page-row');
-      row.setAttribute('data-route', '');
-      const label = element('div', 'own-page-row-text');
-      const space = data.spaces.find(s => s.id === route.spaceId);
-      label.append(element('strong', '', route.pattern),
-        element('span', '', 'Links to this site open in ' + (space?.icon ?? '') + ' ' +
-          (space?.name ?? 'a space that is gone') + '.'));
-      row.append(label);
-      if (ordinary) {
-        const remove = control('Remove', async () => {
-          if ((await handler.setRoute(route.pattern, '')).done) {
-            refresh((await handler.getPageState()).state);
-          }
-        });
-        remove.setAttribute('aria-label', 'Remove ' + route.pattern);
-        row.append(remove);
-      }
-      form.before(row);
-    }
-  };
-  refresh(state);
-  if (!ordinary) {
-    form.remove();
-    return;
-  }
-  for (const space of state.spaces) {
-    spaces.add(new Option(space.icon + ' ' + space.name, space.id));
-  }
-  input.oninput = () => note.textContent = explanation;
-  form.onsubmit = async e => {
-    e.preventDefault();
-    if (!input.value.trim() || !spaces.value) return;
-    const {done} = await handler.setRoute(input.value, spaces.value);
-    if (done) {
-      input.value = '';
-      note.textContent = explanation;
-      refresh((await handler.getPageState()).state);
-    } else {
-      note.textContent = 'That is not a site. Type one like github.com, or github.com/yozora for a part of it.';
-    }
-  };
 }
 
 function dayOf(at: number) {
@@ -303,7 +161,7 @@ function archive(state: PageState) {
       'A tab you have not looked at for ' + label +
         ' is closed and kept here. Pinned tabs and favorites are never closed.' :
       'Tabs are not closed for you. This can be changed in the settings.', ' ');
-  info.querySelector('button')!.onclick = () => handler.openDestination('preferences');
+  info.querySelector('button')!.onclick = () => handler.openDestination('appearance');
   const foot = main.querySelector('.own-page-foot')!;
   if (!state.archived.length) {
     foot.replaceWith(element('p', 'archive-empty', 'Nothing has been archived.'));
@@ -427,6 +285,12 @@ async function chooseBookmarks() {
 }
 
 async function start() {
+  // Old bookmarks and restored settings tabs must not leave a second
+  // settings page in history.
+  if (!titles.has(page)) {
+    location.replace('chrome://settings/');
+    return;
+  }
   const {state} = await handler.getPageState();
   document.title = titles.get(page)!;
   theme(state);
@@ -447,7 +311,7 @@ async function start() {
     archive(state);
   } else {
     main.replaceChildren(template(page));
-    await preferences(state);
+    await welcome(state);
   }
 }
 

@@ -39,6 +39,7 @@ build_webui("build") {
     "tab.html",
   ]
   ts_files = [
+    "blocker.ts",
     "board_tools.ts",
     "board_view.ts",
     "board_editor.ts",

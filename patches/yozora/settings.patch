@@ -1,0 +1,810 @@
+diff --git a/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc b/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
+--- a/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
++++ b/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
+@@ -598,6 +598,7 @@
+ 
+   registry
+       .ForWebUI<settings::SettingsUI>()
++      .Add<yozora::mojom::SettingsHandler>()
+ #if !BUILDFLAG(IS_CHROMEOS)
+       .Add<theme_color_picker::mojom::ThemeColorPickerHandlerFactory>()
+       .Add<signin::mojom::SigninPageHandlerFactory>()
+@@ -609,6 +610,7 @@
+       .Add<settings_search::mojom::SettingsSearchHandlerFactory>();
+ 
+   registry.ForWebUI<yozora::YozoraUI>()
++      .Add<yozora::mojom::SettingsHandler>()
+       .Add<yozora::mojom::PageHandler>()
+       .Add<yozora::mojom::SurfaceHandler>();
+ 
+diff --git a/chrome/browser/resources/settings/BUILD.gn b/chrome/browser/resources/settings/BUILD.gn
+--- a/chrome/browser/resources/settings/BUILD.gn
++++ b/chrome/browser/resources/settings/BUILD.gn
+@@ -509,6 +509,19 @@
+     "tooltip_mixin.ts",
+     "tooltip_mixin_lit.ts",
+     "window_proxy.ts",
++    "yozora/about.html.ts",
++    "yozora/about.ts",
++    "yozora/blocker.html.ts",
++    "yozora/blocker.ts",
++    "yozora/icons.html.ts",
++    "yozora/icons.ts",
++    "yozora/links.html.ts",
++    "yozora/links.ts",
++    "yozora/section.html.ts",
++    "yozora/section.ts",
++    "yozora/tabs.html.ts",
++    "yozora/tabs.ts",
++    "yozora/strings.ts",
+   ]
+ 
+   if (is_chromeos) {
+@@ -777,13 +790,19 @@
+     "site_settings/site_settings_shared_lit.css",
+     "site_settings/zoom_levels.css",
+     "system_page/system_page.css",
++    "yozora/settings.css",
+   ]
+ 
+   mojo_files_deps = [
++    "//chrome/browser/ui/webui/yozora:mojo_bindings_ts__generator",
+     "//chrome/browser/ui/webui/settings/search/mojom:mojom_ts__generator",
+     "//components/autofill/core/browser/data_model/autofill_ai:mojo_bindings_ts__generator",
+   ]
+   mojo_files = [
++    # Reuse the shell's build age and uBlock helpers with the same bindings.
++    "//chrome/browser/resources/yozora_shell/blocker.ts",
++    "//chrome/browser/resources/yozora_shell/build.ts",
++    "$root_gen_dir/chrome/browser/ui/webui/yozora/yozora_page.mojom-webui.ts",
+     "$root_gen_dir/chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom-webui.ts",
+     "$root_gen_dir/chrome/browser/ui/webui/settings/search/mojom/settings_search.mojom-webui.ts",
+     "$root_gen_dir/components/autofill/core/browser/data_model/autofill_ai/autofill_ai_enums.mojom-webui.ts",
+diff --git a/chrome/browser/resources/settings/about_page/about_page.html.ts b/chrome/browser/resources/settings/about_page/about_page.html.ts
+--- a/chrome/browser/resources/settings/about_page/about_page.html.ts
++++ b/chrome/browser/resources/settings/about_page/about_page.html.ts
+@@ -5,6 +5,8 @@
+ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+ 
+ import {RestartType} from '../relaunch_mixin_lit.js';
++
++import {labels} from '../yozora/strings.js';
+ 
+ import type {SettingsAboutPageElement} from './about_page.js';
+ 
+@@ -94,6 +96,7 @@
+       external>
+   </cr-link-row>
+ </if>
++  <settings-yozora-about></settings-yozora-about>
+   <cr-link-row class="hr" @click="${this.onManagementPageClick_}"
+       start-icon="${this.managedByIcon_}" label="$i18n{managementPage}"
+       role-description="$i18n{subpageArrowRoleDescription}"
+@@ -109,6 +112,7 @@
+     </div>
+ 
+     <div class="info-section">
++      <div class="secondary">${labels.license}</div>
+       <div class="secondary">$i18nRaw{aboutProductLicense}</div>
+     </div>
+ <if expr="_google_chrome or _is_chrome_for_testing_branded">
+diff --git a/chrome/browser/resources/settings/about_page/about_page.ts b/chrome/browser/resources/settings/about_page/about_page.ts
+--- a/chrome/browser/resources/settings/about_page/about_page.ts
++++ b/chrome/browser/resources/settings/about_page/about_page.ts
+@@ -11,6 +11,7 @@
+ import '../relaunch_confirmation_dialog.js';
+ // </if>
+ import '../settings_page/settings_section.js';
++import '../yozora/about.js';
+ import 'chrome://resources/cr_elements/cr_button/cr_button.js';
+ import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
+ import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
+@@ -30,6 +31,7 @@
+ 
+ import {loadTimeData} from '../i18n_setup.js';
+ import {RelaunchMixinLit, RestartType} from '../relaunch_mixin_lit.js';
++import {getSearchManager} from '../search_settings.js';
+ import type {SettingsPlugin} from '../settings_main/settings_plugin.js';
+ 
+ import {getCss} from './about_page.css.js';
+@@ -359,13 +361,10 @@
+   // </if>
+ 
+   // SettingsPlugin implementation
+-  searchContents(query: string) {
+-    // settings-about-page is intentionally not included in search.
+-    return Promise.resolve({
+-      canceled: false,
+-      matchCount: 0,
+-      wasClearSearch: query === '',
+-    });
++  async searchContents(query: string) {
++    const updates = this.shadowRoot.querySelector('settings-yozora-about')!;
++    const request = await getSearchManager().search(query, updates);
++    return request.getSearchResult();
+   }
+ }
+ 
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.css b/chrome/browser/resources/settings/appearance_page/appearance_page.css
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.css
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.css
+@@ -46,3 +46,17 @@
+ .indented-rows .cr-row {
+   padding-inline-start: 0;
+ }
++
++@media (max-width: 440px) {
++  :host {
++    --md-select-width: min(46vw, 180px);
++  }
++
++  .indented-rows {
++    padding-inline-start: var(--cr-section-padding);
++  }
++
++  .cr-row {
++    column-gap: 8px;
++  }
++}
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+@@ -11,7 +11,7 @@
+ <settings-section page-title="$i18n{appearancePageTitle}">
+   <div route-path="default">
+     <div class="cr-row first" id="themeRow"
+-        ?hidden="${!this.pageVisibility_.setTheme}">
++        ?hidden="${!this.pageVisibility_.setTheme || !this.themeIdPref_?.value}">
+       <div class="flex cr-padded-text">
+         <div>$i18n{themes}</div><div class="secondary">${this.themeSublabel_}</div>
+       </div>
+@@ -46,6 +46,8 @@
+       </div>
+ </if>
+     </div>
++<!-- Yozora supplies its own toolbar, bookmarks and tab strip. -->
++<if expr="not is_macosx">
+     <div id="toolbarRow" class="settings-row">
+       <cr-link-row id="customizeToolbar" label="$i18n{customizeToolbar}"
+           @click="${this.onCustomizeToolbarClick_}" external>
+@@ -59,6 +61,7 @@
+         </cr-button>
+       ` : ''}
+     </div>
++</if>
+     <div id="colorSchemeModeRow" class="cr-row"
+         ?hidden="${!this.showColorSchemeMode_()}">
+       <div id="colorSchemeModeLabel" class="flex cr-padded-text"
+@@ -76,6 +79,7 @@
+         `)}
+       </select>
+     </div>
++<if expr="not is_macosx">
+     <div class="hr"
+         ?hidden="${!this.showHr_(
+             this.pageVisibility_.setTheme, this.pageVisibility_.homeButton)}">
+@@ -222,6 +226,7 @@
+         ?hidden="${this.showOrganizerPanelEnabled_}">
+     </settings-toggle-button>
+ 
++</if>
+     ${this.showCtrlTabMru_ ? html`
+       <settings-toggle-button class="hr" id="ctrlTabMru"
+           pref-key="browser.ctrl_tab_mru" label="$i18n{ctrlTabMru}">
+@@ -262,6 +267,7 @@
+         </settings-dropdown-menu>
+       </div>
+     </div>
++<if expr="not is_macosx">
+     ${!this.showHoverCardImagesOption_ ? html`
+       <div class="hr" ?hidden="${!this.pageVisibility_.hoverCard}"></div>
+       <settings-toggle-button id="hoverCardMemoryUsageToggle"
+@@ -292,6 +298,7 @@
+       </div>
+     ` : ''}
+ 
++</if>
+ <if expr="is_linux">
+     <div class="hr" ?hidden="${!this.pageVisibility_.bookmarksBar}"></div>
+     <settings-toggle-button ?hidden="${!this.showCustomChromeFrame_}"
+@@ -329,9 +336,6 @@
+ <if expr="is_macosx">
+     <settings-toggle-button class="hr" pref-key="webkit.webprefs.tabs_to_links"
+         label="$i18n{tabsToLinks}">
+-    </settings-toggle-button>
+-    <settings-toggle-button class="hr" pref-key="browser.confirm_to_quit"
+-        label="$i18n{warnBeforeQuitting}">
+     </settings-toggle-button>
+ </if>
+   </div>
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page_index.css b/chrome/browser/resources/settings/appearance_page/appearance_page_index.css
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page_index.css
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page_index.css
+@@ -12,3 +12,8 @@
+ cr-view-manager[show-all] [slot=view][data-parent-view-id] {
+   display: none;
+ }
++
++/* Each group participates in Settings search independently. */
++cr-view-manager [slot=view]:not(.closing) {
++  position: initial;
++}
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page_index.html.ts b/chrome/browser/resources/settings/appearance_page/appearance_page_index.html.ts
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page_index.html.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page_index.html.ts
+@@ -10,6 +10,9 @@
+   return html`<!--_html_template_start_-->
+ <cr-view-manager id="viewManager" class="cr-centered-card-container"
+     ?show-all="${this.shouldShowAll}">
++  <settings-yozora-icons slot="view" id="icons"></settings-yozora-icons>
++  <settings-yozora-tabs slot="view" id="tabs"></settings-yozora-tabs>
++  <settings-yozora-links slot="view" id="links"></settings-yozora-links>
+   <settings-appearance-page slot="view" id="parent"
+       route-path="${this.routes_.APPEARANCE.path}">
+   </settings-appearance-page>
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page_index.ts b/chrome/browser/resources/settings/appearance_page/appearance_page_index.ts
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page_index.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page_index.ts
+@@ -3,6 +3,9 @@
+ // found in the LICENSE file.
+ 
+ import 'chrome://resources/cr_elements/cr_view_manager/cr_view_manager.js';
++import '../yozora/icons.js';
++import '../yozora/links.js';
++import '../yozora/tabs.js';
+ import './appearance_page.js';
+ 
+ import type {CrViewManagerElement} from 'chrome://resources/cr_elements/cr_view_manager/cr_view_manager.js';
+@@ -58,19 +61,15 @@
+     // first, before switching views.
+     queueMicrotask(() => {
+       switch (newRoute) {
++        case routes.BASIC:
+         case routes.APPEARANCE:
+-          this.$.viewManager.switchView(
+-              'parent', 'no-animation', 'no-animation');
++          this.$.viewManager.switchViews(
++              ['icons', 'tabs', 'links', 'parent'], 'no-animation',
++              'no-animation');
+           break;
+         case routes.FONTS:
+           this.$.viewManager.switchView(
+               'fonts', 'no-animation', 'no-animation');
+-          break;
+-        case routes.BASIC:
+-          // Switch back to the default view in case they are part of search
+-          // results.
+-          this.$.viewManager.switchView(
+-              'parent', 'no-animation', 'no-animation');
+           break;
+         default:
+           // Nothing to do. Other parent elements are responsible for updating
+diff --git a/chrome/browser/resources/settings/people_page/people_page.html.ts b/chrome/browser/resources/settings/people_page/people_page.html.ts
+--- a/chrome/browser/resources/settings/people_page/people_page.html.ts
++++ b/chrome/browser/resources/settings/people_page/people_page.html.ts
+@@ -4,6 +4,8 @@
+ 
+ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+ import {ChromeSigninAccessPoint} from '/shared/settings/people_page/sync_browser_proxy.js';
++
++import {loadTimeData} from '../i18n_setup.js';
+ 
+ import type {SettingsPeoplePageElement} from './people_page.js';
+ 
+@@ -93,7 +95,9 @@
+     <cr-link-row id="google-services" label="$i18n{googleServicesPageTitle}"
+         @click="${this.onGoogleServicesClick_}"
+         role-description="$i18n{subpageArrowRoleDescription}"
+-        ?hidden="${!this.shouldHideSyncSetupLinkRow_()}">
++        ?hidden="${!this.shouldHideSyncSetupLinkRow_() ||
++            (!this.signinAllowed_ &&
++             !loadTimeData.getBoolean('showSearchAggregatorSuggest'))}">
+     </cr-link-row>
+ 
+ <if expr="not is_chromeos">
+diff --git a/chrome/browser/resources/settings/people_page/sync_controls.ts b/chrome/browser/resources/settings/people_page/sync_controls.ts
+--- a/chrome/browser/resources/settings/people_page/sync_controls.ts
++++ b/chrome/browser/resources/settings/people_page/sync_controls.ts
+@@ -130,6 +130,10 @@
+ 
+     if (loadTimeData.valueExists('unoPhase2FollowUp')) {
+       this.showBatchUploadPromo_ = loadTimeData.getBoolean('unoPhase2FollowUp');
++    }
++
++    if (!loadTimeData.getBoolean('signinAllowed')) {
++      this.showBatchUploadPromo_ = false;
+     }
+ 
+     if (this.showBatchUploadPromo_) {
+diff --git a/chrome/browser/resources/settings/privacy_page/personalization_options.html.ts b/chrome/browser/resources/settings/privacy_page/personalization_options.html.ts
+--- a/chrome/browser/resources/settings/privacy_page/personalization_options.html.ts
++++ b/chrome/browser/resources/settings/privacy_page/personalization_options.html.ts
+@@ -116,7 +116,7 @@
+ </if><!-- chromeos -->
+ </if><!-- _google_chrome -->
+ ${this.showSearchSuggestToggle_() ? html`
+-  <settings-toggle-button id="searchSuggestToggle" class="hr"
++  <settings-toggle-button id="searchSuggestToggle" class="hr" no-search
+       pref-key="search.suggest_enabled" label="$i18n{searchSuggestPref}"
+       sub-label="$i18n{searchSuggestPrefDesc}">
+   </settings-toggle-button>
+diff --git a/chrome/browser/resources/settings/privacy_page/privacy_page.html.ts b/chrome/browser/resources/settings/privacy_page/privacy_page.html.ts
+--- a/chrome/browser/resources/settings/privacy_page/privacy_page.html.ts
++++ b/chrome/browser/resources/settings/privacy_page/privacy_page.html.ts
+@@ -32,7 +32,7 @@
+   </cr-link-row>
+   <cr-link-row id="securityLinkRow" start-icon="privacy:lock" class="hr"
+       label="$i18n{securityPageTitle}"
+-      sub-label="$i18n{securityPageDescription}"
++      sub-label="$i18n{secureConnectionsSectionTitle}"
+       @click="${this.onSecurityPageClick_}"
+       role-description="$i18n{subpageArrowRoleDescription}">
+   </cr-link-row>
+@@ -42,6 +42,7 @@
+       @click="${this.onSiteSettingsLinkRowClick_}"
+       role-description="$i18n{subpageArrowRoleDescription}">
+   </cr-link-row>
++  <settings-yozora-blocker></settings-yozora-blocker>
+   <cr-toast id="deleteBrowsingDataToast" duration="5000">
+     <div>${this.dbdDeletionConfirmationToastLabel_}</div>
+   </cr-toast>
+diff --git a/chrome/browser/resources/settings/privacy_page/privacy_page.ts b/chrome/browser/resources/settings/privacy_page/privacy_page.ts
+--- a/chrome/browser/resources/settings/privacy_page/privacy_page.ts
++++ b/chrome/browser/resources/settings/privacy_page/privacy_page.ts
+@@ -13,6 +13,7 @@
+ import '../icons.html.js';
+ import '../privacy_icons.html.js';
+ import '../settings_page/settings_section.js';
++import '../yozora/blocker.js';
+ import './privacy_guide/privacy_guide_dialog.js';
+ 
+ import {PrefServiceObserverMixinLit} from '/shared/settings/prefs2/pref_service_observer_mixin_lit.js';
+diff --git a/chrome/browser/resources/settings/privacy_page/privacy_page_index.ts b/chrome/browser/resources/settings/privacy_page/privacy_page_index.ts
+--- a/chrome/browser/resources/settings/privacy_page/privacy_page_index.ts
++++ b/chrome/browser/resources/settings/privacy_page/privacy_page_index.ts
+@@ -330,6 +330,11 @@
+   }
+ 
+   private renderView_(route: Route): boolean {
++    // Safety Hub is marked no-search. Creating it during a search tries
++    // to read a Safe Browsing preference absent from this build.
++    if (route === routes.SAFETY_HUB) {
++      return this.currentRoute === route;
++    }
+     return this.inSearchMode ||
+         (!!this.currentRoute && this.currentRoute === route);
+   }
+diff --git a/chrome/browser/resources/settings/route.ts b/chrome/browser/resources/settings/route.ts
+--- a/chrome/browser/resources/settings/route.ts
++++ b/chrome/browser/resources/settings/route.ts
+@@ -389,7 +389,7 @@
+ export function getTopLevelRoute(): Route {
+   if (!loadTimeData.getBoolean('isGuest')) {
+     return loadTimeData.getString('settingsRefresh2026') !== '' ? routes.BASIC :
+-                                                                  routes.PEOPLE;
++                                                                  routes.APPEARANCE;
+   }
+ 
+   let guestTopLevelRoute = routes.SEARCH;
+diff --git a/chrome/browser/resources/settings/search_page/search_page.html.ts b/chrome/browser/resources/settings/search_page/search_page.html.ts
+--- a/chrome/browser/resources/settings/search_page/search_page.html.ts
++++ b/chrome/browser/resources/settings/search_page/search_page.html.ts
+@@ -3,6 +3,9 @@
+ // found in the LICENSE file.
+ 
+ import {html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
++
++import {loadTimeData} from '../i18n_setup.js';
++import {labels} from '../yozora/strings.js';
+ 
+ import type {SettingsSearchPageElement} from './search_page.js';
+ 
+@@ -86,6 +89,12 @@
+       `}
+     ` : ''}
+ 
++    ${!loadTimeData.getBoolean('isGuest') ? html`
++      <settings-toggle-button class="hr" id="suggestions"
++          pref-key="search.suggest_enabled" .label="${labels.suggest}"
++          .subLabel="${labels.suggestHint}">
++      </settings-toggle-button>
++    ` : ''}
+     ${!this.searchSettingsUpdateEnabled_ ? html`
+       <!-- Manage search engines -->
+       <cr-link-row class="hr" id="enginesSubpageTrigger"
+diff --git a/chrome/browser/resources/settings/search_page/search_page.ts b/chrome/browser/resources/settings/search_page/search_page.ts
+--- a/chrome/browser/resources/settings/search_page/search_page.ts
++++ b/chrome/browser/resources/settings/search_page/search_page.ts
+@@ -15,6 +15,7 @@
+ import './search_engine_icon.js';
+ import './search_engine_list_dialog.js';
+ import './search_engine_more_engines_dialog.js';
++import '../controls/settings_toggle_button.js';
+ import '../settings_page/settings_section.js';
+ 
+ import {PrefServiceObserverMixinLit} from '/shared/settings/prefs2/pref_service_observer_mixin_lit.js';
+diff --git a/chrome/browser/resources/settings/settings_main/settings_main.css b/chrome/browser/resources/settings/settings_main/settings_main.css
+--- a/chrome/browser/resources/settings/settings_main/settings_main.css
++++ b/chrome/browser/resources/settings/settings_main/settings_main.css
+@@ -41,3 +41,7 @@
+ cr-view-manager [hidden-by-search] {
+   display: none;
+ }
++
++.cr-centered-card-container {
++  min-width: 0;
++}
+diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.css b/chrome/browser/resources/settings/settings_menu/settings_menu.css
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.css
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.css
+@@ -57,7 +57,7 @@
+   color: var(--google-grey-700);
+   display: flex;
+   flex-direction: column;
+-  min-width: fit-content;
++  min-width: 0;
+ }
+ 
+ :host-context([settings-refresh-2026]) #menu {
+@@ -103,3 +103,45 @@
+   transition-delay: 0ms;
+   opacity: 0;
+ }
++
++#menu .cr-nav-menu-item {
++  --cr-nav-menu-item-background-color-hover: var(--cr-hover-background-color);
++  --cr-nav-menu-item-background-color-selected: var(--yozora-accent-tint);
++  --cr-nav-menu-item-color: var(--cr-primary-text-color);
++  --cr-nav-menu-item-icon-color: var(--cr-secondary-text-color);
++  --cr-nav-menu-item-color-selected: var(--yozora-accent);
++  --cr-nav-menu-item-icon-color-selected: var(--yozora-accent);
++  --cr-nav-menu-item-icon-color-hover: var(--cr-primary-text-color);
++  border-radius: 8px;
++  font-size: 14px;
++  line-height: 18px;
++  margin-inline: 10px;
++  padding: 9px 12px;
++}
++
++#menu .cr-nav-menu-item:focus:not(:focus-visible) {
++  outline: none;
++}
++
++#menu .cr-nav-menu-item:focus-visible {
++  outline: 2px solid var(--cr-focus-outline-color);
++  outline-offset: -2px;
++}
++
++#menu .cr-nav-menu-item cr-icon {
++  flex-shrink: 0;
++  height: 20px;
++  margin-inline-end: 14px;
++  width: 20px;
++}
++
++#menu .menu-separator {
++  border-bottom: var(--cr-separator-line);
++  margin: 8px 20px;
++}
++
++@media (max-width: 980px) {
++  #menu .cr-nav-menu-item {
++    font-size: 13px;
++  }
++}
+diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.html.ts b/chrome/browser/resources/settings/settings_menu/settings_menu.html.ts
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.html.ts
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.html.ts
+@@ -3,6 +3,8 @@
+ // found in the LICENSE file.
+ 
+ import {html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
++
++import {labels} from '../yozora/strings.js';
+ 
+ import type {SettingsMenuElement} from './settings_menu.js';
+ 
+@@ -12,6 +14,13 @@
+   <cr-menu-selector id="menu" selectable="a:not(#extensionsLink)"
+       attr-for-selected="href" @iron-activate="${this.onIronActivate_}"
+       @click="${this.onLinkClick_}" selected-attribute="selected">
++    <a role="menuitem" id="appearance" href="/appearance"
++        ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.appearance)}"
++        class="cr-nav-menu-item">
++      <cr-icon icon="settings:palette"></cr-icon>
++      <span class="menu-label">${labels.appearance}</span>
++      <cr-ripple></cr-ripple>
++    </a>
+     ${this.settingsRefresh2026Enabled_ ? html`
+       <a role="menuitem" id="home" href="/"
+           ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.home)}"
+@@ -60,13 +69,6 @@
+         ?hidden="${!this.showAiPageMenuItem_()}" class="cr-nav-menu-item">
+       <cr-icon icon="settings20:button-magic"></cr-icon>
+       <span class="menu-label">$i18n{aiPageTitle}</span>
+-      <cr-ripple></cr-ripple>
+-    </a>
+-    <a role="menuitem" id="appearance" href="/appearance"
+-        ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.appearance)}"
+-        class="cr-nav-menu-item">
+-      <cr-icon icon="settings:palette"></cr-icon>
+-      <span class="menu-label">$i18n{appearancePageTitle}</span>
+       <cr-ripple></cr-ripple>
+     </a>
+     ${!this.settingsRefresh2026Enabled_ ? html`
+@@ -157,7 +159,7 @@
+       <cr-ripple></cr-ripple>
+     </a>
+     <a role="menuitem" id="about-menu" href="/help" class="cr-nav-menu-item">
+-      <cr-icon icon="cr:chrome-product"></cr-icon>
++      <cr-icon icon="cr:info"></cr-icon>
+       <span class="menu-label">$i18n{aboutPageTitle}</span>
+       <cr-ripple></cr-ripple>
+     </a>
+diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.ts b/chrome/browser/resources/settings/settings_menu/settings_menu.ts
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.ts
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.ts
+@@ -25,6 +25,7 @@
+ import {AutofillSettingsReferrer, MetricsBrowserProxyImpl} from '../metrics_browser_proxy.js';
+ import {pageVisibility} from '../page_visibility.js';
+ import type {PageVisibility} from '../page_visibility.js';
++import {getTopLevelRoute, routes} from '../route.js';
+ import type {Route} from '../router.js';
+ import {RouteObserverMixinLit, Router} from '../router.js';
+ 
+@@ -117,6 +118,10 @@
+   }
+ 
+   override currentRouteChanged(newRoute: Route) {
++    if (newRoute === routes.BASIC &&
++        !Router.getInstance().getQueryParameters().get('search')) {
++      newRoute = getTopLevelRoute();
++    }
+     // Focus the initially selected path.
+     const anchors = this.shadowRoot.querySelectorAll('a');
+     for (let i = 0; i < anchors.length; ++i) {
+diff --git a/chrome/browser/resources/settings/settings_page/settings_section.css b/chrome/browser/resources/settings/settings_page/settings_section.css
+--- a/chrome/browser/resources/settings/settings_page/settings_section.css
++++ b/chrome/browser/resources/settings/settings_page/settings_section.css
+@@ -50,9 +50,8 @@
+ #header .title {
+   color: var(--cr-primary-text-color);
+   font-size: 108%;
+-  font-weight: 400;
+-  letter-spacing: .25px;
+-  margin-bottom: 12px;
++  font-weight: 500;
++  margin-bottom: 10px;
+   margin-top: var(--cr-section-vertical-margin);
+   outline: none;
+   padding-bottom: 4px;
+diff --git a/chrome/browser/resources/settings/settings_shared_lit.css b/chrome/browser/resources/settings/settings_shared_lit.css
+--- a/chrome/browser/resources/settings/settings_shared_lit.css
++++ b/chrome/browser/resources/settings/settings_shared_lit.css
+@@ -409,3 +409,11 @@
+ .flex {
+   flex: 1;
+ }
++
++.cr-centered-card-container {
++  min-width: 0;
++}
++
++cr-button {
++  border-radius: 7px;
++}
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.css
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+@@ -17,6 +17,20 @@
+   flex-direction: column;
+   height: 100%;
+   --settings-menu-width: 266px;
++  --yozora-accent: light-dark(#50648f, #b0c5ef);
++  --yozora-accent-tint: light-dark(#eff2f8, #333c4c);
++  --yozora-border: light-dark(#dcdfe4, #47494f);
++  --cr-card-border-radius: 11px;
++  --cr-card-shadow: 0 0 0 1px var(--yozora-border);
++  --cr-focus-outline-color: var(--yozora-accent);
++  --cr-link-color: var(--yozora-accent);
++  --cr-section-vertical-margin: 18px;
++  --cr-separator-line: 1px solid light-dark(#eff0f2, #393b40);
++  --color-button-foreground: var(--yozora-accent);
++  --color-button-border: var(--yozora-border);
++  --color-toggle-button-track-on: var(--yozora-accent);
++  --color-toggle-button-thumb-on: light-dark(white, #222b3c);
++  --cr-toolbar-search-field-background: light-dark(#f3f5f8, #303237);
+   /* Centered cards has a max-width of var(--cr-centered-card-max-width)
+    * and a width of a certain percentage. Therefore, to make room for the
+    * cards to be at their max width, the flex-basis of #main needs to be
+@@ -59,8 +73,19 @@
+   anchor-name: --search-field;
+ }
+ 
++cr-toolbar:not([narrow])::part(search-field) {
++  border-radius: 9px;
++  outline-offset: 0;
++}
++
++cr-toolbar:not([narrow])::part(search-field):focus-within {
++  outline: 1.5px solid var(--cr-focus-outline-color);
++}
++
+ cr-toolbar:not([narrow]) {
+   --cr-toolbar-left-spacer-width: var(--settings-menu-width);
++  --cr-toolbar-field-width: min(var(--cr-centered-card-max-width),
++      calc(100vw - var(--settings-menu-width) - 44px));
+ }
+ 
+ @media (prefers-color-scheme: light) {
+@@ -77,6 +102,10 @@
+   width: anchor-size(width);
+   /* Stack above #scrollableShadow (z-index: 1 in cr_scrollable_lit.css). */
+   z-index: 2;
++}
++
++#scrollableShadow {
++  box-shadow: inset 0 1px var(--yozora-border);
+ }
+ 
+ #container {
+@@ -114,12 +143,14 @@
+   flex-basis: var(--settings-main-basis);
+ }
+ 
+-/* The breakpoint of 980px was decided on by the rounded sum of
+- * var(--settings-main-basis), var(--settings-menu-width), and
+- * var(--cr-section-padding). */
++/* Keep the menu alongside the content in a default Yozora window. */
+ @media (max-width: 980px) {
++  :host {
++    --settings-menu-width: 250px;
++  }
++
+   #main {
+-    min-width: auto;
++    min-width: 0;
+     /* Add some padding to make room for borders and to prevent focus
+      * indicators from being cropped. */
+     padding: 0 3px;
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.html.ts b/chrome/browser/resources/settings/settings_ui/settings_ui.html.ts
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.html.ts
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.html.ts
+@@ -16,7 +16,8 @@
+     menu-label="$i18n{menuButtonLabel}"
+     @search-changed="${this.onSearchChanged_}" role="banner"
+     ?narrow="${this.narrow_}" @narrow-changed="${this.onToolbarNarrowChanged_}"
+-    narrow-threshold="980" ?show-menu="${this.getLeftMenuHidden_()}">
++    narrow-threshold="840" ?show-menu="${this.getLeftMenuHidden_()}">
++  <span slot="product-logo" hidden></span>
+ </cr-toolbar>
+ ${this.isSettingsSearch2026Enabled_ ? html`
+   <settings-search-dropdown .query="${this.lastSearchQuery_}">
+diff --git a/chrome/browser/ui/webui/settings/BUILD.gn b/chrome/browser/ui/webui/settings/BUILD.gn
+--- a/chrome/browser/ui/webui/settings/BUILD.gn
++++ b/chrome/browser/ui/webui/settings/BUILD.gn
+@@ -85,6 +85,7 @@
+     "//chrome/browser/ui/search_engines",
+     "//chrome/browser/ui/webui/help",
+     "//chrome/browser/ui/webui/settings/search/mojom",
++    "//chrome/browser/ui/webui/yozora:mojo_bindings",
+     "//chrome/browser/upgrade_detector",
+     "//chrome/browser/web_applications",
+     "//chrome/common",
+@@ -263,6 +264,7 @@
+     "//chrome/browser/renderer_context_menu:bubble_models",
+     "//chrome/browser/resources/settings:resources_grit",
+     "//chrome/browser/resources/settings_shared:resources_grit",
++    "//chrome/browser/resources/yozora_shell:resources",
+     "//chrome/browser/safe_browsing",
+     "//chrome/browser/search_engines",
+     "//chrome/browser/serial",
+@@ -316,6 +318,7 @@
+     "//chrome/browser/ui/webui/sanitized_image:sanitized_image_source",
+     "//chrome/browser/ui/webui/settings/search",
+     "//chrome/browser/ui/webui/version",
++    "//chrome/browser/ui/webui/yozora",
+     "//chrome/browser/universal_optout",
+     "//chrome/browser/usb",
+     "//chrome/browser/user_education",
+diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -2481,7 +2481,7 @@
+ void AddPeopleStrings(content::WebUIDataSource* html_source, Profile* profile) {
+   static constexpr webui::LocalizedString kLocalizedStrings[] = {
+       // Top level people strings:
+-      {"peoplePageTitle", IDS_SETTINGS_PEOPLE},
++      {"peoplePageTitle", IDS_PROFILES_MENU_NAME},
+       {"syncSettingsSavedToast", IDS_SETTINGS_SYNC_SETTINGS_SAVED_TOAST_LABEL},
+       {"manageGoogleAccount", IDS_SETTINGS_MANAGE_GOOGLE_ACCOUNT},
+       {"syncAndNonPersonalizedServices",
+diff --git a/chrome/browser/ui/webui/settings/settings_ui.cc b/chrome/browser/ui/webui/settings/settings_ui.cc
+--- a/chrome/browser/ui/webui/settings/settings_ui.cc
++++ b/chrome/browser/ui/webui/settings/settings_ui.cc
+@@ -100,6 +100,7 @@
+ #include "chrome/browser/ui/webui/settings/shared_settings_localized_strings_provider.h"
+ #include "chrome/browser/ui/webui/settings/site_settings_handler.h"
+ #include "chrome/browser/ui/webui/theme_source.h"
++#include "chrome/browser/ui/webui/yozora/yozora_settings_handler.h"
+ #include "chrome/browser/universal_optout/universal_optout_service_factory.h"
+ #include "chrome/common/channel_info.h"
+ #include "chrome/common/chrome_features.h"
+@@ -108,6 +109,7 @@
+ #include "chrome/grit/generated_resources.h"
+ #include "chrome/grit/settings_resources.h"
+ #include "chrome/grit/settings_resources_map.h"
++#include "chrome/grit/yozora_shell_resources.h"
+ #include "components/account_manager_core/account_manager_facade.h"
+ #include "components/autofill/content/browser/content_autofill_client.h"
+ #include "components/autofill/core/browser/at_memory/at_memory_enablement_util.h"
+@@ -499,6 +501,7 @@
+ 
+   webui::SetupWebUIDataSource(html_source, kSettingsResources,
+                               IDR_SETTINGS_SETTINGS_HTML);
++  html_source->AddResourcePath("yozora/icons.png", IDR_YOZORA_SHELL_ICONS_PNG);
+ 
+ #if !BUILDFLAG(OPTIMIZE_WEBUI)
+   html_source->AddResourcePaths(kSettingsSharedResources);
+@@ -750,6 +753,12 @@
+ 
+ SettingsUI::~SettingsUI() = default;
+ 
++void SettingsUI::BindInterface(
++    mojo::PendingReceiver<yozora::mojom::SettingsHandler> receiver) {
++  yozora_settings_ = std::make_unique<yozora::SettingsHandler>(
++      web_ui()->GetWebContents(), std::move(receiver));
++}
++
+ #if BUILDFLAG(IS_CHROMEOS)
+ void SettingsUI::InitBrowserSettingsWebUIHandlers() {
+   Profile* profile = Profile::FromWebUI(web_ui());
+diff --git a/chrome/browser/ui/webui/settings/settings_ui.h b/chrome/browser/ui/webui/settings/settings_ui.h
+--- a/chrome/browser/ui/webui/settings/settings_ui.h
++++ b/chrome/browser/ui/webui/settings/settings_ui.h
+@@ -11,8 +11,9 @@
+ #include "base/callback_list.h"
+ #include "build/build_config.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/ui/webui/settings/search/mojom/settings_search.mojom.h"
++#include "chrome/browser/ui/webui/yozora/yozora_page.mojom-forward.h"
+ #include "chrome/common/buildflags.h"
+ #include "chrome/common/webui_url_constants.h"
+ #include "components/user_education/webui/help_bubble_handler.h"
+ #include "content/public/browser/web_ui_controller.h"
+@@ -52,8 +53,12 @@
+ class SettingsSearchRegistry;
+ class SettingsSection;
+ }  // namespace settings_search
+ 
++namespace yozora {
++class SettingsHandler;
++}
++
+ namespace settings {
+ 
+ class SettingsUI;
+ 
+@@ -89,8 +94,11 @@
+   SettingsUI& operator=(const SettingsUI&) = delete;
+ 
+   ~SettingsUI() override;
+ 
++  void BindInterface(
++      mojo::PendingReceiver<yozora::mojom::SettingsHandler> receiver);
++
+ #if BUILDFLAG(IS_CHROMEOS)
+   // Initializes the WebUI message handlers for CrOS-specific settings that are
+   // still shown in the browser settings UI.
+   void InitBrowserSettingsWebUIHandlers();
+@@ -133,8 +141,10 @@
+                      settings_search::mojom::SettingsSearchHandlerFactory>
+                          pending_receiver);
+ 
+  private:
++  std::unique_ptr<yozora::SettingsHandler> yozora_settings_;
++
+   void AddSettingsPageUIHandler(
+       std::unique_ptr<content::WebUIMessageHandler> handler);
+ 
+   // Makes a request to show a HaTS survey.

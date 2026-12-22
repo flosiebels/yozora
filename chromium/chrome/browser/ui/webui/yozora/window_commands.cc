@@ -545,8 +545,8 @@ void WindowController::Activate(mojom::GesturePtr e) {
     Command(IDC_YOZORA_READER);
   else if (name == "clear")
     workspace_.ClearTabs();
-  else if (name == "settings")
-    workspace_.OpenPage("settings");
+  else if (name == "about")
+    workspace_.OpenPage("about");
   else if (name == "new-tab")
     Command(IDC_NEW_TAB);
   else if (name == "edit-url")

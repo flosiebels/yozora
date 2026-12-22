@@ -508,7 +508,7 @@ try {
           'the close button removes the live tab');
     }
     for (const [page, selector] of [
-      ['settings', '.own-page-icons'], ['welcome', 'h1'], ['archive', '.archive-about'],
+      ['welcome', 'h1'], ['archive', '.archive-about'],
       ['whiteboards', '.wb-tabs'],
     ]) {
       const url = YOZORA + 'tab.html?page=' + page;
@@ -517,7 +517,7 @@ try {
           '!!document.querySelector(' + JSON.stringify(selector) + ')');
       report(loaded, 'loads the ' + page + ' page using its native handler');
       report((await target(url))?.type === 'page', page + ' remains an ordinary tab');
-      if (loaded && (page === 'welcome' || page === 'settings')) {
+      if (loaded && page === 'welcome') {
         report(await testing(url, '!!document.querySelector("[data-item=blocker] [role=switch]:enabled")'),
             page + ' enables its block list switch when uBlock is ready');
       }
@@ -525,10 +525,110 @@ try {
       await control.send('Target.closeTarget', {targetId: opened.targetId});
     }
 
+    // A saved pre-migration URL should land in the same Settings tab as ⌘,.
+    const settings = 'chrome://settings/';
+    const restored = await control.send('Target.createTarget', {
+      url: YOZORA + 'tab.html?page=settings',
+    });
+    try {
+      // Settings pages are Lit components with independent shadow roots.
+      const inSettings = expression => `(() => {
+        function find(selector, root = document) {
+          const match = root.querySelector(selector);
+          if (match) return match;
+          for (const element of root.querySelectorAll('*')) {
+            if (!element.shadowRoot) continue;
+            const child = find(selector, element.shadowRoot);
+            if (child) return child;
+          }
+        }
+        const icons = find('settings-yozora-icons')?.shadowRoot;
+        const tabs = find('settings-yozora-tabs')?.shadowRoot;
+        const links = find('settings-yozora-links')?.shadowRoot;
+        return (${expression});
+      })()`;
+      const check = expression => testing(settings, inSettings(expression));
+      const run = expression => evaluate(settings, inSettings(expression));
+      const ready = await check(`icons?.querySelectorAll('input:enabled').length === 6 &&
+          tabs?.querySelector('#hours:enabled') && tabs.querySelector('#quit')?.pref &&
+          links?.querySelector('#addSite')?.disabled === false`);
+      report(ready && (await target(settings))?.id === restored.targetId,
+          'restored Settings uses the native Settings page and the current workspace');
+      if (ready) {
+        await capture(settings, 'settings');
+        const original = await run("icons.querySelector(':checked').value");
+        const hours = await run("tabs.querySelector('#hours').value");
+        const nextHours = hours === '168' ? '24' : '168';
+        const chosen = original === 'violet' ? 'ink' : 'violet';
+        await run(`icons.querySelector('input[value=${chosen}]').click()`);
+        await run(`(() => {
+          const select = tabs.querySelector('#hours');
+          select.value = '${nextHours}';
+          select.dispatchEvent(new Event('change'));
+          links.querySelector('#addSite').click();
+        })()`);
+        await check("links.activeElement?.id === 'site'");
+        await run(`(() => {
+          links.querySelector('#site').value = 'bad domain';
+          links.querySelector('form').requestSubmit();
+        })()`);
+        report(await check(`!!links.querySelector('[role=alert]') &&
+            !links.querySelector('.rule') && links.activeElement?.id === 'site'`),
+            'rejects invalid sites without losing the entry or focus');
+        await run(`(() => {
+          links.querySelector('#site').value = 'docs.example.org';
+          links.querySelector('form').requestSubmit();
+        })()`);
+        const added = await check("links.querySelector('.rule')?.innerText.includes('docs.example.org')");
+        report(added, 'assigns a website to a space from Appearance');
+        if (added) {
+          const firstLoad = await evaluate(settings, 'performance.timeOrigin');
+          await within(settings, session => session.send('Page.reload'));
+          report(await check(`performance.timeOrigin !== ${firstLoad} &&
+              icons?.querySelector(':checked')?.value === '${chosen}' &&
+              tabs?.querySelector('#hours').value === '${nextHours}' &&
+              !!links?.querySelector('.rule')`),
+              'persists the app icon, archive interval and website rule across reloads');
+          await run("links.querySelector('.rule cr-icon-button').click()");
+          report(await check("!links.querySelector('.rule')"), 'removes a website rule');
+        }
+        await run(`icons.querySelector('input[value=${original}]').click()`);
+        await run(`(() => {
+          const select = tabs.querySelector('#hours');
+          select.value = '${hours}';
+          select.dispatchEvent(new Event('change'));
+        })()`);
+        await within(settings, async session => {
+          await session.send('Emulation.setDeviceMetricsOverride',
+              {width: 390, height: 840, deviceScaleFactor: 1, mobile: false});
+          report(await check(`innerWidth === 390 && find('cr-toolbar').narrow &&
+              document.documentElement.scrollWidth <= innerWidth &&
+              icons.querySelector('fieldset').getBoundingClientRect().right <= innerWidth`),
+              'narrow Settings wraps the icons and uses the navigation drawer');
+          await capture(settings, 'settings-narrow');
+          await session.send('Emulation.clearDeviceMetricsOverride');
+        });
+        await within(settings, session => session.send('Page.navigate', {url: settings + 'privacy'}));
+        report(await check(`find('settings-yozora-blocker')?.shadowRoot.querySelector('#blocker')
+            ?.disabled === false`), 'Privacy connects to the running blocker');
+        await within(settings, session => session.send('Page.navigate', {url: settings + '?search=Violet'}));
+        report(await check(`!!icons?.querySelector('fieldset')?.offsetWidth &&
+            !links?.querySelector('settings-section')?.offsetWidth`),
+            'Settings search finds the matching Yozora section on its own');
+      }
+    } finally {
+      await control.send('Target.closeTarget', {targetId: restored.targetId});
+    }
+
     // A real Option-click must create a peek and leave the underlying tab intact.
     const scrim = YOZORA + 'scrim.html';
     const page = site + '/typed';
     if (await target(page)) {
+      // DevTools acknowledges the close before the previous tab is shown.
+      // It can be selected even when macOS has another app in the foreground.
+      report(await testing(page, '!document.hidden') && await testing(SHELL,
+          'document.querySelector(".tab-row[data-selected] .tab-row-title")?.textContent === "Check page typed"'),
+          'closing Settings reveals the previous tab');
       const [x, y] = await evaluate(page, `(() => {
         const rect = document.querySelector('a').getBoundingClientRect();
         return [rect.x + rect.width / 2, rect.y + rect.height / 2];

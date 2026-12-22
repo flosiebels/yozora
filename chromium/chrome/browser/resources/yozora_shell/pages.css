@@ -912,17 +912,6 @@ textarea.wb-field.wb-note {
   background: var(--yz-active);
 }
 
-.own-page select.own-page-select {
-  flex: none;
-  height: 30px;
-  padding: 0 8px;
-  border: none;
-  border-radius: var(--yz-radius-control);
-  background: var(--yz-element-hover);
-  color: var(--yz-text);
-  font-size: 12.5px;
-}
-
 /* A switch: a track with a knob that is over to the trailing side when on. */
 .own-page button.own-page-switch {
   position: relative;
@@ -966,97 +955,6 @@ textarea.wb-field.wb-note {
   color: var(--yz-text-faint);
   font-size: 12px;
   line-height: 1.5;
-}
-
-/* A row that is a form: what is typed, what is chosen, and the button. */
-.own-page form.own-page-form {
-  gap: 8px;
-}
-
-.own-page input.own-page-input {
-  width: 170px;
-  flex: none;
-  height: 30px;
-  padding: 0 10px;
-  border: none;
-  border-radius: var(--yz-radius-control);
-  background: var(--yz-element-hover);
-  color: var(--yz-text);
-  font-size: 12.5px;
-}
-
-.own-page input.own-page-input:focus-visible {
-  outline: 2px solid var(--accent, Highlight);
-  outline-offset: 1px;
-}
-
-/* The icons the app can be given: a row of pictures, one of them chosen. */
-.own-page-icons {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 4px;
-  margin: 0;
-  padding: 14px 12px 4px;
-  border: 0;
-}
-
-.own-page-icons legend {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-.own-page-icon {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 6px 4px 8px;
-  border-radius: 14px;
-  color: var(--yz-text-muted);
-  font-size: 12px;
-}
-
-.own-page-icon:hover {
-  background: var(--yz-hover);
-}
-
-.own-page-icon input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-/* One of the icons, out of the picture that holds them all side by side. */
-.own-page-icon-picture {
-  display: block;
-  width: 100%;
-  max-width: 76px;
-  aspect-ratio: 1;
-  background-size: 600% 100%;
-  background-repeat: no-repeat;
-}
-
-.own-page-icon:has(input:checked) {
-  background: var(--yz-active);
-  color: var(--yz-text);
-  font-weight: 550;
-}
-
-.own-page-icon:has(input:focus-visible) {
-  outline: 2px solid var(--yz-accent);
-  outline-offset: 1px;
-}
-
-.own-page-icons-about {
-  margin: 0;
-  padding: 6px 16px 14px;
-  color: var(--yz-text-muted);
-  font-size: 12.5px;
-  line-height: 1.45;
 }
 
 #status:not(:empty) {
