@@ -711,6 +711,9 @@ try {
         report(await testing(SHELL, selected + ' && !' + sleeping) &&
             Boolean(await until(() => target(site + '/reading'))),
             'selecting the sleeping pin reloads the home page');
+        report(Boolean(await until(async () => !(await targets()).some(item =>
+            item.type === 'page' && item.url === 'about:blank'), {timeout: 2000})),
+            'opening a real tab removes the placeholder from the browser tab list');
         await control.send('Target.createTarget', {url: site + '/ordinary'});
         if (await testing(SHELL, 'document.body.innerText.includes("Check page ordinary")')) {
           await click(SHELL, pinRow);

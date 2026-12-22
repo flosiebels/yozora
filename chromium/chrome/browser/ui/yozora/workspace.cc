@@ -419,6 +419,15 @@ void Workspace::OnTabStripModelChanged(
   }
   if (selection.active_tab_changed()) {
     OnActiveChanged(selection.new_contents);
+    const auto previous = tabs_.find(selection.old_contents);
+    if (selection.new_contents && previous != tabs_.end() &&
+        previous->second.spare) {
+      // The model cannot be modified inside its own observer. A fast switch
+      // back can also put the spare in front again before this runs.
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, base::BindOnce(&Workspace::RetireSpare, weak_.GetWeakPtr(),
+                                    previous->first->GetWeakPtr()));
+    }
   }
   ScheduleChange();
 }
@@ -495,6 +504,29 @@ void Workspace::AddSpare(BrowserWindowInterface* browser) {
     workspace->last_active_[workspace->current_].clear();
   workspace->Remember(page, info);
   workspace->ScheduleChange();
+}
+
+void Workspace::RetireSpare(base::WeakPtr<content::WebContents> page) {
+  // A real tab now keeps the window open. Remove only our own unused
+  // placeholder so extensions see the same tab list as the sidebar.
+  if (!page)
+    return;
+  const auto it = tabs_.find(page.get());
+  if (it == tabs_.end() || !it->second.spare ||
+      !page->GetVisibleURL().IsAboutBlank() ||
+      page->GetController().GetPendingEntry() || page->NeedToFireBeforeUnload())
+    return;
+  auto* model = browser_->GetTabStripModel();
+  auto* active = model->GetActiveWebContents();
+  if (model->closing_all() || !active || active == page.get() ||
+      EmptyPage(active))
+    return;
+  const int index = model->GetIndexOfWebContents(page.get());
+  if (index != TabStripModel::kNoTab && !model->IsTabSelected(index) &&
+      !model->IsTabPinned(index) && !model->GetSplitForTab(index) &&
+      !model->GetTabGroupForTab(index)) {
+    model->CloseWebContentsAt(index, CLOSE_NONE);
+  }
 }
 
 void Workspace::OpenPage(std::string_view page) {

@@ -114,6 +114,7 @@ class Workspace final : public TabStripModelObserver {
   static bool Asleep(content::WebContents* contents);
   void ShowEmpty();
   static void AddSpare(BrowserWindowInterface* browser);
+  void RetireSpare(base::WeakPtr<content::WebContents> page);
   double FirstPosition() const;
   void SwitchProfile(const Space& space, std::optional<GURL> url);
   static bool ReceivingSpace(const std::string& profile);
