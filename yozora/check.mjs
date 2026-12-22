@@ -527,9 +527,8 @@ try {
 
     // A saved pre-migration URL should land in the same Settings tab as ⌘,.
     const settings = 'chrome://settings/';
-    const restored = await control.send('Target.createTarget', {
-      url: YOZORA + 'tab.html?page=settings',
-    });
+    const oldSettings = YOZORA + 'tab.html?page=settings';
+    const restored = await control.send('Target.createTarget', {url: oldSettings});
     try {
       // Settings pages are Lit components with independent shadow roots.
       const inSettings = expression => `(() => {
@@ -887,6 +886,32 @@ try {
     await wait(1500);
     const stayed = Boolean(await target(SHELL)) && !(await target(`${site}/elsewhere`));
     report(stayed, 'the shell cannot be sent to another address by its own script');
+
+    // A private tab can contain an old bookmark. Settings itself needs a
+    // regular profile, including when a navigation skips the browser UI.
+    const {browserContextId} = await control.send('Target.createBrowserContext');
+    try {
+      await control.send('Target.createTarget', {url: oldSettings, browserContextId});
+      const prompt = await testing(oldSettings, '!!document.querySelector("#page button")');
+      report(prompt && !(await target(settings)),
+          'a private settings bookmark waits for the user to open a regular window');
+      if (prompt) {
+        await evaluate(oldSettings, 'document.querySelector("#page button").click()');
+        const regular = await until(() => target(settings));
+        const {targetInfo} = regular ?
+            await control.send('Target.getTargetInfo', {targetId: regular.id}) : {};
+        const hasSettings = '!!document.querySelector("settings-ui")';
+        report(!!targetInfo && targetInfo.browserContextId !== browserContextId &&
+            !!(await target(oldSettings)) && await testing(regular, hasSettings),
+            'Settings opens outside the private window');
+        const direct = await within(oldSettings,
+            session => session.send('Page.navigate', {url: settings}));
+        report(!!direct.errorText && !!regular && await evaluate(regular, hasSettings),
+            'direct navigation cannot load Settings in a private tab');
+      }
+    } finally {
+      await control.send('Target.disposeBrowserContext', {browserContextId});
+    }
     control.close();
   }
 } catch (error) {

@@ -738,7 +738,23 @@ diff --git a/chrome/browser/ui/webui/settings/settings_ui.cc b/chrome/browser/ui
  #include "components/account_manager_core/account_manager_facade.h"
  #include "components/autofill/content/browser/content_autofill_client.h"
  #include "components/autofill/core/browser/at_memory/at_memory_enablement_util.h"
-@@ -499,6 +501,7 @@
+@@ -244,6 +246,15 @@
+ 
+ using optimization_guide::UserVisibleFeatureKey;
+ 
++bool SettingsUIConfig::IsWebUIEnabled(
++    content::BrowserContext* browser_context) {
++  // Browser navigation opens Settings outside incognito. Direct loads must
++  // not construct its regular-profile services in a private context either.
++  // Guest sessions have their own reduced Settings page.
++  Profile* profile = Profile::FromBrowserContext(browser_context);
++  return !profile->IsOffTheRecord() || profile->IsGuestSession();
++}
++
+ // static
+ void SettingsUI::RegisterProfilePrefs(
+     user_prefs::PrefRegistrySyncable* registry) {
+@@ -499,6 +510,7 @@
  
    webui::SetupWebUIDataSource(html_source, kSettingsResources,
                                IDR_SETTINGS_SETTINGS_HTML);
@@ -746,7 +762,7 @@ diff --git a/chrome/browser/ui/webui/settings/settings_ui.cc b/chrome/browser/ui
  
  #if !BUILDFLAG(OPTIMIZE_WEBUI)
    html_source->AddResourcePaths(kSettingsSharedResources);
-@@ -750,6 +753,12 @@
+@@ -750,6 +762,12 @@
  
  SettingsUI::~SettingsUI() = default;
  
@@ -785,7 +801,18 @@ diff --git a/chrome/browser/ui/webui/settings/settings_ui.h b/chrome/browser/ui/
  
  class SettingsUI;
  
-@@ -89,8 +94,11 @@
+@@ -61,8 +66,10 @@
+  public:
+   SettingsUIConfig()
+       : DefaultWebUIConfig(content::kChromeUIScheme,
+                            chrome::kChromeUISettingsHost) {}
++
++  bool IsWebUIEnabled(content::BrowserContext* browser_context) override;
+ };
+ 
+ // The WebUI handler for chrome://settings.
+ class SettingsUI
+@@ -89,8 +96,11 @@
    SettingsUI& operator=(const SettingsUI&) = delete;
  
    ~SettingsUI() override;
@@ -797,7 +824,7 @@ diff --git a/chrome/browser/ui/webui/settings/settings_ui.h b/chrome/browser/ui/
    // Initializes the WebUI message handlers for CrOS-specific settings that are
    // still shown in the browser settings UI.
    void InitBrowserSettingsWebUIHandlers();
-@@ -133,8 +141,10 @@
+@@ -133,8 +143,10 @@
                       settings_search::mojom::SettingsSearchHandlerFactory>
                           pending_receiver);
  

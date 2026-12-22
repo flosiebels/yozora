@@ -285,20 +285,27 @@ async function chooseBookmarks() {
 }
 
 async function start() {
-  // Old bookmarks and restored settings tabs must not leave a second
-  // settings page in history.
-  if (!titles.has(page)) {
+  const {state} = await handler.getPageState();
+  const title = titles.get(page);
+  // Replace old settings bookmarks in place, except in private tabs where
+  // Chromium needs to choose a regular window for Settings.
+  if (!title && !state.incognito) {
     location.replace('chrome://settings/');
     return;
   }
-  const {state} = await handler.getPageState();
-  document.title = titles.get(page)!;
+  document.title = title ?? 'Settings';
   theme(state);
   scheme.addEventListener('change', () => theme(state));
   document.addEventListener('visibilitychange', async () => {
     if (!document.hidden) theme((await handler.getPageState()).state);
   });
-  if (page === 'whiteboards') {
+  if (!title) {
+    const column = element('div', 'own-page-column');
+    const open = element('button', 'own-page-button', 'Open Settings in a regular window');
+    open.onclick = () => handler.openDestination('settings');
+    column.append(element('h1', '', document.title), open);
+    main.replaceChildren(column);
+  } else if (page === 'whiteboards') {
     if (state.incognito) {
       const column = element('div', 'own-page-column');
       column.append(element('h1', '', 'Whiteboards'), element('p', 'own-page-foot',

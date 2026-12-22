@@ -70,6 +70,10 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   assert.equal(await evaluate('!!document.querySelector("[data-item=updates] button")'), false);
   await go('welcome&private=1', '[data-item=pin]');
   assert.equal(await evaluate('document.querySelectorAll("input:enabled,[role=switch]").length'), 0);
+  await go('settings&private=1', '.own-page-button');
+  assert.equal(await evaluate('testWrites.length'), 0);
+  await click('Open Settings in a regular window');
+  assert.deepEqual(await evaluate('testWrites'), [['open', 'settings']]);
   await go('whiteboards&private=1', '.own-page-column');
   assert.equal(await evaluate('document.querySelectorAll(".wb-tab-new").length'), 0);
   await size(1140);
