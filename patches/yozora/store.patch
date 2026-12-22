@@ -38,6 +38,53 @@ index fd6684c925..73840b6ee3 100644
      return false;
    }
  
+diff --git a/chrome/browser/extensions/webstore_installer_browsertest.cc b/chrome/browser/extensions/webstore_installer_browsertest.cc
+index dd8210826b..c50c847f56 100644
+--- a/chrome/browser/extensions/webstore_installer_browsertest.cc
++++ b/chrome/browser/extensions/webstore_installer_browsertest.cc
+@@ -15,6 +15,7 @@
+ #include "chrome/browser/extensions/webstore_installer_test.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "content/public/test/browser_test.h"
++#include "content/public/test/browser_test_utils.h"
+ #include "extensions/browser/extension_registrar.h"
+ #include "extensions/browser/extension_registry.h"
+ #include "extensions/browser/extension_system.h"
+@@ -25,6 +26,7 @@
+ #include "extensions/common/extension.h"
+ #include "extensions/common/extension_builder.h"
+ #include "extensions/common/extension_features.h"
++#include "net/test/embedded_test_server/http_request.h"
+ 
+ static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
+ 
+@@ -237,6 +239,13 @@ class WebstoreInstallerWithWithholdingUIBrowserTest
+   }
+ 
+  private:
++  void ProcessServerRequest(
++      const net::test_server::HttpRequest& request) override {
++    if (request.GetURL().path().ends_with(".crx")) {
++      EXPECT_FALSE(request.headers.contains("Cookie"));
++    }
++  }
++
+   base::test::ScopedFeatureList feature_list_;
+ };
+ 
+@@ -249,6 +258,12 @@ IN_PROC_BROWSER_TEST_P(WebstoreInstallerWithWithholdingUIBrowserTest,
+   content::WebContents* active_web_contents = GetActiveWebContents();
+   ASSERT_TRUE(active_web_contents);
+ 
++  // The download must succeed without disclosing the store session.
++  ASSERT_TRUE(content::SetCookie(
++      profile(),
++      GenerateTestServerUrl(kWebstoreDomain, kCrxWithPermissionsFilename),
++      "store_session=private; Path=/"));
++
+   // Create an approval that withholds permissions when the checkbox is not
+   // selected.
+   std::unique_ptr<InstallApproval> approval =
 diff --git a/chrome/common/google_url_loader_throttle.cc b/chrome/common/google_url_loader_throttle.cc
 index 8523dd3faa..28a3c0c795 100644
 --- a/chrome/common/google_url_loader_throttle.cc
@@ -152,7 +199,7 @@ index 3f0ae5e112..8d231e0b3e 100644
                                 manifest_query_params_, ping_mode,
                                 fetch_priority);
 diff --git a/extensions/browser/webstore_installer.cc b/extensions/browser/webstore_installer.cc
-index 3f49bc9571..c7d1e86417 100644
+index 3f49bc9571..6b8c50cd1f 100644
 --- a/extensions/browser/webstore_installer.cc
 +++ b/extensions/browser/webstore_installer.cc
 @@ -98,9 +98,13 @@ const char kAuthUserQueryKey[] = "authuser";
@@ -194,18 +241,28 @@ index 3f49bc9571..c7d1e86417 100644
  }
  
  // http://crbug.com/40957413
-@@ -571,6 +592,10 @@ void WebstoreInstaller::StartDownload(const ExtensionId& extension_id,
+@@ -554,8 +575,7 @@ void WebstoreInstaller::StartDownload(const ExtensionId& extension_id,
+           last_reviewed: "2026-03-20"
+         }
+         policy {
+-          cookies_allowed: YES
+-          cookies_store: "user"
++          cookies_allowed: NO
+           setting:
+             "This feature cannot be disabled. It is only activated if the user "
+             "triggers an extension installation."
+@@ -571,6 +591,10 @@ void WebstoreInstaller::StartDownload(const ExtensionId& extension_id,
        render_frame_host->CreateDownloadUrlParameters(download_url_,
                                                       traffic_annotation);
    params->set_file_path(file);
-+  // Yozora: asked for without the profile's cookies. This is an ordinary
-+  // download of the profile's, which would carry them, and tell Google
-+  // whose install this is.
++  // Navigation requests require credentials. Fetch the CRX for the browser
++  // without sending profile cookies or exposing the response to the page.
++  params->set_fetch_request_mode(network::mojom::RequestMode::kNoCors);
 +  params->set_credentials_mode(network::mojom::CredentialsMode::kOmit);
    if (controller.GetVisibleEntry()) {
      content::Referrer referrer = content::Referrer::SanitizeForRequest(
          download_url_,
-@@ -631,6 +656,24 @@ void WebstoreInstaller::UpdateDownloadProgress() {
+@@ -631,6 +655,24 @@ void WebstoreInstaller::UpdateDownloadProgress() {
  void WebstoreInstaller::StartCrxInstaller(const DownloadItem& download) {
    DCHECK_CURRENTLY_ON(BrowserThread::UI);
    DCHECK(!crx_installer_.get());
