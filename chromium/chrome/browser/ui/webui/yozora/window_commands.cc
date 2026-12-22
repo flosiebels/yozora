@@ -24,6 +24,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/webui/yozora/yozora_find_text.h"
 #include "chrome/browser/ui/webui/yozora/yozora_shell_host.h"
+#include "chrome/browser/ui/webui/yozora/yozora_updater.h"
 #include "chrome/browser/ui/yozora/address.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
@@ -474,6 +475,7 @@ void WindowController::Activate(mojom::GesturePtr e) {
   auto* host = ShellHost::FromWebContents(shell_contents_);
   if (!host)
     return;
+  revealed_for_update_ = false;
   auto& saved = state.data();
   auto run = [this](int code) {
     if (chrome::IsCommandEnabled(browser_, code))
@@ -547,6 +549,12 @@ void WindowController::Activate(mojom::GesturePtr e) {
     workspace_.ClearTabs();
   else if (name == "about")
     workspace_.OpenPage("about");
+  else if (name == "check-for-update")
+    CheckForUpdate();
+  else if (name == "install-update")
+    InstallAvailableUpdate();
+  else if (name == "restart-to-update")
+    RestartToUpdate();
   else if (name == "new-tab")
     Command(IDC_NEW_TAB);
   else if (name == "edit-url")

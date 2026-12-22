@@ -15,6 +15,12 @@ const tags = new Set(['div', 'aside', 'nav', 'header', 'section', 'span', 'label
   'input', 'button', 'kbd', 'fieldset', 'p', 'img', 'h2', 'search']);
 const old = new WeakMap();
 const fills = new WeakMap();
+// The stylesheet has a way in and a way out for these, [data-arriving] and
+// [data-leaving], for when the parent is already on screen. Painted along
+// with it, as in a second window, they are simply there.
+const moving = new Set(['update-card squircle no-drag', 'update-title',
+  'update-note', 'update-size', 'update-cue', 'update-mark', 'build-note no-drag']);
+const leaving = new WeakSet();
 
 function background(box, theme) {
   const bg = theme.gradient ?
@@ -128,30 +134,49 @@ function update(el, c, prev) {
   if (!prev && c.classes === 'quit-button quit-main') queueMicrotask(() => el.focus());
 }
 
+function leave(el) {
+  // Animations wait while the window is hidden, so there nothing should.
+  if (document.hidden || !moving.has(old.get(el)?.control.classes)) return el.remove();
+  leaving.add(el);
+  el.inert = true;
+  el.dataset.leaving = '';
+  queueMicrotask(() => Promise.allSettled(el.getAnimations().map(a => a.finished))
+      .then(() => el.remove()));
+}
+
+const staying = el => {
+  while (leaving.has(el)) el = el.nextSibling;
+  return el;
+};
+
 function patch(parent, controls) {
-  const remaining = new Set(parent.childNodes);
-  const live = new Map();
-  for (const el of remaining) {
-    const saved = old.get(el);
-    if (saved) live.set(saved.key, el);
-  }
+  const wanted = new Map();
   const occurrences = new Map();
-  let next = parent.firstChild;
   for (const c of controls) {
     const prefix = JSON.stringify([c.tag, c.classes, c.glyph, c.key,
         c.tag === 'img' ? c.attrs?.src : null]);
     const count = occurrences.get(prefix) || 0;
     occurrences.set(prefix, count + 1);
-    const key = prefix + '/' + count;
+    wanted.set(prefix + '/' + count, c);
+  }
+  const live = new Map();
+  for (const el of [...parent.childNodes]) {
+    if (leaving.has(el)) continue;
+    const key = old.get(el)?.key;
+    if (wanted.has(key)) live.set(key, el);
+    else leave(el);
+  }
+  const shown = old.has(parent);
+  let next = staying(parent.firstChild);
+  for (const [key, c] of wanted) {
     const el = live.get(key) || create(c);
-    remaining.delete(el);
     const before = old.get(el)?.control;
     if (el !== next) parent.insertBefore(el, next);
-    next = el.nextSibling;
+    next = staying(el.nextSibling);
     if (c.tag !== 'img' || el instanceof HTMLImageElement) update(el, c, before);
+    if (shown && !before && moving.has(c.classes)) el.dataset.arriving = '';
     old.set(el, {key, control: c});
   }
-  for (const el of remaining) el.remove();
 }
 
 const editors = new WeakMap();
@@ -253,7 +278,7 @@ export function paint(root, frame, send, systemDark) {
 }
 
 export function refreshBuildNote(root, builtAt) {
-  const note = root.querySelector('.build-note');
+  const note = root.querySelector('.build-note:not([data-leaving])');
   if (note) {
     const info = buildNote(buildAgeDays(builtAt, Date.now()));
     note.style.display = info ? '' : 'none';

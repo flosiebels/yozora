@@ -328,6 +328,111 @@ void SpacePane(Control& strip,
     segment.Button({}, "Close tab", "close", "X", id);
   }
 }
+// The work on an update comes in three parts: how many are finished, and how
+// many are under way. They count steps, not elapsed time or bytes.
+struct UpdateStep {
+  std::string_view stage;
+  std::string_view title;
+  int done;
+  int working;
+};
+
+UpdateStep DescribeUpdate(BrowserUpdate::Stage stage) {
+  using Stage = BrowserUpdate::Stage;
+  switch (stage) {
+    case Stage::kNone:
+      return {};
+    case Stage::kChecking:
+      return {"checking", "Checking…", 0, 3};
+    case Stage::kCurrent:
+      return {"current", "Up to date", 3, 0};
+    case Stage::kFailed:
+      return {"failed", "Update failed", 0, 0};
+    case Stage::kAvailable:
+      return {"available", "Update available", 0, 0};
+    case Stage::kDownloading:
+      return {"downloading", "Downloading…", 0, 1};
+    case Stage::kUnpacking:
+      return {"unpacking", "Unpacking…", 1, 1};
+    case Stage::kPreparing:
+      return {"preparing", "Preparing…", 2, 1};
+    case Stage::kReady:
+      return {"ready", "Update ready", 3, 0};
+    case Stage::kInstalling:
+      return {"installing", "Installing…", 0, 3};
+  }
+}
+
+// The whole of an update happens on this card: it opens no window or dialog.
+void UpdateCard(Control& sidebar, const BrowserUpdate& update) {
+  using Stage = BrowserUpdate::Stage;
+  const auto step = DescribeUpdate(update.stage);
+  const bool busy = step.working > 0;
+  const bool failed = update.stage == Stage::kFailed;
+  const bool current = update.stage == Stage::kCurrent;
+  const std::string release = "Yozora " + update.version;
+  std::string_view title = step.title;
+  std::string note = release;
+  std::string tooltip = release;
+  std::string_view action_name = "install-update";
+  std::string_view cue = "ArrowDownToLine";
+  if (update.stage == Stage::kChecking) {
+    note = "Looking for an update";
+    tooltip = {};
+  } else if (failed) {
+    if (update.version.empty())
+      title = "Couldn’t check";
+    note = "Click to try again";
+    tooltip = update.problem;
+    action_name = "check-for-update";
+    cue = "RotateCw";
+  } else if (update.stage == Stage::kReady) {
+    note = "Click to restart";
+    tooltip = "Restart now to install " + release +
+              ". It also installs when you quit.";
+    action_name = "restart-to-update";
+    cue = "RotateCw";
+  } else if (update.stage == Stage::kAvailable && update.can_act) {
+    note = "Click to install";
+    tooltip = "Download " + release + " and get it ready to install";
+  }
+  // The dial is a button while it holds colour, and a ring otherwise.
+  auto& card = sidebar.Add("update-card squircle no-drag")
+                   .Attr("aria-live", "polite")
+                   .Attr("aria-atomic", "true")
+                   .Attr("data-stage", step.stage)
+                   .Flag("data-busy", busy)
+                   .Flag("data-ring", busy || failed || current);
+  auto& action = card.Button("update-action squircle", {}, action_name)
+                     .Flag("disabled", !update.can_act)
+                     .Tooltip(tooltip);
+  // Keyed by what they say, so that new words can take over from the old.
+  auto& copy = action.Span("update-copy");
+  copy.Span("update-title", title).Key(title);
+  copy.Span("update-note", note).Key(note);
+  if (update.stage == Stage::kDownloading && !update.download_size.empty())
+    copy.Span("update-size", update.download_size);
+  if (update.can_act)
+    action.Icon(cue, "update-cue").Key(cue);
+
+  // Beside the button, which would hide its progress from a screen reader.
+  auto& dial = card.Span("update-dial");
+  if (busy) {
+    dial.Attr("role", "progressbar").Attr("aria-label", title);
+  } else {
+    dial.Attr("aria-hidden", "true");
+  }
+  for (int i = 0; i < 3; ++i) {
+    dial.Span("update-step")
+        .Flag("data-done", i < step.done)
+        .Flag("data-current", i >= step.done && i < step.done + step.working);
+  }
+  if (failed || current)
+    dial.Icon(failed ? "X" : "Check", "update-mark").Key(step.stage);
+  else
+    dial.Icon("ArrowUp", "update-arrow").Key("arrow");
+}
+
 void Footer(Control& sidebar, const FrameState& s) {
   auto& bar = sidebar.Add("sidebar-footer no-drag");
   auto& left = bar.Add("sidebar-footer-side");
@@ -409,6 +514,8 @@ void AddSidebar(Control& root, const FrameState& s) {
       found == s.spaces.end() ? 0 : static_cast<int>(s.spaces.begin() - found);
   for (const auto& space : s.spaces)
     SpacePane(strip, s, space, offset++);
+  if (!s.hovered.empty())
+    strip.Add("hovered-link").Attr("aria-hidden", "true").Text(s.hovered);
   if (auto* media = s.Find(s.media)) {
     auto& player = sidebar.Add("media-bar squircle no-drag", "section")
                        .Attr("aria-label", "Playing in another tab");
@@ -425,9 +532,9 @@ void AddSidebar(Control& root, const FrameState& s) {
     player.Button("media-bar-button media-bar-dismiss", "Hide player",
                   "dismiss-media", "X", media->id);
   }
-  if (!s.hovered.empty())
-    sidebar.Add("hovered-link").Attr("aria-hidden", "true").Text(s.hovered);
-  if (s.built_at > 0)
+  if (s.update.stage != BrowserUpdate::Stage::kNone)
+    UpdateCard(sidebar, s.update);
+  else if (s.built_at > 0)
     sidebar.Button("build-note no-drag", {}, "about").Flag("hidden", true);
   Footer(sidebar, s);
 }

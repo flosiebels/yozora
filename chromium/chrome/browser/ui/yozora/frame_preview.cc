@@ -201,6 +201,42 @@ FrameState Scene(std::string_view scene, int width, int height) {
   }
   if (scene == "edit")
     state.editing = "t_a";
+  if (scene == "update" || scene == "downloading" || scene == "unpacking" ||
+      scene == "preparing" || scene == "ready" || scene == "installing" ||
+      scene == "checking" || scene == "current" || scene == "failed" ||
+      scene == "uncheckable" || scene == "floatingupdate") {
+    using Stage = BrowserUpdate::Stage;
+    state.update.version = "0.2.2";
+    if (scene == "downloading") {
+      state.update.stage = Stage::kDownloading;
+      state.update.download_size = "184 MB";
+    } else if (scene == "unpacking") {
+      state.update.stage = Stage::kUnpacking;
+    } else if (scene == "preparing") {
+      state.update.stage = Stage::kPreparing;
+    } else if (scene == "installing") {
+      state.update.stage = Stage::kInstalling;
+    } else if (scene == "checking") {
+      state.update = {.stage = Stage::kChecking};
+    } else if (scene == "current") {
+      state.update.stage = Stage::kCurrent;
+    } else if (scene == "failed" || scene == "uncheckable") {
+      state.update.stage = Stage::kFailed;
+      state.update.problem = "The network connection was lost.";
+      state.update.can_act = true;
+      if (scene == "uncheckable")
+        state.update.version.clear();
+    } else {
+      state.update.can_act = true;
+      state.update.stage = scene == "ready" ? Stage::kReady : Stage::kAvailable;
+    }
+    if (scene == "floatingupdate") {
+      m.compact = m.floating = true;
+      m.sidebar = WindowLayout::kMinSidebar;
+      state.media = "t_b";
+      state.hovered = "example.com";
+    }
+  }
   if (scene == "hovered" || scene == "fresh" || scene == "aging" ||
       scene == "stale") {
     state.hovered = EditUrl(GURL("https://example.com/today%27s%20news"));
@@ -274,10 +310,16 @@ int main(int argc, char** argv) {
                                 "wide",           "second",
                                 "icons",          "fresh",
                                 "aging",          "stale",
+                                "update",         "downloading",
+                                "unpacking",      "preparing",
+                                "ready",          "floatingupdate",
                                 "littleorigin",   "littleempty",
                                 "privatepath",    "privateempty",
                                 "privateopening", "privatedownload",
-                                "privatesplit",   "othereditor"}) {
+                                "privatesplit",   "othereditor",
+                                "installing",     "checking",
+                                "current",        "failed",
+                                "uncheckable"}) {
     auto state = yozora::Scene(name, width, height);
     const yozora::WindowLayout layout(state.metrics);
     auto* entry = output.EnsureDict(name);

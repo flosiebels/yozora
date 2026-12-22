@@ -183,6 +183,140 @@ TEST(FindSessionTest, PrivateTermsSurviveStepsWithoutOverwritingSharedFind) {
   EXPECT_EQ("new selection", find.text());
 }
 
+TEST(WindowFrameTest, UpdateReplacesBuildAgeAboveTheFooter) {
+  FrameState s;
+  s.metrics.width = 820;
+  s.metrics.height = 620;
+  s.built_at = 1;
+  auto render = [&](Surface surface = Surface::kFrame) {
+    return base::WriteJson(PaintWindow(surface, s, WindowLayout(s.metrics)))
+        .value();
+  };
+  const auto original = render();
+  EXPECT_FALSE(original.contains("update-card"));
+  EXPECT_TRUE(original.contains("build-note"));
+
+  s.update.version = "0.2.2";
+  s.update.stage = BrowserUpdate::Stage::kAvailable;
+  s.update.can_act = true;
+  const auto available = render();
+  EXPECT_TRUE(available.contains("Update available"));
+  EXPECT_TRUE(available.contains("Click to install"));
+  EXPECT_TRUE(available.contains("Yozora 0.2.2"));
+  EXPECT_FALSE(available.contains("build-note"));
+  EXPECT_FALSE(available.contains("progressbar"));
+  EXPECT_TRUE(available.contains("install-update"));
+  EXPECT_FALSE(available.contains("restart-to-update"));
+  EXPECT_LT(available.find("space-strip"), available.find("update-card"));
+  EXPECT_LT(available.find("update-card"), available.find("sidebar-footer"));
+
+  s.update.stage = BrowserUpdate::Stage::kReady;
+  s.metrics.compact = s.metrics.floating = true;
+  EXPECT_FALSE(render().contains("update-card"));
+  const auto floating = render(Surface::kOverlay);
+  EXPECT_TRUE(floating.contains("Update ready"));
+  EXPECT_TRUE(floating.contains("Click to restart"));
+  EXPECT_TRUE(floating.contains("Restart now to install Yozora 0.2.2."));
+  EXPECT_TRUE(floating.contains("restart-to-update"));
+  EXPECT_FALSE(floating.contains("install-update"));
+  EXPECT_FALSE(floating.contains("progressbar"));
+  s.update = {};
+  EXPECT_FALSE(render(Surface::kOverlay).contains("update-card"));
+  EXPECT_TRUE(render(Surface::kOverlay).contains("build-note"));
+}
+
+TEST(WindowFrameTest, UpdateProgressFollowsSparkleStages) {
+  using Stage = BrowserUpdate::Stage;
+  FrameState s;
+  s.metrics.width = 820;
+  s.metrics.height = 620;
+  s.update.version = "0.2.2";
+  auto render = [&](Stage stage) {
+    s.update.stage = stage;
+    return base::WriteJson(
+               PaintWindow(Surface::kFrame, s, WindowLayout(s.metrics)))
+        .value();
+  };
+  // How many of the three parts are finished, and how many are under way.
+  auto count = [](std::string_view view, std::string_view mark) {
+    int found = 0;
+    for (size_t at = view.find(mark); at != view.npos;
+         at = view.find(mark, at + mark.size())) {
+      ++found;
+    }
+    return found;
+  };
+  const auto available = render(Stage::kAvailable);
+  EXPECT_EQ(0, count(available, "data-done"));
+  EXPECT_EQ(0, count(available, "data-current"));
+  EXPECT_FALSE(available.contains("data-busy"));
+
+  EXPECT_FALSE(render(Stage::kDownloading).contains("update-size"));
+  s.update.download_size = "184 MB";
+  const auto downloading = render(Stage::kDownloading);
+  EXPECT_TRUE(downloading.contains("Downloading…"));
+  EXPECT_TRUE(downloading.contains("184 MB"));
+  EXPECT_TRUE(downloading.contains("data-busy"));
+  EXPECT_TRUE(downloading.contains("progressbar"));
+  EXPECT_FALSE(downloading.contains("aria-valuenow"));
+  EXPECT_EQ(0, count(downloading, "data-done"));
+  EXPECT_EQ(1, count(downloading, "data-current"));
+  EXPECT_FALSE(downloading.contains("update-cue"));
+
+  const auto unpacking = render(Stage::kUnpacking);
+  EXPECT_TRUE(unpacking.contains("Unpacking…"));
+  EXPECT_FALSE(unpacking.contains("184 MB"));
+  EXPECT_EQ(1, count(unpacking, "data-done"));
+  EXPECT_EQ(1, count(unpacking, "data-current"));
+  const auto preparing = render(Stage::kPreparing);
+  EXPECT_TRUE(preparing.contains("Preparing…"));
+  EXPECT_EQ(2, count(preparing, "data-done"));
+  EXPECT_EQ(1, count(preparing, "data-current"));
+
+  const auto ready = render(Stage::kReady);
+  EXPECT_EQ(3, count(ready, "data-done"));
+  EXPECT_EQ(0, count(ready, "data-current"));
+  EXPECT_FALSE(ready.contains("data-busy"));
+  EXPECT_FALSE(ready.contains("progressbar"));
+
+  const auto installing = render(Stage::kInstalling);
+  EXPECT_TRUE(installing.contains("Installing…"));
+  EXPECT_TRUE(installing.contains("progressbar"));
+  EXPECT_EQ(0, count(installing, "data-done"));
+  EXPECT_EQ(3, count(installing, "data-current"));
+  EXPECT_FALSE(installing.contains("update-cue"));
+}
+
+TEST(WindowFrameTest, UpdateCardAnswersACheck) {
+  using Stage = BrowserUpdate::Stage;
+  FrameState s;
+  s.metrics.width = 820;
+  s.metrics.height = 620;
+  auto render = [&](BrowserUpdate update) {
+    s.update = std::move(update);
+    return base::WriteJson(
+               PaintWindow(Surface::kFrame, s, WindowLayout(s.metrics)))
+        .value();
+  };
+  const auto checking = render({.stage = Stage::kChecking});
+  EXPECT_TRUE(checking.contains("Checking…"));
+  EXPECT_TRUE(checking.contains("progressbar"));
+  const auto current = render({.version = "0.2.2", .stage = Stage::kCurrent});
+  EXPECT_TRUE(current.contains("Up to date"));
+  EXPECT_TRUE(current.contains("Yozora 0.2.2"));
+  EXPECT_FALSE(current.contains("progressbar"));
+  EXPECT_FALSE(current.contains("update-cue"));
+  const auto offline = render(
+      {.stage = Stage::kFailed, .problem = "You are offline.", .can_act = true});
+  EXPECT_TRUE(offline.contains("Couldn’t check"));
+  EXPECT_TRUE(offline.contains("Click to try again"));
+  EXPECT_TRUE(offline.contains("You are offline."));
+  EXPECT_TRUE(offline.contains("check-for-update"));
+  const auto failed =
+      render({.version = "0.2.2", .stage = Stage::kFailed, .can_act = true});
+  EXPECT_TRUE(failed.contains("Update failed"));
+}
+
 TEST(WindowFrameTest, PrivateBarShowsThePrivateSpaceBadge) {
   const WorkspaceState incognito("private");
   const auto& space = incognito.First();

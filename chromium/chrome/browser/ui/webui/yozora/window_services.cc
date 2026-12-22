@@ -67,6 +67,7 @@
 #include "chrome/browser/ui/webui/yozora/yozora_prefs.h"
 #include "chrome/browser/ui/webui/yozora/yozora_profiles.h"
 #include "chrome/browser/ui/webui/yozora/yozora_shell_host.h"
+#include "chrome/browser/ui/webui/yozora/yozora_updater.h"
 #include "chrome/browser/ui/yozora/address.h"
 #include "chrome/common/chrome_isolated_world_ids.h"
 #include "chrome/common/pref_names.h"
@@ -215,6 +216,14 @@ bool IsToOpen(const std::optional<GURL>& url) {
   return url && url->is_valid() && !url->SchemeIs(url::kJavaScriptScheme);
 }
 
+// The update card was asked for while no window could show it.
+bool g_reveal_update = false;
+
+bool HasSidebar(BrowserWindowInterface* browser) {
+  return browser->GetType() == BrowserWindowInterface::TYPE_NORMAL &&
+         !browser->GetProfile()->IsOffTheRecord() && !IsLittle(browser);
+}
+
 }  // namespace
 
 WindowController::WindowController(BrowserWindowInterface* browser,
@@ -227,9 +236,14 @@ WindowController::WindowController(BrowserWindowInterface* browser,
       overlay_(overlay->GetWeakPtr()),
       scrim_(scrim->GetWeakPtr()) {
   Handlers()[browser_] = this;
+  if (HasSidebar(browser_)) {
+    revealed_for_update_ = floating_ = std::exchange(g_reveal_update, false);
+  }
   workspace_.on_error_ =
       base::BindRepeating(&WindowController::Toast, weak_factory_.GetWeakPtr());
   workspace_changed_ = workspace_.Observe(
+      base::BindRepeating(&WindowController::Schedule, base::Unretained(this)));
+  update_changed_ = ObserveUpdates(
       base::BindRepeating(&WindowController::Schedule, base::Unretained(this)));
   became_active_ = browser_->RegisterDidBecomeActive(base::BindRepeating(
       &WindowController::OnWindowStateChanged, base::Unretained(this)));
@@ -330,6 +344,35 @@ bool WindowController::TakeCommand(BrowserWindowInterface* browser, int code) {
   const auto it = Handlers().find(browser);
   return it != Handlers().end() && it->second->Connected() &&
          it->second->Command(code);
+}
+
+// static
+bool WindowController::RevealUpdate() {
+  WindowController* found = nullptr;
+  ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
+      [&](BrowserWindowInterface* browser) {
+        const auto it = Handlers().find(browser);
+        if (it != Handlers().end() && HasSidebar(browser)) {
+          found = it->second;
+        }
+        return !found;
+      });
+  if (!found) {
+    g_reveal_update = true;
+    return false;
+  }
+  if (ui::BaseWindow* const window = found->browser_->GetWindow()) {
+    if (window->IsMinimized()) {
+      window->Restore();
+    }
+    window->Activate();
+  }
+  if (!found->floating_) {
+    found->revealed_for_update_ = found->floating_ = true;
+    found->instant_ = false;
+  }
+  found->Schedule();
+  return true;
 }
 
 bool WindowController::RouteLink(const GURL& url) {

@@ -158,7 +158,7 @@ export function gestures(root, send) {
   root.addEventListener('pointerup', e => {
     release(e);
     if (!e.target.closest('.sidebar,.tab-strip') ||
-        e.target.closest('.extension-button,.extensions,.inline-edit')) return;
+        e.target.closest('.extension-button,.extensions,.inline-edit,.update-card')) return;
     clearTimeout(returnFocus);
     returnFocus = setTimeout(() => {
       if (!(document.activeElement instanceof HTMLInputElement)) send('focus-page');

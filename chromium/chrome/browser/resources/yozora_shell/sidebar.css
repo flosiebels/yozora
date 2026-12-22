@@ -294,6 +294,384 @@
   color: light-dark(#dc2626, #f87171);
 }
 
+/* Browser update */
+/* The dial stands where a tab has its icon, the words where it has its title.
+   Colour is kept for what can be clicked: work under way is drawn in ink. */
+.update-card {
+  container-type: inline-size;
+  position: relative;
+  flex: none;
+  height: 50px;
+  margin: 2px 2px 6px;
+  overflow: clip;
+  background: var(--yz-selected);
+  box-shadow: var(--yz-selected-shadow);
+}
+
+/* The light the dial throws on the card. It reaches further under the
+   pointer, and goes in while there is work. */
+.update-card::before {
+  content: '';
+  position: absolute;
+  top: -135px;
+  left: -141px;
+  width: 320px;
+  height: 320px;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--yz-accent) 15%, transparent),
+    color-mix(in srgb, var(--yz-accent) 6%, transparent) 55%,
+    transparent
+  );
+  pointer-events: none;
+}
+
+.update-card[data-ring]::before {
+  scale: 0;
+}
+
+.update-card:has(.update-action:enabled:hover)::before {
+  scale: 1;
+  transform: scale(2);
+}
+
+.update-card:has(.update-action:enabled:active) {
+  scale: 0.985;
+}
+
+.update-action {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0 10px 0 37px;
+}
+
+.update-action:enabled {
+  padding-right: 30px;
+}
+
+/* New words come in over the old, in the same two rows. */
+.update-copy {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.update-title,
+.update-note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.update-title {
+  grid-area: 1 / 1;
+  font-weight: 600;
+}
+
+.update-note,
+.update-size {
+  grid-area: 2 / 1;
+  color: var(--yz-text-muted);
+  font-size: 11.5px;
+}
+
+.update-size {
+  justify-self: end;
+}
+
+.update-cue {
+  position: absolute;
+  right: 9px;
+  width: 15px;
+  height: 15px;
+  color: var(--yz-text-muted);
+}
+
+.update-dial {
+  position: absolute;
+  top: 13px;
+  left: 7px;
+  width: 24px;
+  height: 24px;
+  pointer-events: none;
+}
+
+/* A solid button, drawn in behind its arrow while there is work. */
+.update-dial::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 1px;
+  border-radius: 50%;
+  background: light-dark(var(--yz-accent), color-mix(in srgb, var(--yz-accent) 20%, white));
+}
+
+.update-card[data-ring] .update-dial::before {
+  scale: 0;
+}
+
+/* A third of the ring that is left then: an arc its ink shows through. */
+.update-step {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, currentcolor 22%, transparent);
+  mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="red" stroke-width="2" stroke-linecap="round"><path d="M14.23 2.25A10 10 0 0 1 21.56 14.94"/></svg>');
+  opacity: 0;
+}
+
+.update-card[data-ring] .update-step {
+  opacity: 1;
+}
+
+.update-step:nth-child(2) {
+  rotate: 120deg;
+}
+
+.update-step:nth-child(3) {
+  rotate: 240deg;
+}
+
+/* The ink is turned out of sight until its third is done. */
+.update-step::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(currentcolor 120deg, transparent 0);
+  rotate: -120deg;
+}
+
+.update-step[data-done]::before {
+  rotate: 0deg;
+}
+
+/* Up is new, down is coming in. From there it goes on round to up again. */
+.update-arrow {
+  position: absolute;
+  z-index: 1;
+  top: 5px;
+  left: 5px;
+  width: 14px;
+  height: 14px;
+  rotate: 1turn;
+  color: var(--yz-page);
+  stroke-width: 3;
+}
+
+.update-card[data-ring] .update-arrow {
+  color: inherit;
+}
+
+/* How a check went, in place of the arrow. */
+.update-mark {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 12px;
+  height: 12px;
+  stroke-width: 3;
+}
+
+.update-card[data-stage='available'] .update-arrow,
+.update-card[data-stage='checking'] .update-arrow {
+  rotate: 0deg;
+}
+
+.update-card[data-stage='downloading'] .update-arrow {
+  rotate: 0.5turn;
+}
+
+@container (width < 188px) {
+  .update-action:enabled {
+    padding-right: 10px;
+  }
+
+  .update-size,
+  .update-cue {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update-step[data-current]::before {
+    opacity: 0.5;
+    rotate: 0deg;
+  }
+}
+
+/* Every change is a transition between two states, so that one that comes
+   early carries on from where the last had got to. */
+@media (prefers-reduced-motion: no-preference) {
+  /* It opens its room before it shows, and is never squeezed into it. Until
+     then it lies over what is above it, and takes no clicks meant for that. */
+  .update-card {
+    transition:
+      margin-top 0.42s var(--yz-spring),
+      opacity 0.3s 0.09s var(--yz-ease),
+      translate 0.3s 0.09s var(--yz-ease),
+      visibility 0s 0.09s,
+      scale var(--yz-fast) ease;
+  }
+
+  .update-card[data-leaving] {
+    margin-top: -56px;
+    opacity: 0;
+    translate: 0 8px;
+    transition-duration: 0.42s, 0.14s, 0.14s;
+    transition-delay: 0s;
+  }
+
+  .update-copy > *,
+  .update-mark,
+  .update-cue {
+    transition:
+      opacity 0.3s 0.07s var(--yz-ease),
+      translate 0.3s 0.07s var(--yz-ease),
+      rotate 0.3s var(--yz-ease);
+  }
+
+  .update-copy > .update-note {
+    transition-delay: 0.11s;
+  }
+
+  .update-copy > [data-leaving],
+  .update-mark[data-leaving],
+  .update-cue[data-leaving] {
+    opacity: 0;
+    translate: 0 -5px;
+    transition-duration: 0.11s;
+    transition-delay: 0s;
+  }
+
+  .update-action:enabled:hover .update-cue {
+    translate: 2px 0;
+    transition-delay: 0s;
+  }
+
+  .update-card[data-stage='available'] .update-action:enabled:hover .update-cue {
+    translate: 0 2px;
+  }
+
+  .update-card:is([data-stage='ready'], [data-stage='failed']) .update-action:enabled:hover .update-cue {
+    rotate: 60deg;
+    translate: none;
+  }
+
+  /* Ready: the last third is drawn, colour opens from behind the arrow, and
+     its light goes on across the card. */
+  .update-dial {
+    transition: scale 0.42s 0.17s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+
+  .update-dial::before {
+    transition: scale 0.42s 0.16s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+
+  .update-card::before {
+    transition:
+      scale 0.8s 0.26s var(--yz-ease),
+      transform 0.3s var(--yz-ease);
+  }
+
+  .update-step {
+    transition: opacity 0.1s 0.5s;
+  }
+
+  .update-step::before {
+    transition: rotate 0.36s var(--yz-ease);
+  }
+
+  .update-arrow {
+    transition:
+      rotate 0.5s var(--yz-spring),
+      color 0.1s 0.2s;
+  }
+
+  /* Work begins the other way round, and does not keep anyone waiting. */
+  .update-card[data-ring]::before,
+  .update-card[data-ring] .update-dial::before {
+    transition-duration: 0.3s;
+    transition-timing-function: var(--yz-ease);
+  }
+
+  .update-card[data-ring]::before,
+  .update-card[data-ring] .update-dial::before,
+  .update-card[data-ring] .update-step {
+    transition-delay: 0s;
+  }
+
+  .update-card[data-ring] .update-arrow {
+    transition-delay: 0s, 0.04s;
+  }
+
+  .update-card[data-stage='installing'] .update-step::before {
+    transition: none;
+  }
+
+  /* One light goes round the ring while there is work, and shows in the
+     thirds that are being worked on. At rest it stands still. */
+  .update-step::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: conic-gradient(transparent, currentcolor 144deg, transparent 150deg);
+    opacity: 0;
+    transition: opacity 0.2s 0.3s;
+    animation: update-orbit 2.1s linear infinite paused;
+  }
+
+  .update-step:nth-child(2)::after {
+    animation-delay: -1.4s;
+  }
+
+  .update-step:nth-child(3)::after {
+    animation-delay: -0.7s;
+  }
+
+  .update-card[data-busy] .update-step::after {
+    animation-play-state: running;
+  }
+
+  .update-step[data-current]::after {
+    opacity: 1;
+    transition-delay: 0.1s;
+  }
+
+  @starting-style {
+    .update-card[data-arriving] {
+      margin-top: -56px;
+      visibility: hidden;
+      opacity: 0;
+      translate: 0 8px;
+    }
+
+    .update-card[data-arriving]::before,
+    .update-card[data-arriving] .update-dial {
+      scale: 0;
+    }
+
+    .update-copy > [data-arriving],
+    .update-mark[data-arriving],
+    .update-cue[data-arriving] {
+      opacity: 0;
+      translate: 0 4px;
+    }
+  }
+}
+
+@keyframes update-orbit {
+  from {
+    rotate: -144deg;
+  }
+  to {
+    rotate: 216deg;
+  }
+}
+
 /* BuildNote */
 /* One quiet line, in the sidebar's own text colour; a little louder once the
    build is old enough that it should be replaced. */
@@ -317,6 +695,33 @@
 
 .build-note:hover {
   background: var(--yz-element-hover);
+}
+
+/* It changes places with the card of an update, in step with it. */
+@media (prefers-reduced-motion: no-preference) {
+  .build-note[data-arriving],
+  .build-note[data-leaving] {
+    interpolate-size: allow-keywords;
+    overflow: hidden;
+    transition: 0.42s var(--yz-spring);
+    transition-property: height, margin-bottom, padding-block, opacity;
+  }
+
+  .build-note[data-leaving] {
+    height: 0;
+    margin-bottom: 0;
+    padding-block: 0;
+    opacity: 0;
+  }
+
+  @starting-style {
+    .build-note[data-arriving] {
+      height: 0;
+      margin-bottom: 0;
+      padding-block: 0;
+      opacity: 0;
+    }
+  }
 }
 
 /* FavoritesGrid */
@@ -432,7 +837,7 @@
 .hovered-link {
   position: absolute;
   right: var(--yz-sidebar-padding);
-  bottom: 44px;
+  bottom: 6px;
   left: var(--yz-sidebar-padding);
   z-index: 3;
   padding: 5px 9px;
@@ -455,10 +860,9 @@
   }
 }
 
-/* With the line about an old build above the foot, the pill sits above
-   that line and not on it. */
+/* Keep the original gap above the build warning. */
 .sidebar:has(.build-note:not([hidden])) .hovered-link {
-  bottom: 74px;
+  bottom: 7px;
 }
 
 /* MediaBar */
