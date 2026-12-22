@@ -21,6 +21,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/webui/yozora/yozora_shell_host.h"
+#include "chrome/browser/ui/webui/yozora/yozora_updater.h"
 #include "chrome/browser/ui/yozora/address.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
@@ -387,6 +388,7 @@ FrameState WindowController::Snapshot() {
   metrics.find = find_.open();
   metrics.toast = !toast_.empty();
   metrics.notices = static_cast<int>(frame.notices.size());
+  frame.update = AvailableUpdate();
 #if defined(OFFICIAL_BUILD)
   frame.built_at = base::GetBuildTime().InMillisecondsFSinceUnixEpoch();
 #endif

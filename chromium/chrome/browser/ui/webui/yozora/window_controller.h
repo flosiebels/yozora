@@ -285,6 +285,7 @@ class WindowController final
   base::CallbackListSubscription became_active_;
   base::CallbackListSubscription became_inactive_;
   base::CallbackListSubscription fullscreen_changed_;
+  base::CallbackListSubscription update_changed_;
   // Finds the pages that go with what is typed, the way the browser's
   // address bar does. Made when first asked.
   std::unique_ptr<AutocompleteController> autocomplete_;

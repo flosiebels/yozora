@@ -16,6 +16,8 @@ Yozora requires an Apple silicon Mac running macOS 13 or later.
 open the archive and drag Yozora into Applications.
 
 Yozora checks for updates automatically and installs them when you quit.
+The card at the bottom of the sidebar shows download and preparation progress.
+When the update is ready, click the card to review it or install it sooner.
 You can turn automatic updates off in **Settings → About Yozora**.
 
 ## Settings

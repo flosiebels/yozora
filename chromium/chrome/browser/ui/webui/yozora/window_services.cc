@@ -67,6 +67,7 @@
 #include "chrome/browser/ui/webui/yozora/yozora_prefs.h"
 #include "chrome/browser/ui/webui/yozora/yozora_profiles.h"
 #include "chrome/browser/ui/webui/yozora/yozora_shell_host.h"
+#include "chrome/browser/ui/webui/yozora/yozora_updater.h"
 #include "chrome/browser/ui/yozora/address.h"
 #include "chrome/common/chrome_isolated_world_ids.h"
 #include "chrome/common/pref_names.h"
@@ -230,6 +231,8 @@ WindowController::WindowController(BrowserWindowInterface* browser,
   workspace_.on_error_ =
       base::BindRepeating(&WindowController::Toast, weak_factory_.GetWeakPtr());
   workspace_changed_ = workspace_.Observe(
+      base::BindRepeating(&WindowController::Schedule, base::Unretained(this)));
+  update_changed_ = ObserveUpdates(
       base::BindRepeating(&WindowController::Schedule, base::Unretained(this)));
   became_active_ = browser_->RegisterDidBecomeActive(base::BindRepeating(
       &WindowController::OnWindowStateChanged, base::Unretained(this)));

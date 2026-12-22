@@ -328,6 +328,70 @@ void SpacePane(Control& strip,
     segment.Button({}, "Close tab", "close", "X", id);
   }
 }
+struct UpdateStep {
+  std::string_view title;
+  std::string_view icon;
+  int completed;
+};
+
+UpdateStep DescribeUpdate(BrowserUpdate::Stage stage) {
+  using Stage = BrowserUpdate::Stage;
+  switch (stage) {
+    case Stage::kAvailable:
+      return {"Update available", "ArrowUp", 0};
+    case Stage::kDownloading:
+      return {"Downloading…", "ArrowDownToLine", 0};
+    case Stage::kUnpacking:
+      return {"Unpacking…", "RotateCw", 1};
+    case Stage::kPreparing:
+      return {"Preparing update", "RotateCw", 2};
+    case Stage::kReady:
+      return {"Update ready", "ArrowUp", 3};
+    case Stage::kInstalling:
+      return {"Installing…", "RotateCw", 0};
+  }
+}
+
+void UpdateCard(Control& sidebar, const BrowserUpdate& update) {
+  using Stage = BrowserUpdate::Stage;
+  const auto step = DescribeUpdate(update.stage);
+  const bool ready = update.stage == Stage::kReady;
+  const bool busy = !ready && update.stage != Stage::kAvailable;
+  const std::string release = "Yozora " + update.version;
+  auto& card = sidebar.Add("update-card squircle no-drag")
+                   .Attr("aria-live", "polite")
+                   .Attr("aria-atomic", "true")
+                   .Flag("data-busy", busy);
+  auto& action =
+      card.Button("update-action squircle", {}, "show-update")
+          .Flag("disabled", !update.can_show)
+          .Attr("aria-haspopup", "dialog")
+          .Tooltip(ready ? release + " will install when you quit" : release);
+  action.Span("update-icon").Icon(step.icon);
+  auto& copy = action.Span("update-copy");
+  copy.Span("update-title", step.title).Key(step.title);
+  auto& version = copy.Span("update-version", release);
+  if (update.stage == Stage::kDownloading && !update.download_size.empty())
+    version.Span("update-size", " · " + update.download_size);
+  if (update.can_show)
+    action.Icon("ChevronRight", "update-chevron");
+
+  // The three segments count completed steps, not elapsed time or bytes.
+  // Keep the track mounted so it can fill and fold away when ready.
+  auto& track = card.Span("update-progress");
+  if (busy) {
+    track.Attr("role", "progressbar").Attr("aria-label", step.title);
+  } else {
+    track.Attr("aria-hidden", "true");
+  }
+  const int steps = update.stage == Stage::kInstalling ? 1 : 3;
+  for (int i = 0; i < steps; ++i) {
+    track.Span("update-segment")
+        .Flag("data-done", i < step.completed)
+        .Flag("data-current", busy && i == step.completed);
+  }
+}
+
 void Footer(Control& sidebar, const FrameState& s) {
   auto& bar = sidebar.Add("sidebar-footer no-drag");
   auto& left = bar.Add("sidebar-footer-side");
@@ -409,6 +473,8 @@ void AddSidebar(Control& root, const FrameState& s) {
       found == s.spaces.end() ? 0 : static_cast<int>(s.spaces.begin() - found);
   for (const auto& space : s.spaces)
     SpacePane(strip, s, space, offset++);
+  if (!s.hovered.empty())
+    strip.Add("hovered-link").Attr("aria-hidden", "true").Text(s.hovered);
   if (auto* media = s.Find(s.media)) {
     auto& player = sidebar.Add("media-bar squircle no-drag", "section")
                        .Attr("aria-label", "Playing in another tab");
@@ -425,9 +491,9 @@ void AddSidebar(Control& root, const FrameState& s) {
     player.Button("media-bar-button media-bar-dismiss", "Hide player",
                   "dismiss-media", "X", media->id);
   }
-  if (!s.hovered.empty())
-    sidebar.Add("hovered-link").Attr("aria-hidden", "true").Text(s.hovered);
-  if (s.built_at > 0)
+  if (!s.update.version.empty())
+    UpdateCard(sidebar, s.update);
+  else if (s.built_at > 0)
     sidebar.Button("build-note no-drag", {}, "about").Flag("hidden", true);
   Footer(sidebar, s);
 }

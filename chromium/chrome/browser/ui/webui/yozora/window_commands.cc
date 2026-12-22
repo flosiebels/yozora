@@ -24,6 +24,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/webui/yozora/yozora_find_text.h"
 #include "chrome/browser/ui/webui/yozora/yozora_shell_host.h"
+#include "chrome/browser/ui/webui/yozora/yozora_updater.h"
 #include "chrome/browser/ui/yozora/address.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
@@ -547,6 +548,8 @@ void WindowController::Activate(mojom::GesturePtr e) {
     workspace_.ClearTabs();
   else if (name == "about")
     workspace_.OpenPage("about");
+  else if (name == "show-update")
+    ShowAvailableUpdate();
   else if (name == "new-tab")
     Command(IDC_NEW_TAB);
   else if (name == "edit-url")

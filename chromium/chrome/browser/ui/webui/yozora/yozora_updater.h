@@ -6,6 +6,9 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_YOZORA_YOZORA_UPDATER_H_
 #define CHROME_BROWSER_UI_WEBUI_YOZORA_YOZORA_UPDATER_H_
 
+#include "base/callback_list.h"
+#include "chrome/browser/ui/yozora/browser_update.h"
+
 // Keeping the browser up to date. The work is done by Sparkle, a framework
 // that yozora/package.sh puts into the app: it asks the feed the app names
 // whether there is a newer version, fetches it, checks that it was signed
@@ -25,6 +28,11 @@ void SetUpdatesAutomatic(bool automatic);
 // Whether this build keeps itself up to date: it names a feed, and Sparkle
 // is there and was started.
 bool UpdaterRuns();
+
+// Reading or observing the current offer never starts a check.
+BrowserUpdate AvailableUpdate();
+base::CallbackListSubscription ObserveUpdates(base::RepeatingClosure callback);
+void ShowAvailableUpdate();
 
 }  // namespace yozora
 

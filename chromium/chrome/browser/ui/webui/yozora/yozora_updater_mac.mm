@@ -7,17 +7,28 @@
 
 #import <AppKit/AppKit.h>
 
+#include <utility>
+
 #include "base/apple/bundle_locations.h"
 #include "base/command_line.h"
+#include "base/strings/string_util.h"
+#include "base/strings/sys_string_conversions.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/ui/webui/yozora/yozora_prefs.h"
 #include "chrome/common/chrome_switches.h"
 #include "components/prefs/pref_service.h"
 
+using UpdateStage = yozora::BrowserUpdate::Stage;
+
 // What is used of Sparkle. It is declared here and not taken from Sparkle's
 // headers because Sparkle is loaded while the browser runs, and only into
 // the browser's main process: nothing of it is linked. The names and types
-// are those of SPUUpdater.h and SPUStandardUpdaterController.h.
+// are those of Sparkle's updater, controller and appcast item.
+@interface SUAppcastItem : NSObject
+@property(nonatomic, readonly) NSString* displayVersionString;
+@property(nonatomic, readonly) uint64_t contentLength;
+@end
+
 @interface SPUUpdater : NSObject
 @property(nonatomic) BOOL automaticallyChecksForUpdates;
 @property(nonatomic, readonly) BOOL canCheckForUpdates;
@@ -37,11 +48,17 @@
 - (void)startAutomatic:(BOOL)automatic;
 - (void)setAutomatic:(BOOL)automatic;
 - (BOOL)runs;
+- (yozora::BrowserUpdate)availableUpdate;
+- (base::CallbackListSubscription)observeUpdates:
+    (base::RepeatingClosure)callback;
 @end
 
 @implementation YozoraUpdater {
   // Sparkle's updater with its own windows. Nil in a build without a feed.
   SPUStandardUpdaterController* __strong _sparkle;
+  yozora::BrowserUpdate _update;
+  BOOL _scheduledOnQuit;
+  base::RepeatingClosureList _changes;
 }
 
 + (YozoraUpdater*)shared {
@@ -64,7 +81,7 @@
   }
   Class sparkle = NSClassFromString(@"SPUStandardUpdaterController");
   _sparkle = [[sparkle alloc] initWithStartingUpdater:NO
-                                      updaterDelegate:nil
+                                      updaterDelegate:self
                                    userDriverDelegate:nil];
   _sparkle.updater.automaticallyChecksForUpdates = automatic;
   [_sparkle startUpdater];
@@ -81,6 +98,90 @@
 
 - (BOOL)runs {
   return _sparkle != nil;
+}
+
+- (yozora::BrowserUpdate)availableUpdate {
+  auto update = _update;
+  update.can_show = !update.version.empty() &&
+                    update.stage != UpdateStage::kInstalling &&
+                    _sparkle.updater.canCheckForUpdates;
+  return update;
+}
+
+- (base::CallbackListSubscription)observeUpdates:
+    (base::RepeatingClosure)callback {
+  return _changes.Add(std::move(callback));
+}
+
+// SPUUpdaterDelegate. Sparkle reports both automatic and manual checks here.
+- (void)updater:(SPUUpdater*)updater didFindValidUpdate:(SUAppcastItem*)item {
+  std::string version;
+  base::TruncateUTF8ToByteSize(
+      base::SysNSStringToUTF8(item.displayVersionString), 64, &version);
+  // Reviewing a staged update reports the same release a second time.
+  // Keep the ready state until the user makes a choice in Sparkle.
+  if (_update.stage != UpdateStage::kReady || _update.version != version) {
+    _update = {.version = std::move(version)};
+  }
+  _changes.Notify();
+}
+
+// For silent downloads Sparkle reports the archive size and stage changes,
+// but no bytes received. The sidebar animates between these callbacks.
+- (void)updater:(SPUUpdater*)updater
+    willDownloadUpdate:(SUAppcastItem*)item
+           withRequest:(NSMutableURLRequest*)request {
+  _update.stage = UpdateStage::kDownloading;
+  _update.download_size.clear();
+  const uint64_t size = item.contentLength;
+  if (size > 0 && size <= INT64_MAX) {
+    _update.download_size = base::SysNSStringToUTF8([NSByteCountFormatter
+        stringFromByteCount:static_cast<int64_t>(size)
+                 countStyle:NSByteCountFormatterCountStyleFile]);
+  }
+  _changes.Notify();
+}
+
+// Sparkle can also resume from an archive it downloaded earlier.
+- (void)updater:(SPUUpdater*)updater willExtractUpdate:(SUAppcastItem*)item {
+  _update.stage = UpdateStage::kUnpacking;
+  _update.download_size.clear();
+  _changes.Notify();
+}
+
+- (void)updater:(SPUUpdater*)updater didExtractUpdate:(SUAppcastItem*)item {
+  _update.stage = UpdateStage::kPreparing;
+  _changes.Notify();
+}
+
+- (void)updater:(SPUUpdater*)updater willInstallUpdate:(SUAppcastItem*)item {
+  _update.stage = UpdateStage::kInstalling;
+  _changes.Notify();
+}
+
+- (BOOL)updater:(SPUUpdater*)updater
+       willInstallUpdateOnQuit:(SUAppcastItem*)item
+    immediateInstallationBlock:(void (^)(void))install {
+  _scheduledOnQuit = YES;
+  // Leave the scheduler and installation in Sparkle's hands.
+  return NO;
+}
+
+- (void)updater:(SPUUpdater*)updater
+    didFinishUpdateCycleForUpdateCheck:(NSInteger)check
+                                 error:(NSError*)error {
+  const bool scheduled = std::exchange(_scheduledOnQuit, NO);
+  if (_update.version.empty()) {
+    return;
+  }
+  // Only a successful silent download outlives its check. At this point
+  // Sparkle can present it again. A skipped or dismissed offer goes away.
+  if (scheduled && !error) {
+    _update.stage = UpdateStage::kReady;
+  } else {
+    _update = {};
+  }
+  _changes.Notify();
 }
 
 - (void)checkForUpdates:(id)sender {
@@ -114,6 +215,20 @@ void SetUpdatesAutomatic(bool automatic) {
 
 bool UpdaterRuns() {
   return [[YozoraUpdater shared] runs];
+}
+
+BrowserUpdate AvailableUpdate() {
+  return [[YozoraUpdater shared] availableUpdate];
+}
+
+base::CallbackListSubscription ObserveUpdates(base::RepeatingClosure callback) {
+  return [[YozoraUpdater shared] observeUpdates:std::move(callback)];
+}
+
+void ShowAvailableUpdate() {
+  if (AvailableUpdate().can_show) {
+    [[YozoraUpdater shared] checkForUpdates:nil];
+  }
 }
 
 }  // namespace yozora

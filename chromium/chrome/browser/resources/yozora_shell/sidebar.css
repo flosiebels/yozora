@@ -294,6 +294,264 @@
   color: light-dark(#dc2626, #f87171);
 }
 
+/* Browser update */
+.update-card {
+  --update-bg: color-mix(in srgb, var(--yz-selected) 50%, var(--yz-panel));
+  --update-ink: light-dark(var(--yz-accent), color-mix(in srgb, var(--yz-accent) 70%, white));
+  container-type: inline-size;
+  flex: none;
+  min-height: 0;
+  margin: 2px 2px 6px;
+  overflow: clip;
+  background:
+    linear-gradient(110deg, color-mix(in srgb, var(--yz-accent) 13%, transparent), transparent),
+    var(--update-bg);
+  box-shadow: var(--yz-selected-shadow);
+}
+
+.update-action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px;
+}
+
+.update-card:has(.update-action:enabled:hover) {
+  background-color: color-mix(in srgb, var(--update-bg) 90%, var(--yz-accent));
+}
+
+.update-card:has(.update-action:enabled:active) {
+  scale: 0.985;
+}
+
+.update-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--update-ink);
+  color: var(--yz-page);
+}
+
+.update-icon svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.4;
+}
+
+.update-copy {
+  display: grid;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.update-title,
+.update-version {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.update-title {
+  font-weight: 600;
+}
+
+.update-version {
+  color: var(--yz-text-muted);
+  font-size: 11.5px;
+}
+
+.update-chevron {
+  width: 15px;
+  height: 15px;
+  color: var(--yz-text-muted);
+}
+
+.update-progress {
+  display: flex;
+  gap: 3px;
+  height: 0;
+  margin: 0 10px;
+  opacity: 0;
+}
+
+.update-card[data-busy] .update-progress {
+  height: 4px;
+  margin-bottom: 10px;
+  opacity: 1;
+}
+
+.update-segment {
+  flex: 1;
+  overflow: clip;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--update-ink) 16%, transparent);
+}
+
+.update-segment[data-done]::before {
+  content: '';
+  display: block;
+  height: 100%;
+  background: var(--update-ink);
+  transform-origin: left;
+}
+
+.update-segment[data-current] {
+  background: color-mix(in srgb, var(--update-ink) 43%, transparent);
+}
+
+@container (width < 198px) {
+  .update-icon {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .update-card {
+    /* Make room for the card without jumping the player or the tab list. */
+    interpolate-size: allow-keywords;
+    animation:
+      update-expand 320ms var(--yz-ease),
+      update-card-in 420ms 50ms var(--yz-spring) backwards;
+    transition: scale var(--yz-fast) ease, background-color var(--yz-medium) ease;
+  }
+
+  /* Let the last segment finish before folding the track away. */
+  .update-progress {
+    transition:
+      opacity 140ms 300ms ease,
+      height 240ms 350ms var(--yz-ease),
+      margin-bottom 240ms 350ms var(--yz-ease);
+  }
+
+  .update-card[data-busy] .update-progress {
+    transition-delay: 0ms;
+  }
+
+  .update-segment[data-done]::before {
+    animation: update-fill 270ms var(--yz-ease);
+  }
+
+  .update-segment[data-current]::before {
+    content: '';
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, var(--update-ink) 65%, transparent);
+    animation: update-flow 1.4s linear infinite;
+  }
+
+  .update-icon .lucide-arrow-down-to-line path:not(:last-child) {
+    animation: update-download 1.4s ease-in-out infinite;
+  }
+
+  .update-icon .lucide-rotate-cw {
+    animation: update-spin 1.6s linear infinite;
+  }
+
+  .update-card:not([data-busy]) .update-icon {
+    animation: update-pulse 650ms 120ms ease-out;
+  }
+
+  .update-icon .lucide-arrow-up {
+    animation: update-arrow-in 480ms 80ms ease-out backwards;
+  }
+
+  .update-title {
+    animation: update-title-in 300ms var(--yz-ease);
+  }
+
+  .update-size,
+  .update-chevron {
+    animation: update-title-in 240ms var(--yz-ease);
+  }
+
+  .update-chevron {
+    transition: translate var(--yz-medium) var(--yz-ease);
+  }
+
+  .update-card:hover .update-chevron {
+    translate: 2px 0;
+  }
+}
+
+@keyframes update-expand {
+  from {
+    height: 0;
+    margin-block: 0;
+  }
+}
+
+@keyframes update-flow {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 100% 0;
+  }
+}
+
+@keyframes update-fill {
+  from {
+    scale: 0 1;
+  }
+}
+
+@keyframes update-download {
+  25% {
+    translate: 0 -2px;
+  }
+  55% {
+    translate: 0 1.5px;
+  }
+}
+
+@keyframes update-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@keyframes update-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.94);
+  }
+}
+
+@keyframes update-pulse {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--yz-accent) 48%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 9px transparent;
+  }
+}
+
+@keyframes update-arrow-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+  45% {
+    opacity: 1;
+    translate: 0 -3px;
+  }
+  72% {
+    translate: 0 1px;
+  }
+}
+
+@keyframes update-title-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
 /* BuildNote */
 /* One quiet line, in the sidebar's own text colour; a little louder once the
    build is old enough that it should be replaced. */
@@ -432,7 +690,7 @@
 .hovered-link {
   position: absolute;
   right: var(--yz-sidebar-padding);
-  bottom: 44px;
+  bottom: 6px;
   left: var(--yz-sidebar-padding);
   z-index: 3;
   padding: 5px 9px;
@@ -455,10 +713,9 @@
   }
 }
 
-/* With the line about an old build above the foot, the pill sits above
-   that line and not on it. */
+/* Keep the original gap above the build warning. */
 .sidebar:has(.build-note:not([hidden])) .hovered-link {
-  bottom: 74px;
+  bottom: 7px;
 }
 
 /* MediaBar */

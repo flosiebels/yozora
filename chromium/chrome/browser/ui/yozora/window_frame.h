@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/values.h"
+#include "chrome/browser/ui/yozora/browser_update.h"
 #include "chrome/browser/ui/yozora/window_layout.h"
 #include "chrome/browser/ui/yozora/workspace_state.h"
 
@@ -101,6 +102,7 @@ struct FrameNotice {
 // registered surfaces. Session data, profile prefs and menu actions stay here.
 struct FrameState {
   WindowMetrics metrics;
+  BrowserUpdate update;
   std::vector<FrameSpace> spaces;
   std::vector<Shortcut> favorites;
   std::map<std::string, FrameTab, std::less<>> tabs;
