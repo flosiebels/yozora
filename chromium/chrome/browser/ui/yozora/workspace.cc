@@ -530,8 +530,11 @@ void Workspace::RetireSpare(base::WeakPtr<content::WebContents> page) {
 }
 
 void Workspace::OpenPage(std::string_view page) {
-  if (page == "settings" || page == "whiteboards" || page == "archive" ||
-      page == "welcome") {
+  if (page == "settings") {
+    Open(GURL("chrome://settings/"));
+  } else if (page == "about") {
+    Open(GURL("chrome://settings/help"));
+  } else if (page == "whiteboards" || page == "archive" || page == "welcome") {
     Open(GURL("chrome://yozora-shell/tab.html?page=" + std::string(page)));
   }
 }
@@ -798,17 +801,15 @@ void Workspace::ReportError(std::string text) {
     on_error_.Run(std::move(text));
 }
 
-void Workspace::SetLittleWindows(bool on) {
-  if (!IsPrivate()) {
-    state_.data().EnsureDict("settings")->Set("littleWindows", on);
-    Commit();
-  }
+bool Workspace::SetLittleWindows(bool on) {
+  if (IsPrivate())
+    return false;
+  state_.data().EnsureDict("settings")->Set("littleWindows", on);
+  return Commit();
 }
 
-void Workspace::SetArchiveHours(int hours) {
-  if (!IsPrivate() && state_.SetArchiveHours(hours)) {
-    Commit();
-  }
+bool Workspace::SetArchiveHours(int hours) {
+  return !IsPrivate() && state_.SetArchiveHours(hours) && Commit();
 }
 
 bool Workspace::SetRoute(std::string pattern, std::string space) {

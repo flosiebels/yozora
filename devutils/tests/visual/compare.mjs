@@ -29,17 +29,16 @@ const standard = [
   'default', 'tabs', 'tabs-frame-dark', 'theme', 'compact', 'private', 'little', 'split',
   'loading', 'fullscreen', 'work', 'floating-overlay', 'peek-scrim', 'newtab-overlay',
   'quit-overlay', 'find-overlay', 'toast-overlay', 'editor-overlay', 'swipe-frame-light-140',
-  ...['settings', 'welcome', 'archive', 'whiteboards', 'board'].flatMap(scene =>
+  // Settings is a native Chromium page now. Its screenshot belongs to
+  // yozora/check.mjs, separate from comparisons with the archived shell.
+  ...['welcome', 'archive', 'whiteboards', 'board'].flatMap(scene =>
     [scene + '-page', scene + '-page-dark']),
   ...['rect', 'pen', 'text', 'shape', 'styled', 'export', 'zoom', 'note'].map(action =>
     'board-page-light-100-' + action),
-  'settings-page-light-100-scroll650', 'settings-page-light-100-scroll1550',
   'welcome-page-light-100-scroll800',
   ...['light', 'dark'].flatMap(scheme => [
     'welcome-page-' + scheme + '-100-scroll0-manual',
     'welcome-page-' + scheme + '-100-scroll740-manual',
-    'settings-page-' + scheme + '-100-scroll710-manual',
-    'settings-page-' + scheme + '-100-scroll1450-manual',
   ]),
   ...animate.flatMap(view => times.map(time => view + '-light-' + time)),
   'extensions-frame-light-92-open', 'extensions-frame-dark-92-open',
@@ -73,7 +72,7 @@ const standard = [
   'split-frame-light-65-segment', 'private-frame-light-50-hover',
   ...['icons', 'fresh', 'aging', 'stale'].flatMap(scene =>
     ['light', 'dark'].flatMap(scheme => [48, 150].map(ms => [scene, 'frame', scheme, ms].join('-')))),
-  'settings-page-light-50-toggle', 'settings-page-dark-90-toggle',
+  'welcome-page-light-50-toggle', 'welcome-page-dark-90-toggle',
 ];
 const retina = [
   'icons-frame-light-87', 'icons-frame-dark-128', 'fresh-frame-dark-78', 'aging-frame-light-70',
@@ -84,9 +83,9 @@ const retina = [
   'floating-overlay-dark-105', 'work-frame-dark-105', 'peek-scrim-dark-101',
   'newtab-overlay-light-90', 'find-overlay-dark-104', 'editor-overlay-dark-105', 'othereditor-overlay-light-105',
   'quit-overlay-dark-105', 'swipe-frame-dark-145', 'theme-frame-light-101',
-  'settings-page-light-0-toggle', 'settings-page-light-45-toggle',
-  'settings-page-light-95-toggle', 'settings-page-light-160-toggle',
-  'settings-page-dark-101', 'board-page-dark-101-shape', 'welcome-page-light-101',
+  'welcome-page-light-0-toggle', 'welcome-page-light-45-toggle',
+  'welcome-page-light-95-toggle', 'welcome-page-light-160-toggle',
+  'welcome-page-dark-101', 'board-page-dark-101-shape', 'welcome-page-light-101',
   'board-page-dark-101-pen', 'whiteboards-page-light-101', 'archive-page-dark-101',
 ];
 const small = [
@@ -95,7 +94,7 @@ const small = [
   'tabs-frame-light', 'split-frame-light', 'compact-frame-light', 'private-frame-dark',
   'littleorigin-frame-dark', 'littleempty-overlay-light', 'little-frame-light', 'fullscreen-frame-light', 'floating-overlay-light', 'work-frame-light',
   'peek-scrim-light', 'newtab-overlay-light', 'find-overlay-dark', 'editor-overlay-light', 'othereditor-overlay-dark',
-  'quit-overlay-light', 'swipe-frame-light', 'theme-frame-dark', 'settings-page-light',
+  'quit-overlay-light', 'swipe-frame-light', 'theme-frame-dark',
   'board-page-dark', 'welcome-page-light', 'whiteboards-page-light', 'archive-page-dark',
 ].map(scene => scene + '-109');
 

@@ -24,23 +24,31 @@ const fixture = () => {
   const local = params.has('manual');
   const state = {
     incognito: location.search.includes('private=1'), profile: 'Default',
-    archiveHours: 24, littleWindows: false, updates: !local, automaticUpdates: true,
-    appIcon: 'sunset', searchSuggestions: false, confirmToQuit: true,
-    version: '0.1.2', chromiumVersion: '159.0.8154.112',
-    built: local ? Date.now() - 37 * 86400000 : 0,
-    spaceId: 's_a', spaces: [
-      {id: 's_a', name: 'Personal', icon: '🌙', profile: 'default'},
-      {id: 's_b', name: 'Work', icon: '💼', profile: 'default'},
+    archiveHours: 24, searchSuggestions: false,
+    spaces: [
+      {id: 's_a', name: 'Personal', icon: '🌙'},
+      {id: 's_b', name: 'Work', icon: '💼'},
     ],
-    routes: [{pattern: 'example.com', spaceId: 's_b'}],
     archived: [{id: 't_a', title: 'Notebook', url: 'https://example.com/',
       spaceId: 's_a', archivedAt: 1712345678901}],
   };
   const writes = [];
+  const prefs = {updates: !local, automaticUpdates: true};
   globalThis.testWrites = writes;
   globalThis.testBlocker = {known: !params.has('starting'), on: true};
   return {
     async getPageState() {return {state};},
+    async getSettings() {return {state: prefs};},
+    openDestination(name) {writes.push(['open', name]);},
+    setSearchSuggestions(on) {
+      state.searchSuggestions = on;
+      writes.push(['suggestions', on]);
+    },
+    async setAutomaticUpdates(on) {
+      prefs.automaticUpdates = on;
+      writes.push(['updates', on]);
+      return {done: true};
+    },
     async getBookmarksBar() {return {entries: [{title: 'Reading', url: 'https://example.org/', children: []}]};},
     async pinBookmarks(indices) {return {count: indices.length};},
     async isDefaultBrowser() {return {isDefault: !local};},
@@ -62,21 +70,15 @@ const fixture = () => {
       localStorage.setItem('boards', JSON.stringify([text]));
       return {done: true};
     },
-    setSetting(key, value) {writes.push([key, value]);},
-    setAppIcon(value) {writes.push(['icon', value]);},
-    async setRoute(pattern, spaceId) {
-      state.routes = state.routes.filter(item => item.pattern !== pattern);
-      if (spaceId) state.routes.push({pattern, spaceId});
-      return {done: true};
-    },
     async restoreArchived(id) {
       state.archived = state.archived.filter(item => item.id !== id);
       return {done: true};
     },
   };
 };
-export const mock = 'export const Setting = {kSearchSuggestions:0,kAutomaticUpdates:2,kConfirmToQuit:1,kLittleWindows:3};' +
-    'export const PageHandler = {getRemote: ' + fixture.toString() + '};';
+export const mock = 'const handler = (' + fixture.toString() + ')();' +
+    'export const PageHandler = {getRemote: () => handler};' +
+    'export const SettingsHandler = PageHandler;';
 
 export function resource(name) {
   if (name === 'yozora_page.mojom-webui.js') return ['text/javascript', mock];

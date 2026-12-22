@@ -1,0 +1,187 @@
+/* Copyright 2026 The Yozora Authors
+ * SPDX-License-Identifier: GPL-3.0-only */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #import=chrome://resources/cr_elements/md_select_lit.css.js
+ * #import=../settings_shared_lit.css.js
+ * #include=settings-shared-lit md-select-lit
+ * #css_wrapper_metadata_end */
+
+:host(settings-yozora-about),
+:host(settings-yozora-blocker) {
+  display: block;
+}
+
+fieldset {
+  border: 0;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin: 0;
+  min-inline-size: 0;
+  padding: 18px var(--cr-section-padding) 12px;
+}
+
+fieldset label {
+  align-items: center;
+  border-radius: 9px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  gap: 6px;
+  padding: 8px 4px;
+  position: relative;
+}
+
+fieldset input {
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  position: absolute;
+  width: 100%;
+  cursor: inherit;
+}
+
+fieldset:disabled label {
+  cursor: default;
+  opacity: .6;
+}
+
+fieldset:enabled label:hover {
+  background: var(--cr-hover-background-color);
+}
+
+fieldset label:has(:checked) {
+  background: var(--yozora-accent-tint);
+  color: var(--yozora-accent);
+  font-weight: 500;
+  outline: 1.5px solid currentColor;
+  outline-offset: -1.5px;
+}
+
+fieldset label:has(:focus-visible) {
+  outline: 2px solid var(--cr-focus-outline-color);
+  outline-offset: 2px;
+}
+
+.icon {
+  aspect-ratio: 1;
+  background: url('chrome://settings/yozora/icons.png') no-repeat;
+  background-size: 600% 100%;
+  max-width: 100%;
+  width: 62px;
+}
+
+#hint {
+  padding: 0 var(--cr-section-padding) 16px;
+}
+
+#hours {
+  margin-inline-start: 16px;
+  width: 128px;
+}
+
+#addSite {
+  margin-inline-start: 12px;
+}
+
+form.cr-row {
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-block: 12px;
+  scroll-margin-block: 12px;
+}
+
+#site {
+  background: transparent;
+  border: 1px solid var(--yozora-border);
+  border-radius: 7px;
+  color: inherit;
+  flex: 2 1 155px;
+  font: inherit;
+  height: 34px;
+  min-width: 0;
+  padding-inline: 10px;
+}
+
+#space {
+  flex: 1 1 125px;
+  min-width: 0;
+  width: 0;
+}
+
+button {
+  background: var(--yozora-accent);
+  border: none;
+  border-radius: 7px;
+  color: var(--cr-card-background-color);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 500;
+  height: 36px;
+  padding: 0 16px;
+}
+
+button:hover {
+  opacity: .9;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: .6;
+}
+
+button:focus-visible,
+#site:focus {
+  outline: 2px solid var(--cr-focus-outline-color);
+  outline-offset: 1px;
+}
+
+.rule {
+  gap: 12px;
+}
+
+.rule bdi {
+  overflow-wrap: anywhere;
+  padding-block: 8px;
+}
+
+.rule bdi:first-child {
+  flex: 1;
+}
+
+.rule .secondary {
+  max-width: 40%;
+}
+
+.error {
+  color: var(--settings-error-color);
+  padding: 10px var(--cr-section-padding);
+  scroll-margin-block: 12px;
+}
+
+@media (max-width: 560px) {
+  fieldset {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  #site {
+    flex-basis: 100%;
+  }
+
+  #hours {
+    width: 108px;
+  }
+}
+
+@media (forced-colors: active) {
+  fieldset label:has(:checked) {
+    outline-color: Highlight;
+  }
+
+  button {
+    border: 1px solid ButtonText;
+  }
+}

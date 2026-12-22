@@ -20,6 +20,7 @@
 #include "chrome/browser/ui/webui/favicon_source.h"
 #include "chrome/browser/ui/webui/yozora/window_controller.h"
 #include "chrome/browser/ui/webui/yozora/yozora_page_handler.h"
+#include "chrome/browser/ui/webui/yozora/yozora_settings_handler.h"
 #include "chrome/browser/ui/webui/yozora/yozora_whiteboards.h"
 #include "chrome/grit/yozora_shell_resources.h"
 #include "chrome/grit/yozora_shell_resources_map.h"
@@ -132,6 +133,14 @@ void YozoraUI::BindInterface(
     return;
   handler_ = std::make_unique<PageHandler>(web_ui()->GetWebContents(),
                                            std::move(receiver));
+}
+
+void YozoraUI::BindInterface(
+    mojo::PendingReceiver<mojom::SettingsHandler> receiver) {
+  if (WindowController::IsSurface(web_ui()->GetWebContents()))
+    return;
+  settings_handler_ = std::make_unique<SettingsHandler>(
+      web_ui()->GetWebContents(), std::move(receiver));
 }
 
 void YozoraUI::BindInterface(

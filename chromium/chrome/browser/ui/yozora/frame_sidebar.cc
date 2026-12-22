@@ -428,7 +428,7 @@ void AddSidebar(Control& root, const FrameState& s) {
   if (!s.hovered.empty())
     sidebar.Add("hovered-link").Attr("aria-hidden", "true").Text(s.hovered);
   if (s.built_at > 0)
-    sidebar.Button("build-note no-drag", {}, "settings").Flag("hidden", true);
+    sidebar.Button("build-note no-drag", {}, "about").Flag("hidden", true);
   Footer(sidebar, s);
 }
 }  // namespace yozora

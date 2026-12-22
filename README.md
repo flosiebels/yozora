@@ -16,7 +16,15 @@ Yozora requires an Apple silicon Mac running macOS 13 or later.
 open the archive and drag Yozora into Applications.
 
 Yozora checks for updates automatically and installs them when you quit.
-You can turn automatic updates off in Settings.
+You can turn automatic updates off in **Settings → About Yozora**.
+
+## Settings
+
+Press **⌘,** or open `yozora://settings` to search Yozora and Chromium
+settings together. **Appearance & tabs** includes the Dock icon, tab
+archiving and rules for opening links in specific spaces.
+Find search suggestions under **Search engine** and uBlock Origin list
+updates under **Privacy and security**.
 
 ## What connects to the internet
 

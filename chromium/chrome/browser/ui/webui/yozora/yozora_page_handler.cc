@@ -11,11 +11,9 @@
 #include <utility>
 #include <vector>
 
-#include "base/build_time.h"
 #include "base/containers/flat_set.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
-#include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/no_destructor.h"
@@ -23,26 +21,19 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
-#include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/shell_integration.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/browser/ui/webui/yozora/window_controller.h"
-#include "chrome/browser/ui/webui/yozora/yozora_app_icon.h"
-#include "chrome/browser/ui/webui/yozora/yozora_blocker.h"
-#include "chrome/browser/ui/webui/yozora/yozora_prefs.h"
 #include "chrome/browser/ui/webui/yozora/yozora_profiles.h"
-#include "chrome/browser/ui/webui/yozora/yozora_updater.h"
-#include "chrome/browser/ui/webui/yozora/yozora_version.h"
 #include "chrome/browser/ui/webui/yozora/yozora_whiteboards.h"
 #include "chrome/browser/ui/yozora/workspace.h"
 #include "chrome/common/pref_names.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
 #include "components/prefs/pref_service.h"
-#include "components/version_info/version_info.h"
 #include "content/public/browser/web_contents.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
 
@@ -122,16 +113,9 @@ Workspace* PageHandler::GetWorkspace() const {
 
 void PageHandler::OpenDestination(const std::string& destination) {
   const std::pair<std::string_view, std::string_view> destinations[] = {
-      {"search", "chrome://settings/search"},
-      {"extensions", "chrome://extensions"},
-      {"store", "https://chromewebstore.google.com/category/extensions"},
-      {"passwords", "chrome://password-manager/passwords"},
-      {"privacy", "chrome://settings/privacy"},
       {"import", "chrome://settings/importData"},
       {"settings", "chrome://settings"},
-      {"archive", "chrome://yozora-shell/tab.html?page=archive"},
-      {"welcome", "chrome://yozora-shell/tab.html?page=welcome"},
-      {"preferences", "chrome://yozora-shell/tab.html?page=settings"},
+      {"appearance", "chrome://settings/appearance"},
   };
   auto* browser = webui::GetBrowserWindowInterface(contents_);
   if (!browser || browser->GetProfile() != profile_)
@@ -148,48 +132,23 @@ void PageHandler::GetPageState(GetPageStateCallback callback) {
   auto page = mojom::PageState::New();
   if (auto* browser = webui::GetBrowserWindowInterface(contents_)) {
     page->accent = WindowController::Accent(browser);
-    page->little = WindowController::IsLittleWindow(browser);
   }
   page->incognito = profile_->IsOffTheRecord();
   page->profile = page->incognito ? "private" : ProfileKey(profile_);
-  auto* local = g_browser_process->local_state();
-  page->app_icon = AppIcon();
   page->search_suggestions =
       profile_->GetPrefs()->GetBoolean(::prefs::kSearchSuggestEnabled);
-  page->confirm_to_quit = local->GetBoolean(::prefs::kConfirmToQuitEnabled);
-  page->automatic_updates = local->GetBoolean(prefs::kAutomaticUpdates);
-  page->chromium_version = std::string(version_info::GetVersionNumber());
-#if defined(OFFICIAL_BUILD)
-  page->built = base::GetBuildTime().InMillisecondsFSinceUnixEpoch();
-#endif
-  page->version = PackagedVersion();
-  page->updates = UpdaterRuns();
   if (auto* workspace = GetWorkspace()) {
     const auto& state = workspace->state();
-    page->space_id = workspace->current();
     for (const auto& value : *state.data().FindList("spaces")) {
       const auto* entry = value.GetIfDict();
-      if (entry && StringOr(*entry, "id") == page->space_id &&
+      if (entry && StringOr(*entry, "id") == workspace->current() &&
           entry->FindDict("theme"))
         page->theme = base::WriteJson(*entry->FindDict("theme")).value_or("");
     }
     page->archive_hours = state.ArchiveHours();
-    page->little_windows = state.data()
-                               .FindBoolByDottedPath("settings.littleWindows")
-                               .value_or(false);
     for (const auto& space : state.spaces()) {
-      page->spaces.push_back(mojom::SpaceInfo::New(space.id, space.name,
-                                                   space.icon, space.profile));
-    }
-    if (const auto* routes =
-            state.data().FindListByDottedPath("settings.linkRoutes")) {
-      for (const auto& route : *routes) {
-        if (route.is_dict()) {
-          page->routes.push_back(
-              mojom::Route::New(StringOr(route.GetDict(), "pattern"),
-                                StringOr(route.GetDict(), "spaceId")));
-        }
-      }
+      page->spaces.push_back(
+          mojom::SpaceInfo::New(space.id, space.name, space.icon));
     }
     if (const auto* archive = state.data().FindList("archived")) {
       for (const auto& entry : *archive) {
@@ -206,41 +165,10 @@ void PageHandler::GetPageState(GetPageStateCallback callback) {
   std::move(callback).Run(std::move(page));
 }
 
-void PageHandler::SetSetting(mojom::Setting setting, bool on) {
-  if (profile_->IsOffTheRecord()) {
-    return;
+void PageHandler::SetSearchSuggestions(bool on) {
+  if (!profile_->IsOffTheRecord()) {
+    profile_->GetPrefs()->SetBoolean(::prefs::kSearchSuggestEnabled, on);
   }
-  auto* local = g_browser_process->local_state();
-  switch (setting) {
-    case mojom::Setting::kSearchSuggestions:
-      profile_->GetPrefs()->SetBoolean(::prefs::kSearchSuggestEnabled, on);
-      break;
-    case mojom::Setting::kConfirmToQuit:
-      local->SetBoolean(::prefs::kConfirmToQuitEnabled, on);
-      break;
-    case mojom::Setting::kAutomaticUpdates:
-      local->SetBoolean(prefs::kAutomaticUpdates, on);
-      SetUpdatesAutomatic(on);
-      break;
-    case mojom::Setting::kLittleWindows:
-      if (auto* workspace = GetWorkspace()) {
-        workspace->SetLittleWindows(on);
-      }
-      break;
-  }
-}
-
-void PageHandler::SetArchiveHours(int32_t hours) {
-  if (auto* workspace = GetWorkspace()) {
-    workspace->SetArchiveHours(hours);
-  }
-}
-
-void PageHandler::SetRoute(const std::string& pattern,
-                           const std::string& space_id,
-                           SetRouteCallback callback) {
-  auto* workspace = GetWorkspace();
-  std::move(callback).Run(workspace && workspace->SetRoute(pattern, space_id));
 }
 
 void PageHandler::RestoreArchived(const std::string& id,
@@ -280,12 +208,6 @@ void PageHandler::PinBookmarks(const std::vector<uint32_t>& indices,
     }
   }
   std::move(callback).Run(workspace->ImportBookmarks(items));
-}
-
-void PageHandler::SetAppIcon(const std::string& name) {
-  if (!profile_->IsOffTheRecord()) {
-    yozora::SetAppIcon(name);
-  }
 }
 
 void PageHandler::ReadWhiteboards(ReadWhiteboardsCallback callback) {
@@ -335,36 +257,6 @@ void PageHandler::DeleteWhiteboard(const std::string& id,
       base::BindOnce(&yozora::DeleteWhiteboard, WhiteboardsDir(profile), id,
                      expected),
       mojo::WrapCallbackWithDefaultInvokeIfNotRun(std::move(callback), false));
-}
-
-void PageHandler::GetBlockerUpdates(GetBlockerUpdatesCallback callback) {
-  yozora::GetBlockerUpdates(profile_.get()->GetOriginalProfile(),
-                            mojo::WrapCallbackWithDefaultInvokeIfNotRun(
-                                std::move(callback), false, false));
-}
-
-void PageHandler::SetBlockerUpdates(bool on,
-                                    SetBlockerUpdatesCallback callback) {
-  Profile* const profile = profile_.get();
-  // A private window changes no setting.
-  if (profile->IsOffTheRecord()) {
-    std::move(callback).Run(false);
-    return;
-  }
-  auto* workspace = GetWorkspace();
-  auto result = base::BindOnce(
-      [](base::WeakPtr<Workspace> window, SetBlockerUpdatesCallback reply,
-         bool done) {
-        if (!done && window)
-          window->ReportError(
-              "The block lists were not switched: try again in a moment");
-        std::move(reply).Run(done);
-      },
-      workspace ? workspace->GetWeakPtr() : base::WeakPtr<Workspace>(),
-      std::move(callback));
-  yozora::SetBlockerUpdates(
-      profile, on,
-      mojo::WrapCallbackWithDefaultInvokeIfNotRun(std::move(result), false));
 }
 
 void PageHandler::IsDefaultBrowser(IsDefaultBrowserCallback callback) {

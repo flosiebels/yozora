@@ -16,8 +16,6 @@ namespace {
 constexpr std::string_view kOwnPage = "chrome://yozora-shell/tab.html?";
 
 std::string_view OwnTitle(std::string_view name) {
-  if (name == "settings")
-    return "Settings";
   if (name == "archive")
     return "Archived Tabs";
   if (name == "welcome")
@@ -114,7 +112,8 @@ std::string SidebarAddress(const GURL& url) {
   if (url.SchemeIs("chrome")) {
     if (auto page = OwnName(url); !page.empty())
       return std::string(OwnTitle(page));
-    // chrome://settings and yozora://settings open different pages.
+    if (url.host() == "settings")
+      return "Settings";
     return (OwnTitle(url.host()).empty() ? "yozora://" : "chrome://") +
            std::string(url.host());
   }

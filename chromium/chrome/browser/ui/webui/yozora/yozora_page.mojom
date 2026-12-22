@@ -5,20 +5,10 @@ module yozora.mojom;
 
 import "url/mojom/url.mojom";
 
-// The trusted settings, archive, welcome and whiteboard pages. This interface
-// has no window geometry, live tab, script execution or arbitrary pref APIs.
-enum Setting {
-  kSearchSuggestions,
-  kConfirmToQuit,
-  kAutomaticUpdates,
-  kLittleWindows,
-};
-
 struct SpaceInfo {
   string id;
   string name;
   string icon;
-  string profile;
 };
 
 struct Route {
@@ -37,23 +27,41 @@ struct ArchivedTab {
 struct PageState {
   string theme;
   string accent;
-  bool little;
   bool incognito;
   string profile;
+  array<SpaceInfo> spaces;
+  array<ArchivedTab> archived;
+  int32 archive_hours;
+  bool search_suggestions;
+};
+
+// Shared by chrome://settings and Welcome. Settings needs an archive count,
+// never a list of the addresses, bookmarks or whiteboards in a profile.
+struct SettingsState {
+  bool incognito;
+  bool can_edit_workspace;
   string space_id;
   array<SpaceInfo> spaces;
   array<Route> routes;
-  array<ArchivedTab> archived;
+  uint32 archived_count;
   int32 archive_hours;
   bool little_windows;
-  bool search_suggestions;
-  bool confirm_to_quit;
-  bool automatic_updates;
   string app_icon;
-  string chromium_version;
   double built;
-  string version;
   bool updates;
+  bool automatic_updates;
+};
+
+interface SettingsHandler {
+  GetSettings() => (SettingsState state);
+  SetLittleWindows(bool on) => (bool done);
+  SetArchiveHours(int32 hours) => (bool done);
+  // An empty space id removes the rule.
+  SetRoute(string pattern, string space_id) => (bool done);
+  SetAppIcon(string name) => (bool done);
+  SetAutomaticUpdates(bool on) => (bool done);
+  GetBlockerUpdates() => (bool known, bool on);
+  SetBlockerUpdates(bool on) => (bool done);
 };
 
 struct BookmarkEntry {
@@ -67,13 +75,11 @@ struct BrowserProfile {
   string name;
 };
 
+// Only the trusted archive, welcome and whiteboard pages.
 interface PageHandler {
   OpenDestination(string destination);
   GetPageState() => (PageState state);
-  SetSetting(Setting setting, bool on);
-  SetArchiveHours(int32 hours);
-  // An empty space id removes the rule.
-  SetRoute(string pattern, string space_id) => (bool done);
+  SetSearchSuggestions(bool on);
   RestoreArchived(string id) => (bool done);
   ForgetArchived(string id);
   ClearArchive();
@@ -81,9 +87,6 @@ interface PageHandler {
   PinBookmarks(array<uint32> indices) => (uint32 count);
   IsDefaultBrowser() => (bool is_default);
   SetAsDefaultBrowser();
-  SetAppIcon(string name);
-  GetBlockerUpdates() => (bool known, bool on);
-  SetBlockerUpdates(bool on) => (bool done);
   ReadWhiteboards() => (array<string> texts);
   WriteWhiteboard(string id, string text, double expected) => (bool done);
   DeleteWhiteboard(string id, double expected) => (bool done);

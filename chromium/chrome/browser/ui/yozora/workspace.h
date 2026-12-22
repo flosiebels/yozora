@@ -60,8 +60,8 @@ class Workspace final : public TabStripModelObserver {
   // The trusted content pages use these narrow operations. They cannot
   // replace the workspace document or write per-tab session metadata.
   void ReportError(std::string text);
-  void SetLittleWindows(bool on);
-  void SetArchiveHours(int hours);
+  bool SetLittleWindows(bool on);
+  bool SetArchiveHours(int hours);
   bool SetRoute(std::string pattern, std::string space);
   void ForgetArchived(std::string id);
   size_t ImportBookmarks(const std::vector<Shortcut>& entries);

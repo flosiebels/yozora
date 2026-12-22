@@ -31,22 +31,22 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   const pick = label => evaluate(
       'Array.from(document.querySelectorAll("button")).find(b => b.getAttribute("aria-label") === ' +
       JSON.stringify(label) + ').click()');
-  await go('settings', '.own-page-icons');
-  await wait('document.querySelectorAll(".own-page-icons input").length === 6');
-  await screenshot('settings');
-  await evaluate('document.querySelector("input[value=violet]").click()');
-  assert.deepEqual(await evaluate('testWrites.at(-1)'), ['icon', 'violet']);
+  // The actual Settings views and their native preference writes are exercised
+  // by yozora/check.mjs against the browser, outside this HTTP fixture.
+  await go('welcome', '[data-item=suggestions]');
+  await screenshot('welcome');
   await pick('Suggest searches while typing');
-  assert.deepEqual(await evaluate('testWrites.at(-1)'), [0, true]);
-  await evaluate('document.querySelector(".own-page-input").value = "docs.example.org"');
-  await click('Add');
-  await wait('document.body.innerText.includes("docs.example.org")');
-  await pick('Remove docs.example.org');
-  await wait('!document.body.innerText.includes("docs.example.org")');
+  assert.deepEqual(await evaluate('testWrites.at(-1)'), ['suggestions', true]);
+  await pick('Keep Yozora up to date');
+  assert.deepEqual(await evaluate('testWrites.at(-1)'), ['updates', false]);
+  await click('Open…');
+  assert.deepEqual(await evaluate('testWrites.at(-1)'), ['open', 'settings']);
   await size(390);
   await wait('document.documentElement.scrollWidth <= innerWidth');
   await screenshot('mobile');
   await go('archive', '.archive-open');
+  await click('Settings');
+  assert.deepEqual(await evaluate('testWrites.at(-1)'), ['open', 'appearance']);
   await evaluate('document.querySelector(".archive-open").click()');
   await wait('document.body.innerText.includes("Nothing has been archived")');
   await go('welcome&starting', '[data-item=blocker]');
@@ -68,11 +68,12 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   await go('welcome&manual', '[data-item=pin]');
   await wait('document.body.innerText.includes("Never. This build")');
   assert.equal(await evaluate('!!document.querySelector("[data-item=updates] button")'), false);
-  await go('settings&manual', '.own-page-icons');
-  await wait('document.body.innerText.includes("This build is 5 weeks old")');
-  assert.equal(await evaluate('!!document.querySelector("[data-item=updates]")'), false);
-  await go('settings&private=1', '.own-page-icons');
+  await go('welcome&private=1', '[data-item=pin]');
   assert.equal(await evaluate('document.querySelectorAll("input:enabled,[role=switch]").length'), 0);
+  await go('settings&private=1', '.own-page-button');
+  assert.equal(await evaluate('testWrites.length'), 0);
+  await click('Open Settings in a regular window');
+  assert.deepEqual(await evaluate('testWrites'), [['open', 'settings']]);
   await go('whiteboards&private=1', '.own-page-column');
   assert.equal(await evaluate('document.querySelectorAll(".wb-tab-new").length'), 0);
   await size(1140);
@@ -111,9 +112,9 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   await wait('document.querySelectorAll(".wb-menu button").length === 3');
   await click('Export');
   await screenshot('board');
-  await go('settings', '.own-page-icons');
+  await go('welcome', '[data-item=pin]');
   await go('whiteboards', '.wb-item');
   assert.equal(await evaluate(length), 1);
   assert.deepEqual(errors, []);
-  console.log('Passed settings, routing, narrow layout, private mode, archive, welcome and board editing.');
+  console.log('Passed settings shortcuts, narrow layout, private mode, archive, welcome and board editing.');
 });

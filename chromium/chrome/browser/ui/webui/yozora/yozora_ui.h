@@ -14,6 +14,7 @@
 
 namespace yozora {
 class PageHandler;
+class SettingsHandler;
 class YozoraUI;
 
 // Keep the existing host so saved links and restored tabs still work.
@@ -32,10 +33,13 @@ class YozoraUI final : public ui::MojoWebUIController {
 
   void BindInterface(mojo::PendingReceiver<mojom::PageHandler> receiver);
 
+  void BindInterface(mojo::PendingReceiver<mojom::SettingsHandler> receiver);
+
   void BindInterface(mojo::PendingReceiver<mojom::SurfaceHandler> receiver);
 
  private:
   std::unique_ptr<PageHandler> handler_;
+  std::unique_ptr<SettingsHandler> settings_handler_;
 
   WEB_UI_CONTROLLER_TYPE_DECL();
 };

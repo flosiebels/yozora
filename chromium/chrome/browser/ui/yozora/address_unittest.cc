@@ -39,13 +39,23 @@ TEST(Address, TypedAddressesAndQueries) {
   EXPECT_FALSE(ParseAddress("vbscript:alert(1)").url.is_valid());
   EXPECT_FALSE(ParseAddress("query").Resolve("javascript:%s").is_valid());
 }
-TEST(Address, SeparatesChromiumSettingsFromYozoraAndKeepsBoardUrlsShort) {
+TEST(Address, SettingsAliasesShareOnePageAndPreserveDeepLinks) {
   url::ScopedSchemeRegistryForTests schemes;
   url::AddStandardScheme("chrome", url::SCHEME_WITH_HOST);
-  const GURL settings("chrome://settings/privacy");
-  EXPECT_EQ(SidebarAddress(settings), "chrome://settings");
-  EXPECT_EQ(EditUrl(settings), "chrome://settings/privacy");
-  EXPECT_EQ(SidebarAddress(ParseAddress("yozora://settings").url), "Settings");
+  for (const auto* path : {"", "/privacy", "/appearance", "/importData",
+                           "/?search=archive+tabs", "/help#updates"}) {
+    const std::string shown = std::string("yozora://settings") + path;
+    const auto url = GURL(std::string("chrome://settings") + path);
+    EXPECT_EQ(ParseAddress(shown).url, url);
+    EXPECT_EQ(ParseAddress(url.spec()).url, url);
+    EXPECT_EQ(SidebarAddress(url), "Settings");
+    EXPECT_EQ(EditUrl(url), shown);
+  }
+}
+
+TEST(Address, KeepsBoardUrlsShort) {
+  url::ScopedSchemeRegistryForTests schemes;
+  url::AddStandardScheme("chrome", url::SCHEME_WITH_HOST);
   EXPECT_EQ(SidebarAddress(GURL("chrome://history/")), "yozora://history");
   for (const auto* query :
        {"page=whiteboards#board-123", "id=123&page=whiteboards",
