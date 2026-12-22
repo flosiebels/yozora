@@ -35,6 +35,9 @@
 # Each configuration has its own output directory (out/Release, out/Dev), so
 # both can exist side by side.
 #
+# The compile stage runs one Ninja job per 8 GiB of memory, at least one.
+# To resume with a single job, run YOZORA_BUILD_JOBS=1 ./yozora/build.sh -m release compile
+#
 # Upstream builds with the macOS SDK of the Xcode its CI uses. With a newer
 # Xcode installed, pass that older SDK with -s.
 # A configuration remembers the SDK it was given: -s is needed once for each.
@@ -87,8 +90,6 @@ fi
 if [[ -n "$sdk" ]]; then
   [[ -f "$sdk/SDKSettings.json" ]] || { echo "Not a macOS SDK: $sdk" >&2; exit 2; }
   sdk="$(cd "$sdk" && pwd -P)"
-  # bindgen asks xcrun for the SDK, and xcrun goes by this.
-  export SDKROOT="$sdk"
 fi
 
 # The build tools are run as `python3`, and need 3.13 or older.
@@ -288,23 +289,20 @@ stage_configure() {
   write_flags
   cd "$src"
 
-  # DevTools is bundled with esbuild, and the copy in the source tree is
-  # pruned: the one Homebrew installed stands in for it.
-  local version module
-  version="$(esbuild --version)"
-  module="$root/build/esbuild-node/node_modules/esbuild"
-  if [[ ! -f "$module/package.json" ]] ||
-    [[ "$(node -p 'require(process.argv[1]).version' "$module/package.json")" != "$version" ]]; then
-    npm install --prefix "$root/build/esbuild-node" --no-save --package-lock=false \
-      --no-bin-links --ignore-scripts --omit=optional --no-audit --no-fund "esbuild@$version"
+  # Bindgen asks xcrun for the SDK. Keep this override local to configuration.
+  # GN records mac_sdk_path for Clang, while ANGLE needs xcrun to discover
+  # Xcode's separate Metal toolchain when Ninja runs.
+  if [[ -n "$sdk" ]]; then
+    local -x SDKROOT="$sdk"
   fi
-  rm -rf third_party/devtools-frontend/src/node_modules/esbuild
-  ln -s "$module" third_party/devtools-frontend/src/node_modules/esbuild
 
-  [[ -x "$out/gn" ]] || ./tools/gn/bootstrap/bootstrap.py -o "$out/gn" --skip-generate-buildfiles
+  "$root/devutils/prepare_devtools.sh"
+
+  # Without CXX the bootstrap downloads another copy of clang from CIPD.
+  [[ -x "$out/gn" ]] || CXX=clang++ ./tools/gn/bootstrap/bootstrap.py -o "$out/gn" --skip-generate-buildfiles
   [[ -x third_party/rust-toolchain/bin/bindgen ]] || ./tools/rust/build_bindgen.py --skip-test
-    # Since Chromium 157: the tool that lets C++ call Rust, which the flags
-    # name (rust_crubit_root). Upstream's build_crubit.sh builds it.
+  # Since Chromium 157: the tool that lets C++ call Rust, which the flags
+  # name (rust_crubit_root). Upstream's build_crubit.sh builds it.
   [[ -x third_party/rust-toolchain/crubit/bin/cc_bindings_from_rs ]] || "$root/build_crubit.sh"
   "./$out/gn" gen "$out" --fail-on-unused-args
 }
@@ -317,7 +315,7 @@ stage_compile() {
     { echo "Run the icon stage first: the picture of Yozora's icons is not in the source." >&2; exit 1; }
   # Only the browser. Upstream also builds chromedriver, which it ships and
   # Yozora does not.
-  ninja -C "$out" chrome
+  python3 "$root/devutils/run_ninja.py" -C "$out" chrome
 }
 
 stage_run() {

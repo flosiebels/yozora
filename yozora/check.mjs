@@ -102,7 +102,10 @@ if (rounds > 0) {
     console.log(`\n── ${round} of ${rounds}: linking anew ──`);
     const now = new Date();
     utimesSync(touched, now, now);
-    const linked = spawnSync('ninja', ['-C', out, 'chrome'], { env, stdio: 'inherit' });
+    const linked = spawnSync('python3', [join(root, 'devutils/run_ninja.py'), '-C', out, 'chrome'], {
+      env,
+      stdio: 'inherit',
+    });
     if (linked.status !== 0) {
       console.error('The build failed; nothing was checked.');
       process.exit(2);

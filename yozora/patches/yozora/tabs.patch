@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/resource_coordinator/tab_lifecycle_unit.cc b/chrome/browser/resource_coordinator/tab_lifecycle_unit.cc
-index 6f872ee5a8..e4bcf7bdcd 100644
+index 3416296524..071a91c520 100644
 --- a/chrome/browser/resource_coordinator/tab_lifecycle_unit.cc
 +++ b/chrome/browser/resource_coordinator/tab_lifecycle_unit.cc
 @@ -34,6 +34,7 @@
@@ -22,7 +22,7 @@ index 6f872ee5a8..e4bcf7bdcd 100644
  
    // This ensures that on reload after discard, the document has
 diff --git a/chrome/browser/sessions/session_service_base.cc b/chrome/browser/sessions/session_service_base.cc
-index 8abe2da6fe..be9f8f94e9 100644
+index 59f610ada3..3a13f9457d 100644
 --- a/chrome/browser/sessions/session_service_base.cc
 +++ b/chrome/browser/sessions/session_service_base.cc
 @@ -27,6 +27,7 @@
@@ -33,7 +33,7 @@ index 8abe2da6fe..be9f8f94e9 100644
  #include "chrome/browser/ui/browser_init_state.h"
  #include "chrome/browser/ui/browser_window.h"
  #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
-@@ -675,6 +676,14 @@ void SessionServiceBase::BuildCommandsForTab(
+@@ -676,6 +677,14 @@ void SessionServiceBase::BuildCommandsForTab(
          sessions::CreatePinnedStateCommand(session_id, true));
    }
  
@@ -49,10 +49,10 @@ index 8abe2da6fe..be9f8f94e9 100644
    content::SessionStorageNamespaceHandle* session_storage_namespace =
        tab->GetController().GetDefaultSessionStorageNamespace();
 diff --git a/chrome/browser/ui/browser_live_tab_context.cc b/chrome/browser/ui/browser_live_tab_context.cc
-index d48ee3c659..8e0d161f7f 100644
+index cfca5cf128..0ab3b7dd87 100644
 --- a/chrome/browser/ui/browser_live_tab_context.cc
 +++ b/chrome/browser/ui/browser_live_tab_context.cc
-@@ -40,6 +40,7 @@
+@@ -41,6 +41,7 @@
  #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
  #include "chrome/browser/ui/ui_features.h"
  #include "chrome/browser/ui/window_metadata/window_metadata_controller.h"
@@ -60,20 +60,19 @@ index d48ee3c659..8e0d161f7f 100644
  #include "chrome/browser/web_applications/web_app_helpers.h"
  #include "components/saved_tab_groups/public/features.h"
  #include "components/saved_tab_groups/public/saved_tab_group.h"
-@@ -200,6 +201,8 @@ std::map<std::string, std::string> BrowserLiveTabContext::GetExtraDataForTab(
+@@ -201,6 +202,7 @@ std::map<std::string, std::string> BrowserLiveTabContext::GetExtraDataForTab(
+   tabs::TabInterface* const tab = tab_strip_model_->GetTabAtIndex(index);
  
-   glic::PopulateGlicExtraData(tab_strip_model_->GetTabAtIndex(index),
-                               &extra_data);
-+  yozora::PopulateTabExtraData(tab_strip_model_->GetWebContentsAt(index),
-+                               &extra_data);
- 
-   return extra_data;
- }
+   glic::PopulateGlicExtraData(tab, &extra_data);
++  yozora::PopulateTabExtraData(tab->GetContents(), &extra_data);
+   if (auto* contextual_tasks_controller =
+           contextual_tasks::ContextualTasksPanelController::From(
+               &browser_.get())) {
 diff --git a/chrome/browser/ui/browser_tabrestore.cc b/chrome/browser/ui/browser_tabrestore.cc
-index 6aca93a450..af8beecf55 100644
+index f2a9542aea..fed328ae03 100644
 --- a/chrome/browser/ui/browser_tabrestore.cc
 +++ b/chrome/browser/ui/browser_tabrestore.cc
-@@ -25,6 +25,7 @@
+@@ -26,6 +26,7 @@
  #include "chrome/browser/ui/tabs/tab_group_model.h"
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
  #include "chrome/browser/ui/webui_browser/webui_browser.h"
@@ -81,19 +80,19 @@ index 6aca93a450..af8beecf55 100644
  #include "chrome/common/buildflags.h"
  #include "components/sessions/content/content_serialized_navigation_builder.h"
  #include "components/tab_groups/tab_group_id.h"
-@@ -83,6 +84,7 @@ std::unique_ptr<WebContents> CreateRestoredTab(
+@@ -84,6 +85,7 @@ std::unique_ptr<WebContents> CreateRestoredTab(
                                 extension_app_id);
  
    glic::RestoreGlicStateFromExtraData(web_contents.get(), extra_data);
 +  yozora::RestoreTabDataFromExtraData(web_contents.get(), extra_data);
-   send_tab_to_self::SendTabToSelfActivationTracker::RestoreFromExtraData(
+   contextual_tasks::ContextualTasksTabRestoreData::RestoreFromExtraData(
        web_contents.get(), extra_data);
- 
+   send_tab_to_self::SendTabToSelfActivationTracker::RestoreFromExtraData(
 diff --git a/chrome/browser/ui/sessions/session_service_browser_helper.cc b/chrome/browser/ui/sessions/session_service_browser_helper.cc
-index 8844199eba..eef1ec9b5a 100644
+index 18329efc8f..d34dc52882 100644
 --- a/chrome/browser/ui/sessions/session_service_browser_helper.cc
 +++ b/chrome/browser/ui/sessions/session_service_browser_helper.cc
-@@ -129,6 +129,14 @@ void SessionServiceBrowserHelper::OnTabStripModelChanged(
+@@ -150,6 +150,14 @@ void SessionServiceBrowserHelper::OnTabStripModelChanged(
      case TabStripModelChange::kMoved: {
        auto* move = change.GetMove();
        SyncHistoryWithTabs(std::min(move->from_index, move->to_index));
@@ -109,7 +108,7 @@ index 8844199eba..eef1ec9b5a 100644
      }
      case TabStripModelChange::kReplaced: {
 diff --git a/chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/converters/tab_converters.cc b/chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/converters/tab_converters.cc
-index a977c8c6c8..f90f42f576 100644
+index e4f3a0d20b..4f4c31cdf4 100644
 --- a/chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/converters/tab_converters.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/converters/tab_converters.cc
 @@ -47,6 +47,15 @@ gfx::ImageSkia RasterizeThemedFavicon(tabs::TabInterface* tab,

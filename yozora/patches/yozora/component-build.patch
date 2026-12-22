@@ -1,8 +1,8 @@
 diff --git a/build/config/BUILD.gn b/build/config/BUILD.gn
-index e3a989f0f8..e7c14ed2e3 100644
+index b4494a7984..5cf5945285 100644
 --- a/build/config/BUILD.gn
 +++ b/build/config/BUILD.gn
-@@ -321,6 +321,14 @@ group("shared_library_deps") {
+@@ -331,6 +331,14 @@ group("shared_library_deps") {
    if (!toolchain_for_rust_host_build_tools) {
      public_deps = [ ":common_deps" ]
    }

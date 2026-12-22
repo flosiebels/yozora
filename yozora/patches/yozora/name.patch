@@ -18,10 +18,10 @@ index 6024d08e90..1536f657e5 100644
 -MAC_TEAM_ID=
 +MAC_TEAM_ID=DBCL8CPQ2L
 diff --git a/chrome/browser/browser_about_handler.cc b/chrome/browser/browser_about_handler.cc
-index 08949a6941..df69e37c9d 100644
+index 55f00f3c41..5d6d0831dd 100644
 --- a/chrome/browser/browser_about_handler.cc
 +++ b/chrome/browser/browser_about_handler.cc
-@@ -57,8 +57,11 @@ bool HandleChromeAboutAndChromeSyncRewrite(
+@@ -59,8 +59,11 @@ bool HandleChromeAboutAndChromeSyncRewrite(
  
    std::string host(url->GetHost());
    if (host == chrome::kChromeUIAboutHost) {
@@ -36,11 +36,11 @@ index 08949a6941..df69e37c9d 100644
  
    if (host != url->GetHost()) {
 diff --git a/chrome/browser/ui/webui/version/version_ui.cc b/chrome/browser/ui/webui/version/version_ui.cc
-index 7a9234630b..cca63480a2 100644
+index d550d79b12..cc9f28f6d8 100644
 --- a/chrome/browser/ui/webui/version/version_ui.cc
 +++ b/chrome/browser/ui/webui/version/version_ui.cc
 @@ -22,6 +22,7 @@
- #include "chrome/browser/browser_process_impl.h"
+ #include "chrome/browser/browser_process.h"
  #include "chrome/browser/profiles/profile.h"
  #include "chrome/browser/ui/webui/version/version_handler.h"
 +#include "chrome/browser/ui/webui/yozora/yozora_version.h"
@@ -72,7 +72,7 @@ diff --git a/chrome/common/chrome_paths_mac.mm b/chrome/common/chrome_paths_mac.
 index 6829c9cb92..f4a42dc537 100644
 --- a/chrome/common/chrome_paths_mac.mm
 +++ b/chrome/common/chrome_paths_mac.mm
-@@ -37,7 +37,9 @@ char* ProductDirNameForBundle(NSBundle* chrome_bundle) {
+@@ -37,7 +37,9 @@
  #elif BUILDFLAG(GOOGLE_CHROME_BRANDING)
        product_dir_name = "Google/Chrome";
  #else
@@ -87,7 +87,7 @@ diff --git a/components/os_crypt/common/keychain_password_mac.mm b/components/os
 index 212b930952..ed4fbc019c 100644
 --- a/components/os_crypt/common/keychain_password_mac.mm
 +++ b/components/os_crypt/common/keychain_password_mac.mm
-@@ -35,8 +35,10 @@ namespace {
+@@ -35,8 +35,10 @@
  const char kDefaultServiceName[] = "Chrome Safe Storage";
  const char kDefaultAccountName[] = "Chrome";
  #else
@@ -143,7 +143,7 @@ index 1ea42f5100..29d3da7885 100644
    </ul>` : ''}`;
  }
 diff --git a/components/webui/chrome_urls/resources/app.ts b/components/webui/chrome_urls/resources/app.ts
-index a8e80b4902..646eec2e56 100644
+index 1fbdbc2e15..240f4ead8a 100644
 --- a/components/webui/chrome_urls/resources/app.ts
 +++ b/components/webui/chrome_urls/resources/app.ts
 @@ -178,6 +178,16 @@ export class ChromeUrlsAppElement extends CrLitElement {
@@ -164,7 +164,7 @@ index a8e80b4902..646eec2e56 100644
  
  declare global {
 diff --git a/components/webui/chrome_urls/resources/chrome_urls.html b/components/webui/chrome_urls/resources/chrome_urls.html
-index b36a3ef9be..22ae51513b 100644
+index 09beee59cb..7a45c3701d 100644
 --- a/components/webui/chrome_urls/resources/chrome_urls.html
 +++ b/components/webui/chrome_urls/resources/chrome_urls.html
 @@ -11,7 +11,7 @@
@@ -174,5 +174,5 @@ index b36a3ef9be..22ae51513b 100644
 -    <title>Chrome URLs</title>
 +    <title>Yozora URLs</title>
  <if expr="is_ios">
-     <script src="chrome://resources/js/ios/mojo_api.js"></script>
+     <script type="module" src="chrome://resources/js/ios/mojo_api.js"></script>
  </if>

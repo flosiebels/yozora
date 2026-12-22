@@ -693,7 +693,7 @@ index 0000000000..8dcee2c6e6
 +#endif  // CHROME_BROWSER_UI_VIEWS_FRAME_YOZORA_OVERLAY_VIEW_H_
 diff --git a/chrome/browser/ui/views/frame/yozora_page_view.cc b/chrome/browser/ui/views/frame/yozora_page_view.cc
 new file mode 100644
-index 0000000000..e20a0b2ff8
+index 0000000000..a5e7bcf5f4
 --- /dev/null
 +++ b/chrome/browser/ui/views/frame/yozora_page_view.cc
 @@ -0,0 +1,81 @@
@@ -706,7 +706,7 @@ index 0000000000..e20a0b2ff8
 +
 +#include "base/strings/string_number_conversions.h"
 +#include "chrome/browser/profiles/profile.h"
-+#include "chrome/browser/ui/browser.h"
++#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 +#include "chrome/browser/ui/views/frame/browser_view.h"
 +#include "chrome/browser/ui/webui/webui_embedding_context.h"
 +#include "content/public/browser/web_contents.h"
@@ -1010,10 +1010,10 @@ index 0000000000..8ca72e4bed
 +#endif  // CHROME_BROWSER_UI_VIEWS_FRAME_YOZORA_SCRIM_VIEW_H_
 diff --git a/chrome/browser/ui/views/frame/yozora_shell_view.cc b/chrome/browser/ui/views/frame/yozora_shell_view.cc
 new file mode 100644
-index 0000000000..42b8899949
+index 0000000000..74b5ef905f
 --- /dev/null
 +++ b/chrome/browser/ui/views/frame/yozora_shell_view.cc
-@@ -0,0 +1,625 @@
+@@ -0,0 +1,626 @@
 +// Copyright 2026 The Yozora Authors
 +// Part of Yozora, which is free software under the GNU General Public
 +// License, version 3: see yozora/LICENSE in Yozora's repository.
@@ -1024,6 +1024,7 @@ index 0000000000..42b8899949
 +#include <utility>
 +
 +#include "base/auto_reset.h"
++#include "base/containers/span.h"
 +#include "base/functional/bind.h"
 +#include "base/memory/weak_ptr.h"
 +#include "base/strings/utf_string_conversions.h"
@@ -1421,7 +1422,7 @@ index 0000000000..42b8899949
 +    buttons.push_back(std::move(button));
 +  };
 +  // Those the user has pinned, in their order; then the rest, by name.
-+  const std::vector<std::string>& pinned = model->GetPinnedActionIds();
++  const base::span<const std::string> pinned = model->GetPinnedActionIds();
 +  for (const std::string& id : pinned) {
 +    button_of(id);
 +  }
@@ -2015,10 +2016,10 @@ index 0000000000..3478b2e9ee
 +}  // namespace yozora
 diff --git a/chrome/browser/ui/webui/yozora/BUILD.gn b/chrome/browser/ui/webui/yozora/BUILD.gn
 new file mode 100644
-index 0000000000..81f79578b6
+index 0000000000..984c6a22da
 --- /dev/null
 +++ b/chrome/browser/ui/webui/yozora/BUILD.gn
-@@ -0,0 +1,138 @@
+@@ -0,0 +1,160 @@
 +# Copyright 2026 The Yozora Authors
 +# Part of Yozora, which is free software under the GNU General Public
 +# License, version 3: see yozora/LICENSE in Yozora's repository.
@@ -2028,6 +2029,8 @@ index 0000000000..81f79578b6
 +
 +source_set("yozora") {
 +  sources = [
++    "yozora_app_icon.h",
++    "yozora_links.h",
 +    "yozora_shell_handler.h",
 +    "yozora_shell_host.h",
 +    "yozora_shell_ui.h",
@@ -2038,16 +2041,23 @@ index 0000000000..81f79578b6
 +  public_deps = [
 +    ":mojo_bindings",
 +    "//base",
++    "//chrome/browser:command_updater_impl",
 +    "//chrome/browser/extensions",
++    "//chrome/browser/media/webrtc",
++    "//chrome/browser/profiles:profile_util",
++    "//chrome/browser/ui/toolbar",
 +    "//chrome/common",
 +    "//components/bookmarks/browser",
++    "//components/browser_apis/tab_strip:mojom",
++    "//components/browser_apis/tab_strip:mojom_ui_controller",
++    "//components/download/content/public",
 +    "//components/find_in_page",
++    "//components/infobars/core",
 +    "//components/omnibox/browser",
 +    "//components/prefs",
 +    "//components/search_engines",
-+    "//components/browser_apis/tab_strip:mojom",
-+    "//components/browser_apis/tab_strip:mojom_ui_controller",
 +    "//content/public/browser",
++    "//extensions/browser",
 +    "//mojo/public/cpp/bindings",
 +    "//ui/webui",
 +  ]
@@ -2083,15 +2093,11 @@ index 0000000000..81f79578b6
 +
 +source_set("impl") {
 +  sources = [
-+    "yozora_app_icon.h",
 +    "yozora_app_icon_mac.mm",
 +    "yozora_blocker.cc",
 +    "yozora_blocker.h",
-+    "yozora_whiteboards.cc",
-+    "yozora_whiteboards.h",
 +    "yozora_find_text.h",
 +    "yozora_find_text_mac.mm",
-+    "yozora_links.h",
 +    "yozora_profiles.cc",
 +    "yozora_profiles.h",
 +    "yozora_shell_handler.cc",
@@ -2099,34 +2105,48 @@ index 0000000000..81f79578b6
 +    "yozora_shell_ui.cc",
 +    "yozora_updater_mac.mm",
 +    "yozora_version_mac.mm",
++    "yozora_whiteboards.cc",
++    "yozora_whiteboards.h",
 +  ]
-+
-+  public_deps = [ "//chrome/browser:browser_public_dependencies" ]
 +
 +  deps = [
 +    ":prefs",
 +    ":tab_data",
 +    ":yozora",
++    "//base:build_time",
 +    "//chrome/app:command_ids",
++    "//chrome/browser:browser_process",
++    "//chrome/browser:primitives",
++    "//chrome/browser:shell_integration",
 +    "//chrome/browser/autocomplete",
-+    "//chrome/browser/extensions",
 +    "//chrome/browser/bookmarks",
++    "//chrome/browser/extensions",
 +    "//chrome/browser/history",
++    "//chrome/browser/lifetime",
++    "//chrome/browser/media/webrtc",
++    "//chrome/browser/profiles",
 +    "//chrome/browser/profiles:profile",
++    "//chrome/browser/resource_coordinator",
++    "//chrome/browser/resource_coordinator:mojo_bindings",
 +    "//chrome/browser/resources/yozora_shell:resources",
 +    "//chrome/browser/search_engines",
++    "//chrome/browser/sessions",
 +    "//chrome/browser/ui:browser_commands",
++    "//chrome/browser/ui:browser_tabstrip",
++    "//chrome/browser/ui:bubble_anchor_util",
++    "//chrome/browser/ui:simple_message_box_headers",
 +    "//chrome/browser/ui/browser_window",
++    "//chrome/browser/ui/browser_window:create_browser_window",
 +    "//chrome/browser/ui/exclusive_access",
 +    "//chrome/browser/ui/navigator",
 +    "//chrome/browser/ui/page_info",
++    "//chrome/browser/ui/tabs:tab_strip",
 +    "//chrome/browser/ui/tabs/tab_strip_api",
 +    "//chrome/browser/ui/tabs/tab_strip_api/controllers",
 +    "//chrome/browser/ui/webui:favicon_source",
 +    "//chrome/browser/ui/webui:webui_util",
 +    "//components/bookmarks/browser",
-+    "//components/version_info",
-+    "//components/browser_apis/tab_strip/resources:resources",
++    "//components/browser_apis/tab_strip/resources",
 +    "//components/content_settings/browser",
 +    "//components/download/content/public",
 +    "//components/download/public/common:public",
@@ -2137,13 +2157,16 @@ index 0000000000..81f79578b6
 +    "//components/omnibox/browser",
 +    "//components/prefs",
 +    "//components/search_engines",
++    "//components/sessions",
 +    "//components/split_tabs",
 +    "//components/tabs:public",
++    "//components/version_info",
 +    "//components/zoom",
 +    "//extensions/browser",
-+    "//third_party/metrics_proto",
 +    "//services/network/public/mojom",
++    "//third_party/metrics_proto",
 +    "//ui/base",
++    "//ui/base/mojom",
 +    "//ui/gfx/geometry",
 +    "//url",
 +  ]
@@ -3810,7 +3833,7 @@ index 0000000000..398d0e4eae
 +};
 diff --git a/chrome/browser/ui/webui/yozora/yozora_shell_handler.cc b/chrome/browser/ui/webui/yozora/yozora_shell_handler.cc
 new file mode 100644
-index 0000000000..ce1f44d96a
+index 0000000000..687615515d
 --- /dev/null
 +++ b/chrome/browser/ui/webui/yozora/yozora_shell_handler.cc
 @@ -0,0 +1,2520 @@
@@ -3947,7 +3970,7 @@ index 0000000000..ce1f44d96a
 +#include "ui/base/clipboard/clipboard_buffer.h"
 +#include "ui/base/clipboard/scoped_clipboard_writer.h"
 +#include "ui/base/page_transition_types.h"
-+#include "ui/base/window_open_disposition.h"
++#include "ui/base/mojom/window_open_disposition.mojom.h"
 +#include "ui/gfx/geometry/rect.h"
 +#include "ui/gfx/codec/png_codec.h"
 +#include "ui/gfx/geometry/size.h"
@@ -4247,7 +4270,7 @@ index 0000000000..ce1f44d96a
 +  }
 +  for (const GURL& link : links) {
 +    NavigateParams navigation(profile, link, ui::PAGE_TRANSITION_LINK);
-+    navigation.disposition = WindowOpenDisposition::NEW_FOREGROUND_TAB;
++    navigation.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
 +    navigation.window_action = NavigateParams::WindowAction::kShowWindow;
 +    ::Navigate(&navigation);
 +  }
@@ -4787,7 +4810,7 @@ index 0000000000..ce1f44d96a
 +    return;
 +  }
 +  NavigateParams params(browser_, url, ui::PAGE_TRANSITION_LINK);
-+  params.disposition = WindowOpenDisposition::NEW_BACKGROUND_TAB;
++  params.disposition = ui::mojom::WindowOpenDisposition::kNewBackgroundTab;
 +  // The browser's own, not this handler's Navigate().
 +  ::Navigate(&params);
 +  const tabs::TabInterface* const tab =
@@ -5179,7 +5202,7 @@ index 0000000000..ce1f44d96a
 +  // the places a user goes to.
 +  browser_->OpenURL(
 +      content::OpenURLParams(
-+          url, content::Referrer(), WindowOpenDisposition::CURRENT_TAB,
++          url, content::Referrer(), ui::mojom::WindowOpenDisposition::kCurrentTab,
 +          ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED |
 +                                    ui::PAGE_TRANSITION_FROM_ADDRESS_BAR),
 +          /*is_renderer_initiated=*/false),
@@ -5590,7 +5613,7 @@ index 0000000000..ce1f44d96a
 +          number))};
 +  if (IsToOpen(url)) {
 +    NavigateParams navigation(little, *url, ui::PAGE_TRANSITION_LINK);
-+    navigation.disposition = WindowOpenDisposition::NEW_FOREGROUND_TAB;
++    navigation.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
 +    ::Navigate(&navigation);
 +  } else {
 +    // The browser's own page for a new tab, which the shell keeps out of
@@ -5872,7 +5895,7 @@ index 0000000000..ce1f44d96a
 +      if (bar->GetLinkText().empty()) {
 +        return;
 +      }
-+      done = bar->LinkClicked(WindowOpenDisposition::NEW_FOREGROUND_TAB);
++      done = bar->LinkClicked(ui::mojom::WindowOpenDisposition::kNewForegroundTab);
 +      break;
 +    case mojom::NoticeAnswer::kDismiss:
 +      if (!bar->IsCloseable()) {
