@@ -19,7 +19,7 @@ const fills = new WeakMap();
 // [data-leaving], for when the parent is already on screen. Painted along
 // with it, as in a second window, they are simply there.
 const moving = new Set(['update-card squircle no-drag', 'update-title',
-  'update-note', 'update-size', 'update-cue', 'build-note no-drag']);
+  'update-note', 'update-size', 'update-cue', 'update-mark', 'build-note no-drag']);
 const leaving = new WeakSet();
 
 function background(box, theme) {

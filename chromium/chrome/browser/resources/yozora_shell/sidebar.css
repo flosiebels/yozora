@@ -326,7 +326,7 @@
   pointer-events: none;
 }
 
-.update-card[data-busy]::before {
+.update-card[data-ring]::before {
   scale: 0;
 }
 
@@ -411,7 +411,7 @@
   background: light-dark(var(--yz-accent), color-mix(in srgb, var(--yz-accent) 20%, white));
 }
 
-.update-card[data-busy] .update-dial::before {
+.update-card[data-ring] .update-dial::before {
   scale: 0;
 }
 
@@ -424,7 +424,7 @@
   opacity: 0;
 }
 
-.update-card[data-busy] .update-step {
+.update-card[data-ring] .update-step {
   opacity: 1;
 }
 
@@ -462,11 +462,22 @@
   stroke-width: 3;
 }
 
-.update-card[data-busy] .update-arrow {
+.update-card[data-ring] .update-arrow {
   color: inherit;
 }
 
-.update-card[data-stage='available'] .update-arrow {
+/* How a check went, in place of the arrow. */
+.update-mark {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 12px;
+  height: 12px;
+  stroke-width: 3;
+}
+
+.update-card[data-stage='available'] .update-arrow,
+.update-card[data-stage='checking'] .update-arrow {
   rotate: 0deg;
 }
 
@@ -515,6 +526,7 @@
   }
 
   .update-copy > *,
+  .update-mark,
   .update-cue {
     transition:
       opacity 0.3s 0.07s var(--yz-ease),
@@ -527,6 +539,7 @@
   }
 
   .update-copy > [data-leaving],
+  .update-mark[data-leaving],
   .update-cue[data-leaving] {
     opacity: 0;
     translate: 0 -5px;
@@ -539,7 +552,11 @@
     transition-delay: 0s;
   }
 
-  .update-card[data-stage='ready'] .update-action:enabled:hover .update-cue {
+  .update-card[data-stage='available'] .update-action:enabled:hover .update-cue {
+    translate: 0 2px;
+  }
+
+  .update-card:is([data-stage='ready'], [data-stage='failed']) .update-action:enabled:hover .update-cue {
     rotate: 60deg;
     translate: none;
   }
@@ -575,19 +592,19 @@
   }
 
   /* Work begins the other way round, and does not keep anyone waiting. */
-  .update-card[data-busy]::before,
-  .update-card[data-busy] .update-dial::before {
+  .update-card[data-ring]::before,
+  .update-card[data-ring] .update-dial::before {
     transition-duration: 0.3s;
     transition-timing-function: var(--yz-ease);
   }
 
-  .update-card[data-busy]::before,
-  .update-card[data-busy] .update-dial::before,
-  .update-card[data-busy] .update-step {
+  .update-card[data-ring]::before,
+  .update-card[data-ring] .update-dial::before,
+  .update-card[data-ring] .update-step {
     transition-delay: 0s;
   }
 
-  .update-card[data-busy] .update-arrow {
+  .update-card[data-ring] .update-arrow {
     transition-delay: 0s, 0.04s;
   }
 
@@ -638,6 +655,7 @@
     }
 
     .update-copy > [data-arriving],
+    .update-mark[data-arriving],
     .update-cue[data-arriving] {
       opacity: 0;
       translate: 0 4px;

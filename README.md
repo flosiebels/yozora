@@ -18,6 +18,7 @@ open the archive and drag Yozora into Applications.
 Yozora checks for updates automatically and installs them when you quit.
 The card at the bottom of the sidebar shows download and preparation progress.
 When the update is ready, click the card to restart Yozora and install it right away.
+**Check for Updates…** in the Yozora menu answers on the same card.
 You can turn automatic updates off in **Settings → About Yozora**.
 
 ## Settings

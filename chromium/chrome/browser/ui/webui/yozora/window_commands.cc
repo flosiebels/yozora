@@ -475,6 +475,7 @@ void WindowController::Activate(mojom::GesturePtr e) {
   auto* host = ShellHost::FromWebContents(shell_contents_);
   if (!host)
     return;
+  revealed_for_update_ = false;
   auto& saved = state.data();
   auto run = [this](int code) {
     if (chrome::IsCommandEnabled(browser_, code))
@@ -548,8 +549,10 @@ void WindowController::Activate(mojom::GesturePtr e) {
     workspace_.ClearTabs();
   else if (name == "about")
     workspace_.OpenPage("about");
-  else if (name == "show-update")
-    ShowAvailableUpdate();
+  else if (name == "check-for-update")
+    CheckForUpdate();
+  else if (name == "install-update")
+    InstallAvailableUpdate();
   else if (name == "restart-to-update")
     RestartToUpdate();
   else if (name == "new-tab")

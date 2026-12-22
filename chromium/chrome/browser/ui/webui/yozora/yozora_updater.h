@@ -32,7 +32,12 @@ bool UpdaterRuns();
 // Reading or observing the current offer never starts a check.
 BrowserUpdate AvailableUpdate();
 base::CallbackListSubscription ObserveUpdates(base::RepeatingClosure callback);
-void ShowAvailableUpdate();
+
+// What a click on the card asks for. Each does something only at the stage
+// it belongs to: a card can change under the pointer. The first looks for an
+// update again, the second downloads the one that was found.
+void CheckForUpdate();
+void InstallAvailableUpdate();
 
 // Installs the update that is ready and starts the browser again. Does
 // nothing if none is. The browser can still be kept open: see

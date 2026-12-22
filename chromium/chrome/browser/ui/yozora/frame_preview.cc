@@ -203,7 +203,8 @@ FrameState Scene(std::string_view scene, int width, int height) {
     state.editing = "t_a";
   if (scene == "update" || scene == "downloading" || scene == "unpacking" ||
       scene == "preparing" || scene == "ready" || scene == "installing" ||
-      scene == "floatingupdate") {
+      scene == "checking" || scene == "current" || scene == "failed" ||
+      scene == "uncheckable" || scene == "floatingupdate") {
     using Stage = BrowserUpdate::Stage;
     state.update.version = "0.2.2";
     if (scene == "downloading") {
@@ -215,8 +216,18 @@ FrameState Scene(std::string_view scene, int width, int height) {
       state.update.stage = Stage::kPreparing;
     } else if (scene == "installing") {
       state.update.stage = Stage::kInstalling;
+    } else if (scene == "checking") {
+      state.update = {.stage = Stage::kChecking};
+    } else if (scene == "current") {
+      state.update.stage = Stage::kCurrent;
+    } else if (scene == "failed" || scene == "uncheckable") {
+      state.update.stage = Stage::kFailed;
+      state.update.problem = "The network connection was lost.";
+      state.update.can_act = true;
+      if (scene == "uncheckable")
+        state.update.version.clear();
     } else {
-      state.update.can_show = true;
+      state.update.can_act = true;
       state.update.stage = scene == "ready" ? Stage::kReady : Stage::kAvailable;
     }
     if (scene == "floatingupdate") {
@@ -306,7 +317,9 @@ int main(int argc, char** argv) {
                                 "privatepath",    "privateempty",
                                 "privateopening", "privatedownload",
                                 "privatesplit",   "othereditor",
-                                "installing"}) {
+                                "installing",     "checking",
+                                "current",        "failed",
+                                "uncheckable"}) {
     auto state = yozora::Scene(name, width, height);
     const yozora::WindowLayout layout(state.metrics);
     auto* entry = output.EnsureDict(name);

@@ -101,6 +101,9 @@ class WindowController final
   static bool ShowsNotices(BrowserWindowInterface* browser,
                            content::WebContents* contents);
   static bool RouteLink(const GURL& url);
+  // Brings a window with a sidebar forward and shows its update card. False
+  // if none is open; the next one to open then shows it.
+  static bool RevealUpdate();
 
  private:
   void Watch(mojo::PendingRemote<mojom::SurfaceClient> client) override;
@@ -368,6 +371,8 @@ class WindowController final
   std::optional<std::pair<bool, int>> last_controls_;
   bool floating_ = false;
   bool instant_ = false;
+  // The hidden sidebar came out for the update card, and leaves with it.
+  bool revealed_for_update_ = false;
   // The footer menu can edit a different space without switching profiles.
   struct ThemeTarget {
     std::string space;

@@ -404,6 +404,12 @@ void WindowController::Paint() {
     return;
   if (IsLittleWindow(browser_) && ForwardLittleTabs())
     return;
+  if (revealed_for_update_ &&
+      AvailableUpdate().stage == BrowserUpdate::Stage::kNone) {
+    revealed_for_update_ = false;
+    floating_ = false;
+    instant_ = false;
+  }
   auto frame = Snapshot();
   if (first_frame_ && browser_->GetTabStripModel()->GetActiveWebContents()) {
     first_frame_ = false;
