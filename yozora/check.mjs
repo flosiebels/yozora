@@ -993,6 +993,59 @@ try {
     }
     await control.send('Target.closeTarget', {targetId: original.targetId});
 
+    // A page in full screen has the whole window. The sidebar is to be back
+    // when the page has left, also where the window leaves first (the green
+    // button, Control-Command-F) or was in full screen before the page.
+    const video = site + '/video';
+    const playing = await control.send('Target.createTarget', {url: video});
+    const {windowId} = await control.send('Browser.getWindowForTarget', {targetId: playing.targetId});
+    const setWindow = async windowState => {
+      await control.send('Browser.setWindowBounds', {windowId, bounds: {windowState}});
+      const full = windowState === 'fullscreen';
+      const changed = await testing(video, `(outerWidth === screen.width) === ${full}`);
+      // The system is still moving the window into its place, or out of it.
+      await wait(1000);
+      return changed;
+    };
+    const fills = 'document.fullscreenElement && innerWidth === outerWidth && outerWidth === screen.width';
+    const besideSidebar = '!document.fullscreenElement && innerWidth < outerWidth - 100';
+    const enterFullscreen = async () => {
+      await within(video, session => session.send('Runtime.evaluate', {
+        expression: 'document.documentElement.requestFullscreen()', awaitPromise: true, userGesture: true,
+      }));
+      const filled = await testing(video, fills);
+      await wait(1000);
+      return filled;
+    };
+    const escape = () => within(video, async session => {
+      // Only a key with the Mac's own code goes to the browser before the page.
+      // Not released, it would soon take the window out of full screen too.
+      const key = {key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 53};
+      await session.send('Input.dispatchKeyEvent', {type: 'rawKeyDown', ...key});
+      await session.send('Input.dispatchKeyEvent', {type: 'keyUp', ...key});
+    });
+    const loaded = await testing(video, 'document.title === "Check page video"');
+    report(loaded && await enterFullscreen(), 'a page in full screen fills the screen');
+    await escape();
+    report(await testing(video, besideSidebar), 'the sidebar is back after Escape');
+    await enterFullscreen();
+    report(await setWindow('normal') && await testing(video, besideSidebar),
+        'the sidebar is back when the window leaves full screen before the page');
+    const fullWindow = await setWindow('fullscreen') && await testing(video, besideSidebar);
+    report(fullWindow && await enterFullscreen(),
+        'a page can fill a window that is in full screen already');
+    // Escape does not resize this window, and so nothing repaints it by itself.
+    // A new title does: the page fills the window here in any case. What the
+    // title sets off is to be over when Escape is pressed.
+    await evaluate(video, 'document.title = "Check page film"');
+    const filled = await testing(video, fills);
+    await wait(2000);
+    await escape();
+    report(filled && await testing(video, besideSidebar + ' && outerWidth === screen.width'),
+        'the sidebar is back when Escape takes only the page out of full screen');
+    await setWindow('normal');
+    await control.send('Target.closeTarget', {targetId: playing.targetId});
+
     // The page's own script cannot take the shell somewhere else.
     await evaluate(SHELL, `void (location.href = ${JSON.stringify(`${site}/elsewhere`)})`).catch(
       () => {},

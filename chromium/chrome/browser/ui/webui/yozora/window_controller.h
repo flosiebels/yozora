@@ -257,6 +257,10 @@ class WindowController final
   content::WebContents* TabContents(const std::string& tab_id) const;
   mojom::WindowStatePtr WindowState() const;
   void OnWindowStateChanged(BrowserWindowInterface* browser);
+  // Asks to be told when the window or a page in it enters or leaves full
+  // screen. The browser makes what tells of that after the window's views, so
+  // not in the constructor: done once the first of the window's pages is here.
+  void ObserveFullscreen();
   // The second half of KeepLittleTab, once there is a window to keep the
   // tab in; `target` is none if no window could be opened for it.
   void KeepLittleTabIn(const std::string& tab_id,
