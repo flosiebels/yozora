@@ -17,10 +17,55 @@ diff --git a/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop
        .Add<yozora::mojom::PageHandler>()
        .Add<yozora::mojom::SurfaceHandler>();
  
+diff --git a/chrome/browser/metrics/BUILD.gn b/chrome/browser/metrics/BUILD.gn
+--- a/chrome/browser/metrics/BUILD.gn
++++ b/chrome/browser/metrics/BUILD.gn
+@@ -310,6 +310,7 @@
+     "//chrome/browser/ui:recently_audible_helper",
+     "//chrome/browser/ui:ui_features",
+     "//chrome/browser/ui/tab_contents",
++    "//chrome/browser/ui/webui/yozora:spatial_audio",
+     "//chrome/browser/upgrade_detector",
+     "//components/crash/core/app",
+     "//components/metrics:component_metrics",
+diff --git a/chrome/browser/metrics/chrome_feature_list_creator.cc b/chrome/browser/metrics/chrome_feature_list_creator.cc
+--- a/chrome/browser/metrics/chrome_feature_list_creator.cc
++++ b/chrome/browser/metrics/chrome_feature_list_creator.cc
+@@ -25,6 +25,7 @@
+ #include "chrome/browser/metrics/chrome_metrics_services_manager_client.h"
+ #include "chrome/browser/prefs/browser_prefs.h"
+ #include "chrome/browser/prefs/chrome_pref_service_factory.h"
++#include "chrome/browser/ui/webui/yozora/yozora_spatial_audio.h"
+ #include "chrome/common/chrome_paths.h"
+ #include "chrome/common/chrome_switches.h"
+ #include "chrome/installer/util/initial_preferences.h"
+@@ -254,13 +255,17 @@
+       about_flags::RegisterAllFeatureVariationParameters(&flags_storage,
+                                                          feature_list.get());
+ 
++  // Yozora: Spatial Audio is a setting of the browser (Experimental).
++  std::vector<base::FeatureList::FeatureOverrideInfo> feature_overrides =
++      content::GetSwitchDependentFeatureOverrides(
++          *base::CommandLine::ForCurrentProcess());
++  yozora::AddSpatialAudioFeature(*local_state_, feature_overrides);
++
+   variations::VariationsService* variations_service =
+       metrics_services_manager_->GetVariationsService();
+-  variations_service->SetUpFieldTrials(
+-      variation_ids,
+-      content::GetSwitchDependentFeatureOverrides(
+-          *base::CommandLine::ForCurrentProcess()),
+-      std::move(feature_list), browser_field_trials_.get());
++  variations_service->SetUpFieldTrials(variation_ids, feature_overrides,
++                                       std::move(feature_list),
++                                       browser_field_trials_.get());
+   metrics_services_manager_client_->OnFieldTrialsInitialized();
+ 
+   initial_seed_.reset();
 diff --git a/chrome/browser/resources/settings/BUILD.gn b/chrome/browser/resources/settings/BUILD.gn
 --- a/chrome/browser/resources/settings/BUILD.gn
 +++ b/chrome/browser/resources/settings/BUILD.gn
-@@ -509,6 +509,21 @@
+@@ -509,6 +509,23 @@
      "tooltip_mixin.ts",
      "tooltip_mixin_lit.ts",
      "window_proxy.ts",
@@ -28,6 +73,8 @@ diff --git a/chrome/browser/resources/settings/BUILD.gn b/chrome/browser/resourc
 +    "yozora/about.ts",
 +    "yozora/blocker.html.ts",
 +    "yozora/blocker.ts",
++    "yozora/experimental.html.ts",
++    "yozora/experimental.ts",
 +    "yozora/icons.html.ts",
 +    "yozora/icons.ts",
 +    "yozora/links.html.ts",
@@ -42,7 +89,7 @@ diff --git a/chrome/browser/resources/settings/BUILD.gn b/chrome/browser/resourc
    ]
  
    if (is_chromeos) {
-@@ -777,13 +792,22 @@
+@@ -777,13 +794,22 @@
      "site_settings/site_settings_shared_lit.css",
      "site_settings/zoom_levels.css",
      "system_page/system_page.css",
@@ -395,7 +442,29 @@ diff --git a/chrome/browser/resources/settings/privacy_page/privacy_page_index.t
 diff --git a/chrome/browser/resources/settings/route.ts b/chrome/browser/resources/settings/route.ts
 --- a/chrome/browser/resources/settings/route.ts
 +++ b/chrome/browser/resources/settings/route.ts
-@@ -389,7 +389,7 @@
+@@ -8,6 +8,7 @@
+ import {pageVisibility} from './page_visibility.js';
+ import type {SettingsRoutes} from './router.js';
+ import {Route, Router} from './router.js';
++import {labels} from './yozora/strings.js';
+ 
+ // LINT.IfChange(AiSettingsSection)
+ export enum AiSettingsSection {
+@@ -349,6 +350,13 @@
+     r.TRIGGERED_RESET_DIALOG.isNavigableDialog = true;
+   }
+ 
++  // Yozora: what is still being tested, while there is any of it on this Mac.
++  // Without the route there is no page and no entry in the menu either.
++  if (loadTimeData.getBoolean('showExperimentalPage')) {
++    r.EXPERIMENTAL = r.ADVANCED.createSection(
++        '/experimental', 'experimental', labels.experimental);
++  }
++
+   if (visibility.performance !== false) {
+     r.PERFORMANCE = r.BASIC.createSection(
+         '/performance', 'performance',
+@@ -389,7 +397,7 @@
  export function getTopLevelRoute(): Route {
    if (!loadTimeData.getBoolean('isGuest')) {
      return loadTimeData.getString('settingsRefresh2026') !== '' ? routes.BASIC :
@@ -404,6 +473,17 @@ diff --git a/chrome/browser/resources/settings/route.ts b/chrome/browser/resourc
    }
  
    let guestTopLevelRoute = routes.SEARCH;
+diff --git a/chrome/browser/resources/settings/router.ts b/chrome/browser/resources/settings/router.ts
+--- a/chrome/browser/resources/settings/router.ts
++++ b/chrome/browser/resources/settings/router.ts
+@@ -33,6 +33,7 @@
+   DICTATION: Route;
+   DOWNLOADS: Route;
+   EDIT_DICTIONARY: Route;
++  EXPERIMENTAL: Route;
+   FONTS: Route;
+   GEMINI: Route;
+   GEMINI_LOGIN: Route;
 diff --git a/chrome/browser/resources/settings/search_page/search_page.html.ts b/chrome/browser/resources/settings/search_page/search_page.html.ts
 --- a/chrome/browser/resources/settings/search_page/search_page.html.ts
 +++ b/chrome/browser/resources/settings/search_page/search_page.html.ts
@@ -452,6 +532,36 @@ diff --git a/chrome/browser/resources/settings/settings_main/settings_main.css b
 +.cr-centered-card-container {
 +  min-width: 0;
 +}
+diff --git a/chrome/browser/resources/settings/settings_main/settings_main.html.ts b/chrome/browser/resources/settings/settings_main/settings_main.html.ts
+--- a/chrome/browser/resources/settings/settings_main/settings_main.html.ts
++++ b/chrome/browser/resources/settings/settings_main/settings_main.html.ts
+@@ -185,6 +185,15 @@
+     </div>
+   ` : ''}
+ 
++  ${this.routes_.EXPERIMENTAL ? html`
++    <div slot="view" id="experimental">
++      ${this.renderPlugin_(this.routes_.EXPERIMENTAL) ? html`
++        <settings-yozora-experimental class="cr-centered-card-container">
++        </settings-yozora-experimental>
++      ` : ''}
++    </div>
++  ` : ''}
++
+   <div slot="view" id="about">
+     ${this.renderPlugin_(this.routes_.ABOUT) ? html`
+       <settings-about-page role="main" class="cr-centered-card-container">
+diff --git a/chrome/browser/resources/settings/settings_main/settings_main.ts b/chrome/browser/resources/settings/settings_main/settings_main.ts
+--- a/chrome/browser/resources/settings/settings_main/settings_main.ts
++++ b/chrome/browser/resources/settings/settings_main/settings_main.ts
+@@ -19,6 +19,7 @@
+ import '../privacy_page/privacy_page_index.js';
+ import '../reset_page/reset_profile_banner.js';
+ import '../search_page/search_page_index.js';
++import '../yozora/experimental.js';
+ // <if expr="not is_chromeos">
+ import '../default_browser_page/default_browser_page.js';
+ 
 diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.css b/chrome/browser/resources/settings/settings_menu/settings_menu.css
 --- a/chrome/browser/resources/settings/settings_menu/settings_menu.css
 +++ b/chrome/browser/resources/settings/settings_menu/settings_menu.css
@@ -513,16 +623,17 @@ diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.css b
 diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.html.ts b/chrome/browser/resources/settings/settings_menu/settings_menu.html.ts
 --- a/chrome/browser/resources/settings/settings_menu/settings_menu.html.ts
 +++ b/chrome/browser/resources/settings/settings_menu/settings_menu.html.ts
-@@ -3,6 +3,8 @@
- // found in the LICENSE file.
+@@ -4,6 +4,9 @@
  
  import {html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-+
-+import {labels} from '../yozora/strings.js';
  
++import {routes} from '../route.js';
++import {labels} from '../yozora/strings.js';
++
  import type {SettingsMenuElement} from './settings_menu.js';
  
-@@ -12,6 +14,13 @@
+ export function getHtml(this: SettingsMenuElement) {
+@@ -12,6 +15,13 @@
    <cr-menu-selector id="menu" selectable="a:not(#extensionsLink)"
        attr-for-selected="href" @iron-activate="${this.onIronActivate_}"
        @click="${this.onLinkClick_}" selected-attribute="selected">
@@ -536,21 +647,36 @@ diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.html.
      ${this.settingsRefresh2026Enabled_ ? html`
        <a role="menuitem" id="home" href="/"
            ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.home)}"
-@@ -60,13 +69,6 @@
-         ?hidden="${!this.showAiPageMenuItem_()}" class="cr-nav-menu-item">
-       <cr-icon icon="settings20:button-magic"></cr-icon>
+@@ -62,13 +72,6 @@
        <span class="menu-label">$i18n{aiPageTitle}</span>
--      <cr-ripple></cr-ripple>
--    </a>
+       <cr-ripple></cr-ripple>
+     </a>
 -    <a role="menuitem" id="appearance" href="/appearance"
 -        ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.appearance)}"
 -        class="cr-nav-menu-item">
 -      <cr-icon icon="settings:palette"></cr-icon>
 -      <span class="menu-label">$i18n{appearancePageTitle}</span>
-       <cr-ripple></cr-ripple>
-     </a>
+-      <cr-ripple></cr-ripple>
+-    </a>
      ${!this.settingsRefresh2026Enabled_ ? html`
-@@ -157,7 +159,7 @@
+       <a role="menuitem" id="search" href="/search" class="cr-nav-menu-item">
+         <cr-icon icon="settings:search"></cr-icon>
+@@ -144,6 +147,14 @@
+         <cr-ripple></cr-ripple>
+       </a>
+     `}
++    ${routes.EXPERIMENTAL ? html`
++      <a role="menuitem" id="experimental" href="/experimental"
++          class="cr-nav-menu-item">
++        <cr-icon icon="settings20:stream-science"></cr-icon>
++        <span class="menu-label">${labels.experimental}</span>
++        <cr-ripple></cr-ripple>
++      </a>
++    ` : ''}
+     <div ?hidden="${this.hideBottomMenuSeparator_()}" class="menu-separator">
+     </div>
+     <a role="menuitem" id="extensionsLink" class="cr-nav-menu-item"
+@@ -157,7 +168,7 @@
        <cr-ripple></cr-ripple>
      </a>
      <a role="menuitem" id="about-menu" href="/help" class="cr-nav-menu-item">
@@ -772,15 +898,17 @@ diff --git a/chrome/browser/ui/webui/settings/settings_ui.cc b/chrome/browser/ui
  // static
  void SettingsUI::RegisterProfilePrefs(
      user_prefs::PrefRegistrySyncable* registry) {
-@@ -499,6 +510,7 @@
+@@ -499,6 +510,9 @@
  
    webui::SetupWebUIDataSource(html_source, kSettingsResources,
                                IDR_SETTINGS_SETTINGS_HTML);
 +  html_source->AddResourcePath("yozora/icons.png", IDR_YOZORA_SHELL_ICONS_PNG);
++  html_source->AddBoolean("showExperimentalPage",
++                          yozora::SettingsHandler::HasExperiments(profile));
  
  #if !BUILDFLAG(OPTIMIZE_WEBUI)
    html_source->AddResourcePaths(kSettingsSharedResources);
-@@ -750,6 +762,12 @@
+@@ -750,6 +764,12 @@
  
  SettingsUI::~SettingsUI() = default;
  

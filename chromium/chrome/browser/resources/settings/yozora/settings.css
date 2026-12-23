@@ -13,6 +13,11 @@
   display: block;
 }
 
+#notice cr-icon {
+  flex-shrink: 0;
+  margin-inline-end: 16px;
+}
+
 fieldset {
   border: 0;
   display: grid;

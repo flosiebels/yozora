@@ -56,6 +56,23 @@ source_set("prefs") {
   ]
 }
 
+# Whether pages play in Spatial Audio. By itself, so that the code that puts
+# the browser's features together can reach it without the rest.
+source_set("spatial_audio") {
+  sources = [
+    "yozora_spatial_audio.cc",
+    "yozora_spatial_audio.h",
+  ]
+
+  public_deps = [ "//base" ]
+
+  deps = [
+    ":prefs",
+    "//components/prefs",
+    "//media",
+  ]
+}
+
 # What Yozora keeps about a tab. By itself, so that the code that saves and
 # restores sessions can reach it without the rest.
 source_set("tab_data") {
@@ -97,6 +114,7 @@ source_set("impl") {
 
   deps = [
     ":prefs",
+    ":spatial_audio",
     ":tab_data",
     ":yozora",
     ":whiteboards",

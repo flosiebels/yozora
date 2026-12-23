@@ -20,6 +20,7 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
   registry->RegisterStringPref(kShellState, std::string());
   registry->RegisterStringPref(kAppIcon, std::string());
   registry->RegisterBooleanPref(kAutomaticUpdates, true);
+  registry->RegisterBooleanPref(kSpatialAudio, false);
 }
 
 }  // namespace yozora::prefs

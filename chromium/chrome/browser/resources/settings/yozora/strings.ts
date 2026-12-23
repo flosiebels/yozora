@@ -65,6 +65,15 @@ export const labels = {
   listsHint: text('uBlock Origin checks for new lists about once a day.',
                   'uBlock Origin sucht etwa einmal am Tag nach neuen Filterlisten.'),
   starting: text('Waiting for uBlock Origin…', 'Warte auf uBlock Origin…'),
+  experimental: text('Experimental', 'Experimentell'),
+  experimentalHint: text('These features are still being tested. They may not work as expected and can cause ' +
+                             'problems elsewhere in Yozora. You can turn them off here at any time.',
+                         'Diese Funktionen werden noch getestet. Sie funktionieren vielleicht nicht wie ' +
+                             'erwartet und können an anderer Stelle in Yozora Probleme verursachen. ' +
+                             'Du kannst sie hier jederzeit wieder ausschalten.'),
+  spatialAudio: text('Spatial Audio for AirPods', '3D-Audio für AirPods'),
+  spatialAudioHint: text('Lets macOS play sound from websites in Spatial Audio on supported AirPods.',
+                         'Lässt macOS den Ton von Websites in 3D-Audio abspielen, wenn deine AirPods das unterstützen.'),
   updates: text('Update Yozora automatically', 'Yozora automatisch aktualisieren'),
   updatesHint: text('Checks GitHub at startup and hourly. Updates install when you quit.',
                     'Sucht beim Start und stündlich auf GitHub nach Updates. Installation beim Beenden.'),

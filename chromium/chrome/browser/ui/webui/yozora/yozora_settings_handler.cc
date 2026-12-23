@@ -14,6 +14,7 @@
 #include "chrome/browser/ui/webui/yozora/yozora_app_icon.h"
 #include "chrome/browser/ui/webui/yozora/yozora_blocker.h"
 #include "chrome/browser/ui/webui/yozora/yozora_prefs.h"
+#include "chrome/browser/ui/webui/yozora/yozora_spatial_audio.h"
 #include "chrome/browser/ui/webui/yozora/yozora_updater.h"
 #include "chrome/browser/ui/yozora/workspace.h"
 #include "components/prefs/pref_service.h"
@@ -30,6 +31,13 @@ SettingsHandler::SettingsHandler(
       receiver_(this, std::move(receiver)) {}
 
 SettingsHandler::~SettingsHandler() = default;
+
+// static
+bool SettingsHandler::HasExperiments(Profile* profile) {
+  // Any one experiment is enough for the page. So far this is the only one.
+  const bool any = SpatialAudioAvailable();
+  return any && !profile->IsOffTheRecord();
+}
 
 Workspace* SettingsHandler::GetWorkspace() const {
   // A tab can change windows between reading and applying a setting.
@@ -48,6 +56,10 @@ void SettingsHandler::GetSettings(GetSettingsCallback callback) {
   settings->updates = UpdaterRuns();
   settings->automatic_updates =
       g_browser_process->local_state()->GetBoolean(prefs::kAutomaticUpdates);
+  settings->has_spatial_audio = SpatialAudioAvailable();
+  settings->spatial_audio =
+      g_browser_process->local_state()->GetBoolean(prefs::kSpatialAudio);
+  settings->spatial_audio_at_start = SpatialAudioAtStart();
 #if defined(OFFICIAL_BUILD)
   settings->built = base::GetBuildTime().InMillisecondsFSinceUnixEpoch();
 #endif
@@ -124,6 +136,15 @@ void SettingsHandler::SetAutomaticUpdates(
   if (allowed) {
     g_browser_process->local_state()->SetBoolean(prefs::kAutomaticUpdates, on);
     SetUpdatesAutomatic(on);
+  }
+  std::move(callback).Run(allowed);
+}
+
+void SettingsHandler::SetSpatialAudio(bool on,
+                                      SetSpatialAudioCallback callback) {
+  const bool allowed = !profile_->IsOffTheRecord() && SpatialAudioAvailable();
+  if (allowed) {
+    g_browser_process->local_state()->SetBoolean(prefs::kSpatialAudio, on);
   }
   std::move(callback).Run(allowed);
 }

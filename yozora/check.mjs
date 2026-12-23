@@ -634,6 +634,44 @@ try {
         await within(settings, session => session.send('Page.navigate', {url: settings + 'privacy'}));
         report(await check(`find('settings-yozora-blocker')?.shadowRoot.querySelector('#blocker')
             ?.disabled === false`), 'Privacy connects to the running blocker');
+        // Settings has an Experimental page while this Mac has something to try
+        // on it. So far that is Spatial Audio, which needs macOS 27.
+        const entry = "find('settings-menu')?.shadowRoot.querySelector('#experimental')";
+        const experimental = name =>
+            `find('settings-yozora-experimental')?.shadowRoot.querySelector('#${name}')`;
+        const audio = experimental('spatialAudio');
+        const relaunch = experimental('restart');
+        const notice = `${experimental('notice')}?.offsetWidth > 0`;
+        const open = address =>
+            within(settings, session => session.send('Page.navigate', {url: settings + address}));
+        if (parseInt(spawnSync('sw_vers', ['-productVersion']).stdout, 10) < 27) {
+          await open('experimental');
+          report(await check(`location.pathname === '/' && !${entry} &&
+              !!themes?.querySelector('fieldset')?.offsetWidth`),
+              'Settings has no Experimental page before macOS 27');
+        } else {
+          await run(entry + '?.click()');
+          const opened = await check(`location.pathname === '/experimental' && ${notice} &&
+              ${audio}?.checked === false && !${audio}.disabled && !${relaunch}`);
+          report(opened, 'the menu opens Experimental, with its notice and Spatial Audio off');
+          if (opened) {
+            await run(audio + '.click()');
+            report(await check(`${audio}.checked && !!${relaunch}`),
+                'switching Spatial Audio on offers a restart');
+            await open('system');
+            report(await check(`!!find('#hardwareAcceleration') && !find('#spatialAudio')`),
+                'System does not have Spatial Audio');
+            await open('experimental');
+            report(await check(`${audio}?.checked && !!${relaunch}`),
+                'its address opens Experimental again, with Spatial Audio still on');
+            await run(audio + '.click()');
+            report(await check(`!${audio}.checked && !${relaunch}`),
+                'switching Spatial Audio back takes the restart away');
+            await open('?search=AirPods');
+            report(await check(`${audio}?.offsetWidth > 0 && ${notice}`),
+                'Settings search finds Spatial Audio and shows the notice with it');
+          }
+        }
         await within(settings, session => session.send('Page.navigate', {url: settings + '?search=Violet'}));
         report(await check(`!!icons?.querySelector('fieldset')?.offsetWidth &&
             !themes?.querySelector('settings-section')?.offsetWidth &&
