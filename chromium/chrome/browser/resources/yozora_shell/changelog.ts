@@ -19,7 +19,7 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     version: '0.2.2',
-    date: '',
+    date: '2026-12-23',
     changes: [
       'Themes for the whole browser',
       'All settings on one page',
