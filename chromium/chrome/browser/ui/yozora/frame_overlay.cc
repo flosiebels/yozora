@@ -186,7 +186,9 @@ void IconPicker(Control& root,
           .Key(space->id)
           .Attr("role", "dialog")
           .Attr("aria-label", "Icon for " + space->name)
-          .Px("left", layout.dock.IsEmpty() ? 14 : layout.dock.width() + 10);
+          .Flag("data-right", layout.right)
+          .Px(layout.right ? "right" : "left",
+              layout.dock.IsEmpty() ? 14 : layout.dock.width() + 10);
   for (const std::string icon :
        {"🌙", "⭐️", "🪐", "☄️", "🌌", "🔭", "🌊", "🌿", "🔥", "🍊", "🌸", "💼",
         "🏠", "🎧", "📚", "🧪"}) {
@@ -276,15 +278,23 @@ void AddOverlay(Control& root,
   }
   const auto& f = layout.floating;
   if (!f.IsEmpty()) {
-    auto& zone = stage.Add("floating-sidebar-zone").Px("width", f.right() + 14);
-    auto& panel =
-        zone.Add("floating-sidebar").Flag("data-instant", s.instant).Bounds(f);
+    // From the window's edge to a little way past the sidebar.
+    const int start = layout.right ? f.x() - 14 : 0;
+    const int end = layout.right ? layout.window.right() : f.right() + 14;
+    auto& zone = stage.Add("floating-sidebar-zone")
+                     .Px("left", start)
+                     .Px("width", end - start);
+    auto& panel = zone.Add("floating-sidebar")
+                      .Flag("data-instant", s.instant)
+                      .Flag("data-right", layout.right)
+                      .Bounds(f - gfx::Vector2d(start, 0));
     panel.Add("background");
     AddSidebar(panel, s);
     zone.Add("floating-sidebar-resizer no-drag")
         .Action("resize")
         .Attr("data-double", "reset-width")
-        .Px("left", f.right() - 4)
+        .Flag("data-right", layout.right)
+        .Px("left", (layout.right ? f.x() : f.right()) - start - 4)
         .Px("top", f.y())
         .Px("height", f.height());
   }

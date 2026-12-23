@@ -73,6 +73,7 @@ void SettingsHandler::GetSettings(GetSettingsCallback callback) {
     settings->can_edit_workspace = true;
     settings->theme = workspace->Theme();
     settings->space_id = workspace->current();
+    settings->sidebar_right = state.SidebarRight();
     settings->archive_hours = state.ArchiveHours();
     settings->little_windows =
         state.data()
@@ -113,6 +114,12 @@ void SettingsHandler::SetLittleWindows(bool on,
                                        SetLittleWindowsCallback callback) {
   auto* workspace = GetWorkspace();
   std::move(callback).Run(workspace && workspace->SetLittleWindows(on));
+}
+
+void SettingsHandler::SetSidebarRight(bool right,
+                                      SetSidebarRightCallback callback) {
+  auto* workspace = GetWorkspace();
+  std::move(callback).Run(workspace && workspace->SetSidebarRight(right));
 }
 
 void SettingsHandler::SetArchiveHours(int32_t hours,

@@ -66,6 +66,7 @@ class Workspace final : public TabStripModelObserver {
   void ReportError(std::string text);
   bool SetTheme(std::string_view name);
   bool SetLittleWindows(bool on);
+  bool SetSidebarRight(bool right);
   bool SetArchiveHours(int hours);
   bool SetRoute(std::string pattern, std::string space);
   void ForgetArchived(std::string id);

@@ -349,10 +349,12 @@
 /* FloatingSidebar */
 .floating-sidebar-zone {
   position: absolute;
-  inset: 0 auto 0 0;
+  inset-block: 0;
 }
 
 .floating-sidebar {
+  --away: calc(-100% - 12px);
+
   position: absolute;
   overflow: hidden;
   border-radius: var(--yz-content-radius);
@@ -368,8 +370,12 @@
   transition: translate 0.15s ease;
 }
 
+.floating-sidebar[data-right] {
+  --away: calc(100% + 12px);
+}
+
 .floating-sidebar[data-leaving] {
-  translate: calc(-100% - 12px) 0;
+  translate: var(--away) 0;
 }
 
 .floating-sidebar[data-instant] {
@@ -378,7 +384,7 @@
 
 @keyframes floating-sidebar-in {
   from {
-    translate: calc(-100% - 12px) 0;
+    translate: var(--away) 0;
   }
 }
 
@@ -386,7 +392,7 @@
   position: relative;
 }
 
-/* The right edge: drag it to make the sidebar wider or narrower. */
+/* The edge towards the page: drag it to make the sidebar wider or narrower. */
 .floating-sidebar-resizer {
   position: absolute;
   width: 8px;
@@ -754,10 +760,14 @@
   animation: icon-picker-in 0.2s var(--yz-spring);
 }
 
+.icon-picker[data-right] {
+  --from: 10px;
+}
+
 @keyframes icon-picker-in {
   from {
     opacity: 0;
-    translate: -10px 0;
+    translate: var(--from, -10px) 0;
   }
 }
 

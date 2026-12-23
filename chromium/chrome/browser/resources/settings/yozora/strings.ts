@@ -44,7 +44,12 @@ export const labels = {
   icon: text('App icon', 'App-Symbol'),
   iconHint: text('Shown in the Dock while Yozora is open.',
                  'Im Dock sichtbar, solange Yozora geöffnet ist.'),
-  tabs: 'Tabs',
+  tabs: text('Sidebar and tabs', 'Sidebar und Tabs'),
+  sidebar: text('Sidebar position', 'Sidebar-Position'),
+  sides: {
+    'left': text('Left', 'Links'),
+    'right': text('Right', 'Rechts'),
+  },
   archive: text('Archive inactive tabs', 'Inaktive Tabs archivieren'),
   archiveHint: text('Pinned tabs, favorites and tabs playing media stay open.',
                     'Angeheftete Tabs, Favoriten und Tabs mit Medienwiedergabe bleiben offen.'),

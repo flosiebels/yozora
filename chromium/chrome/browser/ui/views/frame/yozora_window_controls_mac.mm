@@ -15,7 +15,9 @@
 
 namespace yozora {
 
-void SetWindowControls(gfx::NativeWindow window, bool visible, int inset) {
+void SetWindowControls(gfx::NativeWindow window,
+                       bool visible,
+                       gfx::Point offset) {
   NSWindow* const ns_window = window.GetNativeNSWindow();
   for (NSWindowButton button :
        {NSWindowCloseButton, NSWindowMiniaturizeButton, NSWindowZoomButton}) {
@@ -30,7 +32,7 @@ void SetWindowControls(gfx::NativeWindow window, bool visible, int inset) {
   if (auto* const browser_window =
           base::apple::ObjCCast<BrowserNativeWidgetWindow>(ns_window)) {
     browser_window.yozoraWindowButtonOffset =
-        NSMakePoint(inset + kYozoraX, inset + kYozoraY);
+        NSMakePoint(offset.x() + kYozoraX, offset.y() + kYozoraY);
   }
 }
 

@@ -17,6 +17,7 @@ struct WindowMetrics {
   int width = 0;
   int height = 0;
   int sidebar = 230;
+  bool sidebar_right = false;
   WindowKind kind = WindowKind::kNormal;
   bool compact = false;
   bool floating = false;
@@ -48,6 +49,8 @@ struct WindowLayout {
   ~WindowLayout();
   int radius = kRadius;
   int top_bar = 0;
+  // Which side the sidebar is on, docked or floating.
+  bool right = false;
   gfx::Rect window;
   gfx::Rect dock;
   gfx::Rect content;

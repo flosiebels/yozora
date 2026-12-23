@@ -47,6 +47,7 @@ struct SettingsState {
   string space_id;
   array<SpaceInfo> spaces;
   array<Route> routes;
+  bool sidebar_right;
   uint32 archived_count;
   int32 archive_hours;
   bool little_windows;
@@ -70,6 +71,7 @@ interface SettingsHandler {
   GetSettings() => (SettingsState state);
   SetTheme(string name) => (bool done);
   SetLittleWindows(bool on) => (bool done);
+  SetSidebarRight(bool right) => (bool done);
   SetArchiveHours(int32 hours) => (bool done);
   // An empty space id removes the rule.
   SetRoute(string pattern, string space_id) => (bool done);

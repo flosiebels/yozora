@@ -152,13 +152,20 @@ export function gestures(root, send) {
         e.clientX - target.offsetLeft - target.offsetWidth / 2 :
         floating ? floating.getBoundingClientRect().left +
           floating.querySelector('.floating-sidebar').offsetLeft : 0;
-      resize = {target, action, id: e.pointerId, offset};
+      // On the right, the width counts from the window's far edge. The overlay
+      // grows with the sidebar there, so only the screen stays put.
+      let edge;
+      if (target.hasAttribute('data-right')) {
+        const panel = floating?.querySelector('.floating-sidebar').getBoundingClientRect();
+        edge = e.screenX - e.clientX + (panel?.right ?? window.innerWidth);
+      }
+      resize = {target, action, id: e.pointerId, offset, edge};
     }
   });
   const drag = e => {
     if (!resize || e.pointerId !== resize.id) return;
-    const {action, offset} = resize;
-    const value = e.clientX - offset;
+    const {action, offset, edge} = resize;
+    const value = edge === undefined ? e.clientX - offset : edge - e.screenX;
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => send(action, '', String(Math.round(value))));
   };

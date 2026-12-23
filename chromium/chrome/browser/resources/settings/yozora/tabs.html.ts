@@ -10,6 +10,22 @@ export function getHtml(this: SettingsYozoraTabsElement) {
   return html`<!--_html_template_start_-->
 <settings-section .pageTitle="${labels.tabs}">
   <div class="cr-row first">
+    <div class="flex cr-padded-text" aria-hidden="true">${labels.sidebar}</div>
+    <fieldset id="sides" class="segments" aria-label="${labels.sidebar}"
+        ?disabled="${!this.state?.canEditWorkspace}"
+        style="--place: ${this.sides.indexOf(this.getSide())}">
+      ${this.sides.map(side => html`
+        <label>
+          <input type="radio" name="side" value="${side}"
+              .checked="${!!this.state && this.getSide() === side}"
+              @change="${this.onSideChange}">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="${this.sideIcons[side]}"></path></svg>
+          <span>${labels.sides[side]}</span>
+        </label>
+      `)}
+    </fieldset>
+  </div>
+  <div class="cr-row">
     <div class="flex cr-padded-text">
       <label for="hours">${labels.archive}</label>
       <div class="secondary" id="archiveHint">

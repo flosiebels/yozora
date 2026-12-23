@@ -205,6 +205,7 @@ FrameState WindowController::Snapshot() {
   metrics.sidebar = std::clamp(
       saved.FindIntByDottedPath("settings.sidebarWidth").value_or(230), 169,
       500);
+  metrics.sidebar_right = state.SidebarRight();
   metrics.compact =
       saved.FindBoolByDottedPath("settings.sidebarHidden").value_or(false) &&
       metrics.kind == WindowKind::kNormal;
@@ -475,12 +476,21 @@ void WindowController::Paint() {
   if (m.peek || host->IsPeeking())
     host->SetPeek(m.peek ? TabContents(peek_) : nullptr, layout.peek,
                   layout.radius);
-  const std::pair controls(
+  // In full screen they are the menu bar's, on the left as in any window.
+  const auto& bar = layout.floating.IsEmpty() ? layout.dock : layout.floating;
+  const std::tuple controls(
       !m.page_fullscreen && (!m.compact || !layout.floating.IsEmpty()),
-      m.compact ? 6 : 0);
+      m.compact ? WindowLayout::kSidebarInset : 0,
+      layout.right && !m.fullscreen && !bar.IsEmpty()
+          ? layout.window.right() - bar.x()
+          : 0);
   if (last_controls_ != controls) {
     last_controls_ = controls;
-    host->SetWindowControls(controls.first, controls.second);
+    std::apply(
+        [host](bool visible, int inset, int trailing) {
+          host->SetWindowControls(visible, inset, trailing);
+        },
+        controls);
   }
   host->SetPressDragAreas(layout.field.IsEmpty()
                               ? std::vector<gfx::Rect>{}
