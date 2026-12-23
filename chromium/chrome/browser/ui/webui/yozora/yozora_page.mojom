@@ -59,6 +59,11 @@ struct SettingsState {
   bool spatial_audio;
   // What the browser runs with: a change counts from the next start.
   bool spatial_audio_at_start;
+  // As above: the language from the next start on, and the one of this run.
+  string language;
+  string language_at_start;
+  // Those to choose from.
+  array<string> languages;
 };
 
 interface SettingsHandler {
@@ -71,6 +76,8 @@ interface SettingsHandler {
   SetAppIcon(string name) => (bool done);
   SetAutomaticUpdates(bool on) => (bool done);
   SetSpatialAudio(bool on) => (bool done);
+  // The language of the menus, and with it the one websites are asked for.
+  SetLanguage(string locale) => (bool done);
   GetBlockerUpdates() => (bool known, bool on);
   SetBlockerUpdates(bool on) => (bool done);
 };

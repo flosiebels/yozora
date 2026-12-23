@@ -28,10 +28,6 @@ export function getHtml(this: SettingsYozoraTabsElement) {
   <cr-link-row class="hr" id="archive" external .label="${this.getArchiveLabel()}"
       @click="${this.onArchiveClick}">
   </cr-link-row>
-  <settings-toggle-button class="hr" id="quit"
-      pref-key="browser.confirm_to_quit" label="$i18n{warnBeforeQuitting}"
-      ?disabled="${!this.state || this.state.incognito}">
-  </settings-toggle-button>
 </settings-section>
 <!--_html_template_end_-->`;
 }

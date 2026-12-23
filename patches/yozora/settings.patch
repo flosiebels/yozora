@@ -1,7 +1,7 @@
 diff --git a/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc b/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
 --- a/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
 +++ b/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
-@@ -598,6 +598,7 @@
+@@ -598,6 +598,7 @@ void PopulateChromeWebUIFrameInterfaceBrokersTrustedPartsDesktop(
  
    registry
        .ForWebUI<settings::SettingsUI>()
@@ -9,7 +9,7 @@ diff --git a/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop
  #if !BUILDFLAG(IS_CHROMEOS)
        .Add<theme_color_picker::mojom::ThemeColorPickerHandlerFactory>()
        .Add<signin::mojom::SigninPageHandlerFactory>()
-@@ -609,6 +610,7 @@
+@@ -609,6 +610,7 @@ void PopulateChromeWebUIFrameInterfaceBrokersTrustedPartsDesktop(
        .Add<settings_search::mojom::SettingsSearchHandlerFactory>();
  
    registry.ForWebUI<yozora::YozoraUI>()
@@ -20,7 +20,7 @@ diff --git a/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop
 diff --git a/chrome/browser/metrics/BUILD.gn b/chrome/browser/metrics/BUILD.gn
 --- a/chrome/browser/metrics/BUILD.gn
 +++ b/chrome/browser/metrics/BUILD.gn
-@@ -310,6 +310,7 @@
+@@ -310,6 +310,7 @@ source_set("impl") {
      "//chrome/browser/ui:recently_audible_helper",
      "//chrome/browser/ui:ui_features",
      "//chrome/browser/ui/tab_contents",
@@ -39,7 +39,7 @@ diff --git a/chrome/browser/metrics/chrome_feature_list_creator.cc b/chrome/brow
  #include "chrome/common/chrome_paths.h"
  #include "chrome/common/chrome_switches.h"
  #include "chrome/installer/util/initial_preferences.h"
-@@ -254,13 +255,17 @@
+@@ -254,13 +255,17 @@ void ChromeFeatureListCreator::SetUpFieldTrials() {
        about_flags::RegisterAllFeatureVariationParameters(&flags_storage,
                                                           feature_list.get());
  
@@ -65,7 +65,7 @@ diff --git a/chrome/browser/metrics/chrome_feature_list_creator.cc b/chrome/brow
 diff --git a/chrome/browser/resources/settings/BUILD.gn b/chrome/browser/resources/settings/BUILD.gn
 --- a/chrome/browser/resources/settings/BUILD.gn
 +++ b/chrome/browser/resources/settings/BUILD.gn
-@@ -509,6 +509,23 @@
+@@ -509,6 +509,28 @@ build_webui("build") {
      "tooltip_mixin.ts",
      "tooltip_mixin_lit.ts",
      "window_proxy.ts",
@@ -75,12 +75,17 @@ diff --git a/chrome/browser/resources/settings/BUILD.gn b/chrome/browser/resourc
 +    "yozora/blocker.ts",
 +    "yozora/experimental.html.ts",
 +    "yozora/experimental.ts",
++    "yozora/glide.ts",
 +    "yozora/icons.html.ts",
 +    "yozora/icons.ts",
++    "yozora/languages.html.ts",
++    "yozora/languages.ts",
 +    "yozora/links.html.ts",
 +    "yozora/links.ts",
++    "yozora/look.ts",
 +    "yozora/section.html.ts",
 +    "yozora/section.ts",
++    "yozora/skin.ts",
 +    "yozora/tabs.html.ts",
 +    "yozora/tabs.ts",
 +    "yozora/themes.html.ts",
@@ -89,7 +94,7 @@ diff --git a/chrome/browser/resources/settings/BUILD.gn b/chrome/browser/resourc
    ]
  
    if (is_chromeos) {
-@@ -777,13 +794,22 @@
+@@ -777,13 +799,22 @@ build_webui("build") {
      "site_settings/site_settings_shared_lit.css",
      "site_settings/zoom_levels.css",
      "system_page/system_page.css",
@@ -112,19 +117,167 @@ diff --git a/chrome/browser/resources/settings/BUILD.gn b/chrome/browser/resourc
      "$root_gen_dir/chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom-webui.ts",
      "$root_gen_dir/chrome/browser/ui/webui/settings/search/mojom/settings_search.mojom-webui.ts",
      "$root_gen_dir/components/autofill/core/browser/data_model/autofill_ai/autofill_ai_enums.mojom-webui.ts",
+diff --git a/chrome/browser/resources/settings/a11y_page/a11y_page.html.ts b/chrome/browser/resources/settings/a11y_page/a11y_page.html.ts
+--- a/chrome/browser/resources/settings/a11y_page/a11y_page.html.ts
++++ b/chrome/browser/resources/settings/a11y_page/a11y_page.html.ts
+@@ -4,12 +4,14 @@
+ 
+ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+ 
++import {labels} from '../yozora/strings.js';
++
+ import type {SettingsA11yPageElement} from './a11y_page.js';
+ import {ToastAlertLevel} from './a11y_page.js';
+ 
+ export function getHtml(this: SettingsA11yPageElement) {
+   return html`<!--_html_template_start_-->
+-<settings-section page-title="$i18n{a11yPageTitle}">
++<settings-section page-title="$i18n{a11yPageTitle}" sole>
+   <div route-path="default">
+ <if expr="is_chromeos">
+     <cr-link-row label="$i18n{manageAccessibilityFeatures}"
+@@ -19,12 +21,8 @@ export function getHtml(this: SettingsA11yPageElement) {
+ </if>
+ 
+ <if expr="is_macosx or is_win">
+-    ${this.enableLiveCaption_ ? html`
+-      <settings-live-caption></settings-live-caption>
+-    ` : ''}
+-    <cr-link-row id="captions" class="hr"
+-        label="$i18n{captionsPreferencesTitle}"
+-        sub-label="$i18n{captionsPreferencesSubtitle}"
++    <cr-link-row id="captions" .label="${labels.captions}"
++        .subLabel="${labels.captionsHint}"
+         @click="${this.onCaptionsClick_}"
+         button-aria-description="$i18n{opensInNewTab}" external>
+     </cr-link-row>
+@@ -60,13 +58,12 @@ export function getHtml(this: SettingsA11yPageElement) {
+     <settings-toggle-button class="hr" pref-key="settings.a11y.focus_highlight"
+         @settings-boolean-control-change="${
+             this.onFocusHighlightSettingsBooleanControlChange_}"
+-        label="$i18n{focusHighlightLabel}">
++        .label="${labels.focusItem}">
+     </settings-toggle-button>
+     <settings-toggle-button class="hr"
+         pref-key="settings.a11y.caretbrowsing.enabled"
+         @change="${this.onA11yCaretBrowsingChange_}"
+-        label="$i18n{caretBrowsingTitle}"
+-        sub-label="$i18n{caretBrowsingSubtitle}">
++        .label="${labels.caret}" .subLabel="${labels.caretHint}">
+     </settings-toggle-button>
+ </if>
+     <settings-toggle-button class="hr" ?hidden="${!this.hasScreenReader_}"
+@@ -100,7 +97,7 @@ export function getHtml(this: SettingsA11yPageElement) {
+     <cr-link-row class="hr" @click="${this.onMacTrackpadGesturesLinkClick_}"
+         button-aria-description="$i18n{opensInNewTab}"
+         label="$i18n{overscrollHistoryNavigationTitle}"
+-        sub-label="$i18n{overscrollHistoryNavigationSubtitle}" external>
++        .subLabel="${labels.swipeHint}" external>
+     </cr-link-row>
+ </if>
+ <if expr="not is_chromeos">
+@@ -109,8 +106,7 @@ export function getHtml(this: SettingsA11yPageElement) {
+         .numericUncheckedValues="${this.numericUncheckedToastAlertValues_}"
+         .numericCheckedValue="${ToastAlertLevel.ALL}"
+         @change="${this.onToastAlertLevelChange_}"
+-        label="$i18n{toastAlertLevelTitle}"
+-        sub-label="$i18n{toastAlertLevelDescription}">
++        .label="${labels.copied}">
+     </settings-toggle-button>
+ </if>
+   </div>
+diff --git a/chrome/browser/resources/settings/about_page/about_page.css b/chrome/browser/resources/settings/about_page/about_page.css
+--- a/chrome/browser/resources/settings/about_page/about_page.css
++++ b/chrome/browser/resources/settings/about_page/about_page.css
+@@ -9,33 +9,24 @@
+  * #include=cr-shared-style-lit settings-shared-lit
+  * #css_wrapper_metadata_end */
+ 
+-:host {
+-  --about-page-image-space: 10px;
++#product {
++  gap: 18px;
++  padding-block: 12px;
+ }
+ 
+-.info-sections {
+-  padding: var(--cr-section-vertical-padding) var(--cr-section-padding);
+-}
+-
+-.info-section {
+-  margin-bottom: 12px;
++#productLogo {
++  height: 72px;
++  width: 72px;
+ }
+ 
+ .product-title {
+-  font-size: 153.85%;  /* 20px / 13px */
+-  font-weight: 400;
+-  margin-bottom: auto;
+-  margin-top: auto;
+-}
+-
+-#productLogo {
+-  margin-inline-end: var(--about-page-image-space);
++  font-size: 20px;
++  font-weight: 600;
++  line-height: 28px;
+ }
+ 
+-.icon-container {
+-  margin-inline-end: var(--about-page-image-space);
+-  min-width: 32px;  /* The width of the product-logo img. */
+-  text-align: center;
++#credits {
++  padding: 0 var(--cr-section-padding) 20px;
+ }
+ 
+ cr-icon[icon='cr:check-circle'] {
 diff --git a/chrome/browser/resources/settings/about_page/about_page.html.ts b/chrome/browser/resources/settings/about_page/about_page.html.ts
 --- a/chrome/browser/resources/settings/about_page/about_page.html.ts
 +++ b/chrome/browser/resources/settings/about_page/about_page.html.ts
-@@ -5,6 +5,8 @@
- import {html} from '//resources/lit/v3_0/lit.rollup.js';
+@@ -6,19 +6,18 @@ import {html} from '//resources/lit/v3_0/lit.rollup.js';
  
  import {RestartType} from '../relaunch_mixin_lit.js';
-+
-+import {labels} from '../yozora/strings.js';
  
++import {labels} from '../yozora/strings.js';
++
  import type {SettingsAboutPageElement} from './about_page.js';
  
-@@ -94,6 +96,7 @@
+ export function getHtml(this: SettingsAboutPageElement) {
+   return html`<!--_html_template_start_-->
+-<settings-section page-title="$i18n{aboutPageTitle}">
+-  <div class="cr-row two-line first">
++<settings-section page-title="$i18n{aboutPageTitle}" sole>
++  <div class="cr-row first" id="product" no-hover>
+     <img id="productLogo" @click="${this.onProductLogoClick_}"
+         srcset="chrome://theme/current-channel-logo@1x 1x,
+                 chrome://theme/current-channel-logo@2x 2x"
+         alt="$i18n{aboutProductLogoAlt}" role="presentation">
+-    <div class="product-title">$i18n{aboutProductTitle}</div>
+-  </div>
+-  <div class="cr-row two-line">
+     <!-- Set the icon from the iconset (when it's obsolete/EOL and
+       when update is done) or set the src (when it's updating). -->
+ <if expr="False">
+@@ -31,6 +30,7 @@ export function getHtml(this: SettingsAboutPageElement) {
+     </div>
+ </if>
+     <div class="flex cr-padded-text">
++      <div class="product-title">$i18n{aboutProductTitle}</div>
+ <if expr="False">
+       <div id="updateStatusMessage" ?hidden="${!this.showUpdateStatus_}">
+         <div role="alert" aria-live="polite"
+@@ -54,7 +54,6 @@ export function getHtml(this: SettingsAboutPageElement) {
+       <div class="secondary">$i18n{aboutBrowserVersion}</div>
+     </div>
+ <if expr="not is_chromeos">
+-    <div class="separator" ?hidden="${!this.showButtonContainer_}"></div>
+     <span id="buttonContainer" ?hidden="${!this.showButtonContainer_}">
+       <cr-button id="relaunch" ?hidden="${!this.showRelaunch_}"
+           @click="${this.onRelaunchClick_}">
+@@ -94,6 +93,7 @@ export function getHtml(this: SettingsAboutPageElement) {
        external>
    </cr-link-row>
  </if>
@@ -132,14 +285,47 @@ diff --git a/chrome/browser/resources/settings/about_page/about_page.html.ts b/c
    <cr-link-row class="hr" @click="${this.onManagementPageClick_}"
        start-icon="${this.managedByIcon_}" label="$i18n{managementPage}"
        role-description="$i18n{subpageArrowRoleDescription}"
-@@ -109,6 +112,7 @@
-     </div>
+@@ -101,29 +101,20 @@ export function getHtml(this: SettingsAboutPageElement) {
+   </cr-link-row>
+ </settings-section>
  
-     <div class="info-section">
-+      <div class="secondary">${labels.license}</div>
-       <div class="secondary">$i18nRaw{aboutProductLicense}</div>
-     </div>
+-<settings-section>
+-  <div class="info-sections">
+-    <div class="info-section">
+-      <div class="secondary">$i18n{aboutProductTitle}</div>
+-      <div class="secondary">$i18n{aboutProductCopyright}</div>
+-    </div>
+-
+-    <div class="info-section">
+-      <div class="secondary">$i18nRaw{aboutProductLicense}</div>
+-    </div>
++<div id="credits" class="secondary">
++  <div>${labels.license}</div>
++  <div>$i18nRaw{aboutProductLicense}</div>
++  <div>$i18n{aboutProductCopyright}</div>
  <if expr="_google_chrome or _is_chrome_for_testing_branded">
+-    <div class="secondary">
+-      <a id="tos" href="$i18n{aboutTermsURL}">$i18n{aboutProductTos}</a>
+-    </div>
++  <a id="tos" href="$i18n{aboutTermsURL}">$i18n{aboutProductTos}</a>
+ </if>
++</div>
+ <if expr="not is_chromeos">
+-    ${this.shouldShowRelaunchDialog ? html`
+-      <relaunch-confirmation-dialog .restartType="${RestartType.RELAUNCH}"
+-          @close="${this.onRelaunchDialogClose}">
+-      </relaunch-confirmation-dialog>
+-    ` : ''}
++${this.shouldShowRelaunchDialog ? html`
++  <relaunch-confirmation-dialog .restartType="${RestartType.RELAUNCH}"
++      @close="${this.onRelaunchDialogClose}">
++  </relaunch-confirmation-dialog>
++` : ''}
+ </if>
+-  </div>
+-</settings-section>
+ <!--_html_template_end_-->`;
+ }
 diff --git a/chrome/browser/resources/settings/about_page/about_page.ts b/chrome/browser/resources/settings/about_page/about_page.ts
 --- a/chrome/browser/resources/settings/about_page/about_page.ts
 +++ b/chrome/browser/resources/settings/about_page/about_page.ts
@@ -151,7 +337,7 @@ diff --git a/chrome/browser/resources/settings/about_page/about_page.ts b/chrome
  import 'chrome://resources/cr_elements/cr_button/cr_button.js';
  import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
  import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
-@@ -30,6 +31,7 @@
+@@ -30,6 +31,7 @@ import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
  
  import {loadTimeData} from '../i18n_setup.js';
  import {RelaunchMixinLit, RestartType} from '../relaunch_mixin_lit.js';
@@ -159,7 +345,7 @@ diff --git a/chrome/browser/resources/settings/about_page/about_page.ts b/chrome
  import type {SettingsPlugin} from '../settings_main/settings_plugin.js';
  
  import {getCss} from './about_page.css.js';
-@@ -359,13 +361,10 @@
+@@ -359,13 +361,10 @@ export class SettingsAboutPageElement extends SettingsAboutPageElementBase
    // </if>
  
    // SettingsPlugin implementation
@@ -201,8 +387,18 @@ diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.c
 diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
 --- a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
 +++ b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
-@@ -11,7 +11,7 @@
- <settings-section page-title="$i18n{appearancePageTitle}">
+@@ -4,14 +4,16 @@
+ 
+ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+ 
++import {labels} from '../yozora/strings.js';
++
+ import type {SettingsAppearancePageElement} from './appearance_page.js';
+ 
+ export function getHtml(this: SettingsAppearancePageElement) {
+   return html`<!--_html_template_start_-->
+-<settings-section page-title="$i18n{appearancePageTitle}">
++<settings-section .pageTitle="${labels.typing}">
    <div route-path="default">
      <div class="cr-row first" id="themeRow"
 -        ?hidden="${!this.pageVisibility_.setTheme}">
@@ -210,7 +406,7 @@ diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.h
        <div class="flex cr-padded-text">
          <div>$i18n{themes}</div><div class="secondary">${this.themeSublabel_}</div>
        </div>
-@@ -46,6 +46,8 @@
+@@ -46,6 +48,8 @@ export function getHtml(this: SettingsAppearancePageElement) {
        </div>
  </if>
      </div>
@@ -219,23 +415,72 @@ diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.h
      <div id="toolbarRow" class="settings-row">
        <cr-link-row id="customizeToolbar" label="$i18n{customizeToolbar}"
            @click="${this.onCustomizeToolbarClick_}" external>
-@@ -222,6 +224,7 @@
+@@ -157,7 +161,6 @@ export function getHtml(this: SettingsAppearancePageElement) {
+     ` : ''}
+ </if>
+ 
+-
+     <div class="cr-row">
+       <div class="flex cr-padded-text" aria-hidden="true">
+         $i18n{tabStripPosition}
+@@ -210,7 +213,6 @@ export function getHtml(this: SettingsAppearancePageElement) {
+       </settings-toggle-button>
+     `}
+ 
+-
+     <settings-toggle-button class="hr" id="showSavedTabGroups"
+         pref-key="bookmark_bar.show_tab_groups"
+         label="$i18n{showTabGroupsInBookmarksBar}"
+@@ -222,46 +224,9 @@ export function getHtml(this: SettingsAppearancePageElement) {
          ?hidden="${this.showOrganizerPanelEnabled_}">
      </settings-toggle-button>
  
+-    ${this.showCtrlTabMru_ ? html`
+-      <settings-toggle-button class="hr" id="ctrlTabMru"
+-          pref-key="browser.ctrl_tab_mru" label="$i18n{ctrlTabMru}">
+-      </settings-toggle-button>
+-    ` : ''}
+-
+-    <div class="cr-row">$i18n{sidePanelPosition}</div>
+-    <div class="list-frame indented-rows">
+-      ${this.configurableSidePanels_.map(item => html`
+-        <div class="cr-row continuation">
+-          <div class="flex cr-padded-text" aria-hidden="true">
+-            ${item.label}
+-          </div>
+-          <settings-dropdown-menu
+-              label="${this.i18n(
+-                  'sidePanelAlignmentA11yLabel', item.label,
+-                  '$i18n{sidePanelPosition}')}"
+-              .menuOptions="${this.sidePanelAlignmentOptions_}"
+-              data-entry-id="${item.id}" pref-key="side_panel.is_right_aligned"
+-              no-set-pref value="${this.getOverrideValue_(item.id)}"
+-              @settings-control-change="${
+-                  this.onOverrideAlignmentSettingsControlChange_}">
+-          </settings-dropdown-menu>
+-        </div>
+-      `)}
 +</if>
-     ${this.showCtrlTabMru_ ? html`
-       <settings-toggle-button class="hr" id="ctrlTabMru"
-           pref-key="browser.ctrl_tab_mru" label="$i18n{ctrlTabMru}">
-@@ -262,6 +265,7 @@
-         </settings-dropdown-menu>
-       </div>
-     </div>
+ 
+-      <div class="cr-row continuation">
+-        <div class="flex cr-padded-text" aria-hidden="true">
+-          $i18n{sidePanelAlignmentChromePanels}
+-        </div>
+-        <settings-dropdown-menu id="sidePanelPosition"
+-            label="${this.i18n(
+-                'sidePanelAlignmentA11yLabel',
+-                '$i18n{sidePanelAlignmentChromePanels}',
+-                '$i18n{sidePanelPosition}')}"
+-            pref-key="side_panel.is_right_aligned"
+-            .menuOptions="${this.sidePanelAlignmentOptions_}">
+-        </settings-dropdown-menu>
+-      </div>
+-    </div>
 +<if expr="not is_macosx">
      ${!this.showHoverCardImagesOption_ ? html`
        <div class="hr" ?hidden="${!this.pageVisibility_.hoverCard}"></div>
        <settings-toggle-button id="hoverCardMemoryUsageToggle"
-@@ -292,6 +296,7 @@
+@@ -292,6 +257,7 @@ export function getHtml(this: SettingsAppearancePageElement) {
        </div>
      ` : ''}
  
@@ -243,20 +488,85 @@ diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.h
  <if expr="is_linux">
      <div class="hr" ?hidden="${!this.pageVisibility_.bookmarksBar}"></div>
      <settings-toggle-button ?hidden="${!this.showCustomChromeFrame_}"
-@@ -329,9 +334,6 @@
+@@ -299,7 +265,7 @@ export function getHtml(this: SettingsAppearancePageElement) {
+         label="$i18n{showWindowDecorations}" inverted>
+     </settings-toggle-button>
+ </if>
+-    <div class="cr-row">
++    <div class="cr-row first">
+       <div class="flex cr-padded-text" aria-hidden="true">
+         $i18n{fontSize}
+       </div>
+@@ -328,17 +294,53 @@ export function getHtml(this: SettingsAppearancePageElement) {
+     </div>
  <if expr="is_macosx">
      <settings-toggle-button class="hr" pref-key="webkit.webprefs.tabs_to_links"
-         label="$i18n{tabsToLinks}">
--    </settings-toggle-button>
+-        label="$i18n{tabsToLinks}">
++        .label="${labels.tabKey}">
+     </settings-toggle-button>
 -    <settings-toggle-button class="hr" pref-key="browser.confirm_to_quit"
 -        label="$i18n{warnBeforeQuitting}">
++    <settings-toggle-button class="hr" id="quit"
++        pref-key="browser.confirm_to_quit" .label="${labels.quit}">
      </settings-toggle-button>
  </if>
    </div>
+-  <settings-toggle-button class="hr" id="splitViewDragAndDrop"
++</settings-section>
++<settings-section .pageTitle="${labels.windows}">
++  <settings-toggle-button id="splitViewDragAndDrop"
+       pref-key="browser.split_view_drag_and_drop_enabled"
+       label="$i18n{allowSplitViewDragAndDrop}">
+   </settings-toggle-button>
++  <div class="cr-row">$i18n{sidePanelPosition}</div>
++  <div class="list-frame indented-rows">
++    ${this.configurableSidePanels_.map(item => html`
++      <div class="cr-row continuation">
++        <div class="flex cr-padded-text" aria-hidden="true">
++          ${item.label}
++        </div>
++        <settings-dropdown-menu
++            label="${this.i18n(
++                'sidePanelAlignmentA11yLabel', item.label,
++                '$i18n{sidePanelPosition}')}"
++            .menuOptions="${this.sidePanelAlignmentOptions_}"
++            data-entry-id="${item.id}" pref-key="side_panel.is_right_aligned"
++            no-set-pref value="${this.getOverrideValue_(item.id)}"
++            @settings-control-change="${
++                this.onOverrideAlignmentSettingsControlChange_}">
++        </settings-dropdown-menu>
++      </div>
++    `)}
++
++    <div class="cr-row continuation">
++      <div class="flex cr-padded-text" aria-hidden="true">
++        $i18n{sidePanelAlignmentChromePanels}
++      </div>
++      <settings-dropdown-menu id="sidePanelPosition"
++          label="${this.i18n(
++              'sidePanelAlignmentA11yLabel',
++              '$i18n{sidePanelAlignmentChromePanels}',
++              '$i18n{sidePanelPosition}')}"
++          pref-key="side_panel.is_right_aligned"
++          .menuOptions="${this.sidePanelAlignmentOptions_}">
++      </settings-dropdown-menu>
++    </div>
++  </div>
+ </settings-section>
+ ${this.showManagedThemeDialog_ ? html`
+   <managed-dialog @close="${this.onManagedDialogClose_}"
 diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.ts
 --- a/chrome/browser/resources/settings/appearance_page/appearance_page.ts
 +++ b/chrome/browser/resources/settings/appearance_page/appearance_page.ts
-@@ -70,8 +70,10 @@
+@@ -34,6 +34,7 @@ import {RelaunchMixinLit} from '../relaunch_mixin_lit.js';
+ import {routes} from '../route.js';
+ import {Router} from '../router.js';
+ import {SettingsViewMixinLit} from '../settings_page/settings_view_mixin_lit.js';
++import {selectStyle} from '../yozora/skin.js';
+ 
+ import type {AppearanceBrowserProxy} from './appearance_browser_proxy.js';
+ import {AppearanceBrowserProxyImpl} from './appearance_browser_proxy.js';
+@@ -70,8 +71,10 @@ type PrefObject<T> = chrome.settingsPrivate.PrefObject<T>;
  
  export interface SettingsAppearancePageElement {
    $: {
@@ -267,7 +577,16 @@ diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.t
      defaultFontSize: SettingsDropdownMenuElement,
      zoomLevel: HTMLSelectElement,
    };
-@@ -622,10 +624,12 @@
+@@ -127,7 +130,7 @@ export class SettingsAppearancePageElement extends
+   }
+ 
+   static override get styles() {
+-    return getCss();
++    return [getCss(), selectStyle];
+   }
+ 
+   override render() {
+@@ -622,10 +625,12 @@ export class SettingsAppearancePageElement extends
      return colorSchemeMode === this.selectedColorSchemeMode_;
    }
  
@@ -283,7 +602,7 @@ diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.t
 diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page_index.css b/chrome/browser/resources/settings/appearance_page/appearance_page_index.css
 --- a/chrome/browser/resources/settings/appearance_page/appearance_page_index.css
 +++ b/chrome/browser/resources/settings/appearance_page/appearance_page_index.css
-@@ -12,3 +12,8 @@
+@@ -12,3 +12,8 @@ cr-view-manager [hidden-by-search],
  cr-view-manager[show-all] [slot=view][data-parent-view-id] {
    display: none;
  }
@@ -295,7 +614,7 @@ diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page_i
 diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page_index.html.ts b/chrome/browser/resources/settings/appearance_page/appearance_page_index.html.ts
 --- a/chrome/browser/resources/settings/appearance_page/appearance_page_index.html.ts
 +++ b/chrome/browser/resources/settings/appearance_page/appearance_page_index.html.ts
-@@ -10,6 +10,10 @@
+@@ -10,6 +10,10 @@ export function getHtml(this: SettingsAppearancePageIndexElement) {
    return html`<!--_html_template_start_-->
  <cr-view-manager id="viewManager" class="cr-centered-card-container"
      ?show-all="${this.shouldShowAll}">
@@ -320,7 +639,7 @@ diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page_i
  import './appearance_page.js';
  
  import type {CrViewManagerElement} from 'chrome://resources/cr_elements/cr_view_manager/cr_view_manager.js';
-@@ -58,19 +62,15 @@
+@@ -58,20 +62,16 @@ export class SettingsAppearancePageIndexElement extends
      // first, before switching views.
      queueMicrotask(() => {
        switch (newRoute) {
@@ -335,28 +654,538 @@ diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page_i
          case routes.FONTS:
            this.$.viewManager.switchView(
                'fonts', 'no-animation', 'no-animation');
--          break;
+           break;
 -        case routes.BASIC:
 -          // Switch back to the default view in case they are part of search
 -          // results.
 -          this.$.viewManager.switchView(
 -              'parent', 'no-animation', 'no-animation');
-           break;
+-          break;
          default:
            // Nothing to do. Other parent elements are responsible for updating
+           // the displayed contents.
+diff --git a/chrome/browser/resources/settings/autofill_page/autofill_page.css b/chrome/browser/resources/settings/autofill_page/autofill_page.css
+--- a/chrome/browser/resources/settings/autofill_page/autofill_page.css
++++ b/chrome/browser/resources/settings/autofill_page/autofill_page.css
+@@ -8,65 +8,6 @@
+  * #include=settings-shared-lit
+  * #css_wrapper_metadata_end */
+ 
+-#title {
+-  color: var(--cr-primary-text-color);
+-  font-size: 1.375rem;
+-  font-weight: 500;
+-  letter-spacing: 0.02em;
+-  margin-bottom: 8px;
+-  margin-top: 24px;
+-  outline: none;
+-  text-align: center;
+-}
+-
+-#subtitle {
+-  font-size: 0.813rem;
+-  line-height: 1.25rem;
+-  margin: 8px auto 4px auto;
+-  max-width: 400px;
+-  text-align: center;
+-}
+-
+-.section-header {
+-  color: var(--cr-primary-text-color);
+-  font-size: 0.88rem;
+-  font-weight: 400;
+-  letter-spacing: 0.02em;
+-  margin-bottom: 12px;
+-  margin-top: var(--cr-section-vertical-margin);
+-  outline: none;
+-  padding-bottom: 4px;
+-  padding-top: 8px;
+-}
+-
+-.card-container {
+-  display: flex;
+-  flex-direction: column;
+-  gap: 16px;
+-}
+-
+-#suggestionsFromGeminiCard {
+-  background-color: var(--cr-card-background-color);
+-  border-radius: var(--cr-card-border-radius);
+-  box-shadow: var(--cr-card-shadow);
+-  overflow: hidden;
+-}
+-
+-#suggestionsFromGeminiCard hr {
+-  border: none;
+-  border-top: 1px solid var(--cr-separator-color);
+-  margin: -1px var(--cr-section-padding) 0;
+-}
+-
+-#suggestionsFromGeminiSubLabel {
+-  align-items: center;
+-  color: var(--cr-secondary-text-color);
+-  column-gap: 8px;
+-  display: flex;
+-  font-size: 12px;
+-  padding: 16px var(--cr-section-padding);
+-}
+-
+-#suggestionsFromGeminiSubLabel cr-icon {
+-  margin-inline-start: 2px;
++settings-section[hidden] {
++  display: none;
+ }
+diff --git a/chrome/browser/resources/settings/autofill_page/autofill_page.html.ts b/chrome/browser/resources/settings/autofill_page/autofill_page.html.ts
+--- a/chrome/browser/resources/settings/autofill_page/autofill_page.html.ts
++++ b/chrome/browser/resources/settings/autofill_page/autofill_page.html.ts
+@@ -8,80 +8,28 @@ import type {SettingsAutofillPageElement} from './autofill_page.js';
+ 
+ export function getHtml(this: SettingsAutofillPageElement) {
+   return html`<!--_html_template_start_-->
+-<h1 id="title">$i18n{autofillPageTitle}</h1>
+-<div id="subtitle" class="secondary">$i18n{yourSavedInfoPageDescription}</div>
+-<settings-account-card></settings-account-card>
+-
+-<h2 id="autofillPageTitle" class="section-header">
+-  $i18n{autofillPageTitle}
+-</h2>
+-<div class="card-container" @data-category-click="${this.onDataCategoryClick_}"
+-    @data-chip-click="${this.onDataChipClick_}">
+-  <category-reference-card card-title="$i18n{localPasswordManager}" is-external
+-      .categoryId="${this.hierarchy_.passwordManager.id}"
+-      .chips="${this.getVisibleChips_(this.hierarchy_.passwordManager.chips)}">
+-  </category-reference-card>
+-  <category-reference-card id="paymentManagerButton"
+-      card-title="$i18n{paymentsTitle}"
+-      .categoryId="${this.hierarchy_.payments.id}"
+-      .chips="${this.getVisibleChips_(this.hierarchy_.payments.chips)}">
+-  </category-reference-card>
+-  <category-reference-card id="addressesManagerButton"
+-      card-title="$i18n{contactInfoTitle}"
+-      .categoryId="${this.hierarchy_.contactInfo.id}"
+-      .chips="${this.getVisibleChips_(this.hierarchy_.contactInfo.chips)}">
+-  </category-reference-card>
+-  <category-reference-card id="identityManagerButton"
+-      card-title="$i18n{identityDocsCardTitle}"
+-      .categoryId="${this.hierarchy_.identityDocs.id}"
+-      .chips="${this.getVisibleChips_(this.hierarchy_.identityDocs.chips)}">
+-  </category-reference-card>
+-  <category-reference-card id="travelManagerButton"
+-      card-title="$i18n{travelCardTitle}"
+-      .categoryId="${this.hierarchy_.travel.id}"
+-      .chips="${this.getVisibleChips_(this.hierarchy_.travel.chips)}">
+-  </category-reference-card>
+-  ${this.isShoppingEnabled_ ? html`
+-    <category-reference-card id="shoppingManagerButton"
+-        card-title="$i18n{shoppingCardTitle}"
+-        .categoryId="${this.hierarchy_.shopping.id}"
+-        .chips="${this.getVisibleChips_(this.hierarchy_.shopping.chips)}">
+-    </category-reference-card>
+-  ` : ''}
+-  ${this.showSuggestionsFromGeminiSettings_ ? html`
+-    <div id="suggestionsFromGeminiCard">
+-      <cr-link-row id="suggestionsFromGeminiLinkRow"
+-          label="$i18n{autofillPersonalContextSettingsTitle}"
+-          @click="${this.onSuggestionsFromGeminiClick_}">
++${this.getSections_().map(({id, title, chips, external}) => html`
++  <settings-section id="${id}" .pageTitle="${title}" ?hidden="${!chips.length}">
++    ${chips.map((chip, index) => html`
++      <cr-link-row class="${index ? 'hr' : ''}" data-chip="${chip.id}"
++          .label="${chip.label}" .subLabel="${this.getChipCount_(chip)}"
++          start-icon="${chip.icon}" ?external="${external}"
++          @click="${this.onChipRowClick_}">
+       </cr-link-row>
+-      <hr>
+-      <div id="suggestionsFromGeminiSubLabel" class="secondary">
+-        <cr-icon icon="${this.spark_}" aria-hidden="true"></cr-icon>
+-        $i18n{autofillPersonalContextSettingsSummary}
+-      </div>
+-    </div>
+-  ` : ''}
+-</div>
+-
+-<settings-section page-title="$i18n{yourSavedInfoAutofillSettingsLabel}">
+-  <collapsible-autofill-settings-card></collapsible-autofill-settings-card>
+-</settings-section>
+-
+-<settings-section page-title="$i18n{yourSavedInfoRelatedServicesTitle}">
+-  <div route-path="default">
+-    <cr-link-row id="passwordManagerButton" label="$i18n{localPasswordManager}"
+-        @click="${this.onPasswordManagerRelatedServiceClick_}"
+-        start-icon="cr20:password-manager" external>
+-    </cr-link-row>
+-    <cr-link-row id="googleWalletButton" label="$i18n{googleWalletTitle}"
+-        @click="${this.onGoogleWalletRelatedServiceClick_}"
+-        start-icon="settings20:wallet" external>
++    `)}
++  </settings-section>
++`)}
++${this.showSuggestionsFromGeminiSettings_ ? html`
++  <settings-section>
++    <cr-link-row id="suggestionsFromGeminiLinkRow"
++        label="$i18n{autofillPersonalContextSettingsTitle}"
++        sub-label="$i18n{autofillPersonalContextSettingsSummary}"
++        @click="${this.onSuggestionsFromGeminiClick_}">
+     </cr-link-row>
+-    <cr-link-row id="googleAccountButton" label="$i18n{googleAccount}"
+-        @click="${this.onGoogleAccountRelatedServiceClick_}"
+-        start-icon="settings20:google" external>
+-    </cr-link-row>
+-  </div>
++  </settings-section>
++` : ''}
++<settings-section page-title="$i18n{yourSavedInfoAutofillSettingsLabel}" sole>
++  <collapsible-autofill-settings-card></collapsible-autofill-settings-card>
+ </settings-section>
+ <!--_html_template_end_-->`;
+ }
+diff --git a/chrome/browser/resources/settings/autofill_page/autofill_page.ts b/chrome/browser/resources/settings/autofill_page/autofill_page.ts
+--- a/chrome/browser/resources/settings/autofill_page/autofill_page.ts
++++ b/chrome/browser/resources/settings/autofill_page/autofill_page.ts
+@@ -9,8 +9,6 @@
+  */
+ import 'chrome://resources/cr_elements/cr_link_row/cr_link_row.js';
+ import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
+-import './account_card.js';
+-import './category_reference_card.js';
+ import './collapsible_autofill_settings_card.js';
+ import '../settings_page/settings_section.js';
+ import '../icons.html.js';
+@@ -23,22 +21,21 @@ import '../internal/icons.html.js';
+ import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
+ import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
+ import {assert, assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
+-import {OpenWindowProxyImpl} from 'chrome://resources/js/open_window_proxy.js';
+ import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+ 
+ import {EntityTypeName} from '../autofill_ai_enums.mojom-webui.js';
+ import {loadTimeData} from '../i18n_setup.js';
+ import type {MetricsBrowserProxy} from '../metrics_browser_proxy.js';
+-import {MetricsBrowserProxyImpl, SuggestionsFromGeminiEntryPoint, YourSavedInfoDataCategory, YourSavedInfoDataChip, YourSavedInfoRelatedService} from '../metrics_browser_proxy.js';
++import {MetricsBrowserProxyImpl, SuggestionsFromGeminiEntryPoint, YourSavedInfoDataCategory, YourSavedInfoDataChip} from '../metrics_browser_proxy.js';
+ import {routes} from '../route.js';
+ import {Router} from '../router.js';
+ import {SettingsViewMixinLit} from '../settings_page/settings_view_mixin_lit.js';
++import {labels} from '../yozora/strings.js';
+ 
+ import type {AutofillManagerProxy, PersonalDataChangedListener} from './autofill_manager_proxy.js';
+ import {AutofillManagerImpl} from './autofill_manager_proxy.js';
+ import {getCss} from './autofill_page.css.js';
+ import {getHtml} from './autofill_page.html.js';
+-import type {DataCategoryClickEvent, DataChipClickEvent} from './category_reference_card.js';
+ import type {EntityDataManagerProxy, EntityInstancesChangedListener} from './entity_data_manager_proxy.js';
+ import {EntityDataManagerProxyImpl} from './entity_data_manager_proxy.js';
+ import {PasswordManagerImpl, PasswordManagerPage} from './passwords/password_manager_proxy.js';
+@@ -516,14 +513,38 @@ export class SettingsAutofillPageElement extends
+         chip => chip.isVisibleWhenNoEntitiesOfTypeExists() || !!chip.count);
+   }
+ 
+-  protected onDataCategoryClick_(e: DataCategoryClickEvent) {
+-    const categoryId: YourSavedInfoDataCategory = e.detail.categoryId;
+-    this.metricsBrowserProxy_.recordYourSavedInfoCategoryClick(categoryId);
+-    this.navigateToLeafPage_(categoryId);
++  /** Yozora: every kind of saved data is a row, in a section per category. */
++  protected getSections_() {
++    const {passwordManager, payments, contactInfo, identityDocs, travel,
++           shopping} = this.hierarchy_;
++    const section =
++        (id: string, title: string, {chips}: DataCategory,
++         external: boolean = false) =>
++            ({id, title, external, chips: this.getVisibleChips_(chips)});
++    return [
++      section('passwordManagerButton', labels.signIn, passwordManager, true),
++      section('paymentManagerButton', this.i18n('paymentsTitle'), payments),
++      section(
++          'addressesManagerButton', this.i18n('contactInfoTitle'), contactInfo),
++      section(
++          'identityManagerButton', this.i18n('identityDocsCardTitle'),
++          identityDocs),
++      section('travelManagerButton', this.i18n('travelCardTitle'), travel),
++      ...this.isShoppingEnabled_ ?
++          [section(
++              'shoppingManagerButton', this.i18n('shoppingCardTitle'),
++              shopping)] :
++          [],
++    ];
+   }
+ 
+-  protected onDataChipClick_(e: DataChipClickEvent) {
+-    const chipId: YourSavedInfoDataChip = e.detail.chipId;
++  protected getChipCount_(chip: DataChip): string {
++    return chip.count ? String(chip.count) : '';
++  }
++
++  protected onChipRowClick_(e: Event) {
++    const chipId: YourSavedInfoDataChip =
++        Number((e.currentTarget as HTMLElement).dataset['chip']);
+     const category: DataCategory = this.dataChipIdToCategory_.get(chipId)!;
+     this.metricsBrowserProxy_.recordYourSavedInfoDataChipClick(chipId);
+     this.navigateToLeafPage_(category.id);
+@@ -568,39 +589,6 @@ export class SettingsAutofillPageElement extends
+         SuggestionsFromGeminiEntryPoint.YOUR_SAVED_INFO);
+     Router.getInstance().navigateTo(routes.SUGGESTIONS_FROM_GEMINI);
+   }
+-
+-  /**
+-   * Opens Password Manager page on clicking a related service link.
+-   */
+-  protected onPasswordManagerRelatedServiceClick_() {
+-    this.metricsBrowserProxy_.recordYourSavedInfoRelatedServiceClick(
+-        YourSavedInfoRelatedService.GOOGLE_PASSWORD_MANAGER);
+-    PasswordManagerImpl.getInstance().recordPasswordsPageAccessInSettings();
+-    PasswordManagerImpl.getInstance().showPasswordManager(
+-        PasswordManagerPage.PASSWORDS);
+-    SavedInfoHandlerImpl.getInstance().requestDataManagementSurvey(
+-        DataManagementSurvey.PASSWORDS, true);
+-  }
+-
+-  /**
+-   * Opens Wallet page in a new tab.
+-   */
+-  protected onGoogleWalletRelatedServiceClick_() {
+-    this.metricsBrowserProxy_.recordYourSavedInfoRelatedServiceClick(
+-        YourSavedInfoRelatedService.GOOGLE_WALLET);
+-    OpenWindowProxyImpl.getInstance().openUrl(
+-        loadTimeData.getString('googleWalletUrl'));
+-  }
+-
+-  /**
+-   * Opens Google Account page in a new tab.
+-   */
+-  protected onGoogleAccountRelatedServiceClick_() {
+-    this.metricsBrowserProxy_.recordYourSavedInfoRelatedServiceClick(
+-        YourSavedInfoRelatedService.GOOGLE_ACCOUNT);
+-    OpenWindowProxyImpl.getInstance().openUrl(
+-        loadTimeData.getString('googleAccountUrl'));
+-  }
+ }
+ 
+ declare global {
+diff --git a/chrome/browser/resources/settings/autofill_page/autofill_shared_lit.css b/chrome/browser/resources/settings/autofill_page/autofill_shared_lit.css
+--- a/chrome/browser/resources/settings/autofill_page/autofill_shared_lit.css
++++ b/chrome/browser/resources/settings/autofill_page/autofill_shared_lit.css
+@@ -36,3 +36,7 @@
+   text-overflow: ellipsis;
+   white-space: nowrap;
+ }
++
++.card + .card {
++  margin-top: 16px;
++}
+diff --git a/chrome/browser/resources/settings/default_browser_page/default_browser_page.html.ts b/chrome/browser/resources/settings/default_browser_page/default_browser_page.html.ts
+--- a/chrome/browser/resources/settings/default_browser_page/default_browser_page.html.ts
++++ b/chrome/browser/resources/settings/default_browser_page/default_browser_page.html.ts
+@@ -4,11 +4,13 @@
+ 
+ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+ 
++import {labels} from '../yozora/strings.js';
++
+ import type {SettingsDefaultBrowserPageElement} from './default_browser_page.js';
+ 
+ export function getHtml(this: SettingsDefaultBrowserPageElement) {
+   return html`<!--_html_template_start_-->
+-<settings-section page-title="$i18n{defaultBrowser}"
++<settings-section page-title="$i18n{defaultBrowser}" sole
+     class="cr-centered-card-container">
+   ${this.maySetDefaultBrowser_ ? html`
+     <div class="cr-row first">
+@@ -24,7 +26,10 @@ export function getHtml(this: SettingsDefaultBrowserPageElement) {
+       </cr-button>
+     </div>
+   ` : html`
+-    <div class="cr-row first">
++    <div class="cr-row first" no-hover>
++      <cr-icon icon="cr:check" ?hidden="${!this.isDefault_}"
++          style="--iron-icon-fill-color: var(--yozora-accent); margin-inline-end: 12px">
++      </cr-icon>
+       <div class="flex cr-padded-text" ?hidden="${!this.isDefault_}"
+           id="isDefault">
+         <!--
+@@ -35,11 +40,11 @@ export function getHtml(this: SettingsDefaultBrowserPageElement) {
+         -->
+         <span id="defaultString"
+             ?hidden="${this.userValueDefaultBrowserStringsEnabled_}">
+-          $i18n{defaultBrowserDefault}
++          ${labels.isDefault}
+         </span>
+         <span id="defaultStringThankYou"
+             ?hidden="${!this.userValueDefaultBrowserStringsEnabled_}">
+-          $i18n{defaultBrowserDefaultThankYou}
++          ${labels.isDefault}
+         </span>
+       </div>
+       <div class="flex cr-padded-text" ?hidden="${!this.isSecondaryInstall_}"
+diff --git a/chrome/browser/resources/settings/default_browser_page/default_browser_page.ts b/chrome/browser/resources/settings/default_browser_page/default_browser_page.ts
+--- a/chrome/browser/resources/settings/default_browser_page/default_browser_page.ts
++++ b/chrome/browser/resources/settings/default_browser_page/default_browser_page.ts
+@@ -8,6 +8,8 @@
+  * settings to change the default browser (i.e. which the OS will open).
+  */
+ import 'chrome://resources/cr_elements/cr_button/cr_button.js';
++import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
++import 'chrome://resources/cr_elements/icons.html.js';
+ import '../settings_page/settings_section.js';
+ 
+ import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+diff --git a/chrome/browser/resources/settings/downloads_page/downloads_page.html.ts b/chrome/browser/resources/settings/downloads_page/downloads_page.html.ts
+--- a/chrome/browser/resources/settings/downloads_page/downloads_page.html.ts
++++ b/chrome/browser/resources/settings/downloads_page/downloads_page.html.ts
+@@ -4,16 +4,18 @@
+ 
+ import {html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+ 
++import {labels} from '../yozora/strings.js';
++
+ import type {SettingsDownloadsPageElement} from './downloads_page.js';
+ 
+ export function getHtml(this: SettingsDownloadsPageElement) {
+   return html`<!--_html_template_start_-->
+-<settings-section page-title="$i18n{downloadsPageTitle}"
++<settings-section page-title="$i18n{downloadsPageTitle}" sole
+     class="cr-centered-card-container">
+   <div class="cr-row first">
+     <div class="flex cr-padded-text">
+       <div id="locationLabel" aria-hidden="true">
+-        $i18n{downloadLocation}
++        ${labels.saveTo}
+       </div>
+       <div class="secondary" id="defaultDownloadPath" aria-hidden="true">
+ <if expr="not is_chromeos">
+@@ -33,7 +35,7 @@ export function getHtml(this: SettingsDownloadsPageElement) {
+     </controlled-button>
+   </div>
+   <settings-toggle-button class="hr" pref-key="download.prompt_for_download"
+-      label="$i18n{promptForDownload}">
++      .label="${labels.askWhere}">
+   </settings-toggle-button>
+   ${this.autoOpenDownloads_ ? html`
+     <div class="cr-row">
+@@ -48,7 +50,7 @@ export function getHtml(this: SettingsDownloadsPageElement) {
+   ${this.downloadBubblePartialViewControlledByPref_ ? html`
+     <settings-toggle-button id="showDownloadsToggle" class="hr"
+         pref-key="download_bubble.partial_view_enabled"
+-        label="$i18n{showDownloadsWhenFinished}">
++        .label="${labels.showDone}">
+     </settings-toggle-button>
+   ` : ''}
+ </settings-section>
+diff --git a/chrome/browser/resources/settings/languages_page/languages_page_index.html.ts b/chrome/browser/resources/settings/languages_page/languages_page_index.html.ts
+--- a/chrome/browser/resources/settings/languages_page/languages_page_index.html.ts
++++ b/chrome/browser/resources/settings/languages_page/languages_page_index.html.ts
+@@ -10,21 +10,7 @@ export function getHtml(this: SettingsLanguagesPageIndexElement) {
+   return html`<!--_html_template_start_-->
+ <cr-view-manager id="viewManager" class="cr-centered-card-container"
+     ?show-all="${this.shouldShowAll}">
+-  <settings-languages-page slot="view" id="languages"
+-      route-path="${this.routes_.LANGUAGES.path}">
+-  </settings-languages-page>
+-
+-  <settings-spell-check-page slot="view" id="spellCheck">
+-  </settings-spell-check-page>
+-
+-  <settings-translate-page slot="view" id="translate"></settings-translate-page>
+-
+-<if expr="not is_macosx">
+-  <settings-edit-dictionary-page slot="view" id="editDictionary"
+-      data-parent-view-id="spellCheck"
+-      route-path="${this.routes_.EDIT_DICTIONARY.path}">
+-  </settings-edit-dictionary-page>
+-</if>
++  <settings-yozora-languages slot="view" id="languages"></settings-yozora-languages>
+ </cr-view-manager>
+ <!--_html_template_end_-->`;
+ }
+diff --git a/chrome/browser/resources/settings/languages_page/languages_page_index.ts b/chrome/browser/resources/settings/languages_page/languages_page_index.ts
+--- a/chrome/browser/resources/settings/languages_page/languages_page_index.ts
++++ b/chrome/browser/resources/settings/languages_page/languages_page_index.ts
+@@ -3,9 +3,7 @@
+ // found in the LICENSE file.
+ 
+ import 'chrome://resources/cr_elements/cr_view_manager/cr_view_manager.js';
+-import './languages_page.js';
+-import './spell_check_page.js';
+-import './translate_page.js';
++import '../yozora/languages.js';
+ // <if expr="not is_macosx">
+ import './edit_dictionary_page.js';
+ 
+@@ -56,7 +54,7 @@ export class SettingsLanguagesPageIndexElement extends
+ 
+   private showDefaultViews_() {
+     this.$.viewManager.switchViews(
+-        ['languages', 'spellCheck', 'translate'], 'no-animation',
++        ['languages'], 'no-animation',
+         'no-animation');
+   }
+ 
+diff --git a/chrome/browser/resources/settings/on_startup_page/on_startup_page.html.ts b/chrome/browser/resources/settings/on_startup_page/on_startup_page.html.ts
+--- a/chrome/browser/resources/settings/on_startup_page/on_startup_page.html.ts
++++ b/chrome/browser/resources/settings/on_startup_page/on_startup_page.html.ts
+@@ -4,12 +4,14 @@
+ 
+ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+ 
++import {labels} from '../yozora/strings.js';
++
+ import type {SettingsOnStartupPageElement} from './on_startup_page.js';
+ import {PrefValues} from './on_startup_page.js';
+ 
+ export function getHtml(this: SettingsOnStartupPageElement) {
+   return html`<!--_html_template_start_-->
+-<settings-section page-title="$i18n{onStartup}"
++<settings-section page-title="$i18n{onStartup}" sole
+     class="cr-centered-card-container">
+   <div class="cr-row first">
+     <settings-radio-group id="onStartupRadioGroup" class="flex"
+@@ -17,7 +19,7 @@ export function getHtml(this: SettingsOnStartupPageElement) {
+         group-aria-label="$i18n{onStartup}">
+       <controlled-radio-button name="${PrefValues.OPEN_NEW_TAB}"
+           pref-key="session.restore_on_startup"
+-          label="$i18n{onStartupOpenNewTab}" no-extension-indicator>
++          .label="${labels.emptyWindow}" no-extension-indicator>
+       </controlled-radio-button>
+       ${this.ntpExtension_ ? html`
+         <extension-controlled-indicator .extensionId="${this.ntpExtension_.id}"
+@@ -31,7 +33,7 @@ export function getHtml(this: SettingsOnStartupPageElement) {
+       </controlled-radio-button>
+       <controlled-radio-button name="${PrefValues.OPEN_SPECIFIC}"
+           pref-key="session.restore_on_startup"
+-          label="$i18n{onStartupOpenSpecific}">
++          .label="${labels.specificPages}">
+       </controlled-radio-button>
+       <controlled-radio-button name="${PrefValues.CONTINUE_AND_OPEN_SPECIFIC}"
+           pref-key="session.restore_on_startup"
+diff --git a/chrome/browser/resources/settings/people_page/people_page.css b/chrome/browser/resources/settings/people_page/people_page.css
+--- a/chrome/browser/resources/settings/people_page/people_page.css
++++ b/chrome/browser/resources/settings/people_page/people_page.css
+@@ -43,6 +43,7 @@
+ 
+ cr-link-row {
+   --cr-link-row-icon-width: 40px;
++  border-image: linear-gradient(to right, transparent 20px, var(--yozora-line) 20px calc(100% - 20px), transparent calc(100% - 20px)) 1 / 1px 0 0;
+   border-top: var(--cr-separator-line);
+ }
+ 
 diff --git a/chrome/browser/resources/settings/people_page/people_page.html.ts b/chrome/browser/resources/settings/people_page/people_page.html.ts
 --- a/chrome/browser/resources/settings/people_page/people_page.html.ts
 +++ b/chrome/browser/resources/settings/people_page/people_page.html.ts
-@@ -4,6 +4,8 @@
- 
+@@ -5,11 +5,13 @@
  import {html} from '//resources/lit/v3_0/lit.rollup.js';
  import {ChromeSigninAccessPoint} from '/shared/settings/people_page/sync_browser_proxy.js';
-+
-+import {loadTimeData} from '../i18n_setup.js';
  
++import {loadTimeData} from '../i18n_setup.js';
++
  import type {SettingsPeoplePageElement} from './people_page.js';
  
-@@ -93,7 +95,9 @@
+ export function getHtml(this: SettingsPeoplePageElement) {
+   return html`<!--_html_template_start_-->
+-<settings-section page-title="$i18n{peoplePageTitle}">
++<settings-section page-title="$i18n{peoplePageTitle}" sole>
+   <div>
+ 
+ <if expr="not is_chromeos">
+@@ -93,7 +95,9 @@ export function getHtml(this: SettingsPeoplePageElement) {
      <cr-link-row id="google-services" label="$i18n{googleServicesPageTitle}"
          @click="${this.onGoogleServicesClick_}"
          role-description="$i18n{subpageArrowRoleDescription}"
@@ -370,21 +1199,231 @@ diff --git a/chrome/browser/resources/settings/people_page/people_page.html.ts b
 diff --git a/chrome/browser/resources/settings/people_page/sync_controls.ts b/chrome/browser/resources/settings/people_page/sync_controls.ts
 --- a/chrome/browser/resources/settings/people_page/sync_controls.ts
 +++ b/chrome/browser/resources/settings/people_page/sync_controls.ts
-@@ -130,6 +130,10 @@
- 
-     if (loadTimeData.valueExists('unoPhase2FollowUp')) {
+@@ -132,6 +132,10 @@ export class SettingsSyncControlsElement extends
        this.showBatchUploadPromo_ = loadTimeData.getBoolean('unoPhase2FollowUp');
-+    }
-+
-+    if (!loadTimeData.getBoolean('signinAllowed')) {
-+      this.showBatchUploadPromo_ = false;
      }
  
++    if (!loadTimeData.getBoolean('signinAllowed')) {
++      this.showBatchUploadPromo_ = false;
++    }
++
      if (this.showBatchUploadPromo_) {
+       batchUploadPromoProxyFactory.getInstance()
+           .callbackRouter.onLocalDataCountChanged.addListener(
+diff --git a/chrome/browser/resources/settings/performance_page/battery_page.html.ts b/chrome/browser/resources/settings/performance_page/battery_page.html.ts
+--- a/chrome/browser/resources/settings/performance_page/battery_page.html.ts
++++ b/chrome/browser/resources/settings/performance_page/battery_page.html.ts
+@@ -4,14 +4,14 @@
+ 
+ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+ 
++import {labels} from '../yozora/strings.js';
++
+ import type {SettingsBatteryPageElement} from './battery_page.js';
+ import {BatterySaverModeState} from './performance_metrics_proxy.js';
+ 
+ export function getHtml(this: SettingsBatteryPageElement) {
+   return html`<!--_html_template_start_-->
+-<settings-section ?show-send-feedback-button="${this.showSendFeedbackButton_()}"
+-    @send-feedback="${this.onSendFeedback_}"
+-    page-title="$i18n{batteryPageTitle}">
++<settings-section page-title="$i18n{batteryPageTitle}" sole joined="bottom">
+ <if expr="is_chromeos">
+   ${this.isBatterySaverModeManagedByOs_ ? html`
+     <cr-link-row id="batterySaverOSSettingsLinkRow"
+@@ -25,7 +25,7 @@ export function getHtml(this: SettingsBatteryPageElement) {
+     <settings-toggle-button id="toggleButton" @change="${this.onChange_}"
+         pref-key="performance_tuning.battery_saver_mode.state"
+         label="$i18n{batterySaverModeLabel}"
+-        sub-label-with-link="$i18n{batterySaverModeDescription}"
++        class="hr" .subLabelWithLink="${labels.energyHint}"
+         @sub-label-link-clicked="${this.onBatterySaverSubLabelLinkClicked_}"
+         .numericUncheckedValues="${this.numericUncheckedValues_}"
+         .numericCheckedValue="${BatterySaverModeState.ENABLED_BELOW_THRESHOLD}">
+diff --git a/chrome/browser/resources/settings/performance_page/memory_page.html.ts b/chrome/browser/resources/settings/performance_page/memory_page.html.ts
+--- a/chrome/browser/resources/settings/performance_page/memory_page.html.ts
++++ b/chrome/browser/resources/settings/performance_page/memory_page.html.ts
+@@ -4,19 +4,19 @@
+ 
+ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+ 
++import {labels} from '../yozora/strings.js';
++
+ import type {SettingsMemoryPageElement} from './memory_page.js';
+ import {MemorySaverModeAggressiveness} from './performance_metrics_proxy.js';
+ 
+ export function getHtml(this: SettingsMemoryPageElement) {
+   return html`<!--_html_template_start_-->
+-<settings-section ?show-send-feedback-button="${this.showSendFeedbackButton_()}"
+-    @send-feedback="${this.onSendFeedback_}"
+-    page-title="$i18n{memoryPageTitle}">
++<settings-section page-title="$i18n{memoryPageTitle}" sole joined="top">
+   <settings-toggle-button id="toggleButton"
+       @change="${this.onMemorySaverModeChange_}"
+       pref-key="performance_tuning.high_efficiency_mode.state"
+       label="$i18n{memorySaverModeLabel}"
+-      sub-label-with-link="$i18n{memorySaverModeDescription}"
++      .subLabelWithLink="${labels.memoryHint}"
+       @sub-label-link-clicked="${this.onMemorySaverSubLabelLinkClicked_}"
+       .numericUncheckedValues="${this.numericUncheckedValues_}"
+       .numericCheckedValue="${this.numericCheckedValue_}">
+@@ -33,7 +33,7 @@ export function getHtml(this: SettingsMemoryPageElement) {
+             name="${MemorySaverModeAggressiveness.CONSERVATIVE}"
+             pref-key="performance_tuning.high_efficiency_mode.aggressiveness">
+           <div class="cr-secondary-text">
+-            $i18n{memorySaverModeConservativeDescription}
++            ${labels.memoryLow}
+           </div>
+         </controlled-radio-button>
+         <controlled-radio-button id="mediumButton"
+@@ -41,7 +41,7 @@ export function getHtml(this: SettingsMemoryPageElement) {
+             name="${MemorySaverModeAggressiveness.MEDIUM}"
+             pref-key="performance_tuning.high_efficiency_mode.aggressiveness">
+           <div class="cr-secondary-text">
+-            $i18n{memorySaverModeMediumDescription}
++            ${labels.memoryMedium}
+           </div>
+         </controlled-radio-button>
+         <controlled-radio-button id="aggressiveButton"
+@@ -49,7 +49,7 @@ export function getHtml(this: SettingsMemoryPageElement) {
+             name="${MemorySaverModeAggressiveness.AGGRESSIVE}"
+             pref-key="performance_tuning.high_efficiency_mode.aggressiveness">
+           <div class="cr-secondary-text">
+-            $i18n{memorySaverModeAggressiveDescription}
++            ${labels.memoryHigh}
+           </div>
+         </controlled-radio-button>
+       </settings-radio-group>
+diff --git a/chrome/browser/resources/settings/performance_page/performance_page.html.ts b/chrome/browser/resources/settings/performance_page/performance_page.html.ts
+--- a/chrome/browser/resources/settings/performance_page/performance_page.html.ts
++++ b/chrome/browser/resources/settings/performance_page/performance_page.html.ts
+@@ -4,36 +4,18 @@
+ 
+ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+ 
++import {labels} from '../yozora/strings.js';
++
+ import type {PerformancePageElement} from './performance_page.js';
+ 
+ export function getHtml(this: PerformancePageElement) {
+-  return html`<!--_html_template_start_--><settings-section ?show-send-feedback-button="${this.showSendFeedbackButton_()}"
+-    @send-feedback="${this.onSendFeedback_}"
+-    page-title="$i18n{performanceGeneralPageTitle}">
+-  <settings-toggle-button id="performanceInterventionToggleButton"
++  return html`<!--_html_template_start_--><settings-section page-title="$i18n{performancePageTitle}" sole joined="middle">
++  <tab-discard-exception-list id="exceptionList"></tab-discard-exception-list>
++  <settings-toggle-button id="performanceInterventionToggleButton" class="hr"
+       @change="${this.onPerformanceInterventionToggleButtonChange_}"
+       pref-key="performance_tuning.intervention_notification.enabled"
+-      label="$i18n{performanceInterventionEnabledLabel}"
+-      sub-label-with-link="$i18n{performanceInterventionEnabledDescription}"
+-      @sub-label-link-clicked="${
+-          this.onPerformanceInterventionSubLabelLinkClicked_}">
++      .label="${labels.alerts}">
+   </settings-toggle-button>
+-  <settings-toggle-button id="discardRingTreatmentToggleButton"
+-      @change="${this.onDiscardRingChange_}"
+-      pref-key="performance_tuning.discard_ring_treatment.enabled"
+-      label="$i18n{discardRingTreatmentEnabledLabel}"
+-      sub-label-with-link="
+-            $i18n{discardRingTreatmentEnabledDescriptionWithLearnLink}"
+-      @sub-label-link-clicked="${
+-          this.onDiscardRingTreatmentSubLabelLinkClicked_}">
+-  </settings-toggle-button>
+-  ${!this.settingsRefresh2026Enabled_ ? html`
+-    <cr-link-row label="$i18n{tabHoverPreviewCardLinkTitle}"
+-        sub-label="$i18n{tabHoverPreviewCardLinkSubtitle}"
+-        @click="${this.onTabHoverPreviewCardLinkClick_}" external>
+-    </cr-link-row>
+-  ` : ''}
+-  <tab-discard-exception-list id="exceptionList"></tab-discard-exception-list>
+ </settings-section>
+ <!--_html_template_end_-->`;
+ }
+diff --git a/chrome/browser/resources/settings/performance_page/performance_page_index.html.ts b/chrome/browser/resources/settings/performance_page/performance_page_index.html.ts
+--- a/chrome/browser/resources/settings/performance_page/performance_page_index.html.ts
++++ b/chrome/browser/resources/settings/performance_page/performance_page_index.html.ts
+@@ -10,7 +10,10 @@ export function getHtml(this: PerformancePageIndexElement) {
+   return html`<!--_html_template_start_-->
+ <cr-view-manager id="viewManager" class="cr-centered-card-container"
+     ?show-all="${this.shouldShowAll}">
+-  <settings-performance-page slot="view" id="performance">
++  <settings-memory-page slot="view" id="memory"></settings-memory-page>
++
++  <settings-performance-page slot="view" id="performance"
++      ?last-of-card="${!this.showBatterySettings_}">
+   </settings-performance-page>
+ 
+   ${this.settingsRefresh2026Enabled_ ? html`
+@@ -18,8 +21,6 @@ export function getHtml(this: PerformancePageIndexElement) {
+     </settings-tab-hover-preview-page>
+   ` : ''}
+ 
+-  <settings-memory-page slot="view" id="memory"></settings-memory-page>
+-
+   <settings-battery-page slot="view" id="battery"
+       ?hidden="${!this.showBatterySettings_}">
+   </settings-battery-page>
+diff --git a/chrome/browser/resources/settings/performance_page/tab_discard/exception_list.css b/chrome/browser/resources/settings/performance_page/tab_discard/exception_list.css
+--- a/chrome/browser/resources/settings/performance_page/tab_discard/exception_list.css
++++ b/chrome/browser/resources/settings/performance_page/tab_discard/exception_list.css
+@@ -23,7 +23,8 @@
+ }
+ 
+ .list-frame {
+-  padding-inline-start: var(--cr-section-indent-width);
++  font-size: 13px;
++  padding-inline-start: var(--cr-section-padding);
+ }
+ 
+ #outer {
+diff --git a/chrome/browser/resources/settings/performance_page/tab_discard/exception_list.html.ts b/chrome/browser/resources/settings/performance_page/tab_discard/exception_list.html.ts
+--- a/chrome/browser/resources/settings/performance_page/tab_discard/exception_list.html.ts
++++ b/chrome/browser/resources/settings/performance_page/tab_discard/exception_list.html.ts
+@@ -4,24 +4,21 @@
+ 
+ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+ 
++import {labels} from '../../yozora/strings.js';
++
+ import type {ExceptionListElement} from './exception_list.js';
+ 
+ export function getHtml(this: ExceptionListElement) {
+   return html`<!--_html_template_start_-->
+-<div class="cr-row continuation">
++<div class="cr-row">
+   <div class="cr-padded-text">
+-    $i18n{tabDiscardingExceptionsHeader}
+-    <div class="secondary">$i18n{tabDiscardingExceptionsDescription}</div>
++    ${labels.keepLoaded}
+   </div>
+   <cr-button id="addButton" @click="${this.onAddClick_}"
+       aria-label="$i18n{tabDiscardingExceptionsAddButtonAriaLabel}">
+     $i18n{add}
+   </cr-button>
+ </div>
+-<div id="noSitesAdded" class="list-frame"
+-    ?hidden="${this.hasSites_() || this.settingsRefresh2026Enabled_}">
+-  <div class="list-item secondary">$i18n{noSitesAdded}</div>
+-</div>
+ <div id="outer" class="list-frame" role="list" ?hidden="${!this.hasSites_()}">
+   ${this.getSiteList_().map(item => html`
+     <tab-discard-exception-entry .entry="${item}" role="listitem"
+diff --git a/chrome/browser/resources/settings/performance_page/tab_discard/exception_list.ts b/chrome/browser/resources/settings/performance_page/tab_discard/exception_list.ts
+--- a/chrome/browser/resources/settings/performance_page/tab_discard/exception_list.ts
++++ b/chrome/browser/resources/settings/performance_page/tab_discard/exception_list.ts
+@@ -41,7 +41,6 @@ export interface ExceptionListElement {
+     collapse: CrCollapseElement,
+     expandButton: CrExpandButtonElement,
+     menu: CrLazyRenderLitElement<CrActionMenuElement>,
+-    noSitesAdded: HTMLElement,
+     tooltip: CrTooltipElement,
+   };
+ }
 diff --git a/chrome/browser/resources/settings/privacy_page/personalization_options.html.ts b/chrome/browser/resources/settings/privacy_page/personalization_options.html.ts
 --- a/chrome/browser/resources/settings/privacy_page/personalization_options.html.ts
 +++ b/chrome/browser/resources/settings/privacy_page/personalization_options.html.ts
-@@ -116,7 +116,7 @@
+@@ -116,7 +116,7 @@ ${!this.shouldUseMetricsConsentRestructure_ ? html`
  </if><!-- chromeos -->
  </if><!-- _google_chrome -->
  ${this.showSearchSuggestToggle_() ? html`
@@ -396,27 +1435,87 @@ diff --git a/chrome/browser/resources/settings/privacy_page/personalization_opti
 diff --git a/chrome/browser/resources/settings/privacy_page/privacy_page.html.ts b/chrome/browser/resources/settings/privacy_page/privacy_page.html.ts
 --- a/chrome/browser/resources/settings/privacy_page/privacy_page.html.ts
 +++ b/chrome/browser/resources/settings/privacy_page/privacy_page.html.ts
-@@ -32,7 +32,7 @@
+@@ -4,47 +4,49 @@
+ 
+ import {html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+ 
++import {labels} from '../yozora/strings.js';
++
+ import type {SettingsPrivacyPageElement} from './privacy_page.js';
+ 
+ export function getHtml(this: SettingsPrivacyPageElement) {
+   return html`<!--_html_template_start_-->
+-<settings-section page-title="$i18n{privacyPageTitle}">
+-  ${this.showClearBrowsingDataDialog_ ? html`
+-    <settings-clear-browsing-data-dialog @close="${this.onCbdDialogClose_}"
+-        @browsing-data-deleted="${this.onBrowsingDataDeleted_}">
+-    </settings-clear-browsing-data-dialog>
+-  ` : ''}
+-  ${this.showPrivacyGuideDialog_ ? html`
+-    <settings-privacy-guide-dialog id="privacyGuideDialog"
+-        @close="${this.onPrivacyGuideDialogClose_}">
+-    </settings-privacy-guide-dialog>
+-  ` : ''}
+-  <cr-link-row id="clearBrowsingData" start-icon="cr:delete"
+-      label="$i18n{clearBrowsingData}"
+-      sub-label="$i18n{clearBrowsingDataDescription}"
+-      @click="${this.onClearBrowsingDataClick_}">
++${this.showClearBrowsingDataDialog_ ? html`
++  <settings-clear-browsing-data-dialog @close="${this.onCbdDialogClose_}"
++      @browsing-data-deleted="${this.onBrowsingDataDeleted_}">
++  </settings-clear-browsing-data-dialog>
++` : ''}
++${this.showPrivacyGuideDialog_ ? html`
++  <settings-privacy-guide-dialog id="privacyGuideDialog"
++      @close="${this.onPrivacyGuideDialogClose_}">
++  </settings-privacy-guide-dialog>
++` : ''}
++<settings-section .pageTitle="${labels.data}">
++  <cr-link-row id="clearBrowsingData" label="$i18n{clearBrowsingData}"
++      .subLabel="${labels.dataHint}" @click="${this.onClearBrowsingDataClick_}">
    </cr-link-row>
-   <cr-link-row id="securityLinkRow" start-icon="privacy:lock" class="hr"
-       label="$i18n{securityPageTitle}"
--      sub-label="$i18n{securityPageDescription}"
-+      sub-label="$i18n{secureConnectionsSectionTitle}"
-       @click="${this.onSecurityPageClick_}"
+-  <cr-link-row id="thirdPartyCookiesLinkRow" start-icon="privacy:cookie"
+-      class="hr" label="${this.getThirdPartyCookiesLabel_()}"
++  <cr-link-row id="thirdPartyCookiesLinkRow" class="hr"
++      label="${this.getThirdPartyCookiesLabel_()}"
+       sub-label="${this.getThirdPartyCookiesSublabel_()}"
+       @click="${this.onCookiesClick_}"
        role-description="$i18n{subpageArrowRoleDescription}">
    </cr-link-row>
-@@ -42,6 +42,7 @@
+-  <cr-link-row id="securityLinkRow" start-icon="privacy:lock" class="hr"
+-      label="$i18n{securityPageTitle}"
+-      sub-label="$i18n{securityPageDescription}"
+-      @click="${this.onSecurityPageClick_}"
++</settings-section>
++<settings-section .pageTitle="${labels.websites}">
++  <cr-link-row id="securityLinkRow" label="$i18n{securityPageTitle}"
++      .subLabel="${labels.securityHint}" @click="${this.onSecurityPageClick_}"
+       role-description="$i18n{subpageArrowRoleDescription}">
+   </cr-link-row>
+-  <cr-link-row id="siteSettingsLinkRow" start-icon="privacy:page-info"
+-      class="hr" label="$i18n{siteSettings}"
+-      sub-label="$i18n{siteSettingsSublabel}"
++  <cr-link-row id="siteSettingsLinkRow" class="hr" label="$i18n{siteSettings}"
++      .subLabel="${labels.sitesHint}"
        @click="${this.onSiteSettingsLinkRowClick_}"
        role-description="$i18n{subpageArrowRoleDescription}">
    </cr-link-row>
+-  <cr-toast id="deleteBrowsingDataToast" duration="5000">
+-    <div>${this.dbdDeletionConfirmationToastLabel_}</div>
+-  </cr-toast>
+ </settings-section>
++<settings-section .pageTitle="${labels.blocking}">
 +  <settings-yozora-blocker></settings-yozora-blocker>
-   <cr-toast id="deleteBrowsingDataToast" duration="5000">
-     <div>${this.dbdDeletionConfirmationToastLabel_}</div>
-   </cr-toast>
++</settings-section>
++<cr-toast id="deleteBrowsingDataToast" duration="5000">
++  <div>${this.dbdDeletionConfirmationToastLabel_}</div>
++</cr-toast>
+ <!--_html_template_end_-->`;
+ }
 diff --git a/chrome/browser/resources/settings/privacy_page/privacy_page.ts b/chrome/browser/resources/settings/privacy_page/privacy_page.ts
 --- a/chrome/browser/resources/settings/privacy_page/privacy_page.ts
 +++ b/chrome/browser/resources/settings/privacy_page/privacy_page.ts
-@@ -13,6 +13,7 @@
+@@ -13,6 +13,7 @@ import 'chrome://resources/cr_elements/cr_toast/cr_toast.js';
  import '../icons.html.js';
  import '../privacy_icons.html.js';
  import '../settings_page/settings_section.js';
@@ -427,7 +1526,7 @@ diff --git a/chrome/browser/resources/settings/privacy_page/privacy_page.ts b/ch
 diff --git a/chrome/browser/resources/settings/privacy_page/privacy_page_index.ts b/chrome/browser/resources/settings/privacy_page/privacy_page_index.ts
 --- a/chrome/browser/resources/settings/privacy_page/privacy_page_index.ts
 +++ b/chrome/browser/resources/settings/privacy_page/privacy_page_index.ts
-@@ -330,6 +330,11 @@
+@@ -330,6 +330,11 @@ export class SettingsPrivacyPageIndexElement extends
    }
  
    private renderView_(route: Route): boolean {
@@ -439,10 +1538,35 @@ diff --git a/chrome/browser/resources/settings/privacy_page/privacy_page_index.t
      return this.inSearchMode ||
          (!!this.currentRoute && this.currentRoute === route);
    }
+diff --git a/chrome/browser/resources/settings/reset_page/reset_page.html.ts b/chrome/browser/resources/settings/reset_page/reset_page.html.ts
+--- a/chrome/browser/resources/settings/reset_page/reset_page.html.ts
++++ b/chrome/browser/resources/settings/reset_page/reset_page.html.ts
+@@ -4,6 +4,8 @@
+ 
+ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+ 
++import {labels} from '../yozora/strings.js';
++
+ import type {SettingsResetPageElement} from './reset_page.js';
+ 
+ export function getHtml(this: SettingsResetPageElement) {
+@@ -13,9 +15,10 @@ ${this.settingsRefresh2026Enabled_ ? html`
+     $i18n{resetAllSettings}
+   </cr-button>
+ ` : html`
+-  <settings-section page-title="$i18n{resetPageTitle}"
++  <settings-section page-title="$i18n{resetPageTitle}" sole
+       class="cr-centered-card-container">
+-    <cr-link-row id="resetProfile" label="$i18n{resetTrigger}"
++    <cr-link-row id="resetProfile" .label="${labels.reset}"
++        .subLabel="${labels.resetHint}"
+         @click="${this.onShowResetProfileDialogClick_}">
+     </cr-link-row>
+   </settings-section>
 diff --git a/chrome/browser/resources/settings/route.ts b/chrome/browser/resources/settings/route.ts
 --- a/chrome/browser/resources/settings/route.ts
 +++ b/chrome/browser/resources/settings/route.ts
-@@ -8,6 +8,7 @@
+@@ -8,6 +8,7 @@ import {loadTimeData} from './i18n_setup.js';
  import {pageVisibility} from './page_visibility.js';
  import type {SettingsRoutes} from './router.js';
  import {Route, Router} from './router.js';
@@ -450,7 +1574,17 @@ diff --git a/chrome/browser/resources/settings/route.ts b/chrome/browser/resourc
  
  // LINT.IfChange(AiSettingsSection)
  export enum AiSettingsSection {
-@@ -349,6 +350,13 @@
+@@ -248,8 +249,7 @@ function createRoutes(): SettingsRoutes {
+ 
+   if (visibility.appearance !== false) {
+     r.APPEARANCE = r.BASIC.createSection(
+-        '/appearance', 'appearance',
+-        loadTimeData.getString('appearancePageTitle'));
++        '/appearance', 'appearance', labels.appearance);
+     r.FONTS = r.APPEARANCE.createChild('/fonts');
+   }
+ 
+@@ -349,6 +349,13 @@ function createRoutes(): SettingsRoutes {
      r.TRIGGERED_RESET_DIALOG.isNavigableDialog = true;
    }
  
@@ -464,7 +1598,7 @@ diff --git a/chrome/browser/resources/settings/route.ts b/chrome/browser/resourc
    if (visibility.performance !== false) {
      r.PERFORMANCE = r.BASIC.createSection(
          '/performance', 'performance',
-@@ -389,7 +397,7 @@
+@@ -389,7 +396,7 @@ export let routes: SettingsRoutes = Router.getInstance().getRoutes();
  export function getTopLevelRoute(): Route {
    if (!loadTimeData.getBoolean('isGuest')) {
      return loadTimeData.getString('settingsRefresh2026') !== '' ? routes.BASIC :
@@ -476,7 +1610,7 @@ diff --git a/chrome/browser/resources/settings/route.ts b/chrome/browser/resourc
 diff --git a/chrome/browser/resources/settings/router.ts b/chrome/browser/resources/settings/router.ts
 --- a/chrome/browser/resources/settings/router.ts
 +++ b/chrome/browser/resources/settings/router.ts
-@@ -33,6 +33,7 @@
+@@ -33,6 +33,7 @@ export interface SettingsRoutes {
    DICTATION: Route;
    DOWNLOADS: Route;
    EDIT_DICTIONARY: Route;
@@ -484,20 +1618,87 @@ diff --git a/chrome/browser/resources/settings/router.ts b/chrome/browser/resour
    FONTS: Route;
    GEMINI: Route;
    GEMINI_LOGIN: Route;
+diff --git a/chrome/browser/resources/settings/search_page/search_page.css b/chrome/browser/resources/settings/search_page/search_page.css
+--- a/chrome/browser/resources/settings/search_page/search_page.css
++++ b/chrome/browser/resources/settings/search_page/search_page.css
+@@ -15,17 +15,3 @@
+   display: flex;
+   min-height: var(--cr-section-min-height);
+ }
+-
+-.default-search-engine .cr-row {
+-  --cr-section-min-height: 55px;
+-  gap: 12px;
+-  padding: 0;
+-}
+-
+-.default-search-engine {
+-  padding-top: var(--cr-section-vertical-padding);
+-}
+-
+-.search-engine-name {
+-  margin-inline-end: auto;
+-}
 diff --git a/chrome/browser/resources/settings/search_page/search_page.html.ts b/chrome/browser/resources/settings/search_page/search_page.html.ts
 --- a/chrome/browser/resources/settings/search_page/search_page.html.ts
 +++ b/chrome/browser/resources/settings/search_page/search_page.html.ts
-@@ -3,6 +3,9 @@
- // found in the LICENSE file.
+@@ -4,37 +4,32 @@
  
  import {html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-+
+ 
 +import {loadTimeData} from '../i18n_setup.js';
 +import {labels} from '../yozora/strings.js';
- 
++
  import type {SettingsSearchPageElement} from './search_page.js';
  
-@@ -86,6 +89,12 @@
+ export function getHtml(this: SettingsSearchPageElement) {
+   return html`<!--_html_template_start_-->
+-<settings-section page-title="${this.searchPageTitle_}">
++<settings-section .pageTitle="${this.searchPageTitle_}" sole>
+   <div route-path="default">
+     <!-- Omnibox search engine -->
+     <div class="cr-row first">
+-      <div class="default-search-engine flex">
+-        ${this.searchPageTitle_}
+-        <div class="secondary">
+-          $i18n{searchEngineChoiceEntryPointSubtitle}
+-        </div>
+-        <div class="cr-row first">
+-          <settings-search-engine-icon .engine="${this.defaultSearchEngine_}">
+-          </settings-search-engine-icon>
+-          <div class="search-engine-name">
+-            ${this.defaultSearchEngine_?.name}
+-          </div>
+-          ${this.isDefaultSearchControlledByPolicy_() ? html`
+-            <cr-policy-pref-indicator
+-                .pref="${this.defaultSearchProviderDataPref_}">
+-            </cr-policy-pref-indicator>
+-          ` : ''}
+-          <cr-button id="openDialogButton"
+-              @click="${this.onOpenDialogButtonClick_}"
+-              ?disabled="${this.isDefaultSearchEngineEnforced_()}">
+-            $i18n{searchEnginesChange}
+-          </cr-button>
+-        </div>
++      <settings-search-engine-icon .engine="${this.defaultSearchEngine_}">
++      </settings-search-engine-icon>
++      <div class="flex cr-padded-text cr-row-gap">
++        <div class="search-engine-name">${this.defaultSearchEngine_?.name}</div>
++        <div class="secondary">${labels.engineHint}</div>
+       </div>
++      ${this.isDefaultSearchControlledByPolicy_() ? html`
++        <cr-policy-pref-indicator
++            .pref="${this.defaultSearchProviderDataPref_}">
++        </cr-policy-pref-indicator>
++      ` : ''}
++      <cr-button id="openDialogButton" @click="${this.onOpenDialogButtonClick_}"
++          ?disabled="${this.isDefaultSearchEngineEnforced_()}">
++        $i18n{searchEnginesChange}
++      </cr-button>
+       ${this.showSearchEngineListDialog_ ? html`
+         <settings-search-engine-list-dialog
+             .searchEngines="${this.searchEngines_}"
+@@ -86,10 +81,16 @@ export function getHtml(this: SettingsSearchPageElement) {
        `}
      ` : ''}
  
@@ -510,10 +1711,15 @@ diff --git a/chrome/browser/resources/settings/search_page/search_page.html.ts b
      ${!this.searchSettingsUpdateEnabled_ ? html`
        <!-- Manage search engines -->
        <cr-link-row class="hr" id="enginesSubpageTrigger"
+-          label="$i18n{searchEnginesManageSiteSearch}"
++          .label="${labels.engines}"
+           @click="${this.onManageSearchEnginesClick_}"
+           role-description="$i18n{subpageArrowRoleDescription}">
+       </cr-link-row>
 diff --git a/chrome/browser/resources/settings/search_page/search_page.ts b/chrome/browser/resources/settings/search_page/search_page.ts
 --- a/chrome/browser/resources/settings/search_page/search_page.ts
 +++ b/chrome/browser/resources/settings/search_page/search_page.ts
-@@ -15,6 +15,7 @@
+@@ -15,6 +15,7 @@ import './extension_controlled_message.js';
  import './search_engine_icon.js';
  import './search_engine_list_dialog.js';
  import './search_engine_more_engines_dialog.js';
@@ -524,7 +1730,43 @@ diff --git a/chrome/browser/resources/settings/search_page/search_page.ts b/chro
 diff --git a/chrome/browser/resources/settings/settings_main/settings_main.css b/chrome/browser/resources/settings/settings_main/settings_main.css
 --- a/chrome/browser/resources/settings/settings_main/settings_main.css
 +++ b/chrome/browser/resources/settings/settings_main/settings_main.css
-@@ -41,3 +41,7 @@
+@@ -9,28 +9,17 @@
+  * #css_wrapper_metadata_end */
+ 
+ #noSearchResults {
+-  margin-top: 80px;
+-  text-align: center;
+-}
+-
+-#noSearchResults div:first-child {
+-  font-size: 123%;  /* Should be 16px when 100% is 13px. */
+-  margin-bottom: 10px;
++  color: var(--cr-secondary-text-color);
++  font-size: 14px;
++  margin: 24px auto 0;
++  max-width: var(--cr-centered-card-max-width);
++  overflow-wrap: anywhere;
+ }
+ 
+ managed-footnote {
+   border-top: none;
+-  /* margin-bottom is needed to compensate for the next element's 21px
+-   * margin at the top and 8px padding at the top. This leaves a 12px
+-   * padding between this element's content and the top of the next
+-   * element's text. */
+-  margin-bottom: calc(-21px - 8px);
+-  padding-bottom: 16px;
+-  padding-top: 12px;
+-  /* The next element spills over this element. This ensures the link
+-   * is clickable. */
+-  position: relative;
+-  z-index: 1;
++  padding-bottom: 20px;
++  padding-top: 0;
+ }
+ 
+ cr-view-manager {
+@@ -41,3 +30,7 @@ cr-view-manager {
  cr-view-manager [hidden-by-search] {
    display: none;
  }
@@ -535,7 +1777,24 @@ diff --git a/chrome/browser/resources/settings/settings_main/settings_main.css b
 diff --git a/chrome/browser/resources/settings/settings_main/settings_main.html.ts b/chrome/browser/resources/settings/settings_main/settings_main.html.ts
 --- a/chrome/browser/resources/settings/settings_main/settings_main.html.ts
 +++ b/chrome/browser/resources/settings/settings_main/settings_main.html.ts
-@@ -185,6 +185,15 @@
+@@ -4,13 +4,14 @@
+ 
+ import {html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+ 
++import {labels} from '../yozora/strings.js';
++
+ import type {SettingsMainElement} from './settings_main.js';
+ 
+ export function getHtml(this: SettingsMainElement) {
+   return html`<!--_html_template_start_-->
+ <div id="noSearchResults" ?hidden="${!this.showNoResultsFound_}">
+-  <div>$i18n{searchNoResults}</div>
+-  <div>$i18nRaw{searchNoResultsHelp}</div>
++  ${labels.noResults(this.currentQuery_)}
+ </div>
+ ${this.showManagedHeader_() ? html`
+   <managed-footnote></managed-footnote>
+@@ -185,6 +186,15 @@ ${this.showResetProfileBanner_ ? html`
      </div>
    ` : ''}
  
@@ -554,13 +1813,30 @@ diff --git a/chrome/browser/resources/settings/settings_main/settings_main.html.
 diff --git a/chrome/browser/resources/settings/settings_main/settings_main.ts b/chrome/browser/resources/settings/settings_main/settings_main.ts
 --- a/chrome/browser/resources/settings/settings_main/settings_main.ts
 +++ b/chrome/browser/resources/settings/settings_main/settings_main.ts
-@@ -19,6 +19,7 @@
+@@ -19,6 +19,7 @@ import '../performance_page/performance_page_index.js';
  import '../privacy_page/privacy_page_index.js';
  import '../reset_page/reset_profile_banner.js';
  import '../search_page/search_page_index.js';
 +import '../yozora/experimental.js';
  // <if expr="not is_chromeos">
  import '../default_browser_page/default_browser_page.js';
+ 
+@@ -89,6 +90,7 @@ export class SettingsMainElement extends SettingsMainElementBase {
+        * Whether a search operation is in progress or previous search results
+        * are being displayed.
+        */
++      currentQuery_: {type: String},
+       inSearchMode_: {type: Boolean},
+       showNoResultsFound_: {type: Boolean},
+       showResetProfileBanner_: {type: Boolean},
+@@ -114,7 +116,7 @@ export class SettingsMainElement extends SettingsMainElementBase {
+   private eventTracker_: EventTracker = new EventTracker();
+   private pendingViewSwitching_: PromiseResolver<void> = new PromiseResolver();
+   private topLevelEquivalentRoute_: Route = getTopLevelRoute();
+-  private currentQuery_: string = '';
++  protected accessor currentQuery_: string = '';
+   private hasSearched_: boolean = false;
+   private renderedRoutes_: Set<Route> = new Set();
  
 diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.css b/chrome/browser/resources/settings/settings_menu/settings_menu.css
 --- a/chrome/browser/resources/settings/settings_menu/settings_menu.css
@@ -574,7 +1850,7 @@ diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.css b
  }
  
  :host-context([settings-refresh-2026]) #menu {
-@@ -103,3 +103,45 @@
+@@ -103,3 +103,50 @@
    transition-delay: 0ms;
    opacity: 0;
  }
@@ -592,6 +1868,11 @@ diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.css b
 +  line-height: 18px;
 +  margin-inline: 10px;
 +  padding: 9px 12px;
++  transition: none;
++}
++
++#menu cr-ripple {
++  display: none;
 +}
 +
 +#menu .cr-nav-menu-item:focus:not(:focus-visible) {
@@ -633,7 +1914,7 @@ diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.html.
  import type {SettingsMenuElement} from './settings_menu.js';
  
  export function getHtml(this: SettingsMenuElement) {
-@@ -12,6 +15,13 @@
+@@ -12,6 +15,13 @@ export function getHtml(this: SettingsMenuElement) {
    <cr-menu-selector id="menu" selectable="a:not(#extensionsLink)"
        attr-for-selected="href" @iron-activate="${this.onIronActivate_}"
        @click="${this.onLinkClick_}" selected-attribute="selected">
@@ -647,7 +1928,7 @@ diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.html.
      ${this.settingsRefresh2026Enabled_ ? html`
        <a role="menuitem" id="home" href="/"
            ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.home)}"
-@@ -62,13 +72,6 @@
+@@ -62,13 +72,6 @@ export function getHtml(this: SettingsMenuElement) {
        <span class="menu-label">$i18n{aiPageTitle}</span>
        <cr-ripple></cr-ripple>
      </a>
@@ -661,7 +1942,7 @@ diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.html.
      ${!this.settingsRefresh2026Enabled_ ? html`
        <a role="menuitem" id="search" href="/search" class="cr-nav-menu-item">
          <cr-icon icon="settings:search"></cr-icon>
-@@ -144,6 +147,14 @@
+@@ -144,6 +147,14 @@ export function getHtml(this: SettingsMenuElement) {
          <cr-ripple></cr-ripple>
        </a>
      `}
@@ -676,7 +1957,7 @@ diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.html.
      <div ?hidden="${this.hideBottomMenuSeparator_()}" class="menu-separator">
      </div>
      <a role="menuitem" id="extensionsLink" class="cr-nav-menu-item"
-@@ -157,7 +168,7 @@
+@@ -157,7 +168,7 @@ export function getHtml(this: SettingsMenuElement) {
        <cr-ripple></cr-ripple>
      </a>
      <a role="menuitem" id="about-menu" href="/help" class="cr-nav-menu-item">
@@ -688,7 +1969,7 @@ diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.html.
 diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.ts b/chrome/browser/resources/settings/settings_menu/settings_menu.ts
 --- a/chrome/browser/resources/settings/settings_menu/settings_menu.ts
 +++ b/chrome/browser/resources/settings/settings_menu/settings_menu.ts
-@@ -25,6 +25,7 @@
+@@ -25,6 +25,7 @@ import type {MetricsBrowserProxy} from '../metrics_browser_proxy.js';
  import {AutofillSettingsReferrer, MetricsBrowserProxyImpl} from '../metrics_browser_proxy.js';
  import {pageVisibility} from '../page_visibility.js';
  import type {PageVisibility} from '../page_visibility.js';
@@ -696,7 +1977,7 @@ diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.ts b/
  import type {Route} from '../router.js';
  import {RouteObserverMixinLit, Router} from '../router.js';
  
-@@ -117,6 +118,10 @@
+@@ -117,6 +118,10 @@ export class SettingsMenuElement extends SettingsMenuElementBase {
    }
  
    override currentRouteChanged(newRoute: Route) {
@@ -710,22 +1991,282 @@ diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.ts b/
 diff --git a/chrome/browser/resources/settings/settings_page/settings_section.css b/chrome/browser/resources/settings/settings_page/settings_section.css
 --- a/chrome/browser/resources/settings/settings_page/settings_section.css
 +++ b/chrome/browser/resources/settings/settings_page/settings_section.css
-@@ -50,9 +50,8 @@
+@@ -9,6 +9,7 @@
+ :host {
+   display: flex;
+   flex-direction: column;
++  margin-bottom: 34px;
+   outline: none;
+   position: relative;
+ }
+@@ -41,34 +42,122 @@
+   }
+ }
+ 
++/* The colours and curves are those of yozora/look.ts. */
++
+ #header {
+   display: flex;
+   justify-content: space-between;
+-  padding-inline-end: var(--cr-section-padding);
++  padding-inline: var(--cr-section-padding);
++}
++
++#header[hidden],
++#note[hidden] {
++  display: none;
+ }
+ 
  #header .title {
    color: var(--cr-primary-text-color);
-   font-size: 108%;
+-  font-size: 108%;
 -  font-weight: 400;
 -  letter-spacing: .25px;
 -  margin-bottom: 12px;
-+  font-weight: 500;
-+  margin-bottom: 10px;
-   margin-top: var(--cr-section-vertical-margin);
+-  margin-top: var(--cr-section-vertical-margin);
++  font-size: 15px;
++  font-weight: 600;
++  line-height: 21px;
++  margin: 0 0 11px;
    outline: none;
-   padding-bottom: 4px;
+-  padding-bottom: 4px;
+-  padding-top: 8px;
+ }
+ 
+-#feedback {
+-  margin-top: var(--cr-section-vertical-margin);
++#header:has(+ #note:not([hidden])) .title {
++  margin-bottom: 2px;
++}
++
++#note {
++  color: var(--cr-secondary-text-color);
++  font-size: 13px;
++  line-height: 19px;
++  margin-bottom: 11px;
++  padding-inline: var(--cr-section-padding);
++  text-wrap: pretty;
+ }
+ 
+ #card {
++  --cr-separator-line: 1px solid var(--yozora-line);
++  --yozora-row: transparent;
+   background-color: var(--cr-card-background-color);
+   border-radius: var(--cr-card-border-radius);
+   box-shadow: var(--cr-card-shadow);
++  corner-shape: superellipse(1.3);
+   flex: 1;
++  font-size: 14px;
++  isolation: isolate;
++  line-height: 20px;
++  overflow: clip;
++  padding: 6px 0;
++  position: relative;
++  transition: --yozora-line .2s;
++}
++
++/* The highlight takes over from the lines. */
++#card:has(> #light[shown]) {
++  --yozora-line: transparent;
++}
++
++#light {
++  background: var(--yozora-hover);
++  border-radius: 13px;
++  corner-shape: superellipse(1.3);
++  inset: 0 6px auto;
++  opacity: 0;
++  pointer-events: none;
++  position: absolute;
++  transition: opacity .18s;
++  z-index: -1;
++}
++
++#light[shown] {
++  opacity: 1;
++}
++
++#light[shown][placed] {
++  transition: height .3s var(--yozora-spring), opacity .18s,
++      translate .3s var(--yozora-spring);
++}
++
++/* While searching, sections of several pages are listed, each by its name. */
++:host-context(html:not([searching])):host([sole]) .title {
++  clip-path: inset(50%);
++  height: 1px;
++  margin: 0;
+   overflow: hidden;
++  position: absolute;
++  white-space: nowrap;
++  width: 1px;
++}
++
++:host-context(html:not([searching])):host(:is([joined=top], [joined=middle])) {
++  margin-bottom: 0;
++
++  #card {
++    border-end-end-radius: 0;
++    border-end-start-radius: 0;
++    padding-bottom: 0;
++  }
++}
++
++:host-context(html:not([searching])):host(:is([joined=middle], [joined=bottom])) {
++  #card {
++    border-start-end-radius: 0;
++    border-start-start-radius: 0;
++    box-shadow: none;
++    padding-top: 0;
++  }
++}
++
++:host-context(html:not([searching]) [last-of-card]):host([joined=middle]) {
++  margin-bottom: 34px;
++
++  #card {
++    border-end-end-radius: var(--cr-card-border-radius);
++    border-end-start-radius: var(--cr-card-border-radius);
++    padding-bottom: 6px;
++  }
+ }
+ 
+ @media (forced-colors: active) {
+@@ -77,4 +166,15 @@
+   #card {
+     border: var(--cr-border-hcm);
+   }
++
++  #light {
++    display: none;
++  }
++}
++
++@media (prefers-reduced-motion: reduce) {
++  #card,
++  #light[shown] {
++    transition: none;
++  }
+ }
+diff --git a/chrome/browser/resources/settings/settings_page/settings_section.html.ts b/chrome/browser/resources/settings/settings_page/settings_section.html.ts
+--- a/chrome/browser/resources/settings/settings_page/settings_section.html.ts
++++ b/chrome/browser/resources/settings/settings_page/settings_section.html.ts
+@@ -21,7 +21,9 @@ export function getHtml(this: SettingsSectionElement) {
+     </cr-icon-button>
+   ` : ''}
+ </div>
++<div id="note" ?hidden="${!this.note}">${this.note}</div>
+ <div id="card">
++  <div id="light" aria-hidden="true"></div>
+   <slot></slot>
+ </div>
+ <!--_html_template_end_-->`;
+diff --git a/chrome/browser/resources/settings/settings_page/settings_section.ts b/chrome/browser/resources/settings/settings_page/settings_section.ts
+--- a/chrome/browser/resources/settings/settings_page/settings_section.ts
++++ b/chrome/browser/resources/settings/settings_page/settings_section.ts
+@@ -12,13 +12,20 @@
+  *    <settings-section page-title="[[pageTitle]]">
+  *      <!-- Insert your section controls here -->
+  *    </settings-section>
++ *
++ * Yozora adds two attributes. `sole` leaves out a title that would repeat the
++ * one of the page, and `joined` ("top", "middle" or "bottom") makes sections
++ * that follow each other look like one.
+  */
+ 
+ import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
+ import '//resources/cr_elements/cr_shared_vars.css.js';
+ 
++import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
+ import {CrLitElement, nothing} from '//resources/lit/v3_0/lit.rollup.js';
+ 
++import {glide} from '../yozora/glide.js';
++
+ import {getCss} from './settings_section.css.js';
+ import {getHtml} from './settings_section.html.js';
+ 
+@@ -48,11 +55,22 @@ export class SettingsSectionElement extends CrLitElement {
+        * that emits a 'send-feedback' event.
+        */
+       showSendFeedbackButton: {type: Boolean},
++
++      /** Yozora: a line on what the section is for, above its controls. */
++      note: {type: String},
+     };
+   }
+ 
+   accessor pageTitle: string = '';
+   accessor showSendFeedbackButton: boolean = false;
++  accessor note: string = '';
++
++  override firstUpdated(changedProperties: PropertyValues<this>) {
++    super.firstUpdated(changedProperties);
++    glide(
++        this.shadowRoot.querySelector<HTMLElement>('#card')!,
++        this.shadowRoot.querySelector<HTMLElement>('#light')!);
++  }
+ 
+   /**
+    * Get the value to which to set the aria-hidden attribute of the section
+diff --git a/chrome/browser/resources/settings/settings_page/settings_subpage.css b/chrome/browser/resources/settings/settings_page/settings_subpage.css
+--- a/chrome/browser/resources/settings/settings_page/settings_subpage.css
++++ b/chrome/browser/resources/settings/settings_page/settings_subpage.css
+@@ -12,15 +12,8 @@
+ :host {
+   box-sizing: border-box;
+   display: block;
+-  left: 0;
+-  /* Do not shorten '0px' below to '0' as the calc function requires
+-   * units. */
+-  min-height: calc(100vh - var(--cr-toolbar-height) -
+-      var(--cr-toolbar-padding-top, 0px));
+-  padding-bottom: 60px;
+-  position: absolute;
+-  right: 0;
+-  top: 0;
++  margin-bottom: 34px;
++  padding-bottom: 12px;
+ }
+ 
+ :host-context([settings-refresh-2026]) {
+@@ -45,7 +38,9 @@
+ 
+ :host(:not(.multi-card)) {
+   background-color: var(--cr-card-background-color);
++  border-radius: var(--cr-card-border-radius);
+   box-shadow: var(--cr-card-shadow);
++  corner-shape: superellipse(1.3);
+ }
+ 
+ @media (forced-colors: active) {
 diff --git a/chrome/browser/resources/settings/settings_shared_lit.css b/chrome/browser/resources/settings/settings_shared_lit.css
 --- a/chrome/browser/resources/settings/settings_shared_lit.css
 +++ b/chrome/browser/resources/settings/settings_shared_lit.css
-@@ -409,3 +409,11 @@
+@@ -303,7 +303,10 @@ h2.first {
+ /* TODO: Remove and merge with .cr-secondary-text. */
+ .secondary {
+   color: var(--cr-secondary-text-color);
++  font-size: 13px;
+   font-weight: 400;
++  line-height: 19px;
++  text-wrap: pretty;
+ }
+ 
+ /* The |:empty| CSS selector only works when there is no whitespace.
+@@ -364,11 +367,10 @@ iron-list,
+  * the other way. An example is near the |sign out| button on the People
+  * settings. */
+ .separator {
+-  border-inline-start: var(--cr-separator-line);
+   flex-shrink: 0;
+   /* Match cr-button's default height. */
+   height: 32px;
+-  margin: 0 16px;
++  margin: 0 8px;
+ }
+ 
+ .settings-box.no-padding > .link-wrapper ~ .separator {
+@@ -409,3 +411,19 @@ iron-list,
  .flex {
    flex: 1;
  }
@@ -735,99 +2276,372 @@ diff --git a/chrome/browser/resources/settings/settings_shared_lit.css b/chrome/
 +}
 +
 +cr-button {
-+  border-radius: 7px;
++  border-radius: 8px;
 +}
++
++/* Lines between rows start and end where the text does. */
++.hr,
++.cr-row:not(.first, .continuation),
++.settings-box:not(.first, .continuation) {
++  border-image: linear-gradient(to right, transparent 20px, var(--yozora-line) 20px calc(100% - 20px), transparent calc(100% - 20px)) 1 / 1px 0 0;
++}
++
 diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chrome/browser/resources/settings/settings_ui/settings_ui.css
 --- a/chrome/browser/resources/settings/settings_ui/settings_ui.css
 +++ b/chrome/browser/resources/settings/settings_ui/settings_ui.css
-@@ -17,6 +17,20 @@
+@@ -16,13 +16,9 @@
+   display: flex;
    flex-direction: column;
    height: 100%;
++  --cr-drawer-background-color: var(--yozora-ground);
++  --settings-main-padding: clamp(24px, 5vw, 56px);
    --settings-menu-width: 266px;
-+  --yozora-accent: light-dark(#50648f, #b0c5ef);
-+  --yozora-accent-tint: light-dark(#eff2f8, #333c4c);
-+  --yozora-border: light-dark(#dcdfe4, #47494f);
-+  --cr-card-border-radius: 11px;
-+  --cr-card-shadow: 0 0 0 1px var(--yozora-border);
-+  --cr-focus-outline-color: var(--yozora-accent);
-+  --cr-link-color: var(--yozora-accent);
-+  --cr-section-vertical-margin: 18px;
-+  --cr-separator-line: 1px solid light-dark(#eff0f2, #393b40);
-+  --color-button-foreground: var(--yozora-accent);
-+  --color-button-border: var(--yozora-border);
-+  --color-toggle-button-track-on: var(--yozora-accent);
-+  --color-toggle-button-thumb-on: light-dark(white, #222b3c);
-+  --cr-toolbar-search-field-background: light-dark(#f3f5f8, #303237);
-   /* Centered cards has a max-width of var(--cr-centered-card-max-width)
-    * and a width of a certain percentage. Therefore, to make room for the
-    * cards to be at their max width, the flex-basis of #main needs to be
-@@ -59,8 +73,19 @@
+-  /* Centered cards has a max-width of var(--cr-centered-card-max-width)
+-   * and a width of a certain percentage. Therefore, to make room for the
+-   * cards to be at their max width, the flex-basis of #main needs to be
+-   * whatever value the percentage of would equal to the max width. */
+-  --settings-main-basis: calc(var(--cr-centered-card-max-width) /
+-      var(--cr-centered-card-width-percentage));
+ }
+ 
+ :host-context([settings-refresh-2026]) {
+@@ -50,25 +46,10 @@
+   transition-delay: var(--settings-menu-label-fade-collapse-time);
+ }
+ 
+-cr-toolbar {
+-  min-height: 56px;
+-  --cr-toolbar-center-basis: var(--settings-main-basis);
+-}
+-
+ cr-toolbar::part(search-field) {
    anchor-name: --search-field;
  }
  
-+cr-toolbar:not([narrow])::part(search-field) {
-+  border-radius: 9px;
-+  outline-offset: 0;
-+}
-+
-+cr-toolbar:not([narrow])::part(search-field):focus-within {
-+  outline: 1.5px solid var(--cr-focus-outline-color);
-+}
-+
- cr-toolbar:not([narrow]) {
-   --cr-toolbar-left-spacer-width: var(--settings-menu-width);
-+  --cr-toolbar-field-width: min(var(--cr-centered-card-max-width),
-+      calc(100vw - var(--settings-menu-width) - 44px));
- }
- 
- @media (prefers-color-scheme: light) {
-@@ -77,6 +102,10 @@
-   width: anchor-size(width);
-   /* Stack above #scrollableShadow (z-index: 1 in cr_scrollable_lit.css). */
+-cr-toolbar:not([narrow]) {
+-  --cr-toolbar-left-spacer-width: var(--settings-menu-width);
+-}
+-
+-@media (prefers-color-scheme: light) {
+-  cr-toolbar {
+-    --iron-icon-fill-color: white;
+-  }
+-}
+-
+ settings-search-dropdown {
+   inset-inline-start: anchor(start);
+   position: fixed;
+@@ -79,49 +60,106 @@ settings-search-dropdown {
    z-index: 2;
-+}
-+
-+#scrollableShadow {
-+  box-shadow: inset 0 1px var(--yozora-border);
  }
  
++/* The menu and the open page are side by side. The title and the toolbar lie
++ * over the page while it scrolls, and only take up room of their own when the
++ * window is narrow. */
  #container {
-@@ -114,12 +143,14 @@
-   flex-basis: var(--settings-main-basis);
+-  display: flex;
++  display: grid;
+   flex: 1;
++  grid-template-columns: var(--settings-menu-width) minmax(0, 1fr);
+   overflow: auto;
+   position: relative;
++  scroll-padding-top: 96px;
+   scrollbar-gutter: stable;
+ }
+ 
+-#left,
+-#main,
+-#right {
+-  flex: 1 1 0;
++#toolbar,
++#heading {
++  align-self: start;
++  position: sticky;
++  top: 0;
++}
++
++#toolbar {
++  grid-area: 1 / 1 / 2 / -1;
++  pointer-events: none;
++  z-index: 3;
++}
++
++#toolbar::part(search-field) {
++  pointer-events: auto;
++}
++
++#heading {
++  background: var(--yozora-ground);
++  box-sizing: border-box;
++  grid-area: 1 / 2;
++  height: 96px;
++  padding: 30px var(--settings-main-padding);
++  z-index: 2;
++}
++
++#heading h1 {
++  font-size: 28px;
++  font-weight: 600;
++  letter-spacing: -.015em;
++  line-height: 36px;
++  margin: 0 auto;
++  max-width: var(--cr-centered-card-max-width);
++  overflow: hidden;
++  /* Leaves room for the search field. */
++  padding-inline-end: 240px;
++  box-sizing: border-box;
++  text-overflow: ellipsis;
++  white-space: nowrap;
+ }
+ 
+ #left {
+-  height: 100%;
++  align-self: start;
++  box-sizing: border-box;
++  display: flex;
++  flex-direction: column;
++  grid-area: 1 / 1;
++  height: 100vh;
++  padding-top: 64px;
+   position: sticky;
+   top: 0;
+ }
+ 
++#left[hidden] {
++  display: none;
++}
++
+ #left settings-menu {
+-  max-height: 100%;
++  min-height: 0;
+   overflow: auto;
+   overscroll-behavior: contain;
+-  width: var(--settings-menu-width);
+ }
+ 
+-#left[collapsed] settings-menu {
+-  width: 55px;
++#main {
++  grid-area: 1 / 2;
++  min-width: 0;
++  padding: 96px var(--settings-main-padding) 20px;
+ }
+ 
+-#main {
+-  flex-basis: var(--settings-main-basis);
++#container[narrow] {
++  grid-template-columns: minmax(0, 1fr);
++  scroll-padding-top: 72px;
++
++  #toolbar {
++    background: var(--yozora-ground);
++    grid-area: 1 / 1;
++    pointer-events: auto;
++  }
++
++  #main {
++    grid-area: 1 / 1;
++    padding: 72px clamp(12px, 4vw, 32px) 12px;
++  }
  }
  
 -/* The breakpoint of 980px was decided on by the rounded sum of
 - * var(--settings-main-basis), var(--settings-menu-width), and
 - * var(--cr-section-padding). */
-+/* Keep the menu alongside the content in a default Yozora window. */
  @media (max-width: 980px) {
+-  #main {
+-    min-width: auto;
+-    /* Add some padding to make room for borders and to prevent focus
+-     * indicators from being cropped. */
+-    padding: 0 3px;
 +  :host {
 +    --settings-menu-width: 250px;
-+  }
-+
-   #main {
--    min-width: auto;
-+    min-width: 0;
-     /* Add some padding to make room for borders and to prevent focus
-      * indicators from being cropped. */
-     padding: 0 3px;
+   }
+ }
 diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.html.ts b/chrome/browser/resources/settings/settings_ui/settings_ui.html.ts
 --- a/chrome/browser/resources/settings/settings_ui/settings_ui.html.ts
 +++ b/chrome/browser/resources/settings/settings_ui/settings_ui.html.ts
-@@ -16,7 +16,8 @@
-     menu-label="$i18n{menuButtonLabel}"
-     @search-changed="${this.onSearchChanged_}" role="banner"
-     ?narrow="${this.narrow_}" @narrow-changed="${this.onToolbarNarrowChanged_}"
+@@ -8,16 +8,6 @@ import type {SettingsUiElement} from './settings_ui.js';
+ 
+ export function getHtml(this: SettingsUiElement) {
+   return html`<!--_html_template_start_-->
+-<cr-toolbar id="toolbar" page-name="$i18n{settings}"
+-    clear-label="$i18n{clearSearch}" autofocus
+-    search-prompt="$i18n{searchPrompt}"
+-    @cr-toolbar-menu-click="${this.onCrToolbarMenuClick_}"
+-    ?spinner-active="${this.toolbarSpinnerActive_}"
+-    menu-label="$i18n{menuButtonLabel}"
+-    @search-changed="${this.onSearchChanged_}" role="banner"
+-    ?narrow="${this.narrow_}" @narrow-changed="${this.onToolbarNarrowChanged_}"
 -    narrow-threshold="980" ?show-menu="${this.getLeftMenuHidden_()}">
-+    narrow-threshold="840" ?show-menu="${this.getLeftMenuHidden_()}">
-+  <span slot="product-logo" hidden></span>
- </cr-toolbar>
+-</cr-toolbar>
  ${this.isSettingsSearch2026Enabled_ ? html`
    <settings-search-dropdown .query="${this.lastSearchQuery_}">
+   </settings-search-dropdown>
+@@ -33,8 +23,21 @@ ${this.isSettingsSearch2026Enabled_ ? html`
+     </cr-lazy-render-lit>
+   </div>
+ </cr-drawer>
+-<div id="container" class="no-outline cr-scrollable">
+-  <div id="scrollableShadow" class="cr-scrollable-top-shadow"></div>
++<div id="container" class="no-outline cr-scrollable" ?narrow="${this.narrow_}">
++  <cr-toolbar id="toolbar"
++      .pageName="${this.narrow_ ? this.pageTitle_ : '$i18n{settings}'}"
++      clear-label="$i18n{clearSearch}" autofocus
++      search-prompt="$i18n{searchPrompt}"
++      @cr-toolbar-menu-click="${this.onCrToolbarMenuClick_}"
++      ?spinner-active="${this.toolbarSpinnerActive_}"
++      menu-label="$i18n{menuButtonLabel}"
++      @search-changed="${this.onSearchChanged_}" role="banner"
++      ?narrow="${this.narrow_}" @narrow-changed="${this.onToolbarNarrowChanged_}"
++      narrow-threshold="840" ?show-menu="${this.getLeftMenuHidden_()}">
++    <span slot="product-logo" hidden></span>
++  </cr-toolbar>
++  <div id="heading" ?hidden="${this.narrow_}"><h1>${this.pageTitle_}</h1></div>
++  <div id="scrollableShadow" hidden></div>
+   <div id="left" ?hidden="${this.getLeftMenuHidden_()}"
+       ?collapsed="${this.getLeftMenuCollapsed_()}">
+     <settings-menu id="leftMenu" .collapsed="${this.getLeftMenuCollapsed_()}"
+@@ -46,9 +49,6 @@ ${this.isSettingsSearch2026Enabled_ ? html`
+       @search-finished="${this.onSearchFinished_}"
+       @search-result-interaction="${this.onSearchResultInteraction_}">
+   </settings-main>
+-  <!-- An additional child of the flex #container to take up space,
+-       aligned with the right-hand child of the flex toolbar. -->
+-  <div id="right" ?hidden="${this.narrow_}"></div>
+ </div>
+ <!--_html_template_end_-->`;
+ }
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.ts b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.ts
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+@@ -10,6 +10,7 @@
+  *
+  *    <settings-ui></settings-ui>
+  */
++import {settle} from '../yozora/skin.js';
+ import 'chrome://resources/cr_elements/cr_drawer/cr_drawer.js';
+ import 'chrome://resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
+ import 'chrome://resources/cr_elements/cr_toolbar/cr_toolbar.js';
+@@ -39,6 +40,7 @@ import {RouteObserverMixinLit, Router} from '../router.js';
+ import {SearchMetricsRecorder} from '../search_metrics_recorder.js';
+ import type {SearchFinishedDetail, SettingsMainElement} from '../settings_main/settings_main.js';
+ import type {SettingsMenuElement} from '../settings_menu/settings_menu.js';
++import {labels} from '../yozora/strings.js';
+ 
+ import {getCss} from './settings_ui.css.js';
+ import {getHtml} from './settings_ui.html.js';
+@@ -79,6 +81,7 @@ export class SettingsUiElement extends SettingsUiElementBase {
+       toolbarSpinnerActive_: {type: Boolean},
+       narrow_: {type: Boolean},
+       lastSearchQuery_: {type: String},
++      pageTitle_: {type: String},
+       isSettingsRefresh2026_: {type: Boolean},
+       isSettingsSearch2026Enabled_: {type: Boolean},
+     };
+@@ -87,6 +90,7 @@ export class SettingsUiElement extends SettingsUiElementBase {
+   protected accessor toolbarSpinnerActive_: boolean = false;
+   protected accessor narrow_: boolean = false;
+   protected accessor lastSearchQuery_: string = '';
++  protected accessor pageTitle_: string = '';
+   private accessor isSettingsRefresh2026_: boolean =
+       loadTimeData.getString('settingsRefresh2026') !== '';
+   protected accessor isSettingsSearch2026Enabled_: boolean =
+@@ -202,6 +206,8 @@ export class SettingsUiElement extends SettingsUiElementBase {
+ 
+     const urlSearchQuery =
+         Router.getInstance().getQueryParameters().get('search') || '';
++    this.showPageTitle_(route, urlSearchQuery);
++    settle();
+     if (urlSearchQuery === this.lastSearchQuery_) {
+       return;
+     }
+@@ -221,6 +227,17 @@ export class SettingsUiElement extends SettingsUiElementBase {
+     this.$.main.searchContents(urlSearchQuery);
+   }
+ 
++  /** Yozora names the open page above it, also while on one of its subpages. */
++  private showPageTitle_(route: Route, query: string) {
++    let page = route;
++    while (page.depth > 1 && page.parent) {
++      page = page.parent;
++    }
++    this.pageTitle_ = query ? labels.results : page.title ?? '';
++    // Titles that would only repeat the one above are left out otherwise.
++    document.documentElement.toggleAttribute('searching', !!query);
++  }
++
+   // Override FindShortcutMixin methods.
+   override handleFindShortcut(modalContextOpen: boolean): boolean {
+     if (modalContextOpen) {
+diff --git a/chrome/browser/resources/settings/system_page/system_page.css b/chrome/browser/resources/settings/system_page/system_page.css
+--- a/chrome/browser/resources/settings/system_page/system_page.css
++++ b/chrome/browser/resources/settings/system_page/system_page.css
+@@ -14,6 +14,7 @@
+ }
+ 
+ #proxy-single-source-container {
++  align-items: center;
+   display: flex;
+   flex: 1;
+ }
+diff --git a/chrome/browser/resources/settings/system_page/system_page.html.ts b/chrome/browser/resources/settings/system_page/system_page.html.ts
+--- a/chrome/browser/resources/settings/system_page/system_page.html.ts
++++ b/chrome/browser/resources/settings/system_page/system_page.html.ts
+@@ -6,11 +6,13 @@ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+ 
+ import {RestartType} from '../relaunch_mixin_lit.js';
+ 
++import {labels} from '../yozora/strings.js';
++
+ import type {SettingsSystemPageElement} from './system_page.js';
+ 
+ export function getHtml(this: SettingsSystemPageElement) {
+   return html`<!--_html_template_start_-->
+-<settings-section page-title="$i18n{systemPageTitle}"
++<settings-section page-title="$i18n{systemPageTitle}" sole
+     class="cr-centered-card-container">
+ <if expr="not is_macosx">
+   <settings-toggle-button pref-key="background_mode.enabled"
+@@ -20,13 +22,16 @@ export function getHtml(this: SettingsSystemPageElement) {
+ </if>
+   <settings-toggle-button id="hardwareAcceleration"
+       pref-key="hardware_acceleration_mode.enabled"
+-      label="$i18n{hardwareAccelerationLabel}">
+-    ${this.shouldShowRestart_() ? html`
+-      <cr-button @click="${this.onRestartClick_}" slot="more-actions">
+-        $i18n{restart}
+-      </cr-button>
+-    ` : ''}
++      .label="${labels.graphics}">
+   </settings-toggle-button>
++  ${this.shouldShowRestart_() ? html`
++    <div class="cr-row" role="status">
++      <div class="flex cr-padded-text">${labels.restartHint}</div>
++      <cr-button id="restart" @click="${this.onRestartClick_}">
++        ${labels.restart}
++      </cr-button>
++    </div>
++  ` : ''}
+ <if expr="is_win">
+   ${this.showProcessIsolationSetting_ ? html`
+     <div class="hr"></div>
+@@ -59,8 +64,9 @@ export function getHtml(this: SettingsSystemPageElement) {
+       ?actionable="${this.isProxyDefault_}">
+     <div id="proxy-single-source-container"
+         ?hidden="${this.isProxyEnforcedByMultipleSources_}">
+-      <div class="flex cr-row-text" ?hidden="${!this.isProxyDefault_}">
+-        $i18n{proxySettingsLabel}
++      <div class="flex cr-padded-text" ?hidden="${!this.isProxyDefault_}">
++        ${labels.proxy}
++        <div class="secondary">${labels.proxyHint}</div>
+       </div>
+       <div class="flex cr-row-text" ?hidden="${!this.proxyPref_?.extensionId}">
+         $i18n{proxySettingsExtensionLabel}
 diff --git a/chrome/browser/ui/webui/settings/BUILD.gn b/chrome/browser/ui/webui/settings/BUILD.gn
 --- a/chrome/browser/ui/webui/settings/BUILD.gn
 +++ b/chrome/browser/ui/webui/settings/BUILD.gn
-@@ -85,6 +85,7 @@
+@@ -85,6 +85,7 @@ source_set("settings") {
      "//chrome/browser/ui/search_engines",
      "//chrome/browser/ui/webui/help",
      "//chrome/browser/ui/webui/settings/search/mojom",
@@ -835,7 +2649,7 @@ diff --git a/chrome/browser/ui/webui/settings/BUILD.gn b/chrome/browser/ui/webui
      "//chrome/browser/upgrade_detector",
      "//chrome/browser/web_applications",
      "//chrome/common",
-@@ -263,6 +264,7 @@
+@@ -263,6 +264,7 @@ source_set("impl") {
      "//chrome/browser/renderer_context_menu:bubble_models",
      "//chrome/browser/resources/settings:resources_grit",
      "//chrome/browser/resources/settings_shared:resources_grit",
@@ -843,7 +2657,7 @@ diff --git a/chrome/browser/ui/webui/settings/BUILD.gn b/chrome/browser/ui/webui
      "//chrome/browser/safe_browsing",
      "//chrome/browser/search_engines",
      "//chrome/browser/serial",
-@@ -316,6 +318,7 @@
+@@ -316,6 +318,7 @@ source_set("impl") {
      "//chrome/browser/ui/webui/sanitized_image:sanitized_image_source",
      "//chrome/browser/ui/webui/settings/search",
      "//chrome/browser/ui/webui/version",
@@ -854,7 +2668,7 @@ diff --git a/chrome/browser/ui/webui/settings/BUILD.gn b/chrome/browser/ui/webui
 diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 --- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 +++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
-@@ -2481,7 +2481,7 @@
+@@ -2481,7 +2481,7 @@ std::string GetPeopleSignInPromptSecondaryWithAccount(Profile* profile) {
  void AddPeopleStrings(content::WebUIDataSource* html_source, Profile* profile) {
    static constexpr webui::LocalizedString kLocalizedStrings[] = {
        // Top level people strings:
@@ -882,7 +2696,7 @@ diff --git a/chrome/browser/ui/webui/settings/settings_ui.cc b/chrome/browser/ui
  #include "components/account_manager_core/account_manager_facade.h"
  #include "components/autofill/content/browser/content_autofill_client.h"
  #include "components/autofill/core/browser/at_memory/at_memory_enablement_util.h"
-@@ -244,6 +246,15 @@
+@@ -244,6 +246,15 @@ std::string_view GetAiSettingsSection(
  
  using optimization_guide::UserVisibleFeatureKey;
  
@@ -898,7 +2712,7 @@ diff --git a/chrome/browser/ui/webui/settings/settings_ui.cc b/chrome/browser/ui
  // static
  void SettingsUI::RegisterProfilePrefs(
      user_prefs::PrefRegistrySyncable* registry) {
-@@ -499,6 +510,9 @@
+@@ -499,6 +510,9 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
  
    webui::SetupWebUIDataSource(html_source, kSettingsResources,
                                IDR_SETTINGS_SETTINGS_HTML);
@@ -908,7 +2722,7 @@ diff --git a/chrome/browser/ui/webui/settings/settings_ui.cc b/chrome/browser/ui
  
  #if !BUILDFLAG(OPTIMIZE_WEBUI)
    html_source->AddResourcePaths(kSettingsSharedResources);
-@@ -750,6 +764,12 @@
+@@ -750,6 +764,12 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
  
  SettingsUI::~SettingsUI() = default;
  
@@ -924,8 +2738,7 @@ diff --git a/chrome/browser/ui/webui/settings/settings_ui.cc b/chrome/browser/ui
 diff --git a/chrome/browser/ui/webui/settings/settings_ui.h b/chrome/browser/ui/webui/settings/settings_ui.h
 --- a/chrome/browser/ui/webui/settings/settings_ui.h
 +++ b/chrome/browser/ui/webui/settings/settings_ui.h
-@@ -11,8 +11,9 @@
- #include "base/callback_list.h"
+@@ -12,6 +12,7 @@
  #include "build/build_config.h"
  #include "chrome/browser/profiles/profile.h"
  #include "chrome/browser/ui/webui/settings/search/mojom/settings_search.mojom.h"
@@ -933,9 +2746,7 @@ diff --git a/chrome/browser/ui/webui/settings/settings_ui.h b/chrome/browser/ui/
  #include "chrome/common/buildflags.h"
  #include "chrome/common/webui_url_constants.h"
  #include "components/user_education/webui/help_bubble_handler.h"
- #include "content/public/browser/web_ui_controller.h"
-@@ -52,8 +53,12 @@
- class SettingsSearchRegistry;
+@@ -53,6 +54,10 @@ class SettingsSearchRegistry;
  class SettingsSection;
  }  // namespace settings_search
  
@@ -946,9 +2757,7 @@ diff --git a/chrome/browser/ui/webui/settings/settings_ui.h b/chrome/browser/ui/
  namespace settings {
  
  class SettingsUI;
- 
-@@ -61,8 +66,10 @@
-  public:
+@@ -62,6 +67,8 @@ class SettingsUIConfig : public content::DefaultWebUIConfig<SettingsUI> {
    SettingsUIConfig()
        : DefaultWebUIConfig(content::kChromeUIScheme,
                             chrome::kChromeUISettingsHost) {}
@@ -957,9 +2766,7 @@ diff --git a/chrome/browser/ui/webui/settings/settings_ui.h b/chrome/browser/ui/
  };
  
  // The WebUI handler for chrome://settings.
- class SettingsUI
-@@ -89,8 +96,11 @@
-   SettingsUI& operator=(const SettingsUI&) = delete;
+@@ -90,6 +97,9 @@ class SettingsUI
  
    ~SettingsUI() override;
  
@@ -969,9 +2776,7 @@ diff --git a/chrome/browser/ui/webui/settings/settings_ui.h b/chrome/browser/ui/
  #if BUILDFLAG(IS_CHROMEOS)
    // Initializes the WebUI message handlers for CrOS-specific settings that are
    // still shown in the browser settings UI.
-   void InitBrowserSettingsWebUIHandlers();
-@@ -133,8 +143,10 @@
-                      settings_search::mojom::SettingsSearchHandlerFactory>
+@@ -134,6 +144,8 @@ class SettingsUI
                           pending_receiver);
  
   private:
@@ -980,4 +2785,3 @@ diff --git a/chrome/browser/ui/webui/settings/settings_ui.h b/chrome/browser/ui/
    void AddSettingsPageUIHandler(
        std::unique_ptr<content::WebUIMessageHandler> handler);
  
-   // Makes a request to show a HaTS survey.

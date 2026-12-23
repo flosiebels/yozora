@@ -28,8 +28,8 @@ ${this.getWarning() ? html`
 <cr-link-row class="hr" id="welcome" external .label="${labels.welcome}"
     @click="${this.onWelcomeClick}">
 </cr-link-row>
-<cr-link-row class="hr" id="store" external label="Chrome Web Store"
-    @click="${this.onStoreClick}">
+<cr-link-row class="hr" id="store" external .label="${labels.store}"
+    .subLabel="${labels.storeHint}" @click="${this.onStoreClick}">
 </cr-link-row>
 <!--_html_template_end_-->`;
 }

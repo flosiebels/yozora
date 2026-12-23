@@ -22,33 +22,41 @@ export function getHtml(this: SettingsYozoraLinksElement) {
       ${this.editing ? '$i18n{cancel}' : '$i18n{add}'}
     </cr-button>
   </div>
-  ${this.canEdit() && this.editing ? html`
-    <form class="cr-row" @submit="${this.onRouteSubmit}"
-        @keydown="${this.onEditorKeydown}">
-      <input id="site" placeholder="example.org" aria-label="${labels.site}"
-          required maxlength="2048" spellcheck="false" autocomplete="off"
-          aria-invalid="${!!this.error}" aria-describedby="error"
-          dir="ltr" @input="${this.onSiteInput}">
-      <select class="md-select" id="space" aria-label="Space" required>
-        ${this.state?.spaces.map(space => html`
-          <option value="${space.id}" ?selected="${space.id === this.state?.spaceId}">
-            ${space.icon} ${space.name}
-          </option>
-        `)}
-      </select>
-      <button type="submit" ?disabled="${this.saving}">$i18n{add}</button>
-    </form>
-  ` : ''}
+  <form class="fold" ?open="${this.canEdit() && this.editing}" ?inert="${!this.editing}"
+      novalidate @submit="${this.onRouteSubmit}" @keydown="${this.onEditorKeydown}">
+    <div class="folded">
+      <div class="fields" ?refused="${this.refused}" @animationend="${this.onAnimationend}">
+        <input id="site" placeholder="example.org" aria-label="${labels.site}"
+            maxlength="2048" spellcheck="false" autocomplete="off"
+            aria-invalid="${!!this.error}" aria-describedby="error"
+            dir="ltr" @input="${this.onSiteInput}">
+        <select class="md-select" id="space" aria-label="Space">
+          ${this.state?.spaces.map(space => html`
+            <option value="${space.id}" ?selected="${space.id === this.state?.spaceId}">
+              ${space.icon} ${space.name}
+            </option>
+          `)}
+        </select>
+        <button type="submit" ?disabled="${this.saving}">$i18n{add}</button>
+      </div>
+      ${this.getMessage() && this.editing ? html`
+        <div class="error" id="error" role="alert">${this.getMessage()}</div>
+      ` : ''}
+    </div>
+  </form>
   ${repeat(this.state?.routes ?? [], rule => rule.pattern, rule => html`
-    <div class="cr-row rule">
-      <bdi dir="ltr">${rule.pattern}</bdi>
-      <bdi class="secondary">${this.getSpaceName(rule.spaceId)}</bdi>
-      <cr-icon-button iron-icon="cr:close" data-pattern="${rule.pattern}"
-          title="${this.removeTitle(rule.pattern)}"
-          aria-label="${this.removeTitle(rule.pattern)}"
-          ?disabled="${!this.canEdit() || this.saving}"
-          @click="${this.onRemoveClick}">
-      </cr-icon-button>
+    <div class="fold rule" ?open="${rule.pattern !== this.leaving}"
+        ?added="${rule.pattern === this.added}" @animationend="${this.onAnimationend}">
+      <div class="folded entry">
+        <bdi dir="ltr">${rule.pattern}</bdi>
+        <bdi class="secondary">${this.getSpaceName(rule.spaceId)}</bdi>
+        <cr-icon-button iron-icon="cr:close" data-pattern="${rule.pattern}"
+            title="${this.removeTitle(rule.pattern)}"
+            aria-label="${this.removeTitle(rule.pattern)}"
+            ?disabled="${!this.canEdit() || this.saving}"
+            @click="${this.onRemoveClick}">
+        </cr-icon-button>
+      </div>
     </div>
   `)}
 </settings-section>

@@ -38,9 +38,7 @@ export class SettingsYozoraExperimentalElement extends ExperimentalElementBase
     }
   }
 
-  protected onRestartClick(event: Event) {
-    // The click would work the switch around the button as well.
-    event.stopPropagation();
+  protected onRestartClick() {
     this.performRestart(RestartType.RESTART);
   }
 

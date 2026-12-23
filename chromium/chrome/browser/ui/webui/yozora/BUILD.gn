@@ -8,6 +8,7 @@ import("//mojo/public/tools/bindings/mojom.gni")
 source_set("yozora") {
   sources = [
     "yozora_app_icon.h",
+    "yozora_language.h",
     "yozora_links.h",
     "window_controller.h",
     "yozora_settings_handler.h",
@@ -94,6 +95,7 @@ source_set("impl") {
     "yozora_blocker.h",
     "yozora_find_text.h",
     "yozora_find_text_mac.mm",
+    "yozora_language_mac.mm",
     "yozora_profiles.cc",
     "window_controller.cc",
     "window_board.cc",
@@ -159,6 +161,7 @@ source_set("impl") {
     "//components/favicon_base",
     "//components/history/core/browser",
     "//components/infobars/content",
+    "//components/language/core/browser",
     "//components/infobars/core",
     "//components/omnibox/browser",
     "//components/prefs",
