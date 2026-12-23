@@ -42,7 +42,7 @@ await browse(path => path === 'yozora_page.mojom-webui.js' ? ['text/javascript',
     await wait('document.activeElement.matches("input")');
   };
   const key = async name => {
-    const keys = {Enter: 13, Backspace: 8, ArrowDown: 40, ArrowRight: 39};
+    const keys = {Enter: 13, Backspace: 8, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39};
     const event = {key: name, code: name, windowsVirtualKeyCode: keys[name]};
     await tab('Input.dispatchKeyEvent', {type: 'rawKeyDown', ...event});
     await tab('Input.dispatchKeyEvent', {type: 'keyUp', ...event});
@@ -78,6 +78,23 @@ await browse(path => path === 'yozora_page.mojom-webui.js' ? ['text/javascript',
   assert.deepEqual(await settled(), [['accept', 'caf', 'caf', false]]);
   await key('Backspace');
   assert.deepEqual(await settled(), [['query', '', 'ca', false]]);
+
+  // A caret that was moved before the answer came stays where it is.
+  await open(bar());
+  await type('caf');
+  await key('ArrowLeft');
+  assert.deepEqual(await sent(), [['query', '', 'caf', true]]);
+  await show(found);
+  assert.equal(await field(), 'ca||f');
+  assert.deepEqual(await settled(), []);
+  // So does a selection. What it covers is the text then, completion and all.
+  await open(bar());
+  await type('caf');
+  await show(found);
+  await evaluate('sent.splice(0), document.activeElement.select()');
+  await show(bar('caf', 'caffeine.example', ['caffeine', 'caf', 'late']));
+  assert.equal(await field(), '|caffeine.example|');
+  assert.deepEqual(await settled(), [['query', '', 'caffeine.example', false]]);
 
   // An accent that is pending is neither sent nor replaced by an answer to
   // the text before it. The finished letter is asked about like any other.
@@ -138,5 +155,5 @@ await browse(path => path === 'yozora_page.mojom-webui.js' ? ['text/javascript',
   assert.deepEqual(await settled(), [['find', '', 'café', false], ['next', '', '', false]]);
 
   assert.deepEqual(errors, []);
-  console.log('Passed typing, completion, accents, input methods and clicks in the command and find bars.');
+  console.log('Passed typing, completion, carets, accents, input methods and clicks in the command and find bars.');
 }, ['--disable-audio-output']);

@@ -358,7 +358,11 @@ export function gestures(root, send) {
       lastResults = data.query;
       select(choice);
       completion = data.completion || '';
-      applyCompletion();
+      // Typing leaves the caret after the text, any completion selected behind
+      // it. Once the user has moved it, it stays, and the field as it is, too.
+      const typing = input.selectionStart === query.length && input.selectionEnd === input.value.length;
+      if (typing) applyCompletion();
+      else settle();
     }
     const panel = root.querySelector('.floating-sidebar-zone');
     const wasPinned = pinned;
