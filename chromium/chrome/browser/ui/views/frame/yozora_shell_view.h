@@ -118,6 +118,11 @@ class YozoraShellView : public YozoraPageView, public yozora::ShellHost {
   bool IsPeeking() const override;
   std::string GetAccentColor() const override;
   void SetWindowControls(bool visible, int inset) override;
+  void SlideWindowControls(int from,
+                           int to,
+                           base::TimeDelta duration,
+                           base::TimeDelta elapsed,
+                           bool spring) override;
   void SetPressDragAreas(const std::vector<gfx::Rect>& areas) override;
   std::vector<yozora::mojom::ExtensionButtonPtr> GetExtensionButtons() override;
   void PressExtensionButton(const std::string& id,
