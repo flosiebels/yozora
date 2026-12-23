@@ -50,8 +50,8 @@ export function getHtml(this: SettingsYozoraThemesElement) {
       <div id="name" aria-hidden="true">${labels.themes[this.getShownTheme()]}</div>
       <fieldset id="discs" aria-label="${labels.theme}"
           ?disabled="${!this.state?.canEditWorkspace}"
-          style="--place: ${this.themes.findIndex(({name}) => name === this.getCurrent().theme)}">
-        ${this.themes.map(({name, light, dark}) => html`
+          style="--place: ${this.getThemes().findIndex(({name}) => name === this.getCurrent().theme)}">
+        ${this.getThemes().map(({name, light, dark}) => html`
           <label title="${labels.themes[name]}" @mouseenter="${this.onChoiceMouseenter}">
             <input type="radio" name="theme" value="${name}"
                 aria-label="${labels.themes[name]}"

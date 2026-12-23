@@ -46,7 +46,11 @@ export class SettingsYozoraThemesElement extends YozoraSectionElement {
   protected readonly modes = MODES;
   protected readonly modeIcons = MODE_ICONS;
   protected readonly snowflake = SNOWFLAKE;
-  protected readonly themes = THEMES.filter(name => inSeason(name)).map(name => ({name, ...sidesOf(name)}));
+
+  /** Those on offer today. The page can stay open into another season. */
+  protected getThemes() {
+    return THEMES.filter(name => inSeason(name)).map(name => ({name, ...sidesOf(name)}));
+  }
 
   protected getCurrent() {
     return parseName(this.state?.theme ?? '');
