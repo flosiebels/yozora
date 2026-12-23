@@ -23,6 +23,7 @@
 #include "chrome/browser/download/download_prefs.h"
 #include "chrome/browser/platform_util.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/common/pref_names.h"
 #include "components/download/public/common/download_item.h"
 #include "content/public/browser/download_manager.h"
 #include "url/gurl.h"
@@ -100,7 +101,12 @@ Downloads::Downloads(Profile* profile, base::RepeatingClosure changed)
       files_(base::ThreadPool::CreateSequencedTaskRunner(
           {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
            base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN})),
-      notifier_(profile->GetDownloadManager(), this) {}
+      notifier_(profile->GetDownloadManager(), this) {
+  prefs_.Init(profile->GetPrefs());
+  // `prefs_` belongs to this, and calls nobody once it is gone.
+  prefs_.Add(prefs::kDownloadDefaultDirectory,
+             base::BindRepeating(&Downloads::Refresh, base::Unretained(this)));
+}
 
 Downloads::~Downloads() = default;
 

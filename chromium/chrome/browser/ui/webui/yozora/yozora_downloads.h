@@ -19,6 +19,7 @@
 #include "base/timer/timer.h"
 #include "chrome/browser/ui/webui/yozora/yozora_download_files.h"
 #include "components/download/content/public/all_download_item_notifier.h"
+#include "components/prefs/pref_change_registrar.h"
 
 class Profile;
 
@@ -99,6 +100,8 @@ class Downloads final : public download::AllDownloadItemNotifier::Observer {
   const base::RepeatingClosure changed_;
   const scoped_refptr<base::SequencedTaskRunner> files_;
   download::AllDownloadItemNotifier notifier_;
+  // Tells when another folder is chosen in the settings.
+  PrefChangeRegistrar prefs_;
   base::SequenceBound<Watcher> watcher_;
   base::FilePath dir_;
   DownloadListing listing_;
