@@ -77,10 +77,24 @@ index e3b6867c45..b772a8ab96 100644
        prefs::kBrowserProfilePickerAvailabilityOnStartup,
        static_cast<int>(ProfilePicker::AvailabilityOnStartup::kEnabled));
 diff --git a/chrome/browser/ui/startup/infobar_utils.cc b/chrome/browser/ui/startup/infobar_utils.cc
-index 1604b96400..99434d8b7c 100644
+index 1604b96400..ff692289be 100644
 --- a/chrome/browser/ui/startup/infobar_utils.cc
 +++ b/chrome/browser/ui/startup/infobar_utils.cc
-@@ -306,8 +306,14 @@ void AddInfoBarsIfNecessary(BrowserWindowInterface* browser,
+@@ -298,7 +298,12 @@ void AddInfoBarsIfNecessary(BrowserWindowInterface* browser,
+   }
+ 
+ #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+-  if (base::FeatureList::IsEnabled(features::kSessionRestoreInfobar)) {
++  // Yozora: that the tabs of last time are open again is how this browser
++  // starts, and no news. It is in the settings (On startup). Bars over the
++  // page are kept for warnings and for what needs an answer.
++  constexpr bool kTellsOfRestoredSession = false;
++  if (kTellsOfRestoredSession &&
++      base::FeatureList::IsEnabled(features::kSessionRestoreInfobar)) {
+     auto* session_restore_infobar_controller =
+         session_restore_infobar::SessionRestoreInfobarController::From(browser);
+     session_restore_infobar_controller->MaybeShowInfoBar(*profile,
+@@ -306,8 +311,14 @@ void AddInfoBarsIfNecessary(BrowserWindowInterface* browser,
    }
  #endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
  
