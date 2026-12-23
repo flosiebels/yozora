@@ -249,13 +249,6 @@ WindowController::WindowController(BrowserWindowInterface* browser,
       &WindowController::OnWindowStateChanged, base::Unretained(this)));
   became_inactive_ = browser_->RegisterDidBecomeInactive(base::BindRepeating(
       &WindowController::OnWindowStateChanged, base::Unretained(this)));
-  if (ExclusiveAccessManager* const exclusive =
-          ExclusiveAccessManager::From(browser_)) {
-    fullscreen_changed_ =
-        exclusive->fullscreen_controller()->RegisterOnFullscreenStateChanged(
-            base::BindRepeating(&WindowController::OnWindowStateChanged,
-                                base::Unretained(this), browser_));
-  }
   zoom_changed_ =
       content::HostZoomMap::GetDefaultForBrowserContext(browser_->GetProfile())
           ->AddZoomLevelChangedCallback(base::BindRepeating(
@@ -1598,6 +1591,18 @@ mojom::WindowStatePtr WindowController::WindowState() const {
           ? LittleWindows()[browser_->GetSessionID()].origin_space
           : std::string(),
       IsLittle(browser_) && LittleWindows()[browser_->GetSessionID()].empty);
+}
+
+void WindowController::ObserveFullscreen() {
+  ExclusiveAccessManager* const exclusive =
+      ExclusiveAccessManager::From(browser_);
+  if (fullscreen_changed_ || !exclusive) {
+    return;
+  }
+  fullscreen_changed_ =
+      exclusive->fullscreen_controller()->RegisterOnFullscreenStateChanged(
+          base::BindRepeating(&WindowController::OnWindowStateChanged,
+                              base::Unretained(this), browser_));
 }
 
 void WindowController::OnWindowStateChanged(BrowserWindowInterface* browser) {

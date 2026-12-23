@@ -152,6 +152,7 @@ void WindowController::Watch(mojo::PendingRemote<mojom::SurfaceClient> client) {
   pipe.reset();
   pipe.Bind(std::move(client));
   painted_.erase(kind);
+  ObserveFullscreen();
   pipe.set_disconnect_handler(base::BindOnce(
       [](base::WeakPtr<WindowController> self, Surface kind) {
         if (!self)
