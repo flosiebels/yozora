@@ -8,11 +8,12 @@ import type {SettingsYozoraIconsElement} from './icons.js';
 
 export function getHtml(this: SettingsYozoraIconsElement) {
   return html`<!--_html_template_start_-->
-<settings-section .pageTitle="${labels.icon}">
-  <fieldset aria-label="${labels.icon}" aria-describedby="hint"
-      ?disabled="${!this.state || this.state.incognito}">
+<settings-section .pageTitle="${labels.icon}" .note="${labels.iconHint}">
+  <fieldset aria-label="${labels.icon}"
+      aria-description="${labels.iconHint}" ?disabled="${!this.state || this.state.incognito}">
     ${this.icons.map((name, index) => html`
-      <label>
+      <label ?jumping="${this.jumping === name.toLowerCase()}"
+          @animationend="${this.onAnimationend}">
         <input type="radio" name="app-icon" value="${name.toLowerCase()}"
             .checked="${this.state?.appIcon === name.toLowerCase()}"
             @change="${this.onIconChange}">
@@ -21,8 +22,10 @@ export function getHtml(this: SettingsYozoraIconsElement) {
         ${name}
       </label>
     `)}
+    <div id="dot" aria-hidden="true" ?hidden="${!this.state}"
+        style="--place: ${this.getPlace()}">
+    </div>
   </fieldset>
-  <div id="hint" class="secondary">${labels.iconHint}</div>
 </settings-section>
 <!--_html_template_end_-->`;
 }

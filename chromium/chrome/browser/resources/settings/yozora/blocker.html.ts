@@ -8,7 +8,7 @@ import type {SettingsYozoraBlockerElement} from './blocker.js';
 
 export function getHtml(this: SettingsYozoraBlockerElement) {
   return html`<!--_html_template_start_-->
-<settings-toggle-button class="hr" id="blocker" icon="settings:security"
+<settings-toggle-button id="blocker"
     .label="${labels.lists}"
     .subLabel="${this.state?.incognito ? labels.workspace :
         this.on === null ? labels.starting : labels.listsHint}"

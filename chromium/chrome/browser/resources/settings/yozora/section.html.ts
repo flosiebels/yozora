@@ -8,7 +8,7 @@ import type {YozoraSectionElement} from './section.js';
 export function getHtml(this: YozoraSectionElement) {
   return html`<!--_html_template_start_-->
 ${this.content()}
-${this.getMessage() ? html`
+${this.getMessage() && !this.showsMessage() ? html`
   <div class="error" id="error" role="alert">${this.getMessage()}</div>
 ` : ''}
 <!--_html_template_end_-->`;

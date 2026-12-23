@@ -12,23 +12,27 @@ import {labels} from './strings.js';
 // screen reader would say nothing of it to someone who tabs to a switch.
 export function getHtml(this: SettingsYozoraExperimentalElement) {
   return html`<!--_html_template_start_-->
-<settings-section .pageTitle="${labels.experimental}">
-  <div class="cr-row first secondary" id="notice">
-    <cr-icon icon="cr:info"></cr-icon>
-    <div class="cr-padded-text">${labels.experimentalHint}</div>
+<div id="notice" role="note">
+  <cr-icon icon="cr:warning-filled"></cr-icon>
+  <div>
+    <strong>${labels.experimentalTitle}</strong>
+    <div>${labels.experimentalHint}</div>
   </div>
+</div>
+<settings-section .pageTitle="${labels.experimental}" sole>
   <div role="group" aria-label="${labels.experimental}" aria-describedby="notice">
     ${this.state?.hasSpatialAudio !== false ? html`
-      <settings-toggle-button class="hr" id="spatialAudio" .label="${labels.spatialAudio}"
+      <settings-toggle-button id="spatialAudio" .label="${labels.spatialAudio}"
           .subLabel="${labels.spatialAudioHint}" .checked="${!!this.state?.spatialAudio}"
           ?disabled="${!this.state || this.state.incognito}"
           @change="${this.onSpatialAudioChange}">
-        ${this.state?.spatialAudio !== this.state?.spatialAudioAtStart ? html`
-          <cr-button id="restart" @click="${this.onRestartClick}" slot="more-actions">
-            $i18n{restart}
-          </cr-button>
-        ` : ''}
       </settings-toggle-button>
+      ${this.state?.spatialAudio !== this.state?.spatialAudioAtStart ? html`
+        <div class="cr-row" role="status">
+          <div class="flex cr-padded-text">${labels.restartHint}</div>
+          <cr-button id="restart" @click="${this.onRestartClick}">${labels.restart}</cr-button>
+        </div>
+      ` : ''}
     ` : ''}
   </div>
 </settings-section>

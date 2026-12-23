@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 /**
- * The themes the browser comes with. Settings stores the name of one, and all
- * of Yozora's own UI is drawn from the few values it stands for.
+ * The themes the browser comes with. Each has a light and a dark side, and the
+ * mode decides which of them is shown. Settings stores both in one name, and
+ * all of Yozora's own UI is drawn from the few values it stands for.
  *
- * A name starts with `light` or `dark`. The browser goes by that word alone when
- * it sets the mode of web pages, menus and dialogs, and has no list of its own.
+ * A name is the mode, `light`, `dark` or `system`, then the theme: `dark-blue`.
+ * The neutral theme goes by the mode alone. The browser looks at the mode only
+ * when it sets that of web pages, menus and dialogs, and has no list of its own.
  */
 
 import type {Rgb} from './color.js';
@@ -108,17 +110,37 @@ function neutral(dark: boolean, accent: string): Theme {
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** The names of the themes to choose from, in the order Settings shows them. */
-export const THEMES: readonly string[] = ['system', 'light', 'dark', ...COLORED.keys()];
+/** The modes and themes to choose from, in the order Settings shows them. */
+export const MODES = ['light', 'dark', 'system'] as const;
+export const THEMES = ['neutral', 'blue', 'teal', 'green', 'orange', 'pink', 'purple'] as const;
+export type Mode = typeof MODES[number];
+export type ThemeName = typeof THEMES[number];
+
+/** The name Settings stores for a theme in a mode. */
+export function nameOf(mode: Mode, theme: ThemeName): string {
+  return theme === 'neutral' ? mode : mode + '-' + theme;
+}
+
+/** The mode and theme of a stored name, or the default for one not known here. */
+export function parseName(name: string): {mode: Mode, theme: ThemeName} {
+  for (const mode of MODES) {
+    for (const theme of THEMES) {
+      if (nameOf(mode, theme) === name) return {mode, theme};
+    }
+  }
+  return {mode: 'system', theme: 'neutral'};
+}
 
 /**
- * What a theme looks like. `dark` is whether the system asks for dark UI, and
- * `accent` its accent colour as `#rrggbb`, if known: themes with a colour of
- * their own need neither. A name from a newer version follows the system.
+ * What a stored name looks like. `dark` is whether the system asks for dark UI,
+ * and `accent` its accent colour as `#rrggbb`, which only the neutral theme
+ * uses, if known. A name from a newer version follows the system.
  */
 export function resolveTheme(name: string, dark: boolean, accent: string): Theme {
   if (name === 'private') return PRIVATE;
-  return COLORED.get(name) ?? neutral(name === 'dark' || (name !== 'light' && dark), accent);
+  const {mode, theme} = parseName(name);
+  const side = mode === 'system' ? (dark ? 'dark' : 'light') : mode;
+  return COLORED.get(nameOf(side, theme)) ?? neutral(side === 'dark', accent);
 }
 
 /** Hands a theme to the style sheets, which derive every other colour from it. */

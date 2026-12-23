@@ -101,7 +101,7 @@ bool OrderAdjacent(std::vector<std::string>& order,
 }
 
 std::optional<ThemeMode> ModeOf(std::string_view theme) {
-  if (theme == "system")
+  if (theme == "system" || theme.starts_with("system-"))
     return ThemeMode::kSystem;
   if (theme == "light" || theme.starts_with("light-"))
     return ThemeMode::kLight;

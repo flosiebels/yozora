@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import 'chrome://resources/cr_elements/cr_link_row/cr_link_row.js';
-import '../controls/settings_toggle_button.js';
 import '../settings_page/settings_section.js';
 
 import {labels} from './strings.js';

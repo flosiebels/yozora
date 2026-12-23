@@ -18,6 +18,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.2.3',
+    date: '',
+    changes: [
+      'Settings with a new look',
+      'Every theme comes in light and dark, or follows your Mac',
+      'Choose Yozora’s language in Settings',
+    ],
+  },
+  {
     version: '0.2.2',
     date: '2026-12-23',
     changes: [

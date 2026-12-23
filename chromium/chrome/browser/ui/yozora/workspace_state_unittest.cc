@@ -85,12 +85,13 @@ TEST(WorkspaceStateTest, SidebarFollowsPaneOrderAfterSplitOrRestore) {
 
 TEST(WorkspaceStateTest, NameOfAThemeSaysWhetherItIsDark) {
   EXPECT_EQ(ThemeMode::kSystem, ModeOf("system"));
+  EXPECT_EQ(ThemeMode::kSystem, ModeOf("system-blue"));
   EXPECT_EQ(ThemeMode::kLight, ModeOf("light"));
   EXPECT_EQ(ThemeMode::kLight, ModeOf("light-pink"));
   EXPECT_EQ(ThemeMode::kDark, ModeOf("dark"));
   EXPECT_EQ(ThemeMode::kDark, ModeOf("dark-blue"));
   for (const char* name : {"", "lightning", "darkness", "blue", "Dark",
-                           "private", "system-blue", "#152547"}) {
+                           "private", "systems", "#152547"}) {
     EXPECT_FALSE(ModeOf(name)) << name;
   }
 }

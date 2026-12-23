@@ -8,166 +8,491 @@
  * #include=settings-shared-lit md-select-lit
  * #css_wrapper_metadata_end */
 
+/* The colours and curves are those of look.ts. */
+
 :host(settings-yozora-about),
 :host(settings-yozora-blocker) {
   display: block;
 }
 
-#notice cr-icon {
-  flex-shrink: 0;
-  margin-inline-end: 16px;
-}
-
 fieldset {
   border: 0;
-  display: grid;
-  gap: 8px;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
   margin: 0;
   min-inline-size: 0;
-  padding: 18px var(--cr-section-padding) 12px;
+  padding: 0;
+  position: relative;
 }
 
 fieldset label {
-  align-items: center;
-  border-radius: 9px;
   cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  font-size: 12px;
-  gap: 6px;
-  padding: 8px 4px;
   position: relative;
 }
 
 fieldset input {
+  appearance: none;
+  border-radius: 8px;
+  cursor: inherit;
   inset: 0;
   margin: 0;
-  opacity: 0;
+  outline: none;
   position: absolute;
-  width: 100%;
-  cursor: inherit;
+}
+
+fieldset input:focus-visible {
+  outline: 2px solid var(--yozora-accent);
+  outline-offset: 2px;
+}
+
+fieldset:disabled {
+  opacity: .5;
 }
 
 fieldset:disabled label {
   cursor: default;
-  opacity: .6;
 }
 
-fieldset:enabled label:hover {
-  background: var(--cr-hover-background-color);
-}
+/* Theme: a window in small, then what decides how it looks. */
 
-fieldset label:has(:checked) {
-  background: var(--yozora-accent-tint);
-  color: var(--yozora-accent);
-  font-weight: 500;
-  outline: 1.5px solid currentColor;
-  outline-offset: -1.5px;
-}
-
-fieldset label:has(:focus-visible) {
-  outline: 2px solid var(--cr-focus-outline-color);
-  outline-offset: 2px;
-}
-
-/* System, light and dark have a row of their own. Below it are the colours,
- * each light one above its dark counterpart. */
-:host(settings-yozora-themes) label:nth-of-type(-n + 3) {
-  grid-column: span 2;
-}
-
-.theme {
-  border-radius: 7px;
-  box-shadow: 0 1px 2px #0003, 0 0 0 1px light-dark(#0000001f, #ffffff2e);
+#look {
+  align-items: center;
   display: flex;
+  flex-wrap: wrap;
+  gap: 22px 28px;
+  justify-content: space-between;
+  padding: 8px 24px 8px 14px;
+}
+
+#preview {
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--yozora-line), 0 12px 24px -16px rgb(0 0 0 / .35);
+  flex: 0 1 330px;
   forced-color-adjust: none;
-  height: 58px;
+  height: 204px;
   overflow: hidden;
-  width: 100%;
+  position: relative;
 }
 
-/* A window in small: the address, two tabs, the current tab and its page. The
- * grey underneath stands in for the desktop, which shows through a real one. */
+#choice {
+  flex: 0 0 280px;
+}
+
 .window {
-  background:
-    linear-gradient(var(--background) 0 0),
-    light-dark(#e8eaec, #303237);
+  --bar: rgb(0 0 0 / .17);
+  --box: rgb(0 0 0 / .07);
+  --tab: rgb(255 255 255 / .85);
+  --sheet: #fff;
+  --title: rgb(0 0 0 / .72);
+  background: var(--window);
   box-sizing: border-box;
-  display: grid;
+  display: flex;
+  gap: 8px;
+  inset: 0;
+  padding: 8px;
+  position: absolute;
+  transition: background-color .35s, clip-path .5s var(--yozora-ease);
+}
+
+/* The dark window lies on the light one: all of it, none or, for a theme that
+ * follows the system, half. */
+.window.dark {
+  --bar: rgb(255 255 255 / .22);
+  --box: rgb(255 255 255 / .11);
+  --tab: rgb(255 255 255 / .2);
+  --sheet: #212225;
+  --title: rgb(255 255 255 / .75);
+  clip-path: polygon(124% 0, 124% 0, 100% 100%, 100% 100%);
+}
+
+[data-mode=dark] .dark {
+  clip-path: polygon(-24% 0, 100% 0, 100% 100%, -48% 100%);
+}
+
+[data-mode=system] .dark {
+  clip-path: polygon(62% 0, 100% 0, 100% 100%, 38% 100%);
+}
+
+.window i {
+  background: var(--bar);
+  border-radius: 3px;
+  display: block;
+  height: 5px;
+  transition: background-color .35s;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 0 0 2px;
+  width: 78px;
+}
+
+.lights,
+.favorites {
+  display: flex;
+  gap: 4px;
+}
+
+.lights {
+  height: 12px;
+}
+
+.lights i {
+  height: 6px;
+  width: 6px;
+}
+
+.side .address,
+.favorites i {
+  background: var(--box);
+  border-radius: 6px;
+  height: 17px;
+}
+
+.favorites i {
   flex: 1;
-  gap: 5px;
-  grid-template: 8px 3px 3px 9px 1fr / min(28px, 36%) 1fr;
-  padding: 5px;
+  height: 19px;
 }
 
-.window span {
-  background: color-mix(in srgb, currentColor 45%, transparent);
-  border-radius: 2.5px;
-  grid-column: 1;
+.current {
+  background: var(--tab);
+  border-radius: 6px;
+  height: 5px;
+  margin-top: 4px;
+  padding: 6px 7px;
 }
 
-.window .address {
-  background: color-mix(in srgb, currentColor 16%, transparent);
+.current i {
+  background: var(--accent);
+  width: 40px;
 }
 
-.window .tab {
-  margin-inline-end: 25%;
+.side .tab {
+  margin: 4px 7px 0;
+  width: 48px;
 }
 
-.window .current {
-  background: light-dark(#fffc, #ffffff40);
+.side .tab:last-child {
+  margin-top: 6px;
+  width: 34px;
 }
 
-.window .page {
-  background: light-dark(#fff, #2b2c30);
-  border-radius: 4px;
-  box-shadow: 0 0 2px #0004;
-  grid-area: 1 / 2 / -1;
+.page {
+  background: var(--sheet);
+  border-radius: 8px;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 9px;
+  padding: 24px 18px;
+}
+
+.page i {
+  width: 90%;
+}
+
+.page .heading {
+  background: var(--title);
+  border-radius: 5px;
+  height: 11px;
+  margin-bottom: 6px;
+  width: 72%;
+}
+
+.page i:nth-child(4) {
+  width: 60%;
+}
+
+.page .action {
+  background: var(--accent);
+  border-radius: 6px;
+  height: 18px;
+  margin-top: 8px;
+  width: 54px;
+}
+
+#modes {
+  background: var(--yozora-fill);
+  border-radius: 11px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 3px;
+}
+
+/* One thumb and one ring, which move to what is picked. */
+#modes::before,
+#discs::before {
+  content: '';
+  position: absolute;
+  transition: translate .45s var(--yozora-spring);
+  translate: calc(100% * var(--place) * var(--toward, 1));
+}
+
+#modes::before {
+  background: var(--yozora-thumb);
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / .16);
+  inset-block: 3px;
+  inset-inline-start: 3px;
+  width: calc((100% - 6px) / 3);
+}
+
+:host-context([dir=rtl]) {
+  --toward: -1;
+}
+
+#modes label {
+  align-items: center;
+  display: flex;
+  font-size: 13px;
+  font-weight: 500;
+  gap: 7px;
+  height: 32px;
+  justify-content: center;
+}
+
+#modes svg {
+  fill: none;
+  flex-shrink: 0;
+  height: 15px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+  width: 15px;
+}
+
+#name {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 24px;
+  margin: 24px 5px 8px;
+}
+
+#discs {
+  display: flex;
+}
+
+#discs::before {
+  border: 2px solid var(--yozora-accent);
+  border-radius: 50%;
+  box-sizing: border-box;
+  height: 40px;
+  inset-inline-start: 0;
+  width: 40px;
+}
+
+#discs label {
+  display: grid;
+  height: 40px;
+  place-items: center;
+  width: 40px;
+}
+
+#discs input {
+  border-radius: 50%;
+}
+
+.disc {
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--yozora-edge);
+  display: grid;
+  forced-color-adjust: none;
+  height: 30px;
+  place-items: center;
+  transition: scale .3s var(--yozora-pop);
+  width: 30px;
+}
+
+.disc i {
+  border-radius: 50%;
+  height: 12px;
+  width: 12px;
+}
+
+fieldset:enabled label:hover .disc {
+  scale: 1.1;
+}
+
+fieldset:enabled label:active .disc {
+  scale: .9;
+}
+
+/* App icon */
+
+:host(settings-yozora-icons) fieldset {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  padding: 6px 8px;
+}
+
+:host(settings-yozora-icons) label {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  gap: 12px;
+  line-height: 16px;
+}
+
+:host(settings-yozora-icons) label:has(:checked) {
+  font-weight: 600;
+}
+
+:host(settings-yozora-icons) input {
+  border-radius: 18px;
 }
 
 .icon {
   aspect-ratio: 1;
   background: url('chrome://settings/yozora/icons.png') no-repeat;
   background-size: 600% 100%;
-  max-width: 100%;
-  width: 62px;
+  transition: translate .35s var(--yozora-pop);
+  width: min(76px, 100%);
 }
 
-#hint {
-  padding: 0 var(--cr-section-padding) 16px;
+fieldset:enabled label:hover .icon {
+  translate: 0 -4px;
 }
 
-#hours {
+[jumping] .icon {
+  animation: jump .75s;
+}
+
+@keyframes jump {
+  0%,
+  55%,
+  100% {
+    transform: none;
+  }
+
+  25% {
+    transform: translateY(-20px);
+  }
+
+  75% {
+    transform: translateY(-7px);
+  }
+}
+
+#dot {
+  bottom: 25px;
+  display: grid;
+  inset-inline-start: 8px;
+  place-items: center;
+  pointer-events: none;
+  position: absolute;
+  transition: translate .5s var(--yozora-spring);
+  translate: calc(100% * var(--place) * var(--toward, 1));
+  width: calc((100% - 16px) / 6);
+}
+
+#dot[hidden] {
+  display: none;
+}
+
+#dot::before {
+  background: var(--yozora-accent);
+  border-radius: 50%;
+  content: '';
+  height: 5px;
+  width: 5px;
+}
+
+/* Tabs, links and languages */
+
+#hours,
+#language {
+  field-sizing: content;
   margin-inline-start: 16px;
-  width: 128px;
+  text-overflow: ellipsis;
+}
+
+#language {
+  max-width: 52%;
 }
 
 #addSite {
   margin-inline-start: 12px;
 }
 
-form.cr-row {
+.fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows .36s var(--yozora-spring), opacity .2s, visibility .36s;
+  visibility: hidden;
+}
+
+.fold[open] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+}
+
+.fold[added] {
+  animation: unfold .36s var(--yozora-ease);
+}
+
+@keyframes unfold {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+.folded {
+  min-height: 0;
+  overflow: hidden;
+}
+
+form {
+  scroll-margin-block: 110px 12px;
+}
+
+.fields {
+  display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  padding-block: 12px;
-  scroll-margin-block: 12px;
+  gap: 8px;
+  padding: 6px 20px 10px;
+}
+
+.fields[refused] {
+  animation: shake .3s;
+}
+
+@keyframes shake {
+  25% {
+    transform: translateX(-5px);
+  }
+
+  60% {
+    transform: translateX(4px);
+  }
 }
 
 #site {
-  background: transparent;
-  border: 1px solid var(--yozora-border);
-  border-radius: 7px;
+  background: none;
+  border: 1.5px solid var(--yozora-off);
+  border-radius: 8px;
+  box-sizing: border-box;
   color: inherit;
-  flex: 2 1 155px;
+  flex: 2 1 180px;
   font: inherit;
+  font-size: 13px;
   height: 34px;
   min-width: 0;
-  padding-inline: 10px;
+  outline: none;
+  padding-inline: 12px;
 }
 
-#space {
-  flex: 1 1 125px;
+#site:focus {
+  border-color: var(--yozora-accent);
+}
+
+#space.md-select {
+  flex: 1 1 110px;
+  height: 34px;
   min-width: 0;
   width: 0;
 }
@@ -175,77 +500,170 @@ form.cr-row {
 button {
   background: var(--yozora-accent);
   border: none;
-  border-radius: 7px;
-  color: var(--cr-card-background-color);
+  border-radius: 8px;
+  color: var(--yozora-on-accent);
   cursor: pointer;
   font: inherit;
+  font-size: 13px;
   font-weight: 500;
-  height: 36px;
-  padding: 0 16px;
+  height: 34px;
+  padding: 0 14px;
+  transition: scale .15s;
 }
 
-button:hover {
-  opacity: .9;
+button:active {
+  scale: .95;
 }
 
 button:disabled {
   cursor: default;
-  opacity: .6;
+  opacity: .5;
 }
 
-button:focus-visible,
-#site:focus {
-  outline: 2px solid var(--cr-focus-outline-color);
-  outline-offset: 1px;
+button:focus-visible {
+  outline: 2px solid var(--yozora-accent);
+  outline-offset: 2px;
 }
 
-.rule {
-  gap: 12px;
+.entry {
+  align-items: center;
+  display: flex;
+  font-size: 13px;
+  gap: 14px;
+  padding-inline: 20px;
 }
 
-.rule bdi {
+.entry > :first-child {
+  flex: 1;
+  min-width: 0;
   overflow-wrap: anywhere;
   padding-block: 8px;
 }
 
-.rule bdi:first-child {
-  flex: 1;
-}
-
-.rule .secondary {
-  max-width: 40%;
+.entry cr-icon-button {
+  --cr-icon-button-fill-color: var(--cr-secondary-text-color);
+  --cr-icon-button-icon-size: 16px;
+  --cr-icon-button-margin-end: -8px;
+  --cr-icon-button-margin-start: 0;
 }
 
 .error {
   color: var(--settings-error-color);
-  padding: 10px var(--cr-section-padding);
+  font-size: 13px;
+  line-height: 19px;
+  padding: 0 20px 10px;
   scroll-margin-block: 12px;
 }
 
+:host > .error {
+  padding-block: 10px;
+}
+
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 6px;
+}
+
+/* A button that opens the list of languages right where it is. */
+.picker {
+  border-radius: 8px;
+  flex-shrink: 0;
+  margin-inline-start: 12px;
+  position: relative;
+}
+
+.picker select {
+  appearance: none;
+  border: 0;
+  cursor: pointer;
+  height: 100%;
+  inset: 0;
+  opacity: 0;
+  position: absolute;
+  width: 100%;
+}
+
+.picker:has(:focus-visible) {
+  outline: 2px solid var(--yozora-accent);
+  outline-offset: 2px;
+}
+
+/* Experimental: a warning, unlike anything that can be switched. */
+
+#notice {
+  background: var(--yozora-warning-fill);
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 1px var(--yozora-warning-edge);
+  corner-shape: superellipse(1.3);
+  display: flex;
+  font-size: 13px;
+  gap: 14px;
+  line-height: 19px;
+  margin-bottom: 30px;
+  padding: 16px 20px;
+  text-wrap: pretty;
+}
+
+#notice cr-icon {
+  --iron-icon-fill-color: var(--yozora-warning);
+  flex-shrink: 0;
+  height: 22px;
+  width: 22px;
+}
+
+#notice strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  margin-bottom: 2px;
+}
+
 @media (max-width: 560px) {
-  fieldset {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  #look {
+    padding-inline: 14px;
   }
 
-  :host(settings-yozora-themes) label:nth-of-type(-n + 3) {
-    grid-column: auto;
+  #preview {
+    flex-basis: 100%;
+  }
+
+  #choice {
+    flex: 1 1 100%;
+  }
+
+  :host(settings-yozora-icons) fieldset {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 16px;
+  }
+
+  /* With two rows, the weight of the name alone tells which icon is in use. */
+  #dot {
+    display: none;
   }
 
   #site {
     flex-basis: 100%;
   }
-
-  #hours {
-    width: 108px;
-  }
 }
 
 @media (forced-colors: active) {
-  fieldset label:has(:checked) {
-    outline-color: Highlight;
+  #modes::before {
+    border: 2px solid Highlight;
+    box-sizing: border-box;
   }
 
-  button {
+  button,
+  #notice {
     border: 1px solid ButtonText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before {
+    animation: none !important;
+    transition: none !important;
   }
 }

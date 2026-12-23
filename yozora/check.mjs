@@ -567,9 +567,9 @@ try {
       })()`;
       const check = expression => testing(settings, inSettings(expression));
       const run = expression => evaluate(settings, inSettings(expression));
-      const ready = await check(`themes?.querySelectorAll('input:enabled').length === 15 &&
+      const ready = await check(`themes?.querySelectorAll('input:enabled').length === 10 &&
           icons?.querySelectorAll('input:enabled').length === 6 &&
-          tabs?.querySelector('#hours:enabled') && tabs.querySelector('#quit')?.pref &&
+          tabs?.querySelector('#hours:enabled') && find('#quit')?.pref &&
           links?.querySelector('#addSite')?.disabled === false`);
       report(ready && (await target(settings))?.id === restored.targetId,
           'restored Settings uses the native Settings page and the current workspace');
@@ -577,18 +577,26 @@ try {
         await capture(settings, 'settings');
         // A theme colours the window and decides whether everything else in
         // it, down to the web pages, is light or dark.
-        const theme = await run("themes.querySelector(':checked').value");
+        const chosenTheme =
+            "[...themes?.querySelectorAll(':checked') ?? []].map(input => input.value).join('-')";
+        const pickTheme = async name => {
+          for (const value of name.split('-')) {
+            await run(`themes.querySelector('input[value=${value}]').click()`);
+            await check(`[...themes.querySelectorAll(':checked')].some(input => input.value === '${value}')`);
+          }
+        };
+        const theme = await run(chosenTheme);
         const looks = (scheme, primary) => `matchMedia('(prefers-color-scheme: ${scheme})').matches &&
             document.documentElement.style.colorScheme === '${scheme}' &&
             document.documentElement.style.getPropertyValue('--yz-primary') === '${primary}'`;
         for (const [name, scheme, primary] of [
           ['dark-blue', 'dark', 'rgb(69 115 198)'], ['light-pink', 'light', 'rgb(184 58 109)'],
         ]) {
-          await run(`themes.querySelector('input[value=${name}]').click()`);
+          await pickTheme(name);
           report(await testing(SHELL, looks(scheme, primary)) &&
               await testing(OVERLAY, looks(scheme, primary)) &&
               await check(`matchMedia('(prefers-color-scheme: ${scheme})').matches &&
-                  themes.querySelector(':checked').value === '${name}'`) &&
+                  ${chosenTheme} === '${name}'`) &&
               await testing(site + '/typed', `matchMedia('(prefers-color-scheme: ${scheme})').matches`),
               'the ' + name + ' theme reaches the window, Settings and web pages');
           await capture(settings, 'settings-' + name);
@@ -623,7 +631,7 @@ try {
           const firstLoad = await evaluate(settings, 'performance.timeOrigin');
           await within(settings, session => session.send('Page.reload'));
           report(await check(`performance.timeOrigin !== ${firstLoad} &&
-              themes?.querySelector(':checked')?.value === 'light-pink' &&
+              ${chosenTheme} === 'light-pink' &&
               icons?.querySelector(':checked')?.value === '${chosen}' &&
               tabs?.querySelector('#hours').value === '${nextHours}' &&
               !!links?.querySelector('.rule')`),
@@ -631,7 +639,7 @@ try {
           await run("links.querySelector('.rule cr-icon-button').click()");
           report(await check("!links.querySelector('.rule')"), 'removes a website rule');
         }
-        await run(`themes.querySelector('input[value=${theme}]').click()`);
+        await pickTheme(theme);
         await run(`icons.querySelector('input[value=${original}]').click()`);
         await run(`(() => {
           const select = tabs.querySelector('#hours');
@@ -643,8 +651,8 @@ try {
               {width: 390, height: 840, deviceScaleFactor: 1, mobile: false});
           report(await check(`innerWidth === 390 && find('cr-toolbar').narrow &&
               document.documentElement.scrollWidth <= innerWidth &&
-              [themes, icons].every(section =>
-                section.querySelector('fieldset').getBoundingClientRect().right <= innerWidth)`),
+              [themes, icons].every(section => [...section.querySelectorAll('fieldset')]
+                  .every(field => field.getBoundingClientRect().right <= innerWidth))`),
               'narrow Settings wraps the themes and icons and uses the navigation drawer');
           await capture(settings, 'settings-narrow');
           await session.send('Emulation.clearDeviceMetricsOverride');
@@ -662,8 +670,14 @@ try {
         await within(settings, session => session.send('Page.navigate', {url: settings + 'privacy'}));
         report(await check(`find('settings-yozora-blocker')?.shadowRoot.querySelector('#blocker')
             ?.disabled === false`), 'Privacy connects to the running blocker');
+        await within(settings, session => session.send('Page.navigate', {url: settings + 'languages'}));
+        const languages = "find('settings-yozora-languages')?.shadowRoot";
+        report(await check(`${languages}?.querySelector('#language:enabled')?.value &&
+            ${languages}.querySelector('.entry') && !${languages}.querySelector('#restart') &&
+            !${languages}.querySelector('.entry:first-child cr-icon-button')`),
+            'Languages keeps the language of the menus on the list of those never translated');
         // Settings has an Experimental page while this Mac has something to try
-        // on it. So far that is Spatial Audio, which needs macOS 27.
+        // on it. So far that is 3D sound, which needs macOS 27.
         const entry = "find('settings-menu')?.shadowRoot.querySelector('#experimental')";
         const experimental = name =>
             `find('settings-yozora-experimental')?.shadowRoot.querySelector('#${name}')`;
@@ -681,23 +695,23 @@ try {
           await run(entry + '?.click()');
           const opened = await check(`location.pathname === '/experimental' && ${notice} &&
               ${audio}?.checked === false && !${audio}.disabled && !${relaunch}`);
-          report(opened, 'the menu opens Experimental, with its notice and Spatial Audio off');
+          report(opened, 'the menu opens Experimental, with its notice and 3D sound off');
           if (opened) {
             await run(audio + '.click()');
             report(await check(`${audio}.checked && !!${relaunch}`),
-                'switching Spatial Audio on offers a restart');
+                'switching 3D sound on offers a restart');
             await open('system');
             report(await check(`!!find('#hardwareAcceleration') && !find('#spatialAudio')`),
-                'System does not have Spatial Audio');
+                'System does not have 3D sound');
             await open('experimental');
             report(await check(`${audio}?.checked && !!${relaunch}`),
-                'its address opens Experimental again, with Spatial Audio still on');
+                'its address opens Experimental again, with 3D sound still on');
             await run(audio + '.click()');
             report(await check(`!${audio}.checked && !${relaunch}`),
-                'switching Spatial Audio back takes the restart away');
+                'switching 3D sound back takes the restart away');
             await open('?search=AirPods');
             report(await check(`${audio}?.offsetWidth > 0 && ${notice}`),
-                'Settings search finds Spatial Audio and shows the notice with it');
+                'Settings search finds 3D sound and shows the notice with it');
           }
         }
         await within(settings, session => session.send('Page.navigate', {url: settings + '?search=Violet'}));

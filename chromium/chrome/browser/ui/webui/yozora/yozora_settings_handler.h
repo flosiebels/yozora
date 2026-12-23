@@ -44,6 +44,8 @@ class SettingsHandler final : public mojom::SettingsHandler {
   void SetAutomaticUpdates(bool on,
                            SetAutomaticUpdatesCallback callback) override;
   void SetSpatialAudio(bool on, SetSpatialAudioCallback callback) override;
+  void SetLanguage(const std::string& locale,
+                   SetLanguageCallback callback) override;
   void GetBlockerUpdates(GetBlockerUpdatesCallback callback) override;
   void SetBlockerUpdates(bool on, SetBlockerUpdatesCallback callback) override;
 

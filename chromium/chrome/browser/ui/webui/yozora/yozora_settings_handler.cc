@@ -13,10 +13,12 @@
 #include "chrome/browser/ui/webui/yozora/window_controller.h"
 #include "chrome/browser/ui/webui/yozora/yozora_app_icon.h"
 #include "chrome/browser/ui/webui/yozora/yozora_blocker.h"
+#include "chrome/browser/ui/webui/yozora/yozora_language.h"
 #include "chrome/browser/ui/webui/yozora/yozora_prefs.h"
 #include "chrome/browser/ui/webui/yozora/yozora_spatial_audio.h"
 #include "chrome/browser/ui/webui/yozora/yozora_updater.h"
 #include "chrome/browser/ui/yozora/workspace.h"
+#include "components/language/core/browser/pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/web_contents.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
@@ -60,6 +62,9 @@ void SettingsHandler::GetSettings(GetSettingsCallback callback) {
   settings->spatial_audio =
       g_browser_process->local_state()->GetBoolean(prefs::kSpatialAudio);
   settings->spatial_audio_at_start = SpatialAudioAtStart();
+  settings->language = Language();
+  settings->languages = Languages();
+  settings->language_at_start = g_browser_process->GetApplicationLocale();
 #if defined(OFFICIAL_BUILD)
   settings->built = base::GetBuildTime().InMillisecondsFSinceUnixEpoch();
 #endif
@@ -147,6 +152,17 @@ void SettingsHandler::SetSpatialAudio(bool on,
     g_browser_process->local_state()->SetBoolean(prefs::kSpatialAudio, on);
   }
   std::move(callback).Run(allowed);
+}
+
+void SettingsHandler::SetLanguage(const std::string& locale,
+                                  SetLanguageCallback callback) {
+  const bool done =
+      !profile_->IsOffTheRecord() && yozora::SetLanguage(locale);
+  if (done) {
+    profile_->GetPrefs()->SetString(language::prefs::kSelectedLanguages,
+                                    WebsiteLanguages(locale));
+  }
+  std::move(callback).Run(done);
 }
 
 void SettingsHandler::GetBlockerUpdates(GetBlockerUpdatesCallback callback) {

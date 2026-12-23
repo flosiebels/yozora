@@ -7,8 +7,10 @@ import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {SettingsState} from '../yozora_page.mojom-webui.js';
 import {SettingsHandler} from '../yozora_page.mojom-webui.js';
 
+import {wear} from './look.js';
 import {getHtml} from './section.html.js';
 import {getCss} from './settings.css.js';
+import {selectStyle} from './skin.js';
 import {labels} from './strings.js';
 
 // All sections in one Settings tab share one native snapshot. Read it again
@@ -25,6 +27,7 @@ async function refresh() {
     const result = await handler.getSettings();
     if (request !== revision) return;
     state = result.state;
+    if (state.theme) wear(state.theme);
     unavailable = false;
   } catch {
     if (request !== revision) return;
@@ -37,9 +40,14 @@ function refreshVisible() {
   if (!document.hidden) void refresh();
 }
 
+// Every page of Settings wears the theme, those without a section here too.
+window.addEventListener('focus', refreshVisible);
+document.addEventListener('visibilitychange', refreshVisible);
+void refresh();
+
 export abstract class YozoraSectionElement extends CrLitElement {
   static override get styles() {
-    return getCss();
+    return [getCss(), selectStyle];
   }
 
   override render() {
@@ -58,20 +66,11 @@ export abstract class YozoraSectionElement extends CrLitElement {
   override connectedCallback() {
     super.connectedCallback();
     sections.add(this);
-    if (sections.size === 1) {
-      window.addEventListener('focus', refreshVisible);
-      document.addEventListener('visibilitychange', refreshVisible);
-      void refresh();
-    }
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback();
     sections.delete(this);
-    if (!sections.size) {
-      window.removeEventListener('focus', refreshVisible);
-      document.removeEventListener('visibilitychange', refreshVisible);
-    }
   }
 
   protected get state() {
@@ -87,6 +86,11 @@ export abstract class YozoraSectionElement extends CrLitElement {
     this.error = done ? '' : failure;
     await refresh();
     return done;
+  }
+
+  /** Whether the message is shown by `content` itself, next to its cause. */
+  protected showsMessage() {
+    return false;
   }
 
   protected abstract content(): TemplateResult;
