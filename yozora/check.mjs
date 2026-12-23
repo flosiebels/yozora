@@ -567,7 +567,9 @@ try {
       })()`;
       const check = expression => testing(settings, inSettings(expression));
       const run = expression => evaluate(settings, inSettings(expression));
-      const ready = await check(`themes?.querySelectorAll('input:enabled').length === 10 &&
+      // Winter is on offer from December to February.
+      const winter = [11, 0, 1].includes(new Date().getMonth());
+      const ready = await check(`themes?.querySelectorAll('input:enabled').length === ${winter ? 11 : 10} &&
           icons?.querySelectorAll('input:enabled').length === 6 &&
           tabs?.querySelector('#hours:enabled') && find('#quit')?.pref &&
           links?.querySelector('#addSite')?.disabled === false`);
@@ -590,7 +592,9 @@ try {
             document.documentElement.style.colorScheme === '${scheme}' &&
             document.documentElement.style.getPropertyValue('--yz-primary') === '${primary}'`;
         for (const [name, scheme, primary] of [
-          ['dark-blue', 'dark', 'rgb(69 115 198)'], ['light-pink', 'light', 'rgb(184 58 109)'],
+          ['dark-blue', 'dark', 'rgb(69 115 198)'],
+          ...(winter ? [['dark-winter', 'dark', 'rgb(68 120 173)']] : []),
+          ['light-pink', 'light', 'rgb(184 58 109)'],
         ]) {
           await pickTheme(name);
           report(await testing(SHELL, looks(scheme, primary)) &&

@@ -270,23 +270,31 @@ fieldset:disabled label {
 }
 
 #discs {
+  --room: 40px;
+  --disc: 30px;
   display: flex;
+}
+
+/* With a theme of the season among them, all still fit in one row. */
+#discs:has(label:nth-child(8)) {
+  --room: 35px;
+  --disc: 27px;
 }
 
 #discs::before {
   border: 2px solid var(--yozora-accent);
   border-radius: 50%;
   box-sizing: border-box;
-  height: 40px;
+  height: var(--room);
   inset-inline-start: 0;
-  width: 40px;
+  width: var(--room);
 }
 
 #discs label {
   display: grid;
-  height: 40px;
+  height: var(--room);
   place-items: center;
-  width: 40px;
+  width: var(--room);
 }
 
 #discs input {
@@ -298,10 +306,21 @@ fieldset:disabled label {
   box-shadow: inset 0 0 0 1px var(--yozora-edge);
   display: grid;
   forced-color-adjust: none;
-  height: 30px;
+  height: var(--disc);
   place-items: center;
   transition: scale .3s var(--yozora-pop);
-  width: 30px;
+  width: var(--disc);
+}
+
+.disc svg {
+  fill: none;
+  filter: drop-shadow(0 0 1px rgb(20 40 70 / .7));
+  height: 17px;
+  stroke: #fff;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.2;
+  width: 17px;
 }
 
 .disc i {

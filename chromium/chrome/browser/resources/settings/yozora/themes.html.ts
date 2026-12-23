@@ -14,7 +14,7 @@ export function getHtml(this: SettingsYozoraThemesElement) {
     <div id="preview" data-mode="${this.getShownMode()}" aria-hidden="true">
       ${(['light', 'dark'] as const).map(side => html`
         <div class="window ${side}"
-            style="--window: ${this.getShownSide(side).window}; --accent: ${this.getShownSide(side).accent}">
+            style="--window: ${this.getShownSide(side).scene ?? this.getShownSide(side).window}; --accent: ${this.getShownSide(side).accent}">
           <div class="side">
             <div class="lights"><i></i><i></i><i></i></div>
             <i class="address"></i>
@@ -50,15 +50,19 @@ export function getHtml(this: SettingsYozoraThemesElement) {
       <div id="name" aria-hidden="true">${labels.themes[this.getShownTheme()]}</div>
       <fieldset id="discs" aria-label="${labels.theme}"
           ?disabled="${!this.state?.canEditWorkspace}"
-          style="--place: ${this.themes.findIndex(({name}) => name === this.getCurrent().theme)}">
-        ${this.themes.map(({name, light, dark}) => html`
+          style="--place: ${this.getThemes().findIndex(({name}) => name === this.getCurrent().theme)}">
+        ${this.getThemes().map(({name, light, dark}) => html`
           <label title="${labels.themes[name]}" @mouseenter="${this.onChoiceMouseenter}">
             <input type="radio" name="theme" value="${name}"
                 aria-label="${labels.themes[name]}"
                 .checked="${!!this.state && this.getCurrent().theme === name}"
                 @change="${this.onLookChange}">
             <span class="disc" style="${this.halves(light.window, dark.window)}">
-              <i style="${this.halves(light.accent, dark.accent)}"></i>
+              ${name === 'winter' ? html`
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="${this.snowflake}"></path></svg>
+              ` : html`
+                <i style="${this.halves(light.accent, dark.accent)}"></i>
+              `}
             </span>
           </label>
         `)}

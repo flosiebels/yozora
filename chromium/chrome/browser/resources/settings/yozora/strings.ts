@@ -36,6 +36,7 @@ export const labels = {
     'orange': text('Orange', 'Orange'),
     'pink': text('Pink', 'Rosa'),
     'purple': text('Purple', 'Lila'),
+    'winter': text('Winter', 'Winter'),
   },
   mode: text('Mode', 'Modus'),
   themeHint: text('Websites follow the mode you pick. Private windows are always dark.',

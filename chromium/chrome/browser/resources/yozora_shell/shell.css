@@ -53,6 +53,11 @@
   font-size: 13px;
 }
 
+/* The sky stays open where there is no page. */
+[data-scene='winter'] .content-empty {
+  background: none;
+}
+
 .content-empty kbd {
   display: inline-block;
   min-width: 20px;

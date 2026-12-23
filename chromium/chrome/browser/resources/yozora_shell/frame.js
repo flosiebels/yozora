@@ -31,8 +31,14 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
 });
 handler.watch(client.$.bindNewPipeAndPassRemote());
 
-// A window can stay open long enough to cross the build-age thresholds.
+// A window can stay open long enough to cross the build-age thresholds, or
+// from one season into the next.
+let month = new Date().getMonth();
 function refreshAge() {
+  if (month !== new Date().getMonth()) {
+    month = new Date().getMonth();
+    show();
+  }
   if (frame?.builtAt) refreshBuildNote(root, frame.builtAt);
 }
 window.addEventListener('focus', refreshAge);

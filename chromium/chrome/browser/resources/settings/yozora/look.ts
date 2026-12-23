@@ -19,7 +19,12 @@ export interface Side {
   window: string;
   /** For text and controls on a card, where it has to be easy to read. */
   accent: string;
+  /** What fills the window, if it is more than its colour. */
+  scene?: string;
 }
+
+const WINTER_LIGHT = 'linear-gradient(#90b2d2, #a6c2dc 45%, #bdcee1 72%, #e4c9c5)';
+const WINTER_DARK = 'linear-gradient(#0a1221, #13213c 45%, #2a2c4e 72%, #624260)';
 
 const LIGHT: Record<ThemeName, Side> = {
   neutral: {window: '#eceef2', accent: '#50648f'},
@@ -29,6 +34,7 @@ const LIGHT: Record<ThemeName, Side> = {
   orange: {window: '#fbdfc7', accent: '#a04e14'},
   pink: {window: '#fbd6e3', accent: '#b03565'},
   purple: {window: '#e2dafb', accent: '#6c4bc0'},
+  winter: {window: '#a6c2dc', accent: '#275f8a', scene: WINTER_LIGHT},
 };
 
 const DARK: Record<ThemeName, Side> = {
@@ -39,6 +45,7 @@ const DARK: Record<ThemeName, Side> = {
   orange: {window: '#381e0d', accent: '#f1b072'},
   pink: {window: '#3c1429', accent: '#f2a3c2'},
   purple: {window: '#261a47', accent: '#c0abf5'},
+  winter: {window: '#13213c', accent: '#9cc3ea', scene: WINTER_DARK},
 };
 
 export function sidesOf(theme: ThemeName): {light: Side, dark: Side} {

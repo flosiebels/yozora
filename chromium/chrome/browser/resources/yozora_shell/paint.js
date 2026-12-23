@@ -6,6 +6,7 @@
 import {glyph} from './glyphs.js';
 import {applyTheme} from './theme.js';
 import {buildNote, buildAgeDays} from './build.js';
+import {Winter} from './winter.js';
 
 const attributes = /^(?:aria-[a-z-]+|data-[a-z-]+|type|role|alt|title|tabindex|placeholder|checked|disabled|hidden|inert|value|id|autocomplete|spellcheck|autocapitalize|draggable)$/;
 const tags = new Set(['div', 'aside', 'nav', 'header', 'section', 'span', 'label',
@@ -20,9 +21,13 @@ const moving = new Set(['update-card squircle no-drag', 'update-title',
 const leaving = new WeakSet();
 let covered = false;
 
-function background(box, color) {
+function background(box, theme) {
   const previous = fills.get(box);
-  if (previous?.color === color) return;
+  const color = theme.background;
+  if (previous?.color === color) {
+    previous.scene?.refresh();
+    return;
+  }
   const layer = document.createElement('div');
   layer.className = 'background-layer';
   layer.style.background = color;
@@ -32,7 +37,8 @@ function background(box, color) {
     previous.layer.classList.add('background-leaving');
     previous.layer.addEventListener('animationend', () => previous.layer.remove(), {once: true});
   }
-  fills.set(box, {color, layer});
+  // It stops by itself once its layer is gone.
+  fills.set(box, {color, layer, scene: theme.scene === 'winter' ? new Winter(layer, theme.scheme) : null});
 }
 
 // Never parse markup from the browser or a site. In particular URLs, titles
@@ -162,7 +168,10 @@ export function paint(root, frame) {
     });
   }
   covered = frame.modal;
-  for (const box of root.querySelectorAll('.background')) background(box, theme.background);
+  const boxes = root.querySelectorAll('.background');
+  if (boxes.length && theme.scene) root.dataset.scene = theme.scene;
+  else delete root.dataset.scene;
+  for (const box of boxes) background(box, theme);
   refreshBuildNote(root, frame.builtAt);
 }
 
