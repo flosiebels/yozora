@@ -31,6 +31,10 @@ export class SettingsYozoraAboutElement extends YozoraSectionElement {
     }
   }
 
+  protected onChangelogClick() {
+    window.open('chrome://yozora-shell/tab.html?page=changelog');
+  }
+
   protected onWelcomeClick() {
     window.open('chrome://yozora-shell/tab.html?page=welcome');
   }

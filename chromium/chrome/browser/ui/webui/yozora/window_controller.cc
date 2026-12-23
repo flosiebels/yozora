@@ -22,6 +22,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/webui/yozora/yozora_shell_host.h"
 #include "chrome/browser/ui/webui/yozora/yozora_updater.h"
+#include "chrome/browser/ui/webui/yozora/yozora_version.h"
 #include "chrome/browser/ui/yozora/address.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
@@ -411,23 +412,31 @@ void WindowController::Paint() {
     instant_ = false;
   }
   auto frame = Snapshot();
-  if (first_frame_ && browser_->GetTabStripModel()->GetActiveWebContents()) {
+  auto* active = browser_->GetTabStripModel()->GetActiveWebContents();
+  if (first_frame_ && active) {
     first_frame_ = false;
     if (frame.metrics.kind == WindowKind::kLittle &&
         WindowState()->little_is_empty && command_.empty()) {
       Command(IDC_NEW_TAB);
       return;
     }
-    auto& data = workspace_.state_.data();
-    if (frame.metrics.kind == WindowKind::kNormal &&
-        !data.FindBoolByDottedPath("settings.welcomed").value_or(false) &&
-        workspace_.EmptyPage(
-            browser_->GetTabStripModel()->GetActiveWebContents()) &&
-        std::ranges::none_of(
-            frame.tabs, [](const auto& tab) { return tab.second.awake; })) {
-      data.EnsureDict("settings")->Set("welcomed", true);
-      if (workspace_.Commit()) {
-        workspace_.OpenPage("welcome");
+    if (frame.metrics.kind == WindowKind::kNormal) {
+      auto& data = workspace_.state_.data();
+      const bool updated = workspace_.state_.NoteVersion(PackagedVersion());
+      if (!data.FindBoolByDottedPath("settings.welcomed").value_or(false) &&
+          workspace_.EmptyPage(active) &&
+          std::ranges::none_of(
+              frame.tabs, [](const auto& tab) { return tab.second.awake; })) {
+        data.EnsureDict("settings")->Set("welcomed", true);
+        if (workspace_.Commit()) {
+          workspace_.OpenPage("welcome");
+          return;
+        }
+      } else if (updated && workspace_.Commit()) {
+        // The browser opens its windows one after another. The first to get
+        // here is not always the one in front.
+        auto* front = LastUsed();
+        (front ? front : this)->workspace_.OpenChangelog();
         return;
       }
     }

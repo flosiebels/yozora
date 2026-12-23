@@ -3,6 +3,7 @@
 
 import {showBoards} from './boards.js';
 import {watchBlocker} from './blocker.js';
+import {releasesFor} from './changelog.js';
 import {applyTheme} from './theme.js';
 import type {BookmarkEntry, PageState} from './yozora_page.mojom-webui.js';
 import {PageHandler, SettingsHandler} from './yozora_page.mojom-webui.js';
@@ -10,7 +11,7 @@ import {PageHandler, SettingsHandler} from './yozora_page.mojom-webui.js';
 const handler = PageHandler.getRemote();
 const main = document.querySelector<HTMLElement>('#page')!;
 const titles = new Map([
-  ['archive', 'Archived Tabs'],
+  ['archive', 'Archived Tabs'], ['changelog', 'What’s New'],
   ['welcome', 'Welcome'], ['whiteboards', 'Whiteboards'],
 ]);
 const page = new URLSearchParams(location.search).get('page') || '';
@@ -125,6 +126,21 @@ async function welcome(state: PageState) {
   };
   window.addEventListener('focus', refresh);
   await refresh();
+}
+
+function changelog(version: string) {
+  const column = element('div', 'own-page-column');
+  column.append(element('h1', '', titles.get('changelog')));
+  for (const release of releasesFor(version)) {
+    const heading = element('h2', 'changelog-version', 'Yozora ' + release.version);
+    // The hour keeps it from being read as UTC, and so as the day before.
+    heading.append(element('span', '', !release.date ? 'Not released yet' :
+        new Date(release.date + 'T12:00').toLocaleDateString('en', {dateStyle: 'long'})));
+    const list = element('ul', 'changelog-changes');
+    list.append(...release.changes.map(change => element('li', '', change)));
+    column.append(heading, list);
+  }
+  main.replaceChildren(column);
 }
 
 function dayOf(at: number) {
@@ -306,6 +322,8 @@ async function start() {
     await showBoards(handler, state.profile, main, status);
   } else if (page === 'archive') {
     archive(state);
+  } else if (page === 'changelog') {
+    changelog(state.version);
   } else {
     main.replaceChildren(template(page));
     await welcome(state);

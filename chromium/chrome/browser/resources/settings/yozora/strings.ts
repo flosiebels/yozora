@@ -79,6 +79,7 @@ export const labels = {
                     'Sucht beim Start und stündlich auf GitHub nach Updates. Installation beim Beenden.'),
   manual: text('Updates for this build must be installed manually.',
                'Updates für diese Version müssen manuell installiert werden.'),
+  changelog: text('What’s New', 'Neu in Yozora'),
   welcome: text('Welcome to Yozora', 'Willkommen bei Yozora'),
   license: text('Yozora is free software under the GNU GPL v3 and includes uBlock Origin.',
                 'Yozora ist freie Software unter der GNU GPL v3 und enthält uBlock Origin.'),

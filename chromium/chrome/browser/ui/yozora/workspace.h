@@ -51,7 +51,9 @@ class Workspace final : public TabStripModelObserver {
   std::string Theme() const;
 
   void Select(std::string id, std::optional<GURL> url = std::nullopt);
-  void OpenPage(std::string_view page);
+  void OpenPage(std::string_view page, bool foreground = true);
+  // Opens What's New after an update, in front of what was open before it.
+  void OpenChangelog();
   void OpenShortcut(const Shortcut& shortcut);
   void ForgetShortcut(std::string id);
   void MoveActive(std::string space);
@@ -84,6 +86,11 @@ class Workspace final : public TabStripModelObserver {
     // be interleaved across spaces, or in native groups or splits.
     double at = 0;
     bool spare = false;
+    // Open before: brought back by the browser, or moved here from another
+    // window. Not one that was just asked for.
+    bool restored = false;
+    // What was in front until this page opened by itself.
+    std::string opened_over = {};
     bool audible = false;
     bool muted = false;
     std::optional<bool> requested_mute = std::nullopt;
@@ -113,7 +120,7 @@ class Workspace final : public TabStripModelObserver {
       const TabStripSelectionChange& selection) override;
   void OnTabPinnedStateChanged(tabs::TabInterface* tab, int index) override;
   int FindTab(std::string_view id) const;
-  void Open(const GURL& url);
+  void Open(const GURL& url, bool foreground = true);
   bool EmptyPage(content::WebContents* contents) const;
   static bool Asleep(content::WebContents* contents);
   void ShowEmpty();

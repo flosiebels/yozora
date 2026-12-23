@@ -387,6 +387,7 @@ void Workspace::Attach(content::WebContents* contents) {
       base::JSONReader::ReadDict(GetTabData(contents), base::JSON_PARSE_RFC);
   TabInfo info{NewId("t_"), current_, Now(), FirstPosition()};
   if (stored) {
+    info.restored = true;
     if (auto at = stored->FindDouble("at"); at && *at > -1e12 && *at < 1e12)
       info.at = *at;
     info.spare = stored->FindBool("spare").value_or(false) &&
@@ -482,8 +483,8 @@ int Workspace::FindTab(std::string_view id) const {
   return TabStripModel::kNoTab;
 }
 
-void Workspace::Open(const GURL& url) {
-  chrome::AddTabAt(&browser_.get(), url, -1, /*foreground=*/true);
+void Workspace::Open(const GURL& url, bool foreground) {
+  chrome::AddTabAt(&browser_.get(), url, -1, foreground);
 }
 
 bool Workspace::EmptyPage(content::WebContents* contents) const {
@@ -566,15 +567,35 @@ void Workspace::RetireSpare(base::WeakPtr<content::WebContents> page) {
   }
 }
 
-void Workspace::OpenPage(std::string_view page) {
+void Workspace::OpenPage(std::string_view page, bool foreground) {
   if (page == "settings") {
-    Open(GURL("chrome://settings/"));
+    Open(GURL("chrome://settings/"), foreground);
   } else if (page == "appearance") {
-    Open(GURL("chrome://settings/appearance"));
+    Open(GURL("chrome://settings/appearance"), foreground);
   } else if (page == "about") {
-    Open(GURL("chrome://settings/help"));
-  } else if (page == "whiteboards" || page == "archive" || page == "welcome") {
-    Open(GURL("chrome://yozora-shell/tab.html?page=" + std::string(page)));
+    Open(GURL("chrome://settings/help"), foreground);
+  } else if (page == "whiteboards" || page == "archive" || page == "welcome" ||
+             page == "changelog") {
+    Open(GURL("chrome://yozora-shell/tab.html?page=" + std::string(page)),
+         foreground);
+  }
+}
+
+void Workspace::OpenChangelog() {
+  auto* model = browser_->GetTabStripModel();
+  std::string front;
+  bool foreground = true;
+  if (const auto tab = tabs_.find(model->GetActiveWebContents());
+      tab != tabs_.end() && !EmptyPage(tab->first)) {
+    // A page that was just asked for, such as a link from another app, keeps
+    // its place.
+    foreground = tab->second.restored;
+    front = tab->second.id;
+  }
+  OpenPage("changelog", foreground);
+  if (const auto page = tabs_.find(model->GetActiveWebContents());
+      foreground && page != tabs_.end()) {
+    page->second.opened_over = std::move(front);
   }
 }
 

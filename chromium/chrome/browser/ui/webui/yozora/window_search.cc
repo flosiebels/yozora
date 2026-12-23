@@ -34,6 +34,7 @@ constexpr int kCapture = -5;
 constexpr int kAddPage = -6;
 constexpr int kMakeDefault = -7;
 constexpr int kAppearance = -8;
+constexpr int kChangelog = -9;
 struct CommandRow {
   int command;
   std::string_view title;
@@ -69,6 +70,7 @@ constexpr CommandRow kCommands[] = {
     {IDC_OPTIONS, "Settings", "⌘,"},
     {kAppearance, "Change Theme", ""},
     {kWelcome, "Show Welcome Page", ""},
+    {kChangelog, "Show What's New", ""},
     {IDC_SHOW_DOWNLOADS, "Show All Downloads", ""},
     {IDC_SHOW_HISTORY, "Show History", "⌘Y"},
     {IDC_SHOW_PASSWORD_MANAGER, "Passwords", ""},
@@ -399,6 +401,9 @@ void WindowController::Accept(std::string id,
         return;
       case kWelcome:
         workspace_.OpenPage("welcome");
+        return;
+      case kChangelog:
+        workspace_.OpenPage("changelog");
         return;
       case kArchive:
         workspace_.OpenPage("archive");

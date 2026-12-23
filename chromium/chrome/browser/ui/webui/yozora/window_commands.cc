@@ -129,6 +129,17 @@ void WindowController::Close(const std::string& id) {
       }
     }
     next = below >= 0 ? below : above >= 0 ? above : next;
+    // A page that opened by itself goes back to the one it opened over.
+    const auto over =
+        std::ranges::find_if(workspace_.tabs_, [&](const auto& tab) {
+          return leaving != workspace_.tabs_.end() &&
+                 tab.second.id == leaving->second.opened_over &&
+                 (tab.second.space == workspace_.current() ||
+                  state.IsFavorite(tab.second.id));
+        });
+    if (over != workspace_.tabs_.end()) {
+      next = model->GetIndexOfWebContents(over->first);
+    }
     if (next < 0)
       workspace_.ShowEmpty();
     else

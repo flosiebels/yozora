@@ -54,6 +54,13 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   await evaluate('testState.theme = "light-pink"; document.dispatchEvent(new Event("visibilitychange"))');
   await wait('getComputedStyle(document.documentElement).colorScheme === "light"');
   assert.notEqual(await themed('--yz-primary'), blue);
+  await go('changelog&version=0.1.2', '.changelog-version');
+  await screenshot('changelog');
+  assert.deepEqual(await evaluate(
+      'Array.from(document.querySelectorAll(".changelog-version")).map(el => el.innerText.split("\\n"))'),
+  [['Yozora 0.1.2', 'November 19, 2026'], ['Yozora 0.1.1', 'November 18, 2026'],
+    ['Yozora 0.1.0', 'November 17, 2026']]);
+  await wait('document.documentElement.scrollWidth <= innerWidth');
   await go('archive', '.archive-open');
   await click('Settings');
   assert.deepEqual(await evaluate('testWrites.at(-1)'), ['open', 'appearance']);
@@ -126,5 +133,5 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   await go('whiteboards', '.wb-item');
   assert.equal(await evaluate(length), 1);
   assert.deepEqual(errors, []);
-  console.log('Passed settings shortcuts, themes, narrow layout, private mode, archive, welcome and board editing.');
+  console.log('Passed settings shortcuts, themes, narrow layout, private mode, archive, changelog, welcome and board editing.');
 });

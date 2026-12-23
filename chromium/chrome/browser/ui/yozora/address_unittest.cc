@@ -64,6 +64,10 @@ TEST(Address, KeepsBoardUrlsShort) {
     EXPECT_EQ(SidebarAddress(board), "Whiteboards");
     EXPECT_EQ(EditUrl(board), "yozora://whiteboards");
   }
+  const GURL changelog("chrome://yozora-shell/tab.html?page=changelog");
+  EXPECT_EQ(ParseAddress("yozora://changelog").url, changelog);
+  EXPECT_EQ(SidebarAddress(changelog), "What’s New");
+  EXPECT_EQ(EditUrl(changelog), "yozora://changelog");
 }
 
 TEST(Address, ShowsReadableFilenamesAndKeepsEscapedUrlDelimiters) {

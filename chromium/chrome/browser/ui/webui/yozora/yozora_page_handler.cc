@@ -27,6 +27,7 @@
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/browser/ui/webui/yozora/window_controller.h"
 #include "chrome/browser/ui/webui/yozora/yozora_profiles.h"
+#include "chrome/browser/ui/webui/yozora/yozora_version.h"
 #include "chrome/browser/ui/webui/yozora/yozora_whiteboards.h"
 #include "chrome/browser/ui/yozora/workspace.h"
 #include "chrome/common/pref_names.h"
@@ -134,6 +135,7 @@ void PageHandler::GetPageState(GetPageStateCallback callback) {
   }
   page->incognito = profile_->IsOffTheRecord();
   page->profile = page->incognito ? "private" : ProfileKey(profile_);
+  page->version = PackagedVersion();
   page->search_suggestions =
       profile_->GetPrefs()->GetBoolean(::prefs::kSearchSuggestEnabled);
   if (auto* workspace = GetWorkspace()) {

@@ -12,6 +12,7 @@
 #include "base/json/json_writer.h"
 #include "base/strings/string_util.h"
 #include "base/uuid.h"
+#include "base/version.h"
 
 namespace yozora {
 namespace {
@@ -799,6 +800,24 @@ bool WorkspaceState::SetArchiveHours(int hours) {
   }
   data_.EnsureDict("settings")->Set("archiveAfterHours", hours);
   return true;
+}
+
+bool WorkspaceState::NoteVersion(const std::string& version) {
+  const base::Version now(version);
+  if (!now.IsValid()) {
+    return false;
+  }
+  const auto* noted = data_.FindStringByDottedPath("settings.lastVersion");
+  const base::Version last(noted ? *noted : std::string());
+  // An older version opened in between does not make this one news again.
+  if (last.IsValid() && now <= last) {
+    return false;
+  }
+  data_.EnsureDict("settings")->Set("lastVersion", version);
+  // Versions up to 0.2.1 noted nothing. They were in use if they have shown
+  // their welcome page.
+  return last.IsValid() ||
+         data_.FindBoolByDottedPath("settings.welcomed").value_or(false);
 }
 
 }  // namespace yozora

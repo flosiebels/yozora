@@ -25,7 +25,7 @@ const fixture = () => {
   const state = {
     theme: params.get('theme') ?? 'system', accent: '',
     incognito: location.search.includes('private=1'), profile: 'Default',
-    archiveHours: 24, searchSuggestions: false,
+    archiveHours: 24, searchSuggestions: false, version: params.get('version') ?? '',
     spaces: [
       {id: 's_a', name: 'Personal', icon: '🌙'},
       {id: 's_b', name: 'Work', icon: '💼'},
