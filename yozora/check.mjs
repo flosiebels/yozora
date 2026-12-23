@@ -200,8 +200,9 @@ const browser = spawn(
     '--disable-sync',
     '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost',
     '--no-default-browser-check',
-    // The check is not to leave anything in the login keychain.
+    // The check is not to leave anything in the login keychain, or be heard.
     '--use-mock-keychain',
+    '--disable-audio-output',
     // What the browser has to say goes to this script, to be kept if a check
     // fails. A release build says nothing unless asked.
     '--enable-logging=stderr',
@@ -506,6 +507,23 @@ try {
       await click(SHELL, '.tab-row[data-selected] [data-action=close]');
       report(Boolean(await until(async () => !(await target(site + '/third')))),
           'the close button removes the live tab');
+
+      // A dead key composes an accent: it is in the field before the letter
+      // is certain, and the bar has so far only heard of the text before it.
+      await click(SHELL, '.new-tab-row');
+      if (await testing(OVERLAY, field + '?.value === ""')) {
+        await within(OVERLAY, async session => {
+          await session.send('Input.insertText', {text: site + '/caf'});
+          await session.send('Input.imeSetComposition', {text: '´', selectionStart: 1, selectionEnd: 1});
+        });
+        await type(OVERLAY, 'é');
+        const opened = await until(() => target(site + '/caf'));
+        report(opened?.url === new URL('/café', site).href,
+            'an address typed with an accent opens as it was typed', opened?.url);
+        if (opened) await control.send('Target.closeTarget', {targetId: opened.id});
+      } else {
+        report(false, 'the command bar reopens to type an accent');
+      }
     }
     for (const [page, selector] of [
       ['welcome', 'h1'], ['archive', '.archive-about'],
