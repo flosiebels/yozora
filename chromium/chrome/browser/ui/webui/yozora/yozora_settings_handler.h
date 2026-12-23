@@ -27,6 +27,10 @@ class SettingsHandler final : public mojom::SettingsHandler {
                   mojo::PendingReceiver<mojom::SettingsHandler> receiver);
   ~SettingsHandler() override;
 
+  // Whether Settings has an Experimental page in this profile: only while there
+  // is something on it that this Mac can do.
+  static bool HasExperiments(Profile* profile);
+
   void GetSettings(GetSettingsCallback callback) override;
   void SetTheme(const std::string& name, SetThemeCallback callback) override;
   void SetLittleWindows(bool on, SetLittleWindowsCallback callback) override;
@@ -39,6 +43,7 @@ class SettingsHandler final : public mojom::SettingsHandler {
                   SetAppIconCallback callback) override;
   void SetAutomaticUpdates(bool on,
                            SetAutomaticUpdatesCallback callback) override;
+  void SetSpatialAudio(bool on, SetSpatialAudioCallback callback) override;
   void GetBlockerUpdates(GetBlockerUpdatesCallback callback) override;
   void SetBlockerUpdates(bool on, SetBlockerUpdatesCallback callback) override;
 

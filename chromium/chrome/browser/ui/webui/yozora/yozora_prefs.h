@@ -32,6 +32,10 @@ inline constexpr char kAppIcon[] = "yozora.app_icon";
 // asked: see yozora_updater.h. On until it is switched off.
 inline constexpr char kAutomaticUpdates[] = "yozora.automatic_updates";
 
+// Whether pages may play in Spatial Audio: see yozora_spatial_audio.h. Off
+// until it is switched on.
+inline constexpr char kSpatialAudio[] = "yozora.spatial_audio";
+
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
 void RegisterLocalStatePrefs(PrefRegistrySimple* registry);
 

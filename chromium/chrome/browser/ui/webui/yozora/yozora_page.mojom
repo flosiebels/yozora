@@ -52,6 +52,11 @@ struct SettingsState {
   double built;
   bool updates;
   bool automatic_updates;
+  // Not on a system that cannot do it.
+  bool has_spatial_audio;
+  bool spatial_audio;
+  // What the browser runs with: a change counts from the next start.
+  bool spatial_audio_at_start;
 };
 
 interface SettingsHandler {
@@ -63,6 +68,7 @@ interface SettingsHandler {
   SetRoute(string pattern, string space_id) => (bool done);
   SetAppIcon(string name) => (bool done);
   SetAutomaticUpdates(bool on) => (bool done);
+  SetSpatialAudio(bool on) => (bool done);
   GetBlockerUpdates() => (bool known, bool on);
   SetBlockerUpdates(bool on) => (bool done);
 };
