@@ -23,6 +23,7 @@ export const RELEASES: Release[] = [
     changes: [
       'Settings with a new look',
       'Every theme comes in light and dark, or follows your Mac',
+      'Winter theme with falling snow, from December to February',
       'Choose Yozora’s language in Settings',
     ],
   },

@@ -4,9 +4,13 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {describe, it} from 'node:test';
-import {MODES, nameOf, parseName, resolveTheme, THEMES} from '../../chromium/chrome/browser/resources/yozora_shell/theme.ts';
+import {inSeason, MODES, nameOf, parseName, resolveTheme as resolveOn, THEMES} from '../../chromium/chrome/browser/resources/yozora_shell/theme.ts';
+import {skyAt} from '../../chromium/chrome/browser/resources/yozora_shell/winter.ts';
 
 type Color = [number, number, number];
+/** A day on which every theme can be chosen. */
+const DAY = new Date(2026, 11, 24);
+const resolveTheme = (name: string, dark: boolean, accent: string) => resolveOn(name, dark, accent, DAY);
 const WHITE: Color = [255, 255, 255];
 const COLORS = THEMES.filter(theme => theme !== 'neutral');
 /** Every name with a fixed side, and those with a colour among them. */
@@ -39,7 +43,7 @@ function contrast(a: Color, b: Color) {
 describe('themes', () => {
   it('has a light and a dark side for every theme', () => {
     assert.equal(THEMES[0], 'neutral');
-    assert.equal(THEMES.length, 7);
+    assert.equal(THEMES.length, 8);
     assert.deepEqual([...MODES].sort(), ['dark', 'light', 'system']);
     for (const theme of COLORS) {
       const [light, dark] = [resolveTheme('light-' + theme, false, ''), resolveTheme('dark-' + theme, false, '')];
@@ -55,7 +59,7 @@ describe('themes', () => {
     for (const mode of MODES) {
       for (const theme of THEMES) {
         const name = nameOf(mode, theme);
-        assert.deepEqual(parseName(name), {mode, theme});
+        assert.deepEqual(parseName(name, DAY), {mode, theme});
         // WorkspaceState::SetTheme takes no longer ones.
         assert.ok(name.length <= 32);
       }
@@ -119,6 +123,40 @@ describe('themes', () => {
         // The strength of --yz-text-muted in common.css.
         assert.ok(contrast(over(text, ground, 0.7), ground) >= 4.5, name + ' muted text');
         assert.ok(contrast(accent, ground) >= 3, name + ' focus ring');
+      }
+    }
+  });
+
+  it('has Winter from December to February only', () => {
+    for (let month = 0; month < 12; ++month) {
+      const winter = month === 11 || month < 2;
+      // The first and the last day of the month.
+      for (const day of [new Date(2026, month, 1), new Date(2026, month + 1, 0, 23, 59)]) {
+        assert.equal(inSeason('winter', day), winter, String(day));
+        assert.ok(THEMES.every(theme => theme === 'winter' || inSeason(theme, day)));
+        for (const mode of MODES) {
+          assert.deepEqual(parseName(mode + '-winter', day), {mode, theme: winter ? 'winter' : 'neutral'});
+        }
+        assert.equal(resolveOn('dark-winter', false, '', day).scene, winter ? 'winter' : undefined);
+      }
+    }
+  });
+
+  it('is readable wherever there are words on the winter sky', () => {
+    for (const side of ['light', 'dark'] as const) {
+      const {text, background} = resolveTheme(side + '-winter', false, '');
+      assert.equal(parse(background).alpha, 1);
+      for (let y = 0; y <= 1; y += 0.05) {
+        for (let x = 0; x <= 1; x += 0.05) {
+          // As in common.css: muted text, also on the fill of a field.
+          // They are in the sidebar and, without a page, in the middle.
+          if (x > 0.4 && y > 0.55) continue;
+          const sky = skyAt(side, x, y);
+          const field = over(text, sky, side === 'dark' ? 0.15 : 0.08);
+          const where = `${side} ${x.toFixed(2)} ${y.toFixed(2)}`;
+          assert.ok(contrast(over(text, sky, 0.7), sky) >= 4.5, where);
+          if (y < 0.3 && x < 0.3) assert.ok(contrast(over(text, field, 0.7), field) >= 4.5, where + ' field');
+        }
       }
     }
   });

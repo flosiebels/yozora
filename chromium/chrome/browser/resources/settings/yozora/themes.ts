@@ -4,7 +4,7 @@
 import '../settings_page/settings_section.js';
 
 import type {Mode, ThemeName} from '../theme.js';
-import {MODES, nameOf, parseName, THEMES} from '../theme.js';
+import {inSeason, MODES, nameOf, parseName, THEMES} from '../theme.js';
 
 import {reveal, sidesOf} from './look.js';
 import {YozoraSectionElement} from './section.js';
@@ -17,6 +17,9 @@ const MODE_ICONS = {
   dark: 'M13.5 9.6A5.8 5.8 0 0 1 6.4 2.5a5.8 5.8 0 1 0 7.1 7.1Z',
   system: 'M2.5 3h11v7.5h-11ZM6 13.5h4',
 };
+
+const SNOWFLAKE = 'M8 1.5v13M2.4 4.75l11.2 6.5M2.4 11.25l11.2-6.5M6 2.6l2 2 2-2M6 13.4l2-2 2 2' +
+    'M2.3 7.6l2.7-.8-.7-2.7M13.7 8.4l-2.7.8.7 2.7M2.3 8.4l2.7.8-.7 2.7M13.7 7.6l-2.7-.8.7-2.7';
 
 /** How long the page may take to follow the browser from light to dark. */
 const PATIENCE = 400;
@@ -42,7 +45,8 @@ export class SettingsYozoraThemesElement extends YozoraSectionElement {
 
   protected readonly modes = MODES;
   protected readonly modeIcons = MODE_ICONS;
-  protected readonly themes = THEMES.map(name => ({name, ...sidesOf(name)}));
+  protected readonly snowflake = SNOWFLAKE;
+  protected readonly themes = THEMES.filter(name => inSeason(name)).map(name => ({name, ...sidesOf(name)}));
 
   protected getCurrent() {
     return parseName(this.state?.theme ?? '');

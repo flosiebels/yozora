@@ -188,6 +188,18 @@ svg {
   animation: background-leave 0.25s ease-out forwards;
 }
 
+/* A sky with snow in it. */
+.background-layer canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+/* Faint text would be lost in front of it. */
+[data-scene='winter'] {
+  --yz-text-faint: var(--yz-text-muted);
+}
+
 @keyframes background-leave {
   to {
     opacity: 0;

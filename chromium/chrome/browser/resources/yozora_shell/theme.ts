@@ -23,6 +23,8 @@ export interface Theme {
   text: string;
   /** Accent colour: selection, focus rings, primary buttons. */
   primary: string;
+  /** What moves in the window, in front of `background`, if anything does. */
+  scene?: 'winter';
 }
 
 const WHITE: Rgb = [255, 255, 255];
@@ -60,6 +62,10 @@ const COLORED: ReadonlyMap<string, Theme> = new Map([
   ['dark-orange', colored('dark', '#381e0d', '#b35f01')],
   ['dark-pink', colored('dark', '#3c1429', '#b9517e')],
   ['dark-purple', colored('dark', '#261a47', '#8163c9')],
+  // The colours in the middle of the sky that winter.ts paints. By day the text
+  // is at full strength, to stand out from a sky this deep.
+  ['light-winter', {...colored('light', '#a6c2dc', '#275f8a', 1), text: 'rgb(6 13 19)', scene: 'winter'}],
+  ['dark-winter', {...colored('dark', '#13213c', '#4478ad', 1), scene: 'winter'}],
 ]);
 
 /** Every private window looks like this, so that it is never taken for another. */
@@ -112,20 +118,39 @@ function neutral(dark: boolean, accent: string): Theme {
 
 /** The modes and themes to choose from, in the order Settings shows them. */
 export const MODES = ['light', 'dark', 'system'] as const;
-export const THEMES = ['neutral', 'blue', 'teal', 'green', 'orange', 'pink', 'purple'] as const;
+export const THEMES = ['neutral', 'blue', 'teal', 'green', 'orange', 'pink', 'purple',
+  'winter'] as const;
 export type Mode = typeof MODES[number];
 export type ThemeName = typeof THEMES[number];
+
+/** The first and the last month of themes that are not there all year, from 1 to 12. */
+const SEASONS: Partial<Record<ThemeName, readonly [number, number]>> = {
+  winter: [12, 2],
+};
+
+/** Whether a theme can be chosen, and is shown, on a day. */
+export function inSeason(theme: ThemeName, day = new Date()): boolean {
+  const season = SEASONS[theme];
+  if (!season) return true;
+  const [first, last] = season;
+  const month = day.getMonth() + 1;
+  return first <= last ? month >= first && month <= last : month >= first || month <= last;
+}
 
 /** The name Settings stores for a theme in a mode. */
 export function nameOf(mode: Mode, theme: ThemeName): string {
   return theme === 'neutral' ? mode : mode + '-' + theme;
 }
 
-/** The mode and theme of a stored name, or the default for one not known here. */
-export function parseName(name: string): {mode: Mode, theme: ThemeName} {
+/**
+ * The mode and theme of a stored name, or the default for one not known here.
+ * Out of its season a theme is the neutral one. Its name stays stored, so it
+ * comes back with the season.
+ */
+export function parseName(name: string, day = new Date()): {mode: Mode, theme: ThemeName} {
   for (const mode of MODES) {
     for (const theme of THEMES) {
-      if (nameOf(mode, theme) === name) return {mode, theme};
+      if (nameOf(mode, theme) === name) return {mode, theme: inSeason(theme, day) ? theme : 'neutral'};
     }
   }
   return {mode: 'system', theme: 'neutral'};
@@ -136,9 +161,9 @@ export function parseName(name: string): {mode: Mode, theme: ThemeName} {
  * and `accent` its accent colour as `#rrggbb`, which only the neutral theme
  * uses, if known. A name from a newer version follows the system.
  */
-export function resolveTheme(name: string, dark: boolean, accent: string): Theme {
+export function resolveTheme(name: string, dark: boolean, accent: string, day = new Date()): Theme {
   if (name === 'private') return PRIVATE;
-  const {mode, theme} = parseName(name);
+  const {mode, theme} = parseName(name, day);
   const side = mode === 'system' ? (dark ? 'dark' : 'light') : mode;
   return COLORED.get(nameOf(side, theme)) ?? neutral(side === 'dark', accent);
 }
