@@ -431,6 +431,27 @@ TEST(WorkspaceStateSettingsTest, KeepsUniqueExtensionPinsOutOfPrivateWindows) {
       incognito.data().FindListByDottedPath("settings.pinnedExtensions"));
 }
 
+TEST(WorkspaceStateSettingsTest, NotesEachUpdateOnce) {
+  WorkspaceState state("default");
+  EXPECT_FALSE(state.NoteVersion("0.3.0"));
+  EXPECT_FALSE(state.NoteVersion("0.3.0"));
+  EXPECT_TRUE(state.NoteVersion("0.10.0"));
+  EXPECT_FALSE(state.NoteVersion("0.10.0"));
+  // Neither an older version nor a build that was not packaged counts.
+  EXPECT_FALSE(state.NoteVersion("0.9.1"));
+  EXPECT_FALSE(state.NoteVersion(""));
+  auto saved = state.Serialize();
+  ASSERT_TRUE(saved);
+  state.Load(*saved);
+  EXPECT_FALSE(state.NoteVersion("0.10.0"));
+  EXPECT_TRUE(state.NoteVersion("0.10.1"));
+
+  // In use before versions were noted.
+  state.Load(R"({"version":2,"spaces":[],"settings":{"welcomed":true}})");
+  EXPECT_TRUE(state.NoteVersion("0.3.0"));
+  EXPECT_FALSE(state.NoteVersion("0.3.0"));
+}
+
 TEST(WorkspaceStateSettingsTest, ValidatesChangesBeforePersisting) {
   WorkspaceState state("default");
   auto id = state.First().id;

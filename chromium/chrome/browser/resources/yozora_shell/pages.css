@@ -957,6 +957,42 @@ textarea.wb-field.wb-note {
   line-height: 1.5;
 }
 
+/* What’s New: the name and date of each version, with its changes below. */
+.own-page h2.changelog-version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+  color: var(--yz-text);
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  line-height: 24px;
+  text-transform: none;
+}
+
+.changelog-version span {
+  color: var(--yz-text-muted);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.changelog-changes {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.changelog-changes li + li {
+  margin-top: 6px;
+}
+
+.changelog-changes li::marker {
+  color: var(--yz-text-faint);
+}
+
 #status:not(:empty) {
   position: fixed;
   bottom: 28px;

@@ -4,9 +4,9 @@ name: Interface
 on:
   push:
     branches: [main]
-    paths: ['chromium/chrome/browser/resources/yozora_shell/**', 'yozora/icon/**', 'devutils/tests/**', '.github/workflows/interface.yml']
+    paths: ['chromium/chrome/browser/resources/yozora_shell/**', 'yozora/icon/**', 'yozora/version.txt', 'devutils/tests/**', '.github/workflows/interface.yml']
   pull_request:
-    paths: ['chromium/chrome/browser/resources/yozora_shell/**', 'yozora/icon/**', 'devutils/tests/**', '.github/workflows/interface.yml']
+    paths: ['chromium/chrome/browser/resources/yozora_shell/**', 'yozora/icon/**', 'yozora/version.txt', 'devutils/tests/**', '.github/workflows/interface.yml']
 
 concurrency:
   group: interface-${{ github.ref }}

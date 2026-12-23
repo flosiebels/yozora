@@ -122,6 +122,9 @@ class WorkspaceState {
   bool SetArchiveHours(int hours);
   int ArchiveHours() const;
   bool needs_initial_space() const { return needs_initial_space_; }
+  // Notes the version of this browser, and says whether it is an update: once
+  // for each newer version, and not when Yozora is started for the first time.
+  bool NoteVersion(const std::string& version);
   void Archive(const GURL& url,
                const std::string& title,
                std::string_view space,

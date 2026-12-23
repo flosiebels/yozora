@@ -46,6 +46,7 @@ build_webui("build") {
     "board_export.ts",
     "boards.ts",
     "build.ts",
+    "changelog.ts",
     "color.ts",
     "theme.ts",
     "tab.ts",

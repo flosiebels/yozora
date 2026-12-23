@@ -21,6 +21,9 @@ When the update is ready, click the card to restart Yozora and install it right 
 **Check for Updates…** in the Yozora menu answers on the same card.
 You can turn automatic updates off in **Settings → About Yozora**.
 
+After an update, **What’s New** opens once and lists the changes of every version.
+You can open it again from **Settings → About Yozora** or at `yozora://changelog`.
+
 ## Settings
 
 Press **⌘,** or open `yozora://settings` to search Yozora and Chromium
@@ -52,6 +55,8 @@ The [release notes](https://github.com/flosiebels/yozora/releases/latest)
 link to the matching macOS checkout. Start with `docs/building.md` there.
 For browser changes, edit Yozora’s files under `chromium/` or add a patch
 for an existing Chromium file. Run `./dev validate` to check the source tree.
+Describe what people will notice in
+[changelog.ts](chromium/chrome/browser/resources/yozora_shell/changelog.ts), for **What’s New**.
 
 ## Credits and license
 

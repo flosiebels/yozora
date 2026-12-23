@@ -108,6 +108,8 @@ class WindowController final
  private:
   void Watch(mojo::PendingRemote<mojom::SurfaceClient> client) override;
   void Activate(mojom::GesturePtr event) override;
+  // The window with a sidebar that was last in use. None if none is open.
+  static WindowController* LastUsed();
   bool Connected() const;
   void Schedule();
   void Paint();

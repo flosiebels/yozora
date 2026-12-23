@@ -34,6 +34,8 @@ struct PageState {
   array<ArchivedTab> archived;
   int32 archive_hours;
   bool search_suggestions;
+  // Yozora's own, as "0.2.1". Empty in a build that was not packaged.
+  string version;
 };
 
 // Shared by chrome://settings and Welcome. Settings needs an archive count,

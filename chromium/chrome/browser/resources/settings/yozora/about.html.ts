@@ -22,6 +22,9 @@ ${this.getWarning() ? html`
     <div class="cr-padded-text">${this.getWarning()}</div>
   </div>
 ` : ''}
+<cr-link-row class="hr" id="changelog" external .label="${labels.changelog}"
+    @click="${this.onChangelogClick}">
+</cr-link-row>
 <cr-link-row class="hr" id="welcome" external .label="${labels.welcome}"
     @click="${this.onWelcomeClick}">
 </cr-link-row>

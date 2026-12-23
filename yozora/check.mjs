@@ -509,7 +509,7 @@ try {
     }
     for (const [page, selector] of [
       ['welcome', 'h1'], ['archive', '.archive-about'],
-      ['whiteboards', '.wb-tabs'],
+      ['whiteboards', '.wb-tabs'], ['changelog', '.changelog-version'],
     ]) {
       const url = YOZORA + 'tab.html?page=' + page;
       const opened = await control.send('Target.createTarget', {url});
@@ -631,6 +631,16 @@ try {
           await capture(settings, 'settings-narrow');
           await session.send('Emulation.clearDeviceMetricsOverride');
         });
+        await within(settings, session => session.send('Page.navigate', {url: settings + 'help'}));
+        const linked = await check("!!find('settings-yozora-about')?.shadowRoot.querySelector('#changelog')");
+        if (linked) {
+          await run("find('settings-yozora-about').shadowRoot.querySelector('#changelog').click()");
+        }
+        const changelog = YOZORA + 'tab.html?page=changelog';
+        report(linked && await testing(changelog, "!!document.querySelector('.changelog-version')"),
+            'the About page opens What’s New');
+        const changes = await target(changelog);
+        if (changes) await control.send('Target.closeTarget', {targetId: changes.id});
         await within(settings, session => session.send('Page.navigate', {url: settings + 'privacy'}));
         report(await check(`find('settings-yozora-blocker')?.shadowRoot.querySelector('#blocker')
             ?.disabled === false`), 'Privacy connects to the running blocker');

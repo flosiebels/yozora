@@ -347,7 +347,7 @@ bool WindowController::TakeCommand(BrowserWindowInterface* browser, int code) {
 }
 
 // static
-bool WindowController::RevealUpdate() {
+WindowController* WindowController::LastUsed() {
   WindowController* found = nullptr;
   ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
       [&](BrowserWindowInterface* browser) {
@@ -357,6 +357,12 @@ bool WindowController::RevealUpdate() {
         }
         return !found;
       });
+  return found;
+}
+
+// static
+bool WindowController::RevealUpdate() {
+  WindowController* const found = LastUsed();
   if (!found) {
     g_reveal_update = true;
     return false;
