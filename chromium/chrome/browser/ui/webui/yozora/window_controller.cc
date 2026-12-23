@@ -161,7 +161,9 @@ void WindowController::Watch(mojo::PendingRemote<mojom::SurfaceClient> client) {
         if (kind == Surface::kOverlay) {
           self->takes_notices_ = false;
           if (auto* host = ShellHost::FromWebContents(self->shell_contents_)) {
-            host->SetOverlay(std::nullopt, false);
+            host->SetOverlay(std::nullopt);
+            if (self->keyboard_.Reset())
+              host->FocusPage();
             host->LayoutChanged();
           }
         }
@@ -445,15 +447,19 @@ void WindowController::Paint() {
   const auto& m = frame.metrics;
   host->SetContentBounds(layout.content, layout.radius, m.page_visible);
   if (clients_.contains(Surface::kOverlay)) {
-    host->SetOverlay(layout.overlay,
-                     m.modal || m.find || (!editing_.empty() && m.compact));
+    host->SetOverlay(layout.overlay);
+    const auto turn = keyboard_.Next(frame, layout, host->OverlayHasFocus());
+    if (turn == OverlayKeyboard::Turn::kOverlay)
+      host->FocusOverlay();
+    else if (turn == OverlayKeyboard::Turn::kPage)
+      host->FocusPage();
   }
   // A rename can begin in a native menu or the command bar. Closing the
   // overlay gives the page focus, so focus the docked editor once after
   // that handoff. Later paints must leave the user's focus alone.
   if (focused_edit_ != editing_) {
     focused_edit_ = editing_;
-    if (!editing_.empty() && !m.compact && !m.modal && !m.find)
+    if (!editing_.empty() && !m.compact && !m.modal)
       shell_contents_->Focus();
   }
   if (m.peek || host->IsPeeking())

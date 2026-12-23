@@ -205,6 +205,12 @@ void WindowController::Select(const std::string& id) {
 void WindowController::Find(bool forward, bool refocus) {
   if (selected_.empty())
     return;
+  // These would cover the find bar that is to be typed in.
+  if (refocus || !find_.open()) {
+    command_.clear();
+    choosing_icon_.reset();
+    quitting_ = false;
+  }
   if (!find_.open())
     matches_ = match_ = 0;
   // Use Selection for Find works in every window. FindInTab only writes

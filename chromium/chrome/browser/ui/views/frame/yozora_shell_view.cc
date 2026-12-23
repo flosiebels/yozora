@@ -238,8 +238,7 @@ void YozoraShellView::OnDrawn(bool success) {
   browser_view()->InvalidateLayout();
 }
 
-void YozoraShellView::SetOverlay(const std::optional<gfx::Rect>& bounds,
-                                 bool takes_keyboard) {
+void YozoraShellView::SetOverlay(const std::optional<gfx::Rect>& bounds) {
   // Nothing to show is nowhere to show it, however it was put.
   const std::optional<gfx::Rect> shown =
       bounds && !bounds->IsEmpty() ? bounds : std::nullopt;
@@ -248,18 +247,11 @@ void YozoraShellView::SetOverlay(const std::optional<gfx::Rect>& bounds,
     browser_view()->InvalidateLayout();
     UpdatePageDragAreas();
   }
+}
 
-  const bool takes = shown.has_value() && takes_keyboard;
-  if (overlay_takes_keyboard_ == takes) {
-    return;
-  }
-  overlay_takes_keyboard_ = takes;
-  if (takes) {
-    if (overlay_view_) {
-      overlay_view_->RequestFocus();
-    }
-  } else {
-    FocusPage();
+void YozoraShellView::FocusOverlay() {
+  if (overlay_view_) {
+    overlay_view_->RequestFocus();
   }
 }
 
@@ -268,6 +260,10 @@ void YozoraShellView::FocusPage() {
           browser_view()->GetActiveWebContents()) {
     page->Focus();
   }
+}
+
+bool YozoraShellView::OverlayHasFocus() const {
+  return overlay_view_ && overlay_view_->HasFocus();
 }
 
 void YozoraShellView::SetPeek(content::WebContents* contents,

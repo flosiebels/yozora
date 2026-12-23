@@ -45,6 +45,49 @@ bool FindSession::Type(std::string_view text, bool share) {
   return true;
 }
 
+OverlayKeyboard::Turn OverlayKeyboard::Next(const FrameState& s,
+                                            const WindowLayout& layout,
+                                            bool held) {
+  const auto& m = s.metrics;
+  // What Escape closes first. A bar that is opened again has a new number.
+  std::string front;
+  if (s.quitting)
+    front = "quit";
+  else if (s.capture)
+    front = "capture";
+  else if (!s.command.empty())
+    front = "command-" + base::NumberToString(s.edit_id);
+  else if (!s.icon_space.empty())
+    front = "icon-" + s.icon_space;
+  else if (!s.editing.empty() && m.compact && !layout.overlay.IsEmpty())
+    front = "edit-" + s.editing;
+  const int find = m.find && !layout.overlay.IsEmpty() ? s.find_focus : 0;
+
+  const bool opened = !front.empty() && front != front_;
+  const bool searches = find && find != find_;
+  const bool closed = front.empty() && !find && (find_ || !front_.empty());
+  const bool uncovered = modal_ && !m.modal;
+  if (m.modal && !modal_)
+    from_page_ = !held;
+  if (searches)
+    from_page_ = false;
+  front_ = std::move(front);
+  find_ = find;
+  modal_ = m.modal;
+  if (opened || searches)
+    return Turn::kOverlay;
+  // The name of a new folder is typed in the sidebar next, not in the page.
+  if (closed || (uncovered && from_page_ && s.editing.empty()))
+    return Turn::kPage;
+  return Turn::kNone;
+}
+
+bool OverlayKeyboard::Reset() {
+  const bool open = find_ || !front_.empty();
+  *this = {};
+  return open;
+}
+
 namespace {
 
 void LittleBar(Control& root,
@@ -256,6 +299,7 @@ base::DictValue PaintWindow(Surface surface,
   result.Set("panelClosedByWindow", state.panel_closed_by_window);
   result.Set("pinned", !state.metrics.page_visible);
   if (surface == Surface::kOverlay) {
+    result.Set("modal", state.metrics.modal);
     result.Set("query", state.query);
     result.Set("completion", state.completion);
   }

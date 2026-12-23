@@ -383,6 +383,7 @@ class WindowController final
   bool panel_closed_by_window_ = false;
   bool quitting_ = false;
   FindSession find_;
+  OverlayKeyboard keyboard_;
   std::string editing_;
   std::string focused_edit_;
   std::string selected_;

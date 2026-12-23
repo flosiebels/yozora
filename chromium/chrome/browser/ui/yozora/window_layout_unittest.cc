@@ -183,6 +183,119 @@ TEST(FindSessionTest, PrivateTermsSurviveStepsWithoutOverwritingSharedFind) {
   EXPECT_EQ("new selection", find.text());
 }
 
+class OverlayKeyboardTest : public testing::Test {
+ protected:
+  using Turn = OverlayKeyboard::Turn;
+  OverlayKeyboardTest() {
+    s.metrics.width = 1200;
+    s.metrics.height = 800;
+  }
+  Turn Paint(bool held) {
+    return keyboard.Next(s, WindowLayout(s.metrics), held);
+  }
+  void Find() {
+    s.metrics.find = true;
+    ++s.find_focus;
+  }
+  void OpenBar() {
+    s.command = "new-tab";
+    ++s.edit_id;
+    s.metrics.modal = true;
+  }
+  void CloseBar() {
+    s.command.clear();
+    s.metrics.modal = false;
+  }
+  FrameState s;
+  OverlayKeyboard keyboard;
+};
+
+TEST_F(OverlayKeyboardTest, OpeningTakesItOnceAndClosingGivesItBack) {
+  EXPECT_EQ(Turn::kNone, Paint(false));
+  OpenBar();
+  EXPECT_EQ(Turn::kOverlay, Paint(false));
+  s.query = "moon";
+  EXPECT_EQ(Turn::kNone, Paint(true));
+  // The question whether to quit can come up over the bar.
+  s.quitting = true;
+  EXPECT_EQ(Turn::kOverlay, Paint(true));
+  s.quitting = false;
+  EXPECT_EQ(Turn::kOverlay, Paint(true));
+  CloseBar();
+  EXPECT_EQ(Turn::kPage, Paint(true));
+  EXPECT_EQ(Turn::kNone, Paint(false));
+  EXPECT_FALSE(keyboard.Reset());
+  OpenBar();
+  EXPECT_EQ(Turn::kOverlay, Paint(false));
+  EXPECT_TRUE(keyboard.Reset());
+  EXPECT_EQ(Turn::kOverlay, Paint(false));
+}
+
+TEST_F(OverlayKeyboardTest, FindBarLeavesItWithThePageUntilAskedForAgain) {
+  Find();
+  EXPECT_EQ(Turn::kOverlay, Paint(false));
+  // The user goes on typing in the page while results arrive.
+  s.find_text = "moon";
+  s.matches = 3;
+  EXPECT_EQ(Turn::kNone, Paint(false));
+  s.metrics.toast = true;
+  EXPECT_EQ(Turn::kNone, Paint(false));
+  Find();
+  EXPECT_EQ(Turn::kOverlay, Paint(false));
+  s.metrics.find = false;
+  EXPECT_EQ(Turn::kPage, Paint(true));
+}
+
+TEST_F(OverlayKeyboardTest, WhatOpensOverTheFindBarReturnsItToWhoHadIt) {
+  Find();
+  EXPECT_EQ(Turn::kOverlay, Paint(false));
+  OpenBar();
+  EXPECT_EQ(Turn::kOverlay, Paint(false));
+  OpenBar();
+  EXPECT_EQ(Turn::kOverlay, Paint(true));
+  CloseBar();
+  EXPECT_EQ(Turn::kPage, Paint(true));
+  // Asking for the find bar can be what closes the other.
+  OpenBar();
+  EXPECT_EQ(Turn::kOverlay, Paint(false));
+  CloseBar();
+  Find();
+  EXPECT_EQ(Turn::kOverlay, Paint(true));
+  EXPECT_EQ(Turn::kNone, Paint(true));
+  // Not to the page if the user was in the find bar, or went there since.
+  OpenBar();
+  EXPECT_EQ(Turn::kOverlay, Paint(true));
+  CloseBar();
+  EXPECT_EQ(Turn::kNone, Paint(true));
+  OpenBar();
+  EXPECT_EQ(Turn::kOverlay, Paint(false));
+  Find();
+  EXPECT_EQ(Turn::kOverlay, Paint(true));
+  CloseBar();
+  EXPECT_EQ(Turn::kNone, Paint(true));
+  // Nor while a new folder waits for its name in the sidebar.
+  OpenBar();
+  EXPECT_EQ(Turn::kOverlay, Paint(false));
+  CloseBar();
+  s.editing = "folder";
+  EXPECT_EQ(Turn::kNone, Paint(true));
+}
+
+TEST_F(OverlayKeyboardTest, RenameTakesItWhereTheSidebarFloats) {
+  s.editing = "folder";
+  EXPECT_EQ(Turn::kNone, Paint(false));
+  s.metrics.compact = true;
+  EXPECT_EQ(Turn::kNone, Paint(false));
+  s.metrics.floating = true;
+  EXPECT_EQ(Turn::kOverlay, Paint(false));
+  s.editing.clear();
+  EXPECT_EQ(Turn::kPage, Paint(true));
+  Find();
+  EXPECT_EQ(Turn::kOverlay, Paint(false));
+  s.editing = "folder";
+  EXPECT_EQ(Turn::kOverlay, Paint(false));
+}
+
 TEST(WindowFrameTest, UpdateReplacesBuildAgeAboveTheFooter) {
   FrameState s;
   s.metrics.width = 820;

@@ -22,15 +22,15 @@ export const SurfaceHandler = {getRemote: () => ({
   watch() {},
 })};`;
 const input = action => ({tag: 'input', attrs: {'data-action': action, value: ''}});
-const frame = (controls, query = '', completion = '') =>
-    ({theme: 'system', accent: '', controls, query, completion});
+const frame = (controls, query = '', completion = '', modal = false) =>
+    ({theme: 'system', accent: '', controls, query, completion, modal});
 const row = id => ({classes: 'command-bar-row', key: id, children: [{tag: 'text', text: id}],
   attrs: {'data-action': 'accept', 'data-target': id, tabindex: '-1'}});
 // The bar with what was found for `query`: a row for each of `ids`.
-const bar = (query = '', completion = '', ids = []) => frame([{
+const bar = (query = '', completion = '', ids = [], under = []) => frame([{
   classes: 'command-bar', children: [input('omnibox'),
     {classes: 'command-bar-results', children: ids.map(row)}],
-}], query, completion);
+}, ...under], query, completion, true);
 
 await browse(path => path === 'yozora_page.mojom-webui.js' ? ['text/javascript', transport] : resource(path),
     async ({tab, evaluate, wait, errors, origin}) => {
@@ -145,8 +145,21 @@ await browse(path => path === 'yozora_page.mojom-webui.js' ? ['text/javascript',
   await mouse('mouseReleased', at);
   assert.deepEqual((await settled()).map(([name, id]) => [name, id]), [['accept', 'caf']]);
 
+  // The find field has the focus again once nothing is open over it, and its
+  // caret where it was. Until then it must not take a key meant for the rest.
+  const find = input('find');
+  await open(frame([find]));
+  await type('moon');
+  await key('ArrowLeft');
+  await show(bar('', '', [], [find]));
+  await wait('document.activeElement.dataset.action === "omnibox"');
+  await show(frame([{classes: 'icon-picker'}, find], '', '', true));
+  assert.equal(await evaluate('document.activeElement.tagName'), 'BODY');
+  await show(frame([find]));
+  assert.equal(await field(), 'moo||n');
+
   // The find bar searches for the finished text, too.
-  await open(frame([input('find')]));
+  await open(frame([find]));
   await type('caf');
   await compose('´');
   assert.deepEqual(await settled(), [['find', '', 'caf', false]]);
@@ -155,5 +168,5 @@ await browse(path => path === 'yozora_page.mojom-webui.js' ? ['text/javascript',
   assert.deepEqual(await settled(), [['find', '', 'café', false], ['next', '', '', false]]);
 
   assert.deepEqual(errors, []);
-  console.log('Passed typing, completion, carets, accents, input methods and clicks in the command and find bars.');
+  console.log('Passed typing, completion, carets, accents, input methods, clicks and focus in the command and find bars.');
 }, ['--disable-audio-output']);
