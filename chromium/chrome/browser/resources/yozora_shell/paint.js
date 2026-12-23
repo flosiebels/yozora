@@ -18,6 +18,7 @@ const fills = new WeakMap();
 const moving = new Set(['update-card squircle no-drag', 'update-title',
   'update-note', 'update-size', 'update-cue', 'update-mark', 'build-note no-drag']);
 const leaving = new WeakSet();
+let covered = false;
 
 function background(box, color) {
   const previous = fills.get(box);
@@ -153,6 +154,14 @@ function patch(parent, controls) {
 export function paint(root, frame) {
   const theme = applyTheme(frame.theme, frame.accent);
   patch(root, frame.controls);
+  // What was open over the find bar had the focus, and nothing has it once
+  // that is gone. The field takes it back, with the caret where it was.
+  if (covered && !frame.modal) {
+    queueMicrotask(() => {
+      if (document.activeElement === document.body) root.querySelector('[data-action=find]')?.focus();
+    });
+  }
+  covered = frame.modal;
   for (const box of root.querySelectorAll('.background')) background(box, theme.background);
   refreshBuildNote(root, frame.builtAt);
 }

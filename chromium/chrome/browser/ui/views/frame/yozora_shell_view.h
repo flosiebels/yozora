@@ -108,9 +108,10 @@ class YozoraShellView : public YozoraPageView, public yozora::ShellHost {
   void SetContentBounds(const gfx::Rect& bounds,
                         float corner_radius,
                         bool shown) override;
-  void SetOverlay(const std::optional<gfx::Rect>& bounds,
-                  bool takes_keyboard) override;
+  void SetOverlay(const std::optional<gfx::Rect>& bounds) override;
+  void FocusOverlay() override;
   void FocusPage() override;
+  bool OverlayHasFocus() const override;
   void SetPeek(content::WebContents* contents,
                const gfx::Rect& bounds,
                float corner_radius) override;
@@ -188,7 +189,6 @@ class YozoraShellView : public YozoraPageView, public yozora::ShellHost {
   bool drawn_ = false;
   bool awaiting_drawn_ = false;
   std::optional<gfx::Rect> overlay_bounds_;
-  bool overlay_takes_keyboard_ = false;
   bool window_controls_visible_ = true;
   int window_controls_inset_ = 0;
   SkRegion draggable_region_;

@@ -154,6 +154,28 @@ struct FrameState {
   const FrameTab* Find(std::string_view id) const;
 };
 
+// When the keyboard goes to the overlay, and when back to the page under it.
+// What the user opens in the overlay takes it, once, and the last of it to
+// close gives it back. The find bar can stay open while the user types in
+// the page, so what is opened then has to take the keyboard all the same.
+class OverlayKeyboard {
+ public:
+  enum class Turn { kNone, kOverlay, kPage };
+  // Whose turn it is as `state` is painted. `held` is whether the overlay
+  // has the keyboard until then.
+  Turn Next(const FrameState& state, const WindowLayout& layout, bool held);
+  // The overlay is gone. Whether the page is to have the keyboard back.
+  bool Reset();
+
+ private:
+  // What is in front, and the last request for the find bar while it is open.
+  std::string front_;
+  int find_ = 0;
+  bool modal_ = false;
+  // The page had the keyboard when it was covered.
+  bool from_page_ = false;
+};
+
 // Keep stable keys on animated controls. Moving to a space changes the
 // translate of its existing pane instead of replacing its subtree.
 base::DictValue PaintWindow(Surface surface,

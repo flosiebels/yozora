@@ -200,8 +200,9 @@ const browser = spawn(
     '--disable-sync',
     '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost',
     '--no-default-browser-check',
-    // The check is not to leave anything in the login keychain.
+    // The check is not to leave anything in the login keychain, or be heard.
     '--use-mock-keychain',
+    '--disable-audio-output',
     // What the browser has to say goes to this script, to be kept if a check
     // fails. A release build says nothing unless asked.
     '--enable-logging=stderr',
@@ -506,6 +507,23 @@ try {
       await click(SHELL, '.tab-row[data-selected] [data-action=close]');
       report(Boolean(await until(async () => !(await target(site + '/third')))),
           'the close button removes the live tab');
+
+      // A dead key composes an accent: it is in the field before the letter
+      // is certain, and the bar has so far only heard of the text before it.
+      await click(SHELL, '.new-tab-row');
+      if (await testing(OVERLAY, field + '?.value === ""')) {
+        await within(OVERLAY, async session => {
+          await session.send('Input.insertText', {text: site + '/caf'});
+          await session.send('Input.imeSetComposition', {text: '´', selectionStart: 1, selectionEnd: 1});
+        });
+        await type(OVERLAY, 'é');
+        const opened = await until(() => target(site + '/caf'));
+        report(opened?.url === new URL('/café', site).href,
+            'an address typed with an accent opens as it was typed', opened?.url);
+        if (opened) await control.send('Target.closeTarget', {targetId: opened.id});
+      } else {
+        report(false, 'the command bar reopens to type an accent');
+      }
     }
     for (const [page, selector] of [
       ['welcome', 'h1'], ['archive', '.archive-about'],
@@ -754,8 +772,9 @@ try {
 
     // Opening the command bar moves focus to the overlay. A newly created
     // folder must receive actual keyboard input back in the sidebar.
-    async function runAction(query, title) {
-      await click(SHELL, '.space-pane[data-active] .new-tab-row');
+    const newTab = '.space-pane[data-active] .new-tab-row';
+    async function runAction(query, title, open = () => click(SHELL, newTab)) {
+      await open();
       if (!(await testing(OVERLAY, field + '?.value === ""'))) return false;
       await within(OVERLAY, session => session.send('Input.insertText', {text: query}));
       const row = `[...document.querySelectorAll('.command-bar-row[data-kind=action]')]
@@ -764,6 +783,16 @@ try {
       await evaluate(OVERLAY, row + '.click()');
       return true;
     }
+    // The page in front, once it has the keyboard.
+    const typedIn = () => until(async () => {
+      for (const page of await targets()) {
+        if (page.type === 'page' && page.url.startsWith(site + '/') &&
+            await evaluate(page, 'document.visibilityState === "visible" && document.hasFocus()')) {
+          return page;
+        }
+      }
+      return null;
+    });
     const folderCreated = await runAction('new folder', 'New Folder');
     const focused = folderCreated && await testing(SHELL, `(() => {
       const input = document.querySelector('.inline-edit:focus');
@@ -775,15 +804,75 @@ try {
       await type(SHELL, 'Saved places');
       report(await testing(SHELL, 'document.body.innerText.includes("Saved places")'),
           'typing replaces the default folder name');
-      report(Boolean(await until(async () => {
-        for (const page of await targets()) {
-          if (page.type === 'page' && page.url.startsWith(site + '/') &&
-              await evaluate(page, 'document.visibilityState === "visible" && document.hasFocus()')) {
-            return true;
-          }
-        }
-        return false;
-      })), 'finishing a folder name with Enter returns the keyboard to the page');
+      report(Boolean(await typedIn()),
+          'finishing a folder name with Enter returns the keyboard to the page');
+    }
+
+    // The find bar can stay open while the user types in the page. What is
+    // opened then has to take the keyboard all the same, and to give it back.
+    // DevTools sends keys to the page it is asked to, whichever has the
+    // keyboard. Sent to another, they make that one say it has it as well.
+    const reading = await typedIn();
+    const shortcut = (key, nativeVirtualKeyCode) => within(reading, session =>
+        session.send('Input.dispatchKeyEvent', {
+          type: 'keyDown', modifiers: 4, key, text: key, code: 'Key' + key.toUpperCase(),
+          windowsVirtualKeyCode: key.toUpperCase().charCodeAt(0), nativeVirtualKeyCode,
+        }));
+    const openBar = () => evaluate(SHELL,
+        `void document.querySelector(${JSON.stringify(newTab)}).click()`);
+    const press = (surface, key) => evaluate(surface, `void document.activeElement.dispatchEvent(
+        new KeyboardEvent('keydown', {key: '${key}', bubbles: true, cancelable: true}))`);
+    const dismiss = () => press(OVERLAY, 'Escape');
+    const holds = action => testing(OVERLAY, `document.hasFocus() &&
+        document.activeElement.matches('[data-action=${action}]')`);
+    // The sidebar asks for this at the end of a press on it.
+    const backToPage = () => evaluate(SHELL, `void document.querySelector('.sidebar')
+        .dispatchEvent(new PointerEvent('pointerup', {bubbles: true}))`);
+    const has = address => evaluate(address, 'document.hasFocus()');
+    const inPage = () => until(async () => !(await has(OVERLAY)) && Boolean(await typedIn()));
+    // The sidebar has said so ever since the first name was typed there. It is
+    // right once neither of the others does.
+    const inName = () => until(async () => !(await has(OVERLAY)) && !(await has(reading)) &&
+        evaluate(SHELL, 'document.hasFocus() && document.activeElement.matches(".inline-edit")'));
+    if (reading) await shortcut('f', 3);
+    if (reading && await holds('find')) {
+      await backToPage();
+      const left = await inPage();
+      await shortcut('g', 5);
+      await evaluate(reading, 'document.title += " again"');
+      const repainted = await testing(SHELL,
+          `document.querySelector('.tab-row[data-selected]').innerText.includes(' again')`);
+      report(left && repainted && await inPage(),
+          'finding again and repainting leave the keyboard with the page');
+      for (const [name, key, code] of [['New Tab', 't', 17], ['Open Location', 'l', 37]]) {
+        await shortcut(key, code);
+        report(await holds('omnibox'),
+            name + ' takes the keyboard from the page while the find bar is open');
+        await dismiss();
+        report(await testing(OVERLAY, '!' + field) && await inPage(),
+            'putting the command bar away returns the keyboard to the page');
+      }
+      report(await runAction('new folder', 'New Folder', openBar) && Boolean(await inName()),
+          'the name of a new folder has the keyboard while the find bar is open');
+      await press(SHELL, 'Enter');
+      report(await inPage(), 'finishing that name returns the keyboard to the page');
+      await shortcut('f', 3);
+      report(await holds('find'), 'Find takes the keyboard again when it is asked for again');
+      await openBar();
+      const over = await holds('omnibox');
+      await dismiss();
+      report(over && await holds('find'),
+          'putting away a command bar opened from the find bar returns the keyboard to it');
+      await openBar();
+      const open = await holds('omnibox');
+      await shortcut('f', 3);
+      report(open && await testing(OVERLAY, '!' + field) && await holds('find'),
+          'Find takes the place of an open command bar');
+      await dismiss();
+      report(await testing(OVERLAY, '!document.querySelector("[data-action=find]")') && await inPage(),
+          'closing the find bar returns the keyboard to the page');
+    } else {
+      report(false, 'the find bar opens with the keyboard');
     }
 
     const pin = await control.send('Target.createTarget', {url: site + '/reading'});

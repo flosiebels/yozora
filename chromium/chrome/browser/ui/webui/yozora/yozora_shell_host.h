@@ -36,13 +36,14 @@ class ShellHost {
                                 float corner_radius,
                                 bool shown) = 0;
 
-  // Where the overlay is shown over the web page, if anywhere, and whether
-  // the keyboard is its.
-  virtual void SetOverlay(const std::optional<gfx::Rect>& bounds,
-                          bool takes_keyboard) = 0;
+  // Where the overlay is shown over the web page, if anywhere.
+  virtual void SetOverlay(const std::optional<gfx::Rect>& bounds) = 0;
 
-  // Gives the keyboard to the web page in front.
+  // Gives the keyboard to the overlay, or to the web page in front.
+  virtual void FocusOverlay() = 0;
   virtual void FocusPage() = 0;
+  // Whether the overlay has it.
+  virtual bool OverlayHasFocus() const = 0;
 
   // Shows the page of `contents`, a tab of the window that is not the one
   // in front, over the page of the one that is: in `bounds` of the window,

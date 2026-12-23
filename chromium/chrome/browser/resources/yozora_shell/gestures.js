@@ -17,6 +17,8 @@ export function gestures(root, send) {
   let lastResults = '';
   let completing = false;
   let completion = '';
+  let composed;
+  let waiting;
   let panelOpen = false;
   let hideGrid;
   let pressedAt = -Infinity;
@@ -52,6 +54,20 @@ export function gestures(root, send) {
     } else if (input.value !== query) {
       input.value = query;
     }
+  }
+  function ask(text, inserted) {
+    composed = null;
+    query = text;
+    completing = inserted && input.value === query && input.selectionStart === query.length;
+    select(query.trim() ? 0 : -1);
+    if (completing && completion.toLowerCase().startsWith(query.toLowerCase())) {
+      // Keep the untyped suffix selected while the browser answers this key.
+      applyCompletion(true);
+    }
+    send('query', '', query, completing);
+  }
+  function askComposed(inserted = composed?.inserted) {
+    if (composed) ask(composed.text, inserted);
   }
   let linger;
   let slide;
@@ -100,7 +116,10 @@ export function gestures(root, send) {
     if (e.target.closest('.extensions')) pressGrid(e);
     if (e.button !== 0) return;
     const target = e.target;
-    if (target === input) settle();
+    if (target === input) {
+      askComposed(false);
+      settle();
+    }
     const picker = target.closest('.capture-picker');
     if (picker) {
       pick(picker, e, send);
@@ -200,6 +219,7 @@ export function gestures(root, send) {
       const stage = el.closest('.overlay-stage')?.getBoundingClientRect();
       rect = {x: r.x - (stage?.x || 0), y: r.y - (stage?.y || 0), width: r.width, height: r.height};
     }
+    if (action === 'accept') composed = null;
     send(action, target, action === 'accept' ? query : '', alternate(e), rect);
   }
 
@@ -239,19 +259,32 @@ export function gestures(root, send) {
         el.setSelectionRange(query.length, query.length);
       }
       if (el.closest('.little-field')) return;
-      completing = !e.inputType?.startsWith('delete') && el.selectionStart === query.length;
-      select(query.trim() ? 0 : -1);
-      if (completing && completion.toLowerCase().startsWith(query.toLowerCase())) {
-        // Keep the untyped suffix selected while the browser answers this key.
-        applyCompletion(true);
-      }
-      send('query', '', query, completing);
+      ask(query, !e.inputType?.startsWith('delete'));
     }
     if (el.dataset.action === 'find') send('find', '', el.value);
     if (el.dataset.action === 'ask-quit') send('ask-quit', '', String(el.checked));
   });
+  // An answer to the text before must not replace what is being composed.
+  root.addEventListener('compositionstart', () => completing = false);
+  // The last input event of a composition still counts as composing. One that
+  // is ended by a press or by losing the keyboard has none.
+  root.addEventListener('compositionend', e => {
+    const el = e.target;
+    if (el.dataset.action === 'find') send('find', '', el.value);
+    if (el !== input || el.closest('.little-field')) return;
+    composed = {text: el.value, inserted: e.data !== ''};
+    // On a Mac a press ends the composition before the page hears of the
+    // press itself. A result has to stay under the pointer until it is let go.
+    clearInterval(waiting);
+    waiting = setInterval(() => {
+      if (root.querySelector('.command-bar-row:active')) return;
+      clearInterval(waiting);
+      askComposed();
+    }, 50);
+  });
   window.addEventListener('keydown', e => {
     if (e.isComposing || e.defaultPrevented) return;
+    askComposed();
     const el = e.target;
     const key = e.key;
     if (el.matches?.('.inline-edit')) {
@@ -315,6 +348,7 @@ export function gestures(root, send) {
   return data => {
     const field = root.querySelector('[data-action=omnibox]');
     if (input !== field) {
+      composed = null;
       input = field;
       query = field?.value || '';
       choice = query ? 0 : -1;
@@ -324,7 +358,11 @@ export function gestures(root, send) {
       lastResults = data.query;
       select(choice);
       completion = data.completion || '';
-      applyCompletion();
+      // Typing leaves the caret after the text, any completion selected behind
+      // it. Once the user has moved it, it stays, and the field as it is, too.
+      const typing = input.selectionStart === query.length && input.selectionEnd === input.value.length;
+      if (typing) applyCompletion();
+      else settle();
     }
     const panel = root.querySelector('.floating-sidebar-zone');
     const wasPinned = pinned;
