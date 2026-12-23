@@ -16,7 +16,7 @@ export class SettingsYozoraIconsElement extends YozoraSectionElement {
   }
 
   // Same order as the Dock icon sprite used by the browser.
-  protected readonly icons = ['Sunset', 'Vermilion', 'Ember', 'Aurora', 'Violet', 'Ink'];
+  protected readonly icons = ['sunset', 'vermilion', 'ember', 'aurora', 'violet', 'ink'] as const;
 
   static override get properties() {
     return {
@@ -35,7 +35,7 @@ export class SettingsYozoraIconsElement extends YozoraSectionElement {
 
   /** Where the dot under the icon in use stands, counted in icons. */
   protected getPlace() {
-    return Math.max(0, this.icons.findIndex(name => name.toLowerCase() === this.state?.appIcon));
+    return Math.max(0, this.icons.findIndex(icon => icon === this.state?.appIcon));
   }
 
   protected async onIconChange(event: Event) {

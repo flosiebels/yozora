@@ -8,6 +8,7 @@
 #include "base/strings/escape.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
+#include "chrome/browser/ui/yozora/wording.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "url/url_constants.h"
 
@@ -15,15 +16,15 @@ namespace yozora {
 namespace {
 constexpr std::string_view kOwnPage = "chrome://yozora-shell/tab.html?";
 
-std::string_view OwnTitle(std::string_view name) {
+std::string OwnTitle(std::string_view name) {
   if (name == "archive")
-    return "Archived Tabs";
+    return Say("Archived Tabs");
   if (name == "changelog")
-    return "What’s New";
+    return Say("What’s New");
   if (name == "welcome")
-    return "Welcome";
+    return Say("Welcome");
   if (name == "whiteboards")
-    return "Whiteboards";
+    return Say("Whiteboards");
   return {};
 }
 
@@ -113,9 +114,9 @@ std::string SidebarAddress(const GURL& url) {
     return {};
   if (url.SchemeIs("chrome")) {
     if (auto page = OwnName(url); !page.empty())
-      return std::string(OwnTitle(page));
+      return OwnTitle(page);
     if (url.host() == "settings")
-      return "Settings";
+      return Say("Settings");
     return (OwnTitle(url.host()).empty() ? "yozora://" : "chrome://") +
            std::string(url.host());
   }

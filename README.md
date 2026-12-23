@@ -59,6 +59,11 @@ for an existing Chromium file. Run `./dev validate` to check the source tree.
 Describe what people will notice in
 [changelog.ts](chromium/chrome/browser/resources/yozora_shell/changelog.ts), for **What’s New**.
 
+Yozora’s own texts are translated in
+[one file per language](chromium/chrome/browser/ui/yozora/translations).
+Corrections from native speakers are welcome. After adding or changing a text,
+run `python3 devutils/translations.py` to see which languages still need it.
+
 ## Credits and license
 
 Yozora builds on [Chromium](https://www.chromium.org/) and

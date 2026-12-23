@@ -3,6 +3,7 @@
 
 // Standalone visual test fixture. It links the production view code without
 // a browser process, WebContents, network access or a user profile.
+#include <cstdlib>
 #include <iostream>
 #include <string>
 #include <string_view>
@@ -10,6 +11,7 @@
 
 #include "base/json/json_writer.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/test/icu_test_util.h"
 #include "base/time/time.h"
 #include "chrome/browser/ui/yozora/address.h"
 #include "chrome/browser/ui/yozora/window_frame.h"
@@ -262,6 +264,12 @@ FrameState Scene(std::string_view scene, int width, int height) {
 }  // namespace yozora
 
 int main(int argc, char** argv) {
+  base::test::InitializeICUForTesting();
+  // The scenes are in English unless YOZORA_LANGUAGE says otherwise, never in
+  // the language of the Mac: the pictures are compared.
+  const char* const language = getenv("YOZORA_LANGUAGE");
+  const base::test::ScopedRestoreICUDefaultLocale locale(language ? language
+                                                                  : "en-US");
   int width = 1200, height = 800;
   if (argc != 1 && (argc != 3 || !base::StringToInt(argv[1], &width) ||
                     !base::StringToInt(argv[2], &height) || width < 320 ||

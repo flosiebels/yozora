@@ -11,6 +11,7 @@
 #include "base/third_party/icu/icu_utf.h"
 #include "chrome/browser/ui/yozora/address.h"
 #include "chrome/browser/ui/yozora/frame_controls.h"
+#include "chrome/browser/ui/yozora/wording.h"
 
 namespace yozora {
 
@@ -147,19 +148,19 @@ void LittleBar(Control& root,
                       .Flag("data-selected", true)
                       .Action("new-tab");
       tab.Span("favicon").Icon("Moon", "favicon-fallback");
-      tab.Span("tab-strip-title", "New Tab");
-      tab.Button("tab-strip-button tab-strip-close", "Close window",
+      tab.Span("tab-strip-title", Say("New Tab"));
+      tab.Button("tab-strip-button tab-strip-close", Say("Close window"),
                  "close-empty-window", "X");
     }
-    strip.Button("tab-strip-new no-drag", "New Tab", "new-tab", "Plus")
-        .Tooltip("New Tab (⌘T)")
+    strip.Button("tab-strip-new no-drag", Say("New Tab"), "new-tab", "Plus")
+        .Tooltip(Say("New Tab (⌘T)"))
         .Flag("data-open", !empty && state.command == "new-tab");
     strip.Add("tab-strip-room").Attr("data-double", "new-tab");
     AddDownloads(strip, state);
   }
   const auto* active = state.Find(state.selected);
   auto& field = bar.Button("little-field little-bar-field no-drag",
-                           "Search or enter address", "edit-url")
+                           Say("Search or enter address"), "edit-url")
                     .Bounds(layout.field);
   if (active) {
     field.Tooltip(active->url);
@@ -168,7 +169,7 @@ void LittleBar(Control& root,
     field.Span("little-bar-host", EditUrl(GURL(active->url)));
   } else {
     field.Span("little-field-icon").Icon("Search");
-    field.Span("little-bar-placeholder", "Search or enter address…");
+    field.Span("little-bar-placeholder", Say("Search or enter address…"));
   }
   if (priv) {
     auto& side = bar.Add("little-bar-side little-bar-private")
@@ -176,16 +177,17 @@ void LittleBar(Control& root,
                      .Px("right", 8)
                      .Px("max-width", 92);
     side.Span({}, badge).Attr("aria-hidden", "true");
-    side.Span({}, "Private");
+    side.Span({}, Say("Private"));
   } else if (active) {
     bar.Button("little-bar-side little-bar-keep no-drag", {}, "keep",
                "CornerDownLeft")
-        .Tooltip("Keep this page as a tab (⌘O)")
+        .Tooltip(Say("Keep this page as a tab (⌘O)"))
         .Px("right", 8)
         .Px("max-width", 200)
         .Span({}, state.little_destination.empty()
-                      ? "Open in a Space"
-                      : "Open in " + state.little_destination);
+                      ? Say("Open in a Space")
+                      : Say("Open in {space}",
+                            {{"space", state.little_destination}}));
   }
 }
 
@@ -196,9 +198,14 @@ void Content(Control& root,
   if (layout.panes.empty()) {
     auto& message =
         root.Add("content-empty drag").Bounds(layout.content).Add({}, "p");
-    message.Text("Press ").Add({}, "kbd").Text("⌘");
-    message.Add({}, "kbd").Text("T");
-    message.Text(" to open a new tab");
+    for (const auto& piece : Pieces(Say("Press {keys} to open a new tab"))) {
+      if (piece.placeholder) {
+        message.Add({}, "kbd").Text("⌘");
+        message.Add({}, "kbd").Text("T");
+      } else {
+        message.Text(piece.text);
+      }
+    }
     return;
   }
   const bool split = layout.panes.size() > 1;

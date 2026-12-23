@@ -1,6 +1,8 @@
 // Copyright 2026 The Yozora Authors
 // SPDX-License-Identifier: GPL-3.0-only
 
+import {text} from './language.js';
+
 // What each version of Yozora brought, for the people who use it. The page
 // What’s New lists it, and opens by itself after an update.
 //
@@ -12,7 +14,8 @@ export interface Release {
   version: string;
   // The day it came out, as 2026-12-22. Empty until then.
   date: string;
-  // One short line for each change, without a description.
+  // One short line for each change, without a description, in English.
+  // Each needs its translations.
   changes: string[];
 }
 
@@ -21,39 +24,40 @@ export const RELEASES: Release[] = [
     version: '0.2.3',
     date: '',
     changes: [
-      'Settings with a new look',
-      'Every theme comes in light and dark, or follows your Mac',
-      'Winter theme with falling snow, from December to February',
-      'Choose Yozora’s language in Settings',
+      text('Settings with a new look'),
+      text('Every theme comes in light and dark, or follows your Mac'),
+      text('Winter theme with falling snow, from December to February'),
+      text('Choose Yozora’s language in Settings'),
+      text('Yozora in every language of the browser'),
     ],
   },
   {
     version: '0.2.2',
     date: '2026-12-23',
     changes: [
-      'Themes for the whole browser',
-      'All settings on one page',
-      'Updates in the sidebar',
-      'Experimental: Spatial Audio for AirPods',
-      'What’s New after every update',
-      'Fixed: sidebar stayed hidden after full screen',
-      'Fixed: accented letters got lost while typing',
-      'Fixed: typing went to the wrong bar',
-      'No more notice about restored tabs',
+      text('Themes for the whole browser'),
+      text('All settings on one page'),
+      text('Updates in the sidebar'),
+      text('Experimental: Spatial Audio for AirPods'),
+      text('What’s New after every update'),
+      text('Fixed: sidebar stayed hidden after full screen'),
+      text('Fixed: accented letters got lost while typing'),
+      text('Fixed: typing went to the wrong bar'),
+      text('No more notice about restored tabs'),
     ],
   },
   {
     version: '0.2.1',
     date: '2026-12-22',
     changes: [
-      'Fixed: extensions from the Chrome Web Store did not install',
+      text('Fixed: extensions from the Chrome Web Store did not install'),
     ],
   },
   {
     version: '0.2.0',
     date: '2026-12-22',
     changes: [
-      'Sidebar and tabs rebuilt as part of the browser',
+      text('Sidebar and tabs rebuilt as part of the browser'),
       'Chromium 159',
     ],
   },
@@ -61,14 +65,14 @@ export const RELEASES: Release[] = [
     version: '0.1.2',
     date: '2026-11-19',
     changes: [
-      'Extensions in the address field',
-      'Connection and permissions behind the lock',
-      'Passkeys with Touch ID',
-      'Tabs in private windows',
-      'Window buttons and address field in Little Windows',
-      'Windows move by the top of the page',
-      'Fixed: private windows flickered when opening',
-      'Fixed: settings jumped when choosing an app icon',
+      text('Extensions in the address field'),
+      text('Connection and permissions behind the lock'),
+      text('Passkeys with Touch ID'),
+      text('Tabs in private windows'),
+      text('Window buttons and address field in Little Windows'),
+      text('Windows move by the top of the page'),
+      text('Fixed: private windows flickered when opening'),
+      text('Fixed: settings jumped when choosing an app icon'),
     ],
   },
   {
@@ -82,15 +86,15 @@ export const RELEASES: Release[] = [
     version: '0.1.0',
     date: '2026-11-17',
     changes: [
-      'The first Yozora',
-      'Spaces, pinned tabs and favorites',
-      'One bar for addresses, searches and commands',
-      'Peek and split view',
-      'Little Windows',
-      'Whiteboards',
-      'Reader View and Picture in Picture',
-      'Archive for unused tabs',
-      'uBlock Origin built in',
+      text('The first Yozora'),
+      text('Spaces, pinned tabs and favorites'),
+      text('One bar for addresses, searches and commands'),
+      text('Peek and split view'),
+      text('Little Windows'),
+      text('Whiteboards'),
+      text('Reader View and Picture in Picture'),
+      text('Archive for unused tabs'),
+      text('uBlock Origin built in'),
     ],
   },
 ];

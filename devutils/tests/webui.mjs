@@ -82,7 +82,19 @@ export const mock = 'const handler = (' + fixture.toString() + ')();' +
     'export const PageHandler = {getRemote: () => handler};' +
     'export const SettingsHandler = PageHandler;';
 
-export function resource(name) {
+// Pages are in English unless their address asks for another language, such as
+// lang=de. This fills in what the browser does.
+const localized = (html, language) => {
+  const file = join(src, 'chrome/browser/ui/yozora/translations', language + '.json');
+  const values = {
+    yozoraLanguage: language,
+    yozoraTexts: existsSync(file) ? JSON.stringify(JSON.parse(readFileSync(file, 'utf8'))) : '{}',
+    textdirection: ['ar', 'fa', 'he', 'ur'].includes(language) ? 'rtl' : 'ltr',
+  };
+  return html.replace(/\$i18n\{(\w+)\}/g, (_, name) => values[name]
+      .replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;'));
+};
+export function resource(name, language = 'en') {
   if (name === 'yozora_page.mojom-webui.js') return ['text/javascript', mock];
   if (!/^[a-z_]+\.(js|html|png|css)$/.test(name)) return null;
   if (name.endsWith('.js')) {
@@ -100,19 +112,21 @@ export function resource(name) {
   const file = name === 'icons.png' && !existsSync(join(src, dir, name)) ? join(root, 'yozora/icon/choices.png') : join(src, dir, name);
   if (!existsSync(file)) return null;
   return [name.endsWith('.png') ? 'image/png' : name.endsWith('.css') ?
-      'text/css' : 'text/html', readFileSync(file)];
+      'text/css' : 'text/html', name.endsWith('.html') ?
+      localized(readFileSync(file, 'utf8'), language) : readFileSync(file)];
 }
 
 export async function browse(respond, check, flags = []) {
   const profile = mkdtempSync(join(tmpdir(), 'yozora-page-check-'));
   const errors = [];
   const server = createServer((request, response) => {
-    const path = new URL(request.url, 'http://127.0.0.1').pathname.slice(1);
+    const {pathname, searchParams} = new URL(request.url, 'http://127.0.0.1');
+    const path = pathname.slice(1);
     let item;
     try {
       item = path === 'ready.html'
           ? ['text/html', '<!doctype html><title>Test window</title>']
-          : respond(path);
+          : respond(path, searchParams.get('lang') ?? undefined);
     } catch (error) {
       response.writeHead(500).end();
       errors.push(String(error));

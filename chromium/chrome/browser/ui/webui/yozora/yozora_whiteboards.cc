@@ -16,6 +16,7 @@
 #include "base/task/thread_pool.h"
 #include "base/time/time.h"
 #include "base/uuid.h"
+#include "chrome/browser/ui/yozora/wording.h"
 #include "url/gurl.h"
 
 #include "base/files/file_enumerator.h"
@@ -248,16 +249,17 @@ std::string AddToWhiteboard(const base::FilePath& dir,
   if (board.empty()) {
     board.Set("id", new_id());
     board.Set("profileId", profile);
-    board.Set("name", "Untitled Whiteboard");
+    board.Set("name", Say("Untitled Whiteboard"));
     board.Set("createdAt", now);
   }
   const auto id = *board.FindString("id");
   auto* items = board.EnsureList("items");
   const auto* name = board.FindString("name");
   const std::string shown =
-      name && !name->empty() ? *name : "Untitled Whiteboard";
+      name && !name->empty() ? *name : Say("Untitled Whiteboard");
   if (items->size() >= 2000)
-    return "“" + shown + "” is full. Nothing more fits on it.";
+    return Say("“{whiteboard}” is full. Nothing more fits on it.",
+               {{"whiteboard", shown}});
   double left = 8000, bottom = 0;
   bool empty = true;
   auto include = [&](double x, double y) {
@@ -310,7 +312,7 @@ std::string AddToWhiteboard(const base::FilePath& dir,
   auto text = base::WriteJson(board);
   if (!text || !WriteWhiteboard(dir, id, *text, previous))
     return {};
-  return "Added to “" + shown + "”";
+  return Say("Added to “{whiteboard}”", {{"whiteboard", shown}});
 }
 
 }  // namespace yozora

@@ -4,9 +4,12 @@
 // Render the standard WebUI modules with a fixture instead of a browser
 // profile. Node 24 supplies the same type erasure for the Linux CI job.
 import assert from 'node:assert/strict';
-import {writeFileSync} from 'node:fs';
+import {readdirSync, writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {browse, resource} from './webui.mjs';
+
+const languages = readdirSync(new URL('../../chromium/chrome/browser/ui/yozora/translations', import.meta.url))
+    .map(name => name.replace('.json', ''));
 
 await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   const go = async (page, selector) => {
@@ -132,6 +135,68 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   await go('welcome', '[data-item=pin]');
   await go('whiteboards', '.wb-item');
   assert.equal(await evaluate(length), 1);
+  // In German nothing may be left in English: a text that is the same in both
+  // languages is one that has no translation, unless it is listed here.
+  const same = new Set(['Yozora 0.1.2', 'Yozora 0.1.1', 'Yozora 0.1.0', 'Chromium 157', 'Whiteboards',
+    'Notebook', '· Personal', 'example.com', 'https://example.com/', 'Reading',
+    '⌘T', '⌘L', '⌘S', '⌘D', 'Untitled Whiteboard', 'Ellipse', 'Ellipse (O)', 'Text', 'Text (T)', 'A']);
+  const texts = () => evaluate(`(() => {
+    const found = new Set([document.title]);
+    const walk = document.createTreeWalker(document.body);
+    for (let n; (n = walk.nextNode());) {
+      if (n.nodeType === Node.TEXT_NODE) found.add(n.data.trim());
+      else if (n.nodeType === Node.ELEMENT_NODE) {
+        for (const name of ['aria-label', 'title', 'placeholder']) found.add(n.getAttribute(name) ?? '');
+      }
+    }
+    return [...found].filter(text => /[a-z]{2}/i.test(text) && !/^(Colour |Farbe )?#/.test(text));
+  })()`);
+  const open = {
+    'welcome': ['[data-item=pin]', async () => {
+      await evaluate('document.querySelector("[data-item=pin] button").click()');
+      await wait('!!document.querySelector(".welcome-bar input")');
+    }],
+    'welcome&manual&starting': ['[data-item=pin]'],
+    'archive': ['.archive-open'],
+    'changelog&version=0.1.2': ['.changelog-version'],
+    'settings&private=1': ['.own-page-button'],
+    'whiteboards&private=1': ['.own-page-foot'],
+    'whiteboards&scene=board': ['.wb-tools', async () => {
+      await evaluate('document.querySelector("button[title$=\'(R)\']").click()');
+      await wait('!!document.querySelector(".wb-style")');
+    }],
+    'whiteboards': ['.wb-item', async () => {
+      await evaluate('document.querySelector(".wb-export-button").click()');
+      await wait('document.querySelectorAll(".wb-menu button").length === 3');
+    }],
+  };
+  for (const [name, [selector, act]] of Object.entries(open)) {
+    const seen = [];
+    for (const language of ['en', 'de']) {
+      await go(name + '&lang=' + language, selector);
+      await act?.();
+      assert.equal(await evaluate('document.documentElement.lang'), language);
+      seen.push(await texts());
+      if (language === 'de') await screenshot('de-' + name.replace(/\W+/g, '-'));
+    }
+    assert.deepEqual(seen[1].filter(text => seen[0].includes(text) && !same.has(text)), [], name);
+  }
+  await go('changelog&version=0.1.2&lang=de', '.changelog-version');
+  assert.equal(await evaluate('document.querySelector(".changelog-version span").textContent'), '19. November 2026');
+  await go('archive&lang=de', '.archive-open');
+  await wait('document.body.innerText.includes("Ein Tab, den du einen Tag nicht angesehen hast")');
+  // Texts are longer in many languages, and have to fit as well. In some the
+  // page is mirrored.
+  await size(390);
+  for (const language of languages) {
+    for (const name of ['welcome', 'archive', 'changelog']) {
+      await go(name + '&lang=' + language, '.own-page-column');
+      await wait('document.documentElement.scrollWidth <= innerWidth');
+    }
+    assert.equal(await evaluate('getComputedStyle(document.querySelector(".own-page-column")).direction'),
+        ['ar', 'fa', 'he', 'ur'].includes(language) ? 'rtl' : 'ltr');
+    await screenshot('changelog-' + language);
+  }
   assert.deepEqual(errors, []);
-  console.log('Passed settings shortcuts, themes, narrow layout, private mode, archive, changelog, welcome and board editing.');
+  console.log('Passed settings shortcuts, themes, narrow layout, private mode, archive, changelog, welcome, board editing and every language.');
 });

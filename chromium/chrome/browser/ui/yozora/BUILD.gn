@@ -1,6 +1,119 @@
 # Copyright 2026 The Yozora Authors
 # SPDX-License-Identifier: GPL-3.0-only
 
+# Every language that the browser comes in, other than American English.
+yozora_languages = [
+  "af",
+  "am",
+  "ar",
+  "as",
+  "az",
+  "be",
+  "bg",
+  "bn",
+  "bs",
+  "ca",
+  "cs",
+  "cy",
+  "da",
+  "de",
+  "el",
+  "en-GB",
+  "es",
+  "es-419",
+  "et",
+  "eu",
+  "fa",
+  "fi",
+  "fil",
+  "fr",
+  "fr-CA",
+  "gl",
+  "gu",
+  "he",
+  "hi",
+  "hr",
+  "hu",
+  "hy",
+  "id",
+  "is",
+  "it",
+  "ja",
+  "ka",
+  "kk",
+  "km",
+  "kn",
+  "ko",
+  "ky",
+  "lo",
+  "lt",
+  "lv",
+  "mk",
+  "ml",
+  "mn",
+  "mr",
+  "ms",
+  "my",
+  "nb",
+  "ne",
+  "nl",
+  "or",
+  "pa",
+  "pl",
+  "pt-BR",
+  "pt-PT",
+  "ro",
+  "ru",
+  "si",
+  "sk",
+  "sl",
+  "sq",
+  "sr",
+  "sr-Latn",
+  "sv",
+  "sw",
+  "ta",
+  "te",
+  "th",
+  "tr",
+  "uk",
+  "ur",
+  "uz",
+  "vi",
+  "zh-CN",
+  "zh-HK",
+  "zh-TW",
+  "zu",
+]
+
+action("pack_translations") {
+  script = "pack_translations.py"
+  inputs = []
+  foreach(language, yozora_languages) {
+    inputs += [ "translations/$language.json" ]
+  }
+  outputs = [ "$target_gen_dir/translations.cc" ]
+  args = rebase_path(outputs + inputs, root_build_dir)
+}
+
+# Yozora's own texts. By itself, so that code without a window can reach it
+# without the rest.
+source_set("wording") {
+  sources = [
+    "$target_gen_dir/translations.cc",
+    "translations.h",
+    "wording.cc",
+    "wording.h",
+  ]
+  deps = [
+    ":pack_translations",
+    "//base:i18n",
+    "//third_party/icu",
+    "//third_party/zlib/google:compression_utils",
+  ]
+  public_deps = [ "//base" ]
+}
+
 source_set("state") {
   sources = [
     "address.cc",
@@ -19,6 +132,7 @@ source_set("state") {
   ]
   deps = [ "//net/base:registry_controlled_domains" ]
   public_deps = [
+    ":wording",
     "//base",
     "//ui/gfx/geometry",
     "//url",
@@ -78,10 +192,12 @@ executable("yozora_state_tests") {
     "address_unittest.cc",
     "whiteboards_unittest.cc",
     "window_layout_unittest.cc",
+    "wording_unittest.cc",
     "workspace_state_unittest.cc",
   ]
   deps = [
     ":state",
+    "//base/test:test_support",
     "//chrome/browser/ui/webui/yozora:whiteboards",
     "//testing/gtest",
     "//testing/gtest:gtest_main",
@@ -91,5 +207,8 @@ executable("yozora_state_tests") {
 executable("yozora_frame_preview") {
   testonly = true
   sources = [ "frame_preview.cc" ]
-  deps = [ ":state" ]
+  deps = [
+    ":state",
+    "//base/test:test_support",
+  ]
 }

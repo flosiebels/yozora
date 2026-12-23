@@ -58,8 +58,8 @@ export function getHtml(this: SettingsYozoraLanguagesElement) {
       <li class="entry">
         <span>${this.nameOf(item)}</span>
         <cr-icon-button iron-icon="cr:close" data-code="${item.code}"
-            title="${labels.removeLanguage(item.displayName)}"
-            aria-label="${labels.removeLanguage(item.displayName)}"
+            title="${labels.remove(item.displayName)}"
+            aria-label="${labels.remove(item.displayName)}"
             @click="${this.onRemoveClick}">
         </cr-icon-button>
       </li>

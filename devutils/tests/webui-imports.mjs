@@ -9,7 +9,7 @@ const pages = new URL('../../chromium/chrome/browser/resources/yozora_shell/', i
 
 registerHooks({
   resolve(specifier, context, next) {
-    if (context.parentURL?.startsWith(pages.href) && ['./whiteboard.js', './color.js'].includes(specifier)) {
+    if (context.parentURL?.startsWith(pages.href) && ['./whiteboard.js', './color.js', './language.js'].includes(specifier)) {
       return next(specifier.replace(/js$/, 'ts'), context);
     }
     return next(specifier, context);

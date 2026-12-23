@@ -166,7 +166,7 @@ index 63f16ac529..9f239c9405 100644
 +  // and not removed.
 +  if (extension->id() == yozora::kUBlockOriginId) {
 +    if (error) {
-+      *error = u"uBlock Origin comes with Yozora and cannot be removed.";
++      *error = l10n_util::GetStringUTF16(IDS_YOZORA_UBLOCK_REQUIRED);
 +    }
 +    return true;
 +  }
@@ -205,7 +205,7 @@ index de14373633..23bb431b22 100644
 +        <!-- uBlock Origin comes with Yozora: Yozora's mark, not a source. -->
 +        <div id="source-indicator">
 +          <img class="yozora-mark" src="chrome://theme/current-channel-logo@2x"
-+              alt="Comes with Yozora" title="Comes with Yozora">
++              alt="$i18n{yozoraIncluded}" title="$i18n{yozoraIncluded}">
 +        </div>
 +      ` : ''}
 +      ${this.data.id !== 'ncmpilanfjcjfimkboaofipndnpjhnii' &&
@@ -239,6 +239,17 @@ index 522e280c93..2441c14aaf 100644
    return compareLocation(a, b) ||
        compare(a.name.toLowerCase(), b.name.toLowerCase()) ||
        compare(a.id, b.id);
+diff --git a/chrome/browser/ui/webui/extensions/extensions_ui.cc b/chrome/browser/ui/webui/extensions/extensions_ui.cc
+--- a/chrome/browser/ui/webui/extensions/extensions_ui.cc
++++ b/chrome/browser/ui/webui/extensions/extensions_ui.cc
+@@ -99,6 +99,7 @@
+       {"cancel", IDS_CANCEL},
+       {"close", IDS_CLOSE},
+       {"clear", IDS_CLEAR},
++      {"yozoraIncluded", IDS_YOZORA_UBLOCK_INCLUDED},
+       {"confirm", IDS_CONFIRM},
+       {"controlledSettingChildRestriction",
+        IDS_CONTROLLED_SETTING_CHILD_RESTRICTION},
 diff --git a/extensions/browser/api/management/management_api.cc b/extensions/browser/api/management/management_api.cc
 index 07e7e01fb5..ef2fad0936 100644
 --- a/extensions/browser/api/management/management_api.cc

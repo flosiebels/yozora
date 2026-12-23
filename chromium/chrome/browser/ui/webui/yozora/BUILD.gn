@@ -189,7 +189,10 @@ source_set("whiteboards") {
     "yozora_whiteboards.cc",
     "yozora_whiteboards.h",
   ]
-  deps = [ "//url" ]
+  deps = [
+    "//chrome/browser/ui/yozora:wording",
+    "//url",
+  ]
   public_deps = [ "//base" ]
 }
 

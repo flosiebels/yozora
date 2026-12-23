@@ -436,6 +436,12 @@ try {
 
     const testing = async (address, expression) =>
       Boolean(await until(() => evaluate(address, expression)));
+    // The browser speaks the language of the Mac it is checked on, and its
+    // pages come with their texts in it. Commands are found by their English
+    // names as well.
+    const texts = JSON.parse(await evaluate(SHELL, 'document.documentElement.dataset.texts'));
+    const say = (english, values = {}) => (texts[english] ?? english)
+        .replace(/\{(\w+)\}/g, (_, name) => values[name]);
     const capture = async (address, label) => {
       if (!process.env.YOZORA_PREVIEW) return;
       const folder = resolve(process.env.YOZORA_PREVIEW);
@@ -757,13 +763,13 @@ try {
         report((await target(scrim))?.type === 'browser_ui',
             'the Peek controls belong to the window');
         await capture(scrim, 'peek');
-        await click(scrim, '[aria-label="Close peek"]');
+        await click(scrim, '[data-action="peek-close"]');
         report(Boolean(await until(async () => !(await target(site + '/peek')))) &&
             Boolean(await target(page)), 'closing the peek leaves the previous page open');
         await peekLink();
         if (await testing(scrim, '!!document.querySelector(".scrim-controls")')) {
           const previewTab = await until(() => target(site + '/peek'));
-          await click(scrim, '[aria-label="Open as tab"]');
+          await click(scrim, '[data-action="peek-open"]');
           report(await testing(SHELL, [
               'Array.from(document.querySelectorAll(".space-pane[data-active] .tab-row-title"))',
               '.map(el => el.innerText).join("|").includes("Check page typed|Check page peek")',
@@ -783,7 +789,8 @@ try {
     if (await testing(OVERLAY, field + '?.value === ""')) {
       await within(OVERLAY, session => session.send('Input.insertText', {text: 'new little'}));
       const action = `[...document.querySelectorAll('.command-bar-row[data-kind=action]')]
-          .find(row => row.querySelector('.command-bar-row-title').innerText === 'New Little Window')`;
+          .find(row => row.querySelector('.command-bar-row-title').innerText ===
+              ${JSON.stringify(say('New Little Window'))})`;
       const available = await testing(OVERLAY, '!!' + action);
       report(available, 'offers New Little Window in the command bar');
       if (available) {
@@ -801,7 +808,8 @@ try {
               'an empty little window uses a blank page without loading the new-tab page');
           await type(input, site + '/little');
           const keep = await testing(little,
-              "document.querySelector('.little-bar-keep')?.innerText === 'Open in 🌙 Personal' && " +
+              "document.querySelector('.little-bar-keep')?.innerText === " +
+              JSON.stringify(say('Open in {space}', {space: '🌙 ' + say('Personal')})) + " && " +
               "document.querySelector('.little-bar-host')?.innerText === " + JSON.stringify(site + '/little'));
           const original = await until(() => target(site + '/little'));
           report(keep && Boolean(original), 'the little bar offers to keep the page in its original space');
@@ -818,15 +826,15 @@ try {
                 await testing(ordinary, 'document.body.innerText.includes("Check page little")') &&
                 (await target(site + '/little'))?.id === original.id,
                 'keeping a little page moves the same live tab into the ordinary window');
-            report(await testing(ordinary, '!!document.querySelector(\'[aria-label="Back"]:disabled\')'),
+            report(await testing(ordinary, '!!document.querySelector(\'[data-action="back"]:disabled\')'),
                 'the hidden placeholder stays out of the kept page history');
             // The very same tab has since loaded a real page. A new, deliberate
             // visit to about:blank must leave its row and Back button available.
             await within(original, session => session.send('Page.navigate', {url: 'about:blank'}));
             const blank = await testing(ordinary,
                 "!!document.querySelector('.space-pane[data-active] .tab-row[data-selected]') && " +
-                "!!document.querySelector('[aria-label=\"Back\"]:enabled')");
-            if (blank) await click(ordinary, '[aria-label="Back"]');
+                "!!document.querySelector('[data-action=\"back\"]:enabled')");
+            if (blank) await click(ordinary, '[data-action="back"]');
             report(blank && Boolean(await until(() => target(site + '/little'))),
                 'visiting about:blank in a kept tab preserves its sidebar row and Back history');
           }
@@ -859,7 +867,8 @@ try {
       }
       return null;
     });
-    const folderCreated = await runAction('new folder', 'New Folder');
+    const newFolder = ['new folder', say('New Folder')];
+    const folderCreated = await runAction(...newFolder);
     const focused = folderCreated && await testing(SHELL, `(() => {
       const input = document.querySelector('.inline-edit:focus');
       return input && document.hasFocus() && input.value.length > 0 &&
@@ -918,7 +927,7 @@ try {
         report(await testing(OVERLAY, '!' + field) && await inPage(),
             'putting the command bar away returns the keyboard to the page');
       }
-      report(await runAction('new folder', 'New Folder', openBar) && Boolean(await inName()),
+      report(await runAction(...newFolder, openBar) && Boolean(await inName()),
           'the name of a new folder has the keyboard while the find bar is open');
       await press(SHELL, 'Enter');
       report(await inPage(), 'finishing that name returns the keyboard to the page');
@@ -944,7 +953,7 @@ try {
     const pin = await control.send('Target.createTarget', {url: site + '/reading'});
     const selected = `document.querySelector('.space-pane[data-active] .tab-row[data-selected]')
         ?.innerText.includes('Check page reading')`;
-    const pinned = await testing(SHELL, selected) && await runAction('pin tab', 'Pin or Unpin Tab') &&
+    const pinned = await testing(SHELL, selected) && await runAction('pin tab', say('Pin or Unpin Tab')) &&
         await testing(SHELL, '!!document.querySelector("[data-drop-list=pinned] .tab-row[data-selected]")');
     report(pinned, 'a pinned tab remains visible');
     if (pinned) {
@@ -962,7 +971,7 @@ try {
         report(false, 'a new tab can open after clearing ordinary tabs');
       }
       const pinRow = '.space-pane[data-active] [data-drop-list=pinned] .tab-row';
-      const reset = pinRow + ' [aria-label="Close and reset tab"]';
+      const reset = pinRow + ` [aria-label="${say('Close and reset tab')}"]`;
       if (await testing(SHELL, '!!document.querySelector(' + JSON.stringify(reset) + ')')) {
         await evaluate(site + '/reading', 'document.title = "Updated reading title"');
         const liveTitle = 'document.querySelector(' + JSON.stringify(pinRow) +
@@ -996,11 +1005,11 @@ try {
         await control.send('Target.createTarget', {url: site + '/ordinary'});
         if (await testing(SHELL, 'document.body.innerText.includes("Check page ordinary")')) {
           await click(SHELL, pinRow);
-          const createdSpace = await testing(SHELL, selected) && await runAction('new space', 'New Space');
+          const createdSpace = await testing(SHELL, selected) && await runAction('new space', say('New Space'));
           if (createdSpace && await testing(SHELL,
               '!!document.querySelector(".space-pane[data-active] .inline-edit:focus")')) {
             await type(SHELL, 'Second space');
-            await click(SHELL, '.space-button[aria-label="Personal"]');
+            await click(SHELL, `.space-button[aria-label="${say('Personal')}"]`);
             report(await testing(SHELL,
                 'document.querySelector(".space-pane[data-active]")?.innerText.includes("Check page ordinary")' +
                 ' && !document.querySelector(".space-pane[data-active] .tab-row[data-selected]")' +
@@ -1020,11 +1029,13 @@ try {
     // A site may be muted before it has played any audio. The requested
     // mute state is useful feedback, but it does not make this a media tab.
     await control.send('Target.createTarget', {url: site + '/silent'});
+    const muteTab = ['mute tab', say('Mute Tab')];
     const silent = await testing(SHELL, 'document.body.innerText.includes("Check page silent")');
-    if (silent && await runAction('mute tab', 'Mute Tab')) {
+    if (silent && await runAction(...muteTab)) {
       await wait(350);
-      if (!await evaluate(SHELL, '!!document.querySelector(\'[aria-label="Unmute tab"]\')')) {
-        await runAction('mute tab', 'Mute Tab');
+      if (!await evaluate(SHELL, '!!document.querySelector(' + JSON.stringify(
+          `[aria-label="${say('Unmute tab')}"]`) + ')')) {
+        await runAction(...muteTab);
       }
       await control.send('Target.createTarget', {url: site + '/foreground'});
       report(await testing(SHELL, 'document.body.innerText.includes("Check page foreground")') &&
@@ -1037,8 +1048,8 @@ try {
     // The Reader button follows the document even when the address stays
     // the same, as it does on a reload or in a second tab on the same URL.
     const article = site + '/article';
-    const read = '[aria-label="Reader view"]';
-    const leave = '[aria-label="Leave reader view"]';
+    const read = `[aria-label="${say('Reader view')}"]`;
+    const leave = `[aria-label="${say('Leave reader view')}"]`;
     const offered = selector => testing(SHELL,
         '!!document.querySelector(' + JSON.stringify(selector) + ')');
     const original = await control.send('Target.createTarget', {url: article});

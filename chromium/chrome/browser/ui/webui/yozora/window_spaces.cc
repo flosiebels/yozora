@@ -17,6 +17,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/webui/yozora/yozora_prefs.h"
 #include "chrome/browser/ui/webui/yozora/yozora_profiles.h"
+#include "chrome/browser/ui/yozora/wording.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/base_window.h"
@@ -102,28 +103,33 @@ void WindowController::RequestSpaceChange(
   auto decision = base::BindOnce(&WindowController::PrepareSpaceChange,
                                  weak_factory_.GetWeakPtr(), std::move(change));
   if (!destination) {
-    Confirm("Delete “" + space->name + "”?",
-            ordinary
-                ? "Its " + base::NumberToString(ordinary) +
-                      (ordinary == 1 ? " tab" : " tabs") +
-                      " will be closed, and any that other windows have open "
-                      "in it. "
-                      "This cannot be undone."
-                : "Any tabs that other windows have open in it will be closed. "
-                  "This cannot be undone.",
-            std::move(decision));
+    Confirm(
+        Say("Delete “{space}”?", {{"space", space->name}}),
+        ordinary
+            ? SayCount("Its {count} tab will be closed, and any that other "
+                       "windows have open in it. This cannot be undone.",
+                       "Its {count} tabs will be closed, and any that other "
+                       "windows have open in it. This cannot be undone.",
+                       ordinary)
+            : Say("Any tabs that other windows have open in it will be closed. "
+                  "This cannot be undone."),
+        std::move(decision));
     return;
   }
   if (!state.Owns(id) || open) {
-    const std::string subject =
-        !state.Owns(id) ? "The tabs that are open in it"
-                        : "Its " + base::NumberToString(open) +
-                              (open == 1 ? " open tab" : " open tabs");
     Confirm(
-        "Give “" + space->name + "” to another profile?",
-        subject +
-            " will be closed: a page has the logins of the profile it "
-            "was opened in, and cannot change profiles. What is pinned stays.",
+        Say("Give “{space}” to another profile?", {{"space", space->name}}),
+        !state.Owns(id)
+            ? Say("The tabs that are open in it will be closed: a page has the "
+                  "logins of the profile it was opened in, and cannot change "
+                  "profiles. What is pinned stays.")
+            : SayCount("Its {count} open tab will be closed: a page has the "
+                       "logins of the profile it was opened in, and cannot "
+                       "change profiles. What is pinned stays.",
+                       "Its {count} open tabs will be closed: a page has the "
+                       "logins of the profile it was opened in, and cannot "
+                       "change profiles. What is pinned stays.",
+                       open),
         std::move(decision));
     return;
   }
@@ -135,7 +141,7 @@ void WindowController::PrepareSpaceChange(std::unique_ptr<SpaceChange> change,
   if (!accepted)
     return;
   if (change->original != workspace_.state().Serialize()) {
-    Toast("The space changed. Please try again.");
+    Toast(Say("The space changed. Please try again."));
     return;
   }
   if (change->destination && change->destination->empty()) {
@@ -148,7 +154,7 @@ void WindowController::PrepareSpaceChange(std::unique_ptr<SpaceChange> change,
               if (!self)
                 return;
               if (key.empty()) {
-                self->Toast("The browser could not make a profile");
+                self->Toast(Say("The browser could not make a profile"));
                 return;
               }
               change->destination = key == "Default" ? "default" : key;
@@ -190,14 +196,14 @@ void WindowController::ApplySpaceChange(std::unique_ptr<SpaceChange> change,
        (change->destination
             ? receiving->state().profile() != *change->destination
             : !receiving->state().Owns(change->show)))) {
-    Toast("The browser could not open that profile");
+    Toast(Say("The browser could not open that profile"));
     return;
   }
   auto windows = change->Windows();
   if (state.Serialize() != change->original ||
       !std::ranges::all_of(
           windows, [&](const auto& w) { return change->Includes(w); })) {
-    Toast("The space changed. Please try again.");
+    Toast(Say("The space changed. Please try again."));
     return;
   }
   auto updated = state.AfterSpaceChange(change->space.id, change->destination);

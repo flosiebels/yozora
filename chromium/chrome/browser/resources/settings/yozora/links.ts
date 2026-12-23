@@ -6,7 +6,6 @@ import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import '../controls/settings_toggle_button.js';
 import '../settings_page/settings_section.js';
 
-import {loadTimeData} from '../i18n_setup.js';
 import {labels} from './strings.js';
 import {getHtml} from './links.html.js';
 import {stillness} from './look.js';
@@ -54,7 +53,7 @@ export class SettingsYozoraLinksElement extends YozoraSectionElement {
   }
 
   protected removeTitle(pattern: string) {
-    return loadTimeData.getString('remove') + ' ' + pattern;
+    return labels.remove(pattern);
   }
 
   protected async onLittleChange(event: CustomEvent<boolean>) {

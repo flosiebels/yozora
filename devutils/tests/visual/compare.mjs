@@ -102,7 +102,7 @@ const small = [
 async function boardAction({tab, wait, evaluate}, action) {
   await wait('!!document.querySelector(".wb-tools")');
   const pick = label => evaluate(
-    'Array.from(document.querySelectorAll("button")).find(el => el.getAttribute("aria-label") === ' +
+    'Array.from(document.querySelectorAll("button")).find(el => el.getAttribute("aria-label")?.replace("Colour", "Color") === ' +
     JSON.stringify(label) + ').click()');
   await pick(action === 'text' ? 'Text' : action === 'pen' ? 'Draw' : 'Rectangle');
   await delay(50);
@@ -115,7 +115,7 @@ async function boardAction({tab, wait, evaluate}, action) {
   await delay(70);
   if (action === 'styled') {
     await pick('Light fill');
-    await pick('Colour #ff6b6b');
+    await pick('Color #ff6b6b');
   }
   if (action === 'export') await evaluate("document.querySelector('.wb-export-button').click()");
   if (action === 'zoom') await pick('Zoom in');
@@ -247,9 +247,11 @@ const flags = ['--num-raster-threads=1', '--disable-partial-raster',
   '--disable-gpu-rasterization', '--disable-threaded-scrolling',
   '--disable-threaded-animation', '--disable-gpu', '--run-all-compositor-stages-before-draw'];
 
-await browse(path => Object.hasOwn(files, path) ? files[path] : resource(path), async browser => {
+await browse((path, language) => Object.hasOwn(files, path) ? files[path] : resource(path, language), async browser => {
   await browser.tab('Runtime.enable');
   await browser.tab('Page.enable');
+  // The archived pages write dates in the language of the Mac.
+  await browser.tab('Emulation.setLocaleOverride', {locale: 'en-US'});
   // A board from a previous drawing must never leak into an empty-state case.
   await browser.tab('Page.addScriptToEvaluateOnNewDocument', {
     source: 'if (location.origin === ' + JSON.stringify(browser.origin) +

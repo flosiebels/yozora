@@ -10,6 +10,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/webui/yozora/yozora_whiteboards.h"
+#include "chrome/browser/ui/yozora/wording.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
@@ -42,8 +43,8 @@ void WindowController::BeginBoardAction(std::string id, bool capture) {
   auto* page = TabContents(id);
   if (workspace_.IsPrivate() || !page || id != selected_ ||
       !page->GetLastCommittedURL().SchemeIsHTTPOrHTTPS()) {
-    Toast(capture ? "There is no page here to take a picture of"
-                  : "There is no page here to put on a whiteboard");
+    Toast(capture ? Say("There is no page here to take a picture of")
+                  : Say("There is no page here to put on a whiteboard"));
     return;
   }
   if (capture) {
@@ -85,8 +86,9 @@ void WindowController::SaveBoardCard(std::string id,
         if (!self)
           return;
         if (message.empty())
-          message = capture ? "No picture could be taken of this page"
-                            : "There is no page here to put on a whiteboard";
+          message = capture
+                        ? Say("No picture could be taken of this page")
+                        : Say("There is no page here to put on a whiteboard");
         self->Toast(std::move(message));
       },
       weak_factory_.GetWeakPtr(), part.has_value());

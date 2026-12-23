@@ -12,6 +12,8 @@
  * old: it knows when it was built.
  */
 
+import {counted, text} from './language.js';
+
 const DAY = 86_400_000;
 
 /** From this many days on, a build says that a newer one is likely out. */
@@ -23,13 +25,6 @@ export const BUILD_IS_OLD_AFTER_DAYS = 56;
 export function buildAgeDays(builtAt: number | null, now: number): number {
   if (builtAt === null || !Number.isFinite(builtAt) || builtAt <= 0 || builtAt > now) return 0;
   return Math.floor((now - builtAt) / DAY);
-}
-
-/** An age as it is said: "4 weeks", "3 months". */
-export function buildAgeLabel(days: number): string {
-  if (days < 14) return days === 1 ? '1 day' : `${days} days`;
-  if (days < 84) return `${Math.floor(days / 7)} weeks`;
-  return `${Math.floor(days / 30)} months`;
 }
 
 export interface BuildNote {
@@ -44,17 +39,16 @@ export interface BuildNote {
 /** What a build of this age says of itself, or nothing while it is new enough. */
 export function buildNote(days: number): BuildNote | null {
   if (days < BUILD_AGES_AFTER_DAYS) return null;
-  const age = buildAgeLabel(days);
-  if (days < BUILD_IS_OLD_AFTER_DAYS) {
-    return {
-      level: 'aging',
-      short: `This build is ${age} old`,
-      long: `This build is ${age} old. Chromium has very likely fixed security bugs since: get a newer build of Yozora where you got this one.`,
-    };
-  }
-  return {
+  const short = days < 84 ?
+      counted(Math.floor(days / 7), 'This build is {count} week old', 'This build is {count} weeks old') :
+      counted(Math.floor(days / 30), 'This build is {count} month old', 'This build is {count} months old');
+  return days < BUILD_IS_OLD_AFTER_DAYS ? {
+    level: 'aging',
+    short,
+    long: text('{age}. Chromium has very likely fixed security bugs since: get a newer build of Yozora where you got this one.', {age: short}),
+  } : {
     level: 'old',
-    short: `This build is ${age} old`,
-    long: `This build is ${age} old, and has none of the security fixes Chromium has made since. It should not be used on the open web any more: get a newer build of Yozora where you got this one.`,
+    short,
+    long: text('{age}. It has none of the security fixes Chromium has made since, and should not be used on the open web any more: get a newer build of Yozora where you got this one.', {age: short}),
   };
 }

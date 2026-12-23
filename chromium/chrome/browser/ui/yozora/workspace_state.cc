@@ -13,6 +13,7 @@
 #include "base/strings/string_util.h"
 #include "base/uuid.h"
 #include "base/version.h"
+#include "chrome/browser/ui/yozora/wording.h"
 
 namespace yozora {
 namespace {
@@ -138,7 +139,7 @@ void WorkspaceState::Load(std::string_view stored) {
     needs_initial_space_ = false;
     data_.clear();
     data_.EnsureList("spaces")->Append(
-        NewSpace(profile_, NewId("s_"), "Private", "🕶️"));
+        NewSpace(profile_, NewId("s_"), Say("Private"), "🕶️"));
     UpdateSpaces();
     return;
   }
@@ -165,7 +166,7 @@ void WorkspaceState::Load(std::string_view stored) {
     needs_initial_space_ = true;
     const bool first = profile_ == kDefault && !Find("s_personal");
     data_.EnsureList("spaces")->Append(NewSpace(
-        profile_, first ? "s_personal" : NewId("s_"), "Personal", "🌙"));
+        profile_, first ? "s_personal" : NewId("s_"), Say("Personal"), "🌙"));
     UpdateSpaces();
   }
 }
@@ -224,7 +225,7 @@ std::string WorkspaceState::Add(std::string name) {
       std::to_array({"🌙", "⭐", "🪐", "☄️", "🌌", "🔭", "🌠", "🛰️"});
   std::string id = NewId("s_");
   data_.EnsureList("spaces")->Append(
-      NewSpace(profile_, id, name.empty() ? "New Space" : std::move(name),
+      NewSpace(profile_, id, name.empty() ? Say("New Space") : std::move(name),
                icons[spaces_.size() % icons.size()]));
   UpdateSpaces();
   return id;
@@ -369,7 +370,7 @@ std::vector<Shortcut> WorkspaceState::ReadShortcuts(
           if (folder.is_dict() && StringOr(folder.GetDict(), "id") == id &&
               StringOr(folder.GetDict(), "spaceId") == space) {
             Shortcut entry{id,
-                           StringOr(folder.GetDict(), "name", "Folder"),
+                           StringOr(folder.GetDict(), "name", Say("Folder")),
                            GURL(),
                            {},
                            true};

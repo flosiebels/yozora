@@ -1,6 +1,8 @@
 // Copyright 2026 The Yozora Authors
 // SPDX-License-Identifier: GPL-3.0-only
 
+import {text} from './language.js';
+
 const isFolderId = (id)=>id.startsWith('f_');
 let commit;
 const DRAG_THRESHOLD = 5;
@@ -17,7 +19,7 @@ function setDragging(value) {
     const empty = document.createElement('div');
     empty.className = 'favorites-empty squircle';
     empty.dataset.dropList = 'favorites';
-    empty.textContent = 'Drop here to add to Favorites';
+    empty.textContent = text('Drop here to add to Favorites');
     anchor.append(empty);
     document.querySelector('.space-strip')?.before(anchor);
 }

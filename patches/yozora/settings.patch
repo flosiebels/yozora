@@ -94,7 +94,7 @@ diff --git a/chrome/browser/resources/settings/BUILD.gn b/chrome/browser/resourc
    ]
  
    if (is_chromeos) {
-@@ -777,13 +799,22 @@ build_webui("build") {
+@@ -777,13 +799,23 @@ build_webui("build") {
      "site_settings/site_settings_shared_lit.css",
      "site_settings/zoom_levels.css",
      "system_page/system_page.css",
@@ -107,11 +107,12 @@ diff --git a/chrome/browser/resources/settings/BUILD.gn b/chrome/browser/resourc
      "//components/autofill/core/browser/data_model/autofill_ai:mojo_bindings_ts__generator",
    ]
    mojo_files = [
-+    # Reuse the shell's themes, build age and uBlock helpers with the same
-+    # bindings.
++    # Reuse the shell's themes, language, build age and uBlock helpers with
++    # the same bindings.
 +    "//chrome/browser/resources/yozora_shell/blocker.ts",
 +    "//chrome/browser/resources/yozora_shell/build.ts",
 +    "//chrome/browser/resources/yozora_shell/color.ts",
++    "//chrome/browser/resources/yozora_shell/language.ts",
 +    "//chrome/browser/resources/yozora_shell/theme.ts",
 +    "$root_gen_dir/chrome/browser/ui/webui/yozora/yozora_page.mojom-webui.ts",
      "$root_gen_dir/chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom-webui.ts",
@@ -2638,6 +2639,16 @@ diff --git a/chrome/browser/resources/settings/system_page/system_page.html.ts b
        </div>
        <div class="flex cr-row-text" ?hidden="${!this.proxyPref_?.extensionId}">
          $i18n{proxySettingsExtensionLabel}
+diff --git a/chrome/browser/resources/settings/settings.html b/chrome/browser/resources/settings/settings.html
+--- a/chrome/browser/resources/settings/settings.html
++++ b/chrome/browser/resources/settings/settings.html
+@@ -1,5 +1,6 @@
+ <!doctype html>
+ <html dir="$i18n{textdirection}" lang="$i18n{language}" class="loading"
++    data-texts="$i18n{yozoraTexts}"
+     $i18n{webuiRefresh2026} $i18n{settingsRefresh2026} $i18n{roundedIconsAttribute} $i18n{webuiRoundedIconsAttribute}>
+ <head>
+   <meta charset="utf-8">
 diff --git a/chrome/browser/ui/webui/settings/BUILD.gn b/chrome/browser/ui/webui/settings/BUILD.gn
 --- a/chrome/browser/ui/webui/settings/BUILD.gn
 +++ b/chrome/browser/ui/webui/settings/BUILD.gn
@@ -2657,11 +2668,12 @@ diff --git a/chrome/browser/ui/webui/settings/BUILD.gn b/chrome/browser/ui/webui
      "//chrome/browser/safe_browsing",
      "//chrome/browser/search_engines",
      "//chrome/browser/serial",
-@@ -316,6 +318,7 @@ source_set("impl") {
+@@ -316,6 +318,8 @@ source_set("impl") {
      "//chrome/browser/ui/webui/sanitized_image:sanitized_image_source",
      "//chrome/browser/ui/webui/settings/search",
      "//chrome/browser/ui/webui/version",
 +    "//chrome/browser/ui/webui/yozora",
++    "//chrome/browser/ui/yozora:wording",
      "//chrome/browser/universal_optout",
      "//chrome/browser/usb",
      "//chrome/browser/user_education",
@@ -2680,15 +2692,16 @@ diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provide
 diff --git a/chrome/browser/ui/webui/settings/settings_ui.cc b/chrome/browser/ui/webui/settings/settings_ui.cc
 --- a/chrome/browser/ui/webui/settings/settings_ui.cc
 +++ b/chrome/browser/ui/webui/settings/settings_ui.cc
-@@ -100,6 +100,7 @@
+@@ -100,6 +100,8 @@
  #include "chrome/browser/ui/webui/settings/shared_settings_localized_strings_provider.h"
  #include "chrome/browser/ui/webui/settings/site_settings_handler.h"
  #include "chrome/browser/ui/webui/theme_source.h"
 +#include "chrome/browser/ui/webui/yozora/yozora_settings_handler.h"
++#include "chrome/browser/ui/yozora/wording.h"
  #include "chrome/browser/universal_optout/universal_optout_service_factory.h"
  #include "chrome/common/channel_info.h"
  #include "chrome/common/chrome_features.h"
-@@ -108,6 +109,7 @@
+@@ -108,6 +110,7 @@
  #include "chrome/grit/generated_resources.h"
  #include "chrome/grit/settings_resources.h"
  #include "chrome/grit/settings_resources_map.h"
@@ -2696,7 +2709,7 @@ diff --git a/chrome/browser/ui/webui/settings/settings_ui.cc b/chrome/browser/ui
  #include "components/account_manager_core/account_manager_facade.h"
  #include "components/autofill/content/browser/content_autofill_client.h"
  #include "components/autofill/core/browser/at_memory/at_memory_enablement_util.h"
-@@ -244,6 +246,15 @@ std::string_view GetAiSettingsSection(
+@@ -244,6 +247,15 @@ std::string_view GetAiSettingsSection(
  
  using optimization_guide::UserVisibleFeatureKey;
  
@@ -2712,17 +2725,18 @@ diff --git a/chrome/browser/ui/webui/settings/settings_ui.cc b/chrome/browser/ui
  // static
  void SettingsUI::RegisterProfilePrefs(
      user_prefs::PrefRegistrySyncable* registry) {
-@@ -499,6 +510,9 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
+@@ -499,6 +511,10 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
  
    webui::SetupWebUIDataSource(html_source, kSettingsResources,
                                IDR_SETTINGS_SETTINGS_HTML);
 +  html_source->AddResourcePath("yozora/icons.png", IDR_YOZORA_SHELL_ICONS_PNG);
 +  html_source->AddBoolean("showExperimentalPage",
 +                          yozora::SettingsHandler::HasExperiments(profile));
++  html_source->AddString("yozoraTexts", yozora::Translations());
  
  #if !BUILDFLAG(OPTIMIZE_WEBUI)
    html_source->AddResourcePaths(kSettingsSharedResources);
-@@ -750,6 +764,12 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
+@@ -750,6 +766,12 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
  
  SettingsUI::~SettingsUI() = default;
  

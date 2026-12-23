@@ -5,6 +5,7 @@ import {editBoard} from './board_editor.js';
 import {button} from './board_tools.js';
 import {box} from './board_view.js';
 import type {Whiteboard} from './whiteboard.js';
+import {text} from './language.js';
 import {boardName, MAX_NAME, readWhiteboard, withAddedSince} from './whiteboard.js';
 import type {PageHandlerInterface} from './yozora_page.mojom-webui.js';
 
@@ -25,12 +26,12 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
   const read = async () => {
     const {texts} = await handler.readWhiteboards();
     const result = new Map<string, Whiteboard>();
-    for (const text of texts) {
+    for (const file of texts) {
       try {
-        const board = readWhiteboard(JSON.parse(text));
+        const board = readWhiteboard(JSON.parse(file));
         if (board) result.set(board.id, board);
       } catch {
-        notify('A damaged board was left unchanged on disk.');
+        notify(text('A damaged board was left unchanged on disk.'));
       }
     }
     return result;
@@ -48,9 +49,9 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
     let known = previous?.updatedAt ?? 0;
     for (let attempt = 0; attempt < 2; ++attempt) {
       board.updatedAt = Math.max(known + 1, board.updatedAt);
-      const text = JSON.stringify(board);
-      if ((await handler.writeWhiteboard(board.id, text, known)).done) {
-        saved.set(board.id, JSON.parse(text));
+      const json = JSON.stringify(board);
+      if ((await handler.writeWhiteboard(board.id, json, known)).done) {
+        saved.set(board.id, JSON.parse(json));
         return true;
       }
       if (!previous || attempt) return false;
@@ -91,8 +92,9 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
       const alert = document.createElement('p');
       alert.className = 'wb-unsaved';
       alert.role = 'alert';
-      alert.textContent = 'This whiteboard could not be saved: it has grown too large, or the disk is full. ' +
-          'Its latest changes are lost when this window is closed. Taking things off it may help.';
+      alert.textContent = text(
+          'This whiteboard could not be saved: it has grown too large, or the disk is full. ' +
+              'Its latest changes are lost when this window is closed. Taking things off it may help.');
       tabs.after(alert);
     }
     tabs.replaceChildren();
@@ -101,14 +103,14 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
       if (active === board) row.dataset['current'] = 'true';
       const pick = button(row, '', '', () => open(board), 'wb-tab-button');
       pick.role = 'tab';
-      pick.title = 'Double-click to rename';
+      pick.title = text('Double-click to rename');
       pick.setAttribute('aria-selected', String(active === board));
       pick.textContent = board.name;
       pick.ondblclick = () => {
         const name = document.createElement('input');
         name.className = 'wb-tab-name';
         name.maxLength = MAX_NAME;
-        name.setAttribute('aria-label', 'Name of the whiteboard');
+        name.setAttribute('aria-label', text('Name of the whiteboard'));
         name.value = board.name;
         name.onkeydown = e => {
           if (e.key === 'Enter') name.blur();
@@ -129,12 +131,12 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
         name.focus();
         name.select();
       };
-      const close = button(row, 'Delete this whiteboard', 'X', async () => {
-        if (board.items.length && !confirm('Delete “' + board.name + '” and everything on it?')) return;
+      const close = button(row, text('Delete this whiteboard'), 'X', async () => {
+        if (board.items.length && !confirm(text('Delete “{whiteboard}” and everything on it?', {whiteboard: board.name}))) return;
         await writing;
         const known = saved.get(board.id)?.updatedAt;
         if (!known || !(await handler.deleteWhiteboard(board.id, known)).done) {
-          notify('Could not delete this whiteboard. It may have changed elsewhere.');
+          notify(text('Could not delete this whiteboard. It may have changed elsewhere.'));
           return;
         }
         boards.delete(board.id);
@@ -143,9 +145,9 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
         if (active === board) open(ordered()[0] ?? null);
         else refreshTabs();
       }, 'wb-tab-close');
-      close.setAttribute('aria-label', 'Delete ' + board.name);
+      close.setAttribute('aria-label', text('Delete {whiteboard}', {whiteboard: board.name}));
     }
-    button(tabs, 'New whiteboard', 'Plus', create, 'wb-tab-new');
+    button(tabs, text('New whiteboard'), 'Plus', create, 'wb-tab-new');
   }
 
   function create() {
@@ -172,13 +174,13 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
       let timeout = 0;
       const tell = (message: string) => {
         panel.querySelector('.wb-said')?.remove();
-        const text = document.createElement('output');
-        text.className = 'wb-said';
-        text.setAttribute('aria-live', 'polite');
-        text.textContent = message;
-        panel.append(text);
+        const said = document.createElement('output');
+        said.className = 'wb-said';
+        said.setAttribute('aria-live', 'polite');
+        said.textContent = message;
+        panel.append(said);
         window.clearTimeout(timeout);
-        timeout = window.setTimeout(() => text.remove(), 2200);
+        timeout = window.setTimeout(() => said.remove(), 2200);
       };
       const stop = editBoard(panel, board, () => persist(board), tell);
       dispose = () => {
@@ -188,9 +190,9 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
     } else {
       const empty = box(page, 'wb-empty');
       const p = document.createElement('p');
-      p.textContent = 'A whiteboard is a board to draw and think on: shapes and arrows, notes, sketches, pages you want to keep in view, and pictures of parts of pages.';
+      p.textContent = text('A whiteboard is a board to draw and think on: shapes and arrows, notes, sketches, pages you want to keep in view, and pictures of parts of pages.');
       empty.append(p);
-      button(empty, '', '', create, 'own-page-button').textContent = 'New Whiteboard';
+      button(empty, '', '', create, 'own-page-button').textContent = text('New Whiteboard');
     }
   }
 

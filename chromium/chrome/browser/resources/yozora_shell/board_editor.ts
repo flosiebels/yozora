@@ -5,6 +5,7 @@ import type {Style, Tool} from './board_tools.js';
 import {controls, keyTool} from './board_tools.js';
 import type {Point} from './board_view.js';
 import {BoardView} from './board_view.js';
+import {text} from './language.js';
 import type {BoardItem, Handle, NoteItem, Rect, TextItem, Whiteboard} from './whiteboard.js';
 import {allowedMove, boardUrl, boundsOf, boundsOfAll, copiesOf, dragHandle, LINE_HEIGHT, MAX_ITEMS, moved, NOTE_COLOR, overlaps, rectFrom, resized, TEXT_SIZES} from './whiteboard.js';
 
@@ -351,7 +352,7 @@ export function editBoard(panel: HTMLElement, board: Whiteboard,
       const transferable = clip.boardId === board.id ?
           clip.items : clip.items.filter(item => item.kind !== 'capture');
       if (transferable.length < clip.items.length) {
-        notify('Pictures of pages stay on their whiteboard');
+        notify(text('Pictures of pages stay on their whiteboard'));
       }
       if (!transferable.length) return;
       clip = {boardId: board.id, items: copiesOf(transferable, uid)};

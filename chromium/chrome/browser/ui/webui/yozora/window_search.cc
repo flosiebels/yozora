@@ -19,6 +19,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/yozora/address.h"
+#include "chrome/browser/ui/yozora/wording.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/web_contents.h"
@@ -37,8 +38,10 @@ constexpr int kAppearance = -8;
 constexpr int kChangelog = -9;
 struct CommandRow {
   int command;
-  std::string_view title;
+  std::string_view english;
   std::string_view key;
+
+  std::string title() const { return Say(english); }
 };
 constexpr CommandRow kCommands[] = {
     {IDC_CLOSE_TAB, "Close Tab", "⌘W"},
@@ -118,23 +121,31 @@ std::vector<CommandRow> MatchingCommands(
   if (words.empty() || (words.size() == 1 && words[0].size() < 2))
     return matches;
   for (const auto& action : kCommands) {
-    auto title = base::ToLowerASCII(action.title);
+    // Its English name finds a command in every language.
+    const auto title =
+        Lowercase(action.title() + " " + std::string(action.english));
     auto parts = base::SplitStringPiece(title, " ", base::TRIM_WHITESPACE,
                                         base::SPLIT_WANT_NONEMPTY);
     if (std::ranges::all_of(words, [&](const auto& word) {
-          return std::ranges::any_of(
-              parts, [&](auto part) { return part.starts_with(word); });
+          return std::ranges::any_of(parts, [&](auto part) {
+            // Not every language has spaces between its words.
+            return part.starts_with(word) ||
+                   (!base::IsStringASCII(word) && part.contains(word));
+          });
         }))
       matches.push_back(action);
   }
   std::ranges::stable_sort(matches, {}, [&](const auto& item) {
-    return std::pair(!base::StartsWith(item.title, words[0],
-                                       base::CompareCase::INSENSITIVE_ASCII),
-                     item.title.size());
+    return std::pair(!Lowercase(item.title()).starts_with(words[0]),
+                     item.title().size());
   });
   if (matches.size() > 2)
     matches.resize(2);
   return matches;
+}
+
+std::string SearchLabel(const std::string& engine) {
+  return Say("Search with {engine}", {{"engine", engine}});
 }
 
 std::string Template(const mojom::SearchEngine& engine) {
@@ -271,7 +282,8 @@ void WindowController::Matches(int version,
     const auto& tab = frame.tabs.at(id);
     const auto row = "tab-" + NumberToString(suggestions_.size()) + "-" +
                      NumberToString(version);
-    suggestions_.push_back({row, "tab", tab.title, "Switch to Tab", tab.icon});
+    suggestions_.push_back(
+        {row, "tab", tab.title, Say("Switch to Tab"), tab.icon});
     actions_[row] = id;
     seen.insert(PageKey(GURL(tab.url)));
   };
@@ -314,12 +326,12 @@ void WindowController::Matches(int version,
     add({"typed",
          "search",
          parsed.search,
-         "Search with " + (engine->name.empty() ? "DuckDuckGo" : engine->name),
+         SearchLabel(engine->name.empty() ? "DuckDuckGo" : engine->name),
          {}},
         dest);
   } else if (!top.empty() || !seen.contains(PageKey(dest))) {
     auto title = EditUrl(dest);
-    add({"typed", "url", title.empty() ? dest.spec() : title, "Open", {}},
+    add({"typed", "url", title.empty() ? dest.spec() : title, Say("Open"), {}},
         dest);
   }
   seen.insert(PageKey(dest));
@@ -346,7 +358,7 @@ void WindowController::Matches(int version,
     suggestions_.insert(suggestions_.begin() + i++,
                         Suggestion{id,
                                    "action",
-                                   std::string(command.title),
+                                   std::string(command.title()),
                                    std::string(command.key),
                                    {}});
   }

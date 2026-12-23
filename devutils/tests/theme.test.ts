@@ -165,7 +165,7 @@ describe('themes', () => {
     const strings = readFileSync(new URL('../../chromium/chrome/browser/resources/settings/' +
         'yozora/strings.ts', import.meta.url), 'utf8');
     for (const name of [...MODES, ...THEMES]) {
-      assert.match(strings, new RegExp(`^    '${name}': text\\('[A-Z][^']+', '[A-Z][^']+'\\),$`, 'm'));
+      assert.match(strings, new RegExp(`^    '${name}': text\\('[A-Z][^']+'\\),$`, 'm'));
     }
   });
 });
