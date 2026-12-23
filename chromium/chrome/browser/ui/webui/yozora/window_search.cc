@@ -29,7 +29,6 @@ using base::NumberToString;
 constexpr int kWelcome = -1;
 constexpr int kArchive = -2;
 constexpr int kWhiteboards = -3;
-constexpr int kDownloads = -4;
 constexpr int kCapture = -5;
 constexpr int kAddPage = -6;
 constexpr int kMakeDefault = -7;
@@ -71,7 +70,7 @@ constexpr CommandRow kCommands[] = {
     {kAppearance, "Change Theme", ""},
     {kWelcome, "Show Welcome Page", ""},
     {kChangelog, "Show What's New", ""},
-    {IDC_SHOW_DOWNLOADS, "Show All Downloads", ""},
+    {IDC_SHOW_DOWNLOADS, "Downloads", "⇧⌘J"},
     {IDC_SHOW_HISTORY, "Show History", "⌘Y"},
     {IDC_SHOW_PASSWORD_MANAGER, "Passwords", ""},
     {IDC_SHOW_BOOKMARK_MANAGER, "Show Bookmarks", "⌥⌘B"},
@@ -80,7 +79,6 @@ constexpr CommandRow kCommands[] = {
     {kAddPage, "Add Page to Whiteboard", "⇧⌘E"},
     {kCapture, "Capture Part of Page", "⇧⌘2"},
     {IDC_BOOKMARK_THIS_TAB, "Bookmark This Page", "⇧⌘D"},
-    {kDownloads, "Downloads", "⇧⌘J"},
     {IDC_FIND, "Find", "⌘F"},
     {IDC_COPY_URL, "Copy URL", "⇧⌘C"},
     {IDC_YOZORA_NEW_SPACE, "New Space", ""},
@@ -410,9 +408,6 @@ void WindowController::Accept(std::string id,
         return;
       case kWhiteboards:
         workspace_.OpenPage("whiteboards");
-        return;
-      case kDownloads:
-        PresentMenu("downloads", {});
         return;
       case kCapture:
         Choose("capture", previous);

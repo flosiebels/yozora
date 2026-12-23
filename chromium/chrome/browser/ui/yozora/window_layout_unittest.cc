@@ -466,5 +466,39 @@ TEST(WindowFrameTest, KeepBothPanesMountedDuringSlide) {
   EXPECT_NE(before.find("\"translate\":\"100% 0\""), std::string::npos);
   EXPECT_NE(after.find("\"translate\":\"-100% 0\""), std::string::npos);
 }
+TEST(WindowLayoutTest, DownloadsShowTheFolderInTheSidebar) {
+  FrameState s;
+  s.metrics.width = 1200;
+  s.metrics.height = 800;
+  s.downloads = true;
+  auto render = [&s] {
+    return base::WriteJson(PaintWindow(Surface::kFrame, s,
+                                       WindowLayout(s.metrics)))
+        .value_or("");
+  };
+  EXPECT_FALSE(render().contains("downloads-card"));
+  auto& list = s.download_list;
+  list.open = true;
+  // Says nothing about the folder before it has been read.
+  EXPECT_TRUE(render().contains("downloads-card"));
+  EXPECT_FALSE(render().contains("No downloads."));
+  list.ready = true;
+  EXPECT_TRUE(render().contains("No downloads."));
+  list.files = {{"a.tar.gz", "a.tar.gz", "14:32 · 2 MB", "Today", "file-icon/a"}};
+  list.running = {{"r", "b.dmg", "1 MB", "", "file-icon/b"}};
+  const auto files = render();
+  EXPECT_FALSE(files.contains("No downloads."));
+  EXPECT_TRUE(files.contains("download-open"));
+  EXPECT_TRUE(files.contains("\"a.tar\""));
+  EXPECT_TRUE(files.contains("\".gz\""));
+  // What is still arriving can be cancelled, not opened.
+  EXPECT_TRUE(files.contains("download-cancel"));
+  EXPECT_FALSE(files.contains("review-download"));
+  list.running.front().blocked = true;
+  EXPECT_TRUE(render().contains("review-download"));
+  list.allowed = false;
+  EXPECT_TRUE(render().contains("download-access"));
+  EXPECT_FALSE(render().contains("download-open"));
+}
 }  // namespace
 }  // namespace yozora

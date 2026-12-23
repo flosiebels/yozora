@@ -22,6 +22,7 @@
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/webui/yozora/yozora_downloads.h"
 #include "chrome/browser/ui/webui/yozora/yozora_find_text.h"
 #include "chrome/browser/ui/webui/yozora/yozora_shell_host.h"
 #include "chrome/browser/ui/webui/yozora/yozora_updater.h"
@@ -79,7 +80,9 @@ void WindowController::Dismiss() {
   } else if (!peek_.empty()) {
     EndPeek(false, false);
     return;
-  } else
+  } else if (downloads_ && downloads_->shown())
+    ShowDownloads(false);
+  else
     floating_ = false;
   Schedule();
 }
@@ -478,7 +481,7 @@ void WindowController::Activate(mojom::GesturePtr e) {
   const auto& name = e->name;
   const auto& id = e->id;
   const auto& text = e->text;
-  if (name.size() > 48 || id.size() > 512 || text.size() > 16384)
+  if (name.size() > 48 || id.size() > 1024 || text.size() > 16384)
     return;
   if (surface == Surface::kScrim && !name.starts_with("peek-") &&
       name != "escape")
@@ -595,6 +598,7 @@ void WindowController::Activate(mojom::GesturePtr e) {
   } else if (name == "hide-floating") {
     floating_ = false;
     instant_ = false;
+    ShowDownloads(false);
   } else if (name == "resize" || name == "reset-width") {
     int width = 230;
     if (name == "resize" && !base::StringToInt(text, &width))
@@ -650,8 +654,22 @@ void WindowController::Activate(mojom::GesturePtr e) {
   else if (name == "home" || name == "collapse")
     Choose(name, id);
   else if (name == "add" || name == "space-menu" || name == "tab-menu" ||
-           name == "folder-menu" || name == "downloads")
+           name == "folder-menu")
     PresentMenu(name, id);
+  else if (name == "downloads" && !workspace_.IsPrivate())
+    ShowDownloads(!downloads_ || !downloads_->shown());
+  else if (name == "downloads" || name == "downloads-page") {
+    // A private window has no sidebar to show them in.
+    ShowDownloads(false);
+    run(IDC_SHOW_DOWNLOADS);
+  } else if (name == "more-downloads") {
+    downloads_rows_ += kDownloadRows;
+  } else if (name == "review-download") {
+    workspace_.OpenPage("blocked-downloads");
+  } else if (name.starts_with("download-")) {
+    ActOnDownload(name.substr(9), id);
+    return;
+  }
   else if (name == "extensions")
     extensions_open_ = !extensions_open_;
   else if (name == "hide-extensions")

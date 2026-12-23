@@ -370,8 +370,8 @@
   align-self: stretch;
 }
 
-/* What was downloaded, at the end of the row once there is something: the
-   sidebar's button, no taller than a tab. */
+/* The way to the downloads, at the end of the row: the sidebar's button, no
+   taller than a tab. */
 .tab-strip .downloads-button {
   width: 28px;
   height: 28px;

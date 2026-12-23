@@ -76,12 +76,14 @@ executable("yozora_state_tests") {
   testonly = true
   sources = [
     "address_unittest.cc",
+    "downloads_unittest.cc",
     "whiteboards_unittest.cc",
     "window_layout_unittest.cc",
     "workspace_state_unittest.cc",
   ]
   deps = [
     ":state",
+    "//chrome/browser/ui/webui/yozora:download_files",
     "//chrome/browser/ui/webui/yozora:whiteboards",
     "//testing/gtest",
     "//testing/gtest:gtest_main",

@@ -282,6 +282,15 @@ export function gestures(root, send) {
       askComposed();
     }, 50);
   });
+  // The rest of a long list comes as it is scrolled to, a part at a time.
+  const asked = new WeakMap();
+  root.addEventListener('scroll', e => {
+    const list = e.target;
+    if (!list.matches?.('.downloads-list[data-more]') || asked.get(list) === list.scrollHeight ||
+        list.scrollHeight - list.scrollTop - list.clientHeight > 600) return;
+    asked.set(list, list.scrollHeight);
+    send('more-downloads');
+  }, {capture: true, passive: true});
   window.addEventListener('keydown', e => {
     if (e.isComposing || e.defaultPrevented) return;
     askComposed();

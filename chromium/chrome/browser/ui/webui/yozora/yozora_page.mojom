@@ -93,7 +93,38 @@ struct BrowserProfile {
   string name;
 };
 
-// Only the trusted archive, welcome and whiteboard pages.
+// All text is ready to be shown. See yozora_downloads.h.
+struct DownloadedFile {
+  string name;
+  string size;
+  string when;
+  string group;
+  // Relative to the page.
+  string icon;
+};
+
+struct RunningDownload {
+  string id;
+  string name;
+  string note;
+  string icon;
+  // Below zero if it is not known.
+  double progress;
+  bool blocked;
+};
+
+struct DownloadsState {
+  // False if macOS does not let Yozora see the folder.
+  bool allowed;
+  array<DownloadedFile> files;
+  array<RunningDownload> running;
+};
+
+interface DownloadsClient {
+  Update(DownloadsState state);
+};
+
+// Only the trusted archive, downloads, welcome and whiteboard pages.
 interface PageHandler {
   OpenDestination(string destination);
   GetPageState() => (PageState state);
@@ -108,6 +139,10 @@ interface PageHandler {
   ReadWhiteboards() => (array<string> texts);
   WriteWhiteboard(string id, string text, double expected) => (bool done);
   DeleteWhiteboard(string id, double expected) => (bool done);
+  WatchDownloads(pending_remote<DownloadsClient> client);
+  // "open", "show", "trash", "cancel", "folder" or "access".
+  ActOnDownload(string action, string id) => (bool done);
+  RefreshDownloads();
 };
 
 // Browser-owned views only. Opening a URL in a tab never registers a surface.

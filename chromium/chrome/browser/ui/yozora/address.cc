@@ -18,6 +18,8 @@ constexpr std::string_view kOwnPage = "chrome://yozora-shell/tab.html?";
 std::string_view OwnTitle(std::string_view name) {
   if (name == "archive")
     return "Archived Tabs";
+  if (name == "downloads")
+    return "Downloads";
   if (name == "changelog")
     return "What’s New";
   if (name == "welcome")

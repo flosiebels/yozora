@@ -31,23 +31,6 @@
 
 namespace yozora {
 namespace {
-std::string Note(const mojom::Download& file) {
-  switch (file.state) {
-    case mojom::Download::State::kFailed:
-      return " (failed)";
-    case mojom::Download::State::kCancelled:
-      return " (cancelled)";
-    case mojom::Download::State::kInProgress:
-      if (file.total_bytes <= 0)
-        return " (downloading)";
-      return " (" +
-             base::NumberToString(static_cast<int>(std::min(
-                 99.0, 100.0 * file.received_bytes / file.total_bytes))) +
-             "%)";
-    case mojom::Download::State::kComplete:
-      return file.can_open ? "" : " (moved or deleted)";
-  }
-}
 std::string Label(std::string text) {
   base::ReplaceSubstringsAfterOffset(&text, 0, "&", "&&");
   return text;
@@ -179,39 +162,6 @@ void WindowController::PresentMenu(std::string name, std::string id) {
     }
     divider();
     row("site-info", "Connection and Permissions…");
-  } else if (name == "downloads") {
-    LookForMissingDownloads();
-    base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
-        FROM_HERE,
-        base::BindOnce(&WindowController::PresentMenu,
-                       weak_factory_.GetWeakPtr(), "files", std::string()),
-        base::Milliseconds(200));
-    return;
-  } else if (name == "files") {
-    auto downloads = GetDownloads();
-    std::string latest;
-    for (const auto& file : downloads) {
-      if (items.size() >= 8)
-        break;
-      if (latest.empty() && file->can_open)
-        latest = file->id;
-      auto label =
-          base::CollapseWhitespace(base::UTF8ToUTF16(file->name), false);
-      if (label.empty())
-        label = u"Download";
-      if (label.size() > 120) {
-        label.resize(119);
-        if (label.back() >= 0xD800 && label.back() <= 0xDBFF)
-          label.pop_back();
-        label += u"…";
-      }
-      row("open " + file->id, base::UTF16ToUTF8(label) + Note(*file),
-          file->can_open);
-    }
-    divider();
-    if (!latest.empty())
-      row("show " + latest, "Show Latest in Finder");
-    row("all", "Show All Downloads");
   }
   if (items.empty())
     return;
@@ -272,13 +222,7 @@ void WindowController::Choose(std::string action, std::string id) {
                   self->Toast("Blocking could not be switched for this page");
               },
               weak_factory_.GetWeakPtr(), id));
-  } else if (action.starts_with("open "))
-    OpenDownload(action.substr(5));
-  else if (action.starts_with("show "))
-    ShowDownloadInFolder(action.substr(5));
-  else if (action == "all")
-    chrome::ExecuteCommand(browser_, IDC_SHOW_DOWNLOADS);
-  else if (action == "make-default") {
+  } else if (action == "make-default") {
     if (workspace_.IsPrivate())
       Toast("Open an ordinary window to make Yozora the default browser");
     else

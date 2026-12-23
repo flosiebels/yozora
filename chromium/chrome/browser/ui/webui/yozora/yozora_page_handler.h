@@ -5,12 +5,15 @@
 #define CHROME_BROWSER_UI_WEBUI_YOZORA_YOZORA_PAGE_HANDLER_H_
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/ui/webui/yozora/yozora_page.mojom.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
+#include "mojo/public/cpp/bindings/remote.h"
 
 class Profile;
 namespace content {
@@ -18,6 +21,7 @@ class WebContents;
 }
 
 namespace yozora {
+class Downloads;
 class Workspace;
 
 class PageHandler final : public mojom::PageHandler {
@@ -48,12 +52,22 @@ class PageHandler final : public mojom::PageHandler {
   void DeleteWhiteboard(const std::string& id,
                         double expected,
                         DeleteWhiteboardCallback callback) override;
+  void WatchDownloads(
+      mojo::PendingRemote<mojom::DownloadsClient> client) override;
+  void ActOnDownload(const std::string& action,
+                     const std::string& id,
+                     ActOnDownloadCallback callback) override;
+  void RefreshDownloads() override;
 
  private:
   Workspace* GetWorkspace() const;
+  void SendDownloads();
   const raw_ptr<content::WebContents> contents_;
   const raw_ptr<Profile> profile_;
   mojo::Receiver<mojom::PageHandler> receiver_;
+  mojo::Remote<mojom::DownloadsClient> downloads_client_;
+  // Made when the downloads page asks for it.
+  std::unique_ptr<Downloads> downloads_;
 };
 
 }  // namespace yozora
