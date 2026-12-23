@@ -8,7 +8,7 @@ import '../controls/settings_toggle_button.js';
 import '../relaunch_confirmation_dialog.js';
 import '../settings_page/settings_section.js';
 
-import {convertLanguageCodeForTranslate} from '../languages_page/languages_util.js';
+import {convertLanguageCodeForChrome, convertLanguageCodeForTranslate} from '../languages_page/languages_util.js';
 import {RelaunchMixinLit, RestartType} from '../relaunch_mixin_lit.js';
 
 import {getHtml} from './languages.html.js';
@@ -18,6 +18,13 @@ import {labels} from './strings.js';
 type Language = chrome.languageSettingsPrivate.Language;
 
 const BLOCKED = 'translate_blocked_languages';
+
+/**
+ * The one code for a language that translation does not tell apart further.
+ * The preference may have it in another form, such as no for nb or iw for he.
+ */
+const plain = (code: string) =>
+    convertLanguageCodeForChrome(convertLanguageCodeForTranslate(code));
 
 /** The own language, if it was already on the list when it was chosen. */
 const LISTED = 'yozora-listed-language';
@@ -43,15 +50,27 @@ export class SettingsYozoraLanguagesElement extends LanguagesElementBase {
   }
 
   protected accessor languages: Language[] = [];
-  /** Languages whose pages are left alone, the own one included. */
+  /** Plain codes of the languages whose pages are left alone, the own one included. */
   protected accessor blocked: string[] = [];
+
+  private readonly onPrefsChanged = (prefs: chrome.settingsPrivate.PrefObject[]) => {
+    const blocked = prefs.find(({key}) => key === BLOCKED);
+    if (blocked) this.blocked = blocked.value.map(plain);
+  };
 
   override async connectedCallback() {
     super.connectedCallback();
+    // Settings may be open in another tab as well.
+    chrome.settingsPrivate.onPrefsChanged.addListener(this.onPrefsChanged);
     const languages = await chrome.languageSettingsPrivate.getLanguageList();
     const byName = new Intl.Collator(document.documentElement.lang);
     this.languages = languages.sort((a, b) => byName.compare(this.nameOf(a), this.nameOf(b)));
     await this.readBlocked();
+  }
+
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    chrome.settingsPrivate.onPrefsChanged.removeListener(this.onPrefsChanged);
   }
 
   /** By its own name first, for whoever can read no other. */
@@ -69,7 +88,7 @@ export class SettingsYozoraLanguagesElement extends LanguagesElementBase {
   }
 
   private get own() {
-    return convertLanguageCodeForTranslate(this.state?.language ?? '');
+    return plain(this.state?.language ?? '');
   }
 
   protected canChoose() {
@@ -94,12 +113,11 @@ export class SettingsYozoraLanguagesElement extends LanguagesElementBase {
   /** Translation tells languages apart, but not their regional variants. */
   protected getAddable() {
     return this.languages.filter(
-        ({code}) => convertLanguageCodeForTranslate(code) === code && code !== this.own &&
-            !this.blocked.includes(code));
+        ({code}) => plain(code) === code && code !== this.own && !this.blocked.includes(code));
   }
 
   private async readBlocked() {
-    this.blocked = (await chrome.settingsPrivate.getPref(BLOCKED)).value;
+    this.blocked = (await chrome.settingsPrivate.getPref(BLOCKED)).value.map(plain);
   }
 
   private async setBlocked(code: string, on: boolean) {
