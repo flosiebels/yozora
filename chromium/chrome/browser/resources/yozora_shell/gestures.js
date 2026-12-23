@@ -188,7 +188,7 @@ export function gestures(root, send) {
   function invoke(el, e) {
     if (!el || el.disabled || el.matches('input')) return;
     const {action, target} = el.dataset;
-    if (!action || ['fewer', 'more', 'harmony', 'resize', 'resize-split'].includes(action)) return;
+    if (!action || ['resize', 'resize-split'].includes(action)) return;
     if (action === 'activate' && el.dataset.nodeId && e.detail !== 0) return;
     if (el.matches('.scrim,[class$="-backdrop"],.little-field-bar')) return;
     let rect;

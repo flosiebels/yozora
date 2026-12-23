@@ -66,6 +66,61 @@ fieldset label:has(:focus-visible) {
   outline-offset: 2px;
 }
 
+/* System, light and dark have a row of their own. Below it are the colours,
+ * each light one above its dark counterpart. */
+:host(settings-yozora-themes) label:nth-of-type(-n + 3) {
+  grid-column: span 2;
+}
+
+.theme {
+  border-radius: 7px;
+  box-shadow: 0 1px 2px #0003, 0 0 0 1px light-dark(#0000001f, #ffffff2e);
+  display: flex;
+  forced-color-adjust: none;
+  height: 58px;
+  overflow: hidden;
+  width: 100%;
+}
+
+/* A window in small: the address, two tabs, the current tab and its page. The
+ * grey underneath stands in for the desktop, which shows through a real one. */
+.window {
+  background:
+    linear-gradient(var(--background) 0 0),
+    light-dark(#e8eaec, #303237);
+  box-sizing: border-box;
+  display: grid;
+  flex: 1;
+  gap: 5px;
+  grid-template: 8px 3px 3px 9px 1fr / min(28px, 36%) 1fr;
+  padding: 5px;
+}
+
+.window span {
+  background: color-mix(in srgb, currentColor 45%, transparent);
+  border-radius: 2.5px;
+  grid-column: 1;
+}
+
+.window .address {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.window .tab {
+  margin-inline-end: 25%;
+}
+
+.window .current {
+  background: light-dark(#fffc, #ffffff40);
+}
+
+.window .page {
+  background: light-dark(#fff, #2b2c30);
+  border-radius: 4px;
+  box-shadow: 0 0 2px #0004;
+  grid-area: 1 / 2 / -1;
+}
+
 .icon {
   aspect-ratio: 1;
   background: url('chrome://settings/yozora/icons.png') no-repeat;
@@ -165,6 +220,10 @@ button:focus-visible,
 @media (max-width: 560px) {
   fieldset {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  :host(settings-yozora-themes) label:nth-of-type(-n + 3) {
+    grid-column: auto;
   }
 
   #site {

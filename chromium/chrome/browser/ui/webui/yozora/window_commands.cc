@@ -67,8 +67,8 @@ void WindowController::Dismiss() {
     actions_.clear();
     ++query_id_;
     suggestion_timer_.Stop();
-  } else if (editing_theme_)
-    editing_theme_.reset();
+  } else if (choosing_icon_)
+    choosing_icon_.reset();
   else if (!editing_.empty())
     editing_.clear();
   else if (extensions_open_)
@@ -307,7 +307,7 @@ bool WindowController::Command(int code) {
     case IDC_YOZORA_NEW_SPLIT: {
       if (!peek_.empty())
         EndPeek(false, false);
-      editing_theme_.reset();
+      choosing_icon_.reset();
       quitting_ = false;
       if ((code == IDC_NEW_TAB && command_ == "new-tab") ||
           (code == IDC_YOZORA_NEW_SPLIT && command_ == "split") ||
@@ -335,7 +335,7 @@ bool WindowController::Command(int code) {
         return false;
       return true;
     case IDC_CLOSE_TAB:
-      if (!command_.empty() || editing_theme_)
+      if (!command_.empty() || choosing_icon_)
         Dismiss();
       else if (!peek_.empty())
         EndPeek(false, false);
@@ -393,11 +393,10 @@ bool WindowController::Command(int code) {
         workspace_.Select(editing_);
       }
       break;
-    case IDC_YOZORA_EDIT_THEME:
+    case IDC_YOZORA_CHANGE_ICON:
       if (sidebar) {
         command_.clear();
-        editing_theme_ =
-            ThemeTarget{workspace_.current(), workspace_.current()};
+        choosing_icon_ = IconTarget{workspace_.current(), workspace_.current()};
       }
       break;
     case IDC_YOZORA_TOGGLE_PIN:
@@ -468,7 +467,7 @@ void WindowController::Activate(mojom::GesturePtr e) {
       name != "escape")
     return;
   if ((name == "accept" || name == "query" || name == "quit" ||
-       name == "ask-quit" || name == "theme" || name == "space-icon") &&
+       name == "ask-quit" || name == "space-icon") &&
       surface != Surface::kOverlay)
     return;
   auto& state = workspace_.state_;
@@ -519,7 +518,7 @@ void WindowController::Activate(mojom::GesturePtr e) {
       SetTabPlaying(id, media.playing());
     }
   } else if (name == "focus-page") {
-    if (command_.empty() && !editing_theme_ && !quitting_ && editing_.empty() &&
+    if (command_.empty() && !choosing_icon_ && !quitting_ && editing_.empty() &&
         extension_.empty())
       FocusPage();
     return;
@@ -697,19 +696,11 @@ void WindowController::Activate(mojom::GesturePtr e) {
                  : name == "notice-cancel" ? mojom::NoticeAnswer::kCancel
                  : name == "notice-link"   ? mojom::NoticeAnswer::kLink
                                            : mojom::NoticeAnswer::kDismiss);
-  } else if ((name == "theme" || name == "space-icon") && editing_theme_) {
-    if (editing_theme_->opened_in != workspace_.current())
-      return;
-    const auto& target = editing_theme_->space;
-    if (name == "theme") {
-      if (id != target)
-        return;
-      auto theme = base::JSONReader::ReadDict(text, base::JSON_PARSE_RFC);
-      if (theme && state.SetTheme(target, *theme))
-        workspace_.Commit();
-    } else if (state.SetIcon(target, id)) {
+  } else if (name == "space-icon" && choosing_icon_) {
+    const auto target = *std::exchange(choosing_icon_, std::nullopt);
+    if (target.opened_in == workspace_.current() &&
+        state.SetIcon(target.space, id))
       workspace_.Commit();
-    }
   } else
     return;
   Schedule();

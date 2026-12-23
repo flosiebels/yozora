@@ -70,15 +70,8 @@ FrameState Scene(std::string_view scene, int width, int height) {
       b.playing = b.audible = scene == "media";
     }
   }
-  base::ListValue colors;
-  if (scene == "theme") {
-    colors.Append("#7c5cff");
-    colors.Append("#f472b6");
-    colors.Append("#2563eb");
-  }
+  state.theme = "system";
   if (scene == "littleorigin") {
-    colors.Append("#2563eb");
-    colors.Append("#2dd4bf");
     state.little_destination = "💼 Work";
     a.url = "http://example.com:8080/the%20sky/tonight";
   }
@@ -90,16 +83,11 @@ FrameState Scene(std::string_view scene, int width, int height) {
     state.command = "new-tab";
   }
   if (scene == "work") {
-    colors.Append("#2563eb");
-    colors.Append("#2dd4bf");
     m.page_visible = false;
     state.current = "s_b";
     state.selected.clear();
     state.back = false;
   }
-  state.theme.Set("colors", std::move(colors));
-  state.theme.Set("opacity", 0.5);
-  state.theme.Set("grain", scene == "theme" ? 0.3 : 0);
   if (scene == "compact" || scene == "floating") {
     m.compact = true;
     m.floating = scene == "floating";
@@ -128,7 +116,7 @@ FrameState Scene(std::string_view scene, int width, int height) {
     const WorkspaceState incognito("private");
     state.spaces.front().name = incognito.First().name;
     state.spaces.front().icon = incognito.First().icon;
-    state.theme = incognito.Theme(incognito.First().id);
+    state.theme = incognito.Theme();
   }
   if (scene.starts_with("little"))
     m.kind = WindowKind::kLittle;
@@ -171,17 +159,9 @@ FrameState Scene(std::string_view scene, int width, int height) {
     m.toast = true;
     state.toast = "Copied URL";
   }
-  if (scene == "editor" || scene == "othereditor") {
+  if (scene == "spaceicon") {
     m.modal = true;
-    state.theme_space = state.current;
-    if (scene == "othereditor") {
-      state.theme_space = "s_b";
-      base::ListValue work;
-      work.Append("#2563eb");
-      work.Append("#2dd4bf");
-      state.editor_theme = state.theme.Clone();
-      state.editor_theme.Set("colors", std::move(work));
-    }
+    state.icon_space = "s_b";
   }
   if (scene == "extensions" || scene == "installed") {
     state.extensions.push_back({"a", "Ad blocker", "", true, false, true});
@@ -289,14 +269,13 @@ int main(int argc, char** argv) {
     return 1;
   base::DictValue output;
   for (std::string_view name : {"default",        "tabs",
-                                "theme",          "compact",
                                 "private",        "little",
                                 "split",          "loading",
                                 "fullscreen",     "work",
                                 "floating",       "peek",
                                 "newtab",         "quit",
                                 "find",           "toast",
-                                "editor",         "extensions",
+                                "spaceicon",      "extensions",
                                 "installed",      "notice",
                                 "folder",         "closed",
                                 "edit",           "busy",
@@ -316,7 +295,7 @@ int main(int argc, char** argv) {
                                 "littleorigin",   "littleempty",
                                 "privatepath",    "privateempty",
                                 "privateopening", "privatedownload",
-                                "privatesplit",   "othereditor",
+                                "privatesplit",   "compact",
                                 "installing",     "checking",
                                 "current",        "failed",
                                 "uncheckable"}) {

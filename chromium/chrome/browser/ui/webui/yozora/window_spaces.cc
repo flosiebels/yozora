@@ -24,7 +24,7 @@
 namespace yozora {
 
 // Capture only ordinary windows of the original profile. Favorites are
-// profile-wide and little windows merely borrow the space's appearance.
+// profile-wide and little windows only name the space they came from.
 struct WindowController::SpaceChange {
   struct Window {
     base::WeakPtr<Workspace> workspace;

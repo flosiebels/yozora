@@ -23,6 +23,7 @@ const fixture = () => {
   const params = new URLSearchParams(location.search);
   const local = params.has('manual');
   const state = {
+    theme: params.get('theme') ?? 'system', accent: '',
     incognito: location.search.includes('private=1'), profile: 'Default',
     archiveHours: 24, searchSuggestions: false,
     spaces: [
@@ -34,6 +35,7 @@ const fixture = () => {
   };
   const writes = [];
   const prefs = {updates: !local, automaticUpdates: true};
+  globalThis.testState = state;
   globalThis.testWrites = writes;
   globalThis.testBlocker = {known: !params.has('starting'), on: true};
   return {

@@ -33,6 +33,7 @@ constexpr int kDownloads = -4;
 constexpr int kCapture = -5;
 constexpr int kAddPage = -6;
 constexpr int kMakeDefault = -7;
+constexpr int kAppearance = -8;
 struct CommandRow {
   int command;
   std::string_view title;
@@ -66,6 +67,7 @@ constexpr CommandRow kCommands[] = {
     {IDC_YOZORA_NEW_SPLIT, "Add Split View", "⌃⇧="},
     {IDC_YOZORA_CLOSE_SPLIT, "Separate Split View", "⌃⇧-"},
     {IDC_OPTIONS, "Settings", "⌘,"},
+    {kAppearance, "Change Theme", ""},
     {kWelcome, "Show Welcome Page", ""},
     {IDC_SHOW_DOWNLOADS, "Show All Downloads", ""},
     {IDC_SHOW_HISTORY, "Show History", "⌘Y"},
@@ -80,7 +82,7 @@ constexpr CommandRow kCommands[] = {
     {IDC_FIND, "Find", "⌘F"},
     {IDC_COPY_URL, "Copy URL", "⇧⌘C"},
     {IDC_YOZORA_NEW_SPACE, "New Space", ""},
-    {IDC_YOZORA_EDIT_THEME, "Edit Space Theme", ""},
+    {IDC_YOZORA_CHANGE_ICON, "Change Space Icon", ""},
     {IDC_YOZORA_NEXT_SPACE, "Next Space", "⌥⌘→"},
     {IDC_YOZORA_PREVIOUS_SPACE, "Previous Space", "⌥⌘←"},
     {IDC_NEW_WINDOW, "New Window", "⌘N"},
@@ -392,6 +394,9 @@ void WindowController::Accept(std::string id,
     if (!base::StringToInt(action, &code))
       return;
     switch (code) {
+      case kAppearance:
+        workspace_.OpenPage("appearance");
+        return;
       case kWelcome:
         workspace_.OpenPage("welcome");
         return;

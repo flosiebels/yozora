@@ -1240,7 +1240,7 @@
   width: var(--yz-icon);
   height: var(--yz-icon);
   flex-shrink: 0;
-  /* Folders take on the space's colour, a little deeper than the text. */
+  /* Folders take on the theme's colour, a little deeper than the text. */
   color: color-mix(in srgb, var(--yz-primary) 65%, var(--yz-text));
 }
 

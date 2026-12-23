@@ -373,12 +373,12 @@ class WindowController final
   bool instant_ = false;
   // The hidden sidebar came out for the update card, and leaves with it.
   bool revealed_for_update_ = false;
-  // The footer menu can edit a different space without switching profiles.
-  struct ThemeTarget {
+  // The footer menu can change the icon of a space of another profile.
+  struct IconTarget {
     std::string space;
     std::string opened_in;
   };
-  std::optional<ThemeTarget> editing_theme_;
+  std::optional<IconTarget> choosing_icon_;
   bool extensions_open_ = false;
   bool panel_closed_by_window_ = false;
   bool quitting_ = false;

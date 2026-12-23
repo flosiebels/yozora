@@ -1,0 +1,106 @@
+// Copyright 2026 The Yozora Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {describe, it} from 'node:test';
+import {resolveTheme, THEMES} from '../../chromium/chrome/browser/resources/yozora_shell/theme.ts';
+
+type Color = [number, number, number];
+const WHITE: Color = [255, 255, 255];
+const COLORED = THEMES.slice(3);
+
+function parse(css: string): {color: Color, alpha: number} {
+  const [r = 0, g = 0, b = 0, alpha = 1] = (css.match(/[\d.]+/g) ?? [0, 0, 0, 0]).map(Number);
+  return {color: [r, g, b], alpha};
+}
+
+/** Paints one colour over another. */
+function over(css: string, ground: Color, strength = 1): Color {
+  const {color, alpha} = parse(css);
+  const mix = (i: 0 | 1 | 2) => color[i] * alpha * strength + ground[i] * (1 - alpha * strength);
+  return [mix(0), mix(1), mix(2)];
+}
+
+/** The contrast ratio of WCAG 2. */
+function contrast(a: Color, b: Color) {
+  const luminance = (color: Color) => {
+    const [r, g, b] = color.map(value => value / 255 <= 0.04045 ?
+        value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4) as Color;
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [light = 0, dark = 0] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+describe('themes', () => {
+  it('starts with the plain ones and has each colour in light and dark', () => {
+    assert.deepEqual(THEMES.slice(0, 3), ['system', 'light', 'dark']);
+    const colors = (mode: string) => COLORED.filter(name => name.startsWith(mode + '-'))
+        .map(name => name.slice(mode.length + 1));
+    // Settings shows them in rows of six, one above the other.
+    assert.equal(colors('light').length, 6);
+    assert.deepEqual(colors('dark'), colors('light'));
+    assert.equal(new Set(THEMES).size, 15);
+    // WorkspaceState::SetTheme takes no longer ones.
+    assert.ok(THEMES.every(name => name.length <= 32));
+  });
+
+  it('is as light or dark as its name says, whatever the system asks for', () => {
+    for (const name of THEMES.slice(1)) {
+      for (const dark of [false, true]) {
+        assert.equal(resolveTheme(name, dark, '').scheme, name.split('-')[0], name);
+      }
+    }
+  });
+
+  it('follows the system, also with a name this version does not know', () => {
+    for (const name of ['system', '', 'light-coral']) {
+      assert.deepEqual(resolveTheme(name, true, '#0a84ff'), resolveTheme('dark', false, '#0a84ff'));
+      assert.deepEqual(resolveTheme(name, false, '#0a84ff'), resolveTheme('light', true, '#0a84ff'));
+    }
+  });
+
+  it('takes the accent of the system only without a colour of its own', () => {
+    for (const name of [...COLORED, 'private']) {
+      assert.deepEqual(resolveTheme(name, false, '#ff0000'), resolveTheme(name, true, '#00ff00'));
+    }
+    assert.notEqual(resolveTheme('dark', true, '#ff0000').primary,
+        resolveTheme('dark', true, '#00ff00').primary);
+  });
+
+  it('keeps private windows apart from every other theme', () => {
+    const {scheme, background} = resolveTheme('private', false, '');
+    assert.equal(scheme, 'dark');
+    assert.equal(parse(background).alpha, 1);
+    assert.ok(!THEMES.includes('private'));
+    assert.ok(THEMES.every(name => resolveTheme(name, true, '').background !== background));
+  });
+
+  it('is readable over any desktop', () => {
+    for (const name of COLORED) {
+      const {scheme, background, text, primary} = resolveTheme(name, false, '');
+      const accent = parse(primary).color;
+      // White labels are put on the accent, on buttons for one.
+      assert.ok(contrast(WHITE, accent) >= 4.5, name + ' accent');
+      // The blurred desktop behind the window, at its darkest and brightest.
+      const desktops: Color[] = scheme === 'dark' ?
+          [[0, 0, 0], [90, 90, 90]] : [[190, 190, 190], WHITE];
+      for (const desktop of desktops) {
+        const ground = over(background, desktop);
+        assert.ok(contrast(over(text, ground), ground) >= 7, name + ' text');
+        // The strength of --yz-text-muted in common.css.
+        assert.ok(contrast(over(text, ground, 0.7), ground) >= 4.5, name + ' muted text');
+        assert.ok(contrast(accent, ground) >= 3, name + ' focus ring');
+      }
+    }
+  });
+
+  it('has a name in Settings', () => {
+    const strings = readFileSync(new URL('../../chromium/chrome/browser/resources/settings/' +
+        'yozora/strings.ts', import.meta.url), 'utf8');
+    for (const name of THEMES) {
+      assert.match(strings, new RegExp(`^    '${name}': text\\('[A-Z][^']+', '[A-Z][^']+'\\),$`, 'm'));
+    }
+  });
+});

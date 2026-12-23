@@ -124,7 +124,7 @@ struct FrameState {
   int find_replacement = 0;
   std::string toast;
   std::string accent;
-  base::DictValue theme;
+  std::string theme;
   bool focused = true;
   bool back = false;
   bool forward = false;
@@ -136,8 +136,8 @@ struct FrameState {
   bool microphone = false;
   bool quitting = false;
   bool ask_to_quit = true;
-  std::string theme_space;
-  base::DictValue editor_theme;
+  // The space whose icon is being chosen.
+  std::string icon_space;
   bool capture = false;
   bool downloads = false;
   bool instant = false;

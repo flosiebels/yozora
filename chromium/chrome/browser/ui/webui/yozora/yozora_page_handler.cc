@@ -14,7 +14,6 @@
 #include "base/containers/flat_set.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
-#include "base/json/json_writer.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/no_destructor.h"
 #include "base/strings/utf_string_conversions.h"
@@ -139,12 +138,7 @@ void PageHandler::GetPageState(GetPageStateCallback callback) {
       profile_->GetPrefs()->GetBoolean(::prefs::kSearchSuggestEnabled);
   if (auto* workspace = GetWorkspace()) {
     const auto& state = workspace->state();
-    for (const auto& value : *state.data().FindList("spaces")) {
-      const auto* entry = value.GetIfDict();
-      if (entry && StringOr(*entry, "id") == workspace->current() &&
-          entry->FindDict("theme"))
-        page->theme = base::WriteJson(*entry->FindDict("theme")).value_or("");
-    }
+    page->theme = workspace->Theme();
     page->archive_hours = state.ArchiveHours();
     for (const auto& space : state.spaces()) {
       page->spaces.push_back(

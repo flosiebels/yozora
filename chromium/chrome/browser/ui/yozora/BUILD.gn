@@ -48,6 +48,7 @@ source_set("impl") {
     "//chrome/browser/resource_coordinator",
     "//chrome/browser/resource_coordinator:mojo_bindings",
     "//chrome/browser/sessions",
+    "//chrome/browser/themes",
     "//chrome/browser/ui:browser_tabstrip",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/navigator",

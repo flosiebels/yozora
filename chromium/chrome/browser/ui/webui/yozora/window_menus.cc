@@ -90,7 +90,7 @@ void WindowController::PresentMenu(std::string name, std::string id) {
     if (!space)
       return;
     row("rename", "Rename…");
-    row("theme", "Edit Theme…");
+    row("icon", "Change Icon…");
     divider();
     row("", "Profile", false);
     for (const auto& profile : BrowserProfiles())
@@ -242,9 +242,9 @@ void WindowController::Choose(std::string action, std::string id) {
     Command(IDC_YOZORA_NEW_SPACE);
   else if (action == "rename")
     editing_ = id;
-  else if (action == "theme" && space) {
+  else if (action == "icon" && space) {
     command_.clear();
-    editing_theme_ = ThemeTarget{id, workspace_.current()};
+    choosing_icon_ = IconTarget{id, workspace_.current()};
   } else if (action == "delete-space" && space) {
     RequestSpaceChange(id, std::nullopt);
     return;

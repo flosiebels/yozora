@@ -16,7 +16,7 @@ index 0756115e09..b7666ef1b0 100644
 +#define IDC_YOZORA_CLEAR_TABS           34905
 +#define IDC_YOZORA_NEW_FOLDER           34906
 +#define IDC_YOZORA_NEW_SPACE            34907
-+#define IDC_YOZORA_EDIT_THEME           34908
++#define IDC_YOZORA_CHANGE_ICON          34908
 +#define IDC_YOZORA_NEXT_SPACE           34909
 +#define IDC_YOZORA_PREVIOUS_SPACE       34910
 +// The spaces by their place in the switcher: nine ids in a row.
@@ -103,8 +103,8 @@ index 49ae288c45..ed5af40ed1 100644
 +        <message name="IDS_YOZORA_NEW_SPACE_MAC" desc="In Title Case: The Mac menu item in the spaces menu that makes a space.">
 +          New Space
 +        </message>
-+        <message name="IDS_YOZORA_EDIT_THEME_MAC" desc="In Title Case: The Mac menu item in the spaces menu that opens the editor for the colours of the space the window is on.">
-+          Edit Space Theme...
++        <message name="IDS_YOZORA_CHANGE_ICON_MAC" desc="In Title Case: The Mac menu item in the spaces menu that opens the icons to choose from for the space the window is on.">
++          Change Space Icon...
 +        </message>
 +        <message name="IDS_YOZORA_NEXT_SPACE_MAC" desc="In Title Case: The Mac menu item in the spaces menu that goes to the next space.">
 +          Next Space
@@ -497,8 +497,8 @@ index 5e507eb268..9715724f1a 100644
 +          .submenu({
 +              Item(IDS_YOZORA_NEW_SPACE_MAC)
 +                  .command_id(IDC_YOZORA_NEW_SPACE),
-+              Item(IDS_YOZORA_EDIT_THEME_MAC)
-+                  .command_id(IDC_YOZORA_EDIT_THEME),
++              Item(IDS_YOZORA_CHANGE_ICON_MAC)
++                  .command_id(IDC_YOZORA_CHANGE_ICON),
 +              Item().is_separator(),
 +              Item(IDS_YOZORA_NEXT_SPACE_MAC)
 +                  .command_id(IDC_YOZORA_NEXT_SPACE),

@@ -3,7 +3,7 @@
 
 import {showBoards} from './boards.js';
 import {watchBlocker} from './blocker.js';
-import {resolveTheme} from './theme.js';
+import {applyTheme} from './theme.js';
 import type {BookmarkEntry, PageState} from './yozora_page.mojom-webui.js';
 import {PageHandler, SettingsHandler} from './yozora_page.mojom-webui.js';
 
@@ -14,21 +14,6 @@ const titles = new Map([
   ['welcome', 'Welcome'], ['whiteboards', 'Whiteboards'],
 ]);
 const page = new URLSearchParams(location.search).get('page') || '';
-const scheme = matchMedia('(prefers-color-scheme: dark)');
-
-function theme(state: PageState) {
-  const values = JSON.parse(state.theme || '{}');
-  const colors = Array.isArray(values?.colors) ?
-      values.colors.filter((color: unknown) =>
-        typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)).slice(0, 3) : [];
-  const resolved = resolveTheme({
-    colors, opacity: Number(values?.opacity) || 0.5, grain: Number(values?.grain) || 0,
-  }, {systemDark: scheme.matches, translucent: true, accent: state.accent || null});
-  const style = document.documentElement.style;
-  style.colorScheme = resolved.scheme;
-  style.setProperty('--yz-text', resolved.text);
-  style.setProperty('--yz-primary', resolved.primary);
-}
 
 function element<K extends keyof HTMLElementTagNameMap>(
     tag: K, style = '', text = ''): HTMLElementTagNameMap[K] {
@@ -294,10 +279,15 @@ async function start() {
     return;
   }
   document.title = title ?? 'Settings';
-  theme(state);
-  scheme.addEventListener('change', () => theme(state));
-  document.addEventListener('visibilitychange', async () => {
-    if (!document.hidden) theme((await handler.getPageState()).state);
+  applyTheme(state.theme, state.accent);
+  // Another theme may have been chosen since, which also switches the scheme.
+  const refresh = async () => {
+    const {state} = await handler.getPageState();
+    applyTheme(state.theme, state.accent);
+  };
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', refresh);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refresh();
   });
   if (!title) {
     const column = element('div', 'own-page-column');

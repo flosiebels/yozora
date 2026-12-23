@@ -48,7 +48,6 @@ build_webui("build") {
     "build.ts",
     "color.ts",
     "theme.ts",
-    "theme_picker.ts",
     "tab.ts",
     "whiteboard.ts",
     "whiteboard_svg.ts",

@@ -54,26 +54,10 @@ base::DictValue NewSpace(const std::string& profile,
   space.Set("name", std::move(name));
   space.Set("icon", std::move(icon));
   space.Set("pinned", base::ListValue());
-  auto* theme = space.EnsureDict("theme");
-  theme->Set("colors", base::ListValue());
-  theme->Set("grain", 0.0);
-  theme->Set("opacity", 0.5);
   if (profile != kDefault) {
     space.Set("profile", profile);
   }
   return space;
-}
-
-std::string Accent(const base::DictValue& space) {
-  const auto* colors = space.FindListByDottedPath("theme.colors");
-  if (colors && !colors->empty() && colors->front().is_string()) {
-    const auto& value = colors->front().GetString();
-    if (value.size() == 7 && value[0] == '#' &&
-        std::ranges::all_of(value.substr(1), base::IsHexDigit<char>)) {
-      return value;
-    }
-  }
-  return {};
 }
 
 }  // namespace
@@ -115,18 +99,14 @@ bool OrderAdjacent(std::vector<std::string>& order,
   return true;
 }
 
-bool ValidTheme(const base::DictValue& theme) {
-  const auto* colors = theme.FindList("colors");
-  auto opacity = theme.FindDouble("opacity");
-  auto grain = theme.FindDouble("grain");
-  if (!colors || colors->size() > 3 || !opacity || !grain || *opacity < 0.3 ||
-      *opacity > 0.8 || *grain < 0 || *grain > 1)
-    return false;
-  return std::ranges::all_of(*colors, [](const base::Value& color) {
-    const auto* text = color.GetIfString();
-    return text && text->size() == 7 && text->front() == '#' &&
-           std::ranges::all_of(text->substr(1), base::IsHexDigit<char>);
-  });
+std::optional<ThemeMode> ModeOf(std::string_view theme) {
+  if (theme == "system")
+    return ThemeMode::kSystem;
+  if (theme == "light" || theme.starts_with("light-"))
+    return ThemeMode::kLight;
+  if (theme == "dark" || theme.starts_with("dark-"))
+    return ThemeMode::kDark;
+  return std::nullopt;
 }
 
 std::string NewId(std::string_view prefix) {
@@ -151,16 +131,13 @@ WorkspaceState::~WorkspaceState() = default;
 
 void WorkspaceState::Load(std::string_view stored) {
   if (profile_ == "private") {
-    // Private windows always start with their own uncoloured, dark space.
-    // They neither import regular spaces nor produce a saved document.
+    // Private windows always start with a space of their own. They neither
+    // import regular spaces nor produce a saved document.
     writable_ = false;
     needs_initial_space_ = false;
     data_.clear();
-    auto space = NewSpace(profile_, NewId("s_"), "Private", "🕶️");
-    auto* theme = space.EnsureDict("theme");
-    theme->EnsureList("colors")->Append("#17151c");
-    theme->Set("opacity", 0.8);
-    data_.EnsureList("spaces")->Append(std::move(space));
+    data_.EnsureList("spaces")->Append(
+        NewSpace(profile_, NewId("s_"), "Private", "🕶️"));
     UpdateSpaces();
     return;
   }
@@ -214,7 +191,7 @@ void WorkspaceState::UpdateSpaces() {
     }
     spaces_.push_back({id, StringOr(*item, "name", "Space"),
                        StringOr(*item, "icon", "🌙"),
-                       StringOr(*item, "profile", kDefault), Accent(*item)});
+                       StringOr(*item, "profile", kDefault)});
   }
 }
 
@@ -250,45 +227,6 @@ std::string WorkspaceState::Add(std::string name) {
                icons[spaces_.size() % icons.size()]));
   UpdateSpaces();
   return id;
-}
-
-base::DictValue WorkspaceState::Theme(std::string_view id) const {
-  base::DictValue result;
-  result.Set("colors", base::ListValue());
-  result.Set("opacity", 0.5);
-  result.Set("grain", 0.0);
-  const auto* spaces = data_.FindList("spaces");
-  if (id.empty() || !spaces)
-    return result;
-  for (const auto& value : *spaces) {
-    const auto* entry = value.GetIfDict();
-    if (!entry || StringOr(*entry, "id") != id)
-      continue;
-    const auto* theme = entry->FindDict("theme");
-    const auto* colors = theme ? theme->FindList("colors") : nullptr;
-    if (!colors)
-      break;
-    base::DictValue saved;
-    saved.Set("colors", colors->Clone());
-    saved.Set("opacity", theme->FindDouble("opacity").value_or(0.5));
-    saved.Set("grain", theme->FindDouble("grain").value_or(0.0));
-    if (ValidTheme(saved))
-      return saved;
-    break;
-  }
-  return result;
-}
-
-bool WorkspaceState::SetTheme(std::string_view id,
-                              const base::DictValue& theme) {
-  if (!writable_ || !Find(id) || !ValidTheme(theme))
-    return false;
-  auto* saved = Record(id)->EnsureDict("theme");
-  saved->Set("colors", theme.FindList("colors")->Clone());
-  saved->Set("opacity", *theme.FindDouble("opacity"));
-  saved->Set("grain", *theme.FindDouble("grain"));
-  UpdateSpaces();
-  return true;
 }
 
 bool WorkspaceState::SetIcon(std::string_view id, std::string_view icon) {
@@ -836,6 +774,21 @@ bool WorkspaceState::ToggleExtensionPin(const std::string& id) {
       return false;
     pins->Append(id);
   }
+  return true;
+}
+
+std::string WorkspaceState::Theme() const {
+  // Always the same, whatever the other windows look like.
+  if (profile_ == "private")
+    return "private";
+  const auto* name = data_.FindStringByDottedPath("settings.theme");
+  return name && ModeOf(*name) ? *name : std::string();
+}
+
+bool WorkspaceState::SetTheme(std::string_view name) {
+  if (!writable_ || !ModeOf(name) || name.size() > 32)
+    return false;
+  data_.EnsureDict("settings")->Set("theme", name);
   return true;
 }
 

@@ -205,15 +205,18 @@ FrameState WindowController::Snapshot() {
       saved.FindBoolByDottedPath("settings.sidebarHidden").value_or(false) &&
       metrics.kind == WindowKind::kNormal;
   metrics.floating = floating_;
-  if (editing_theme_ && (editing_theme_->opened_in != workspace_.current() ||
-                         !state.Find(editing_theme_->space)))
-    editing_theme_.reset();
-  metrics.modal = quitting_ || editing_theme_ || !command_.empty();
+  if (choosing_icon_ && (choosing_icon_->opened_in != workspace_.current() ||
+                         !state.Find(choosing_icon_->space)))
+    choosing_icon_.reset();
+  if (choosing_icon_)
+    frame.icon_space = choosing_icon_->space;
+  metrics.modal = quitting_ || choosing_icon_ || !command_.empty();
   frame.focused = window->active;
   frame.current = workspace_.current();
+  frame.theme = workspace_.Theme();
   frame.accent = window->accent_color;
   if (window->little) {
-    // A little window borrows its original space's appearance only.
+    // A little window shows no spaces, only which one its page came from.
     frame.current.clear();
     if (state.Owns(window->origin_space)) {
       const auto* origin = state.Find(window->origin_space);
@@ -230,12 +233,6 @@ FrameState WindowController::Snapshot() {
                                                    : std::vector<Shortcut>{},
                               {}});
     }
-  }
-  frame.theme = state.Theme(frame.current);
-  if (editing_theme_) {
-    frame.theme_space = editing_theme_->space;
-    if (frame.theme_space != frame.current)
-      frame.editor_theme = state.Theme(frame.theme_space);
   }
 
   auto* model = browser_->GetTabStripModel();

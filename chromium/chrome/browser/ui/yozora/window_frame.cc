@@ -250,14 +250,12 @@ base::DictValue PaintWindow(Surface surface,
   }
   base::DictValue result;
   result.Set("controls", root.TakeChildren());
-  result.Set("theme", state.theme.Clone());
+  result.Set("theme", state.theme);
   result.Set("accent", state.accent);
   result.Set("builtAt", state.built_at);
   result.Set("panelClosedByWindow", state.panel_closed_by_window);
   result.Set("pinned", !state.metrics.page_visible);
   if (surface == Surface::kOverlay) {
-    if (!state.theme_space.empty() && state.theme_space != state.current)
-      result.Set("editorTheme", state.editor_theme.Clone());
     result.Set("query", state.query);
     result.Set("completion", state.completion);
   }
