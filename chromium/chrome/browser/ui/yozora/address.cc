@@ -87,11 +87,13 @@ std::string Lowercase(std::string_view text) {
 
 bool MatchesWords(std::string_view text,
                   const std::vector<std::string>& words) {
-  const auto lower = Lowercase(text);
-  const auto parts = base::SplitStringPiece(lower, " ", base::TRIM_WHITESPACE,
-                                            base::SPLIT_WANT_NONEMPTY);
+  auto parts = base::SplitString(text, " ", base::TRIM_WHITESPACE,
+                                 base::SPLIT_WANT_NONEMPTY);
+  // Each by itself: in Turkish, the I of an English word is not a Turkish one.
+  for (auto& part : parts)
+    part = Lowercase(part);
   return std::ranges::all_of(words, [&](const auto& word) {
-    return std::ranges::any_of(parts, [&](auto part) {
+    return std::ranges::any_of(parts, [&](const auto& part) {
       return part.starts_with(word) ||
              (!base::IsStringASCII(word) && part.contains(word));
     });

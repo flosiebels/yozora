@@ -115,6 +115,10 @@ TEST(Wording, PagesAreFoundInTheLanguageAndInEnglish) {
   EXPECT_EQ(first(Lowercase("ИСТОР")), "История");
   const Locale japanese("ja");
   EXPECT_EQ(first("履歴"), "履歴");
+  // The I of an English word is not the Turkish one without a dot.
+  const Locale turkish("tr");
+  EXPECT_TRUE(MatchesWords("Simgeyi Değiştir Change Icon", {"icon"}));
+  EXPECT_TRUE(MatchesWords("Işığı Kapat", {"ışığı"}));
 }
 
 TEST(Wording, NamesOfSpacesStayAsTheyWereSaved) {
