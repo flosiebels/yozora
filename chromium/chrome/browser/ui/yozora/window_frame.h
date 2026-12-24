@@ -79,6 +79,9 @@ struct Suggestion {
   std::string detail;
   std::string icon;
   bool bookmarked = false;
+  // A page of the browser itself, never one from the web.
+  bool built_in = false;
+  std::string key;
 };
 
 struct FrameNotice {

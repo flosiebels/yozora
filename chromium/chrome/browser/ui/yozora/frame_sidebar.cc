@@ -294,7 +294,10 @@ void SpacePane(Control& strip,
   divider.Span({});
   if (!space.tabs.empty())
     divider.Button("tab-list-clear no-drag", {}, "clear", "ArrowDown")
-        .Tooltip("Close all unpinned tabs")
+        .Tooltip(space.tabs.size() > 1 &&
+                         std::ranges::contains(space.tabs, s.selected)
+                     ? "Close other unpinned tabs"
+                     : "Close all unpinned tabs")
         .Text("Clear");
   auto& new_tab = list.Add("new-tab-row squircle no-drag", "button")
                       .Attr("type", "button")

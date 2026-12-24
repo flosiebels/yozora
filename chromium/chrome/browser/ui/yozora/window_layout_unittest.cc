@@ -466,5 +466,26 @@ TEST(WindowFrameTest, KeepBothPanesMountedDuringSlide) {
   EXPECT_NE(before.find("\"translate\":\"100% 0\""), std::string::npos);
   EXPECT_NE(after.find("\"translate\":\"-100% 0\""), std::string::npos);
 }
+
+TEST(WindowFrameTest, ClearTooltipSaysWhetherTheCurrentTabStays) {
+  FrameState s;
+  s.metrics.width = 820;
+  s.metrics.height = 620;
+  s.spaces = {{"first", "One", "1", {}, {}}};
+  s.current = "first";
+  const WindowLayout layout(s.metrics);
+  auto says = [&](std::string_view text) {
+    return base::WriteJson(PaintWindow(Surface::kFrame, s, layout))
+        ->contains(text);
+  };
+  s.spaces.front().tabs = {"a", "b"};
+  s.selected = "a";
+  EXPECT_TRUE(says("Close other unpinned tabs"));
+  s.spaces.front().tabs = {"a"};
+  EXPECT_TRUE(says("Close all unpinned tabs"));
+  s.spaces.front().tabs = {"a", "b"};
+  s.selected = "pin";
+  EXPECT_TRUE(says("Close all unpinned tabs"));
+}
 }  // namespace
 }  // namespace yozora

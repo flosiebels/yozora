@@ -836,6 +836,27 @@ try {
       report(false, 'the command bar reopens after the tab tests');
     }
 
+    // A built-in page has its own symbol, and is not the first result: Return
+    // still searches the web for the word.
+    await click(SHELL, '.space-pane[data-active] .new-tab-row');
+    if (await testing(OVERLAY, field + '?.value === ""')) {
+      await within(OVERLAY, session => session.send('Input.insertText', {text: 'changelog'}));
+      const row = `[...document.querySelectorAll('.command-bar-row[data-kind=page]')]
+          .find(el => el.querySelector('.command-bar-row-detail').innerText === 'yozora://changelog')`;
+      const offered = await testing(OVERLAY, `!!${row}?.querySelector('.lucide-moon') &&
+          document.querySelector('.command-bar-row').dataset.kind === 'search'`);
+      report(offered, 'offers a built-in page in the command bar with its own symbol');
+      if (offered) {
+        await capture(OVERLAY, 'built-in');
+        await evaluate(OVERLAY, row + '.click()');
+        const page = await until(() => target(YOZORA + 'tab.html?page=changelog'));
+        report(Boolean(page), 'the built-in page opens from the command bar');
+        if (page) await control.send('Target.closeTarget', {targetId: page.id});
+      }
+    } else {
+      report(false, 'the command bar reopens to look for a built-in page');
+    }
+
     // Opening the command bar moves focus to the overlay. A newly created
     // folder must receive actual keyboard input back in the sidebar.
     const newTab = '.space-pane[data-active] .new-tab-row';
