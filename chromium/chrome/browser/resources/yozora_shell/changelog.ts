@@ -22,7 +22,7 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     version: '0.2.3',
-    date: '',
+    date: '2026-12-24',
     changes: [
       text('Settings with a new look'),
       text('Every theme comes in light and dark, or follows your Mac'),
