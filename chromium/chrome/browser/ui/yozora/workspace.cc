@@ -574,6 +574,9 @@ void Workspace::OpenPage(std::string_view page, bool foreground) {
     Open(GURL("chrome://settings/appearance"), foreground);
   } else if (page == "about") {
     Open(GURL("chrome://settings/help"), foreground);
+  } else if (page == "blocked-downloads") {
+    // Chromium's own page asks whether to keep what it blocked.
+    Open(GURL("chrome://downloads/"), foreground);
   } else if (page == "whiteboards" || page == "archive" || page == "welcome" ||
              page == "changelog") {
     Open(GURL("chrome://yozora-shell/tab.html?page=" + std::string(page)),
@@ -798,6 +801,15 @@ void Workspace::ClearTabs() {
     }
   }
 
+  // The current tab stays, unless it is the only one there is to clear.
+  if (closing_active && closing.size() > 1) {
+    std::erase_if(closing,
+                  [active = model->GetActiveWebContents()](const auto& tab) {
+                    return tab.get() == active;
+                  });
+    closing_active = false;
+  }
+
   // Clearing ordinary tabs must leave an open pin or favorite in view.
   // If the current tab goes, prefer the last live pin in this space.
   auto weak = weak_.GetWeakPtr();
@@ -873,6 +885,10 @@ bool Workspace::SetTheme(std::string_view name) {
     return false;
   SyncColorScheme();
   return true;
+}
+
+bool Workspace::SetSidebarRight(bool right) {
+  return !IsPrivate() && state_.SetSidebarRight(right) && Commit();
 }
 
 bool Workspace::SetArchiveHours(int hours) {

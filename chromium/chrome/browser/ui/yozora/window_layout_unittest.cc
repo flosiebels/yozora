@@ -82,6 +82,36 @@ TEST(WindowLayoutTest, DockedCompactFloatingAndFullscreen) {
   EXPECT_EQ(full.content.ToString(), gfx::Rect(1200, 800).ToString());
   EXPECT_EQ(full.radius, 0);
 }
+TEST(WindowLayoutTest, SidebarOnTheRight) {
+  WindowMetrics m;
+  m.width = 1200;
+  m.height = 800;
+  m.sidebar_right = true;
+  m.find = true;
+  WindowLayout dock(m);
+  EXPECT_TRUE(dock.right);
+  EXPECT_EQ(dock.dock.ToString(), gfx::Rect(970, 0, 230, 800).ToString());
+  EXPECT_EQ(dock.content.ToString(), gfx::Rect(8, 8, 962, 784).ToString());
+  EXPECT_EQ(dock.find.ToString(), gfx::Rect(586, 20, 372, 44).ToString());
+  m.compact = m.floating = m.toast = true;
+  WindowLayout hover(m);
+  EXPECT_EQ(hover.content.ToString(), gfx::Rect(8, 8, 1184, 784).ToString());
+  EXPECT_EQ(hover.floating.ToString(), gfx::Rect(964, 6, 230, 788).ToString());
+  // The sidebar comes in over the page where these would be otherwise.
+  EXPECT_FALSE(hover.find.Intersects(hover.floating));
+  EXPECT_FALSE(hover.toasts.Intersects(hover.floating));
+  m.find = m.toast = false;
+  EXPECT_EQ(WindowLayout(m).overlay.ToString(),
+            gfx::Rect(940, 0, 260, 800).ToString());
+  // Windows without a sidebar stay as they are.
+  m = {.width = 520, .height = 600, .kind = WindowKind::kLittle};
+  const WindowLayout left(m);
+  m.sidebar_right = true;
+  const WindowLayout little(m);
+  EXPECT_FALSE(little.right);
+  EXPECT_EQ(little.content.ToString(), left.content.ToString());
+  EXPECT_EQ(little.field.ToString(), left.field.ToString());
+}
 TEST(WindowLayoutTest, SplitRoundingAndPeek) {
   WindowMetrics m;
   m.width = 1201;
@@ -446,6 +476,27 @@ TEST(WindowFrameTest, PrivateBarShowsThePrivateSpaceBadge) {
   EXPECT_FALSE(view->contains("🌙"));
 }
 
+TEST(WindowFrameTest, SidebarIsDrawnOnTheChosenSide) {
+  FrameState s;
+  s.metrics.width = 1200;
+  s.metrics.height = 800;
+  auto render = [&](Surface surface) {
+    return base::WriteJson(PaintWindow(surface, s, WindowLayout(s.metrics)))
+        .value();
+  };
+  EXPECT_FALSE(render(Surface::kFrame).contains("data-right"));
+  EXPECT_TRUE(render(Surface::kFrame).contains("PanelLeft"));
+  s.metrics.sidebar_right = true;
+  EXPECT_TRUE(render(Surface::kFrame).contains("data-right"));
+  EXPECT_TRUE(render(Surface::kFrame).contains("PanelRight"));
+  EXPECT_TRUE(render(Surface::kFrame).contains("\"right\":\"224px\""));
+  s.metrics.compact = s.metrics.floating = true;
+  // The sidebar is 14 points in from the zone that keeps it open.
+  const auto floating = render(Surface::kOverlay);
+  EXPECT_TRUE(floating.contains("\"left\":\"950px\""));
+  EXPECT_TRUE(floating.contains("\"left\":\"14px\""));
+}
+
 TEST(WindowFrameTest, KeepBothPanesMountedDuringSlide) {
   FrameState s;
   s.metrics.width = 820;
@@ -465,6 +516,62 @@ TEST(WindowFrameTest, KeepBothPanesMountedDuringSlide) {
   }
   EXPECT_NE(before.find("\"translate\":\"100% 0\""), std::string::npos);
   EXPECT_NE(after.find("\"translate\":\"-100% 0\""), std::string::npos);
+}
+
+TEST(WindowFrameTest, ClearTooltipSaysWhetherTheCurrentTabStays) {
+  FrameState s;
+  s.metrics.width = 820;
+  s.metrics.height = 620;
+  s.spaces = {{"first", "One", "1", {}, {}}};
+  s.current = "first";
+  const WindowLayout layout(s.metrics);
+  auto says = [&](std::string_view text) {
+    return base::WriteJson(PaintWindow(Surface::kFrame, s, layout))
+        ->contains(text);
+  };
+  s.spaces.front().tabs = {"a", "b"};
+  s.selected = "a";
+  EXPECT_TRUE(says("Close other unpinned tabs"));
+  s.spaces.front().tabs = {"a"};
+  EXPECT_TRUE(says("Close all unpinned tabs"));
+  s.spaces.front().tabs = {"a", "b"};
+  s.selected = "pin";
+  EXPECT_TRUE(says("Close all unpinned tabs"));
+}
+
+TEST(WindowLayoutTest, DownloadsShowTheFolderInTheSidebar) {
+  FrameState s;
+  s.metrics.width = 1200;
+  s.metrics.height = 800;
+  s.downloads = true;
+  auto render = [&s] {
+    return base::WriteJson(PaintWindow(Surface::kFrame, s,
+                                       WindowLayout(s.metrics)))
+        .value_or("");
+  };
+  EXPECT_FALSE(render().contains("downloads-card"));
+  auto& list = s.download_list;
+  list.open = true;
+  // Says nothing about the folder before it has been read.
+  EXPECT_TRUE(render().contains("downloads-card"));
+  EXPECT_FALSE(render().contains("No downloads."));
+  list.ready = true;
+  EXPECT_TRUE(render().contains("No downloads."));
+  list.files = {{"a.tar.gz", "a.tar.gz", "14:32 · 2 MB", "Today", "file-icon/a"}};
+  list.running = {{"r", "b.dmg", "1 MB", "", "file-icon/b"}};
+  const auto files = render();
+  EXPECT_FALSE(files.contains("No downloads."));
+  EXPECT_TRUE(files.contains("download-open"));
+  EXPECT_TRUE(files.contains("\"a.tar\""));
+  EXPECT_TRUE(files.contains("\".gz\""));
+  // What is still arriving can be cancelled, not opened.
+  EXPECT_TRUE(files.contains("download-cancel"));
+  EXPECT_FALSE(files.contains("review-download"));
+  list.running.front().blocked = true;
+  EXPECT_TRUE(render().contains("review-download"));
+  list.allowed = false;
+  EXPECT_TRUE(render().contains("download-access"));
+  EXPECT_FALSE(render().contains("download-open"));
 }
 }  // namespace
 }  // namespace yozora

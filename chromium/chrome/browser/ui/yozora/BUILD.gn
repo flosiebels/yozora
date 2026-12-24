@@ -130,7 +130,10 @@ source_set("state") {
     "workspace_state.cc",
     "workspace_state.h",
   ]
-  deps = [ "//net/base:registry_controlled_domains" ]
+  deps = [
+    "//base:i18n",
+    "//net/base:registry_controlled_domains",
+  ]
   public_deps = [
     ":wording",
     "//base",
@@ -190,6 +193,7 @@ executable("yozora_state_tests") {
   testonly = true
   sources = [
     "address_unittest.cc",
+    "downloads_unittest.cc",
     "whiteboards_unittest.cc",
     "window_layout_unittest.cc",
     "wording_unittest.cc",
@@ -198,6 +202,7 @@ executable("yozora_state_tests") {
   deps = [
     ":state",
     "//base/test:test_support",
+    "//chrome/browser/ui/webui/yozora:download_files",
     "//chrome/browser/ui/webui/yozora:whiteboards",
     "//testing/gtest",
     "//testing/gtest:gtest_main",

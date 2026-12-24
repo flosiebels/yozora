@@ -75,7 +75,7 @@ function update(el, c, prev) {
     if (prev?.attrs?.[key] === attrs[key]) continue;
     if (attributes.test(key)) el.setAttribute(key, attrs[key]);
     if (key === 'src' && c.tag === 'img' &&
-        /^(?:data:image\/(?:png|webp|jpeg|gif|x-icon);base64,|chrome:\/\/favicon2\/)/i.test(attrs[key])) {
+        /^(?:data:image\/(?:png|webp|jpeg|gif|x-icon);base64,|chrome:\/\/favicon2\/|file-icon\/)/i.test(attrs[key])) {
       el.src = attrs[key];
     }
   }

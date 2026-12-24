@@ -94,6 +94,10 @@ FrameState Scene(std::string_view scene, int width, int height) {
     m.compact = true;
     m.floating = scene == "floating";
   }
+  if (scene == "right" || scene == "rightfloating") {
+    m.sidebar_right = true;
+    m.compact = m.floating = scene == "rightfloating";
+  }
   if (scene == "emptycompact") {
     m.compact = true;
     m.page_visible = false;
@@ -143,6 +147,18 @@ FrameState Scene(std::string_view scene, int width, int height) {
         {"switch", "tab", "Example Domain", "Switch to Tab", {}},
         {"saved", "bookmark", "Example notes", "example.com/notes", {}, true}};
   }
+  if (scene == "pages") {
+    m.modal = true;
+    state.command = "new-tab";
+    state.query = "changelog";
+    state.suggestions = {
+        {"typed", "search", "changelog", "Search with DuckDuckGo", {}},
+        {.id = "page",
+         .kind = "page",
+         .title = "What’s New",
+         .detail = "yozora://changelog",
+         .built_in = true}};
+  }
   if (scene == "newtab") {
     m.modal = true;
     state.command = "new-tab";
@@ -174,6 +190,29 @@ FrameState Scene(std::string_view scene, int width, int height) {
       scene == "privatedownload") {
     state.downloads = true;
     state.download_progress = 0.5;
+  }
+  if (scene == "files" || scene == "unseen" || scene == "nofiles") {
+    state.downloads = true;
+    auto& list = state.download_list;
+    list.open = list.ready = true;
+    list.allowed = scene != "unseen";
+    if (scene == "files") {
+      state.download_progress = 0.64;
+      list.running = {{"r", "Sequoia Installer.dmg", "64% · 269 of 420 MB", "",
+                       "file-icon/a.dmg", 0.64},
+                      {"b", "setup.exe", "Blocked. Click to review", "",
+                       "file-icon/b.exe", -1, true}};
+      for (int i = 0; i < 12; ++i) {
+        const auto name = "A rather long name for a file " +
+                          base::NumberToString(i) + ".pdf";
+        list.files.push_back({name, name, "14:32 · 2.4 MB",
+                              i < 2   ? "Today"
+                              : i < 4 ? "Yesterday"
+                                      : "December",
+                              "file-icon/" + base::NumberToString(i)});
+      }
+      list.more = true;
+    }
   }
   if (scene == "folder" || scene == "closed") {
     auto& pins = state.spaces.front().pinned;
@@ -291,6 +330,7 @@ int main(int argc, char** argv) {
                                 "detached",       "hovered",
                                 "privatefield",   "littlefield",
                                 "address",        "results",
+                                "pages",
                                 "media",          "paused",
                                 "combined",       "edge",
                                 "emptycompact",   "narrow",
@@ -306,7 +346,9 @@ int main(int argc, char** argv) {
                                 "privatesplit",   "compact",
                                 "installing",     "checking",
                                 "current",        "failed",
-                                "uncheckable"}) {
+                                "uncheckable",    "right",
+                                "rightfloating",  "files",
+                                "unseen",         "nofiles"}) {
     auto state = yozora::Scene(name, width, height);
     const yozora::WindowLayout layout(state.metrics);
     auto* entry = output.EnsureDict(name);

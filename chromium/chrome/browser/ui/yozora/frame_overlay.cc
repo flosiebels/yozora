@@ -78,7 +78,9 @@ void CommandBar(Control& root,
                     .Attr("tabindex", "-1")
                     .Attr("data-kind", item.kind);
     auto& icon = row.Span("command-bar-row-icon");
-    if (item.kind == "action")
+    if (item.built_in)
+      icon.Icon("Moon");
+    else if (item.kind == "action")
       icon.Icon("Command");
     else if (item.kind == "search" || item.kind == "suggestion")
       icon.Icon("Search");
@@ -101,6 +103,8 @@ void CommandBar(Control& root,
           detail.Icon("ArrowRight");
       }
     }
+    if (!item.key.empty())
+      row.Add("command-bar-row-key", "kbd").Text(item.key);
     if (item.bookmarked)
       row.Span("command-bar-row-mark")
           .Attr("role", "img")
@@ -189,7 +193,9 @@ void IconPicker(Control& root,
           .Key(space->id)
           .Attr("role", "dialog")
           .Attr("aria-label", Say("Icon for {space}", {{"space", space->name}}))
-          .Px("left", layout.dock.IsEmpty() ? 14 : layout.dock.width() + 10);
+          .Flag("data-right", layout.right)
+          .Px(layout.right ? "right" : "left",
+              layout.dock.IsEmpty() ? 14 : layout.dock.width() + 10);
   for (const std::string icon :
        {"🌙", "⭐️", "🪐", "☄️", "🌌", "🔭", "🌊", "🌿", "🔥", "🍊", "🌸", "💼",
         "🏠", "🎧", "📚", "🧪"}) {
@@ -288,15 +294,23 @@ void AddOverlay(Control& root,
   }
   const auto& f = layout.floating;
   if (!f.IsEmpty()) {
-    auto& zone = stage.Add("floating-sidebar-zone").Px("width", f.right() + 14);
-    auto& panel =
-        zone.Add("floating-sidebar").Flag("data-instant", s.instant).Bounds(f);
+    // From the window's edge to a little way past the sidebar.
+    const int start = layout.right ? f.x() - 14 : 0;
+    const int end = layout.right ? layout.window.right() : f.right() + 14;
+    auto& zone = stage.Add("floating-sidebar-zone")
+                     .Px("left", start)
+                     .Px("width", end - start);
+    auto& panel = zone.Add("floating-sidebar")
+                      .Flag("data-instant", s.instant)
+                      .Flag("data-right", layout.right)
+                      .Bounds(f - gfx::Vector2d(start, 0));
     panel.Add("background");
     AddSidebar(panel, s);
     zone.Add("floating-sidebar-resizer no-drag")
         .Action("resize")
         .Attr("data-double", "reset-width")
-        .Px("left", f.right() - 4)
+        .Flag("data-right", layout.right)
+        .Px("left", (layout.right ? f.x() : f.right()) - start - 4)
         .Px("top", f.y())
         .Px("height", f.height());
   }

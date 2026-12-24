@@ -16,7 +16,8 @@ int Half(int size) {
 }  // namespace
 
 WindowLayout::WindowLayout(const WindowMetrics& m)
-    : window(std::max(0, m.width), std::max(0, m.height)) {
+    : right(m.sidebar_right && m.kind == WindowKind::kNormal),
+      window(std::max(0, m.width), std::max(0, m.height)) {
   const bool normal = m.kind == WindowKind::kNormal;
   const bool priv = m.kind == WindowKind::kPrivate;
   const int width = window.width(), height = window.height();
@@ -27,23 +28,26 @@ WindowLayout::WindowLayout(const WindowMetrics& m)
     radius = 0;
   } else {
     if (normal && !m.compact)
-      dock = gfx::Rect(sidebar, height);
+      dock = gfx::Rect(right ? width - sidebar : 0, 0, sidebar, height);
     if (normal && m.compact && (m.floating || !m.page_visible)) {
-      floating = gfx::Rect(kSidebarInset, kSidebarInset, sidebar,
-                           std::max(0, height - 2 * kSidebarInset));
+      floating = gfx::Rect(
+          right ? width - kSidebarInset - sidebar : kSidebarInset,
+          kSidebarInset, sidebar, std::max(0, height - 2 * kSidebarInset));
     }
     if (!normal) {
       top_bar = kBar + (priv ? kPrivateStrip : 0);
       const int aside = priv ? 92 : (m.page_visible ? 200 : 0);
-      const int right = width - 8 - (aside > 0 ? aside + 10 : 0);
-      const int field_width = std::clamp(right - 84, 0, 520);
+      const int end = width - 8 - (aside > 0 ? aside + 10 : 0);
+      const int field_width = std::clamp(end - 84, 0, 520);
       field.SetRect(std::max(84, std::min(Half(width - field_width),
-                                          right - field_width)),
+                                          end - field_width)),
                     top_bar - kBar + 6, field_width, 28);
     }
     content = window;
-    content.Inset(gfx::Insets::TLBR(
-        top_bar ? top_bar : kGap, dock.IsEmpty() ? kGap : sidebar, kGap, kGap));
+    const int beside = dock.IsEmpty() ? kGap : sidebar;
+    content.Inset(gfx::Insets::TLBR(top_bar ? top_bar : kGap,
+                                    right ? kGap : beside, kGap,
+                                    right ? beside : kGap));
   }
   if (m.peek) {
     const int w = std::lround(content.width() * 0.8);
@@ -65,7 +69,10 @@ WindowLayout::WindowLayout(const WindowMetrics& m)
     }
   }
   if (m.find) {
-    find.SetRect(std::max(content.x(), content.right() - 372 - 12),
+    // Never where a sidebar comes in over the page.
+    find.SetRect(right && m.compact
+                     ? content.x() + std::clamp(content.width() - 372, 0, 12)
+                     : std::max(content.x(), content.right() - 372 - 12),
                  content.y() + 12, std::min(372, content.width()), 44);
   }
   if (m.notices > 0 && !m.modal && !m.peek) {
@@ -81,7 +88,8 @@ WindowLayout::WindowLayout(const WindowMetrics& m)
       toasts.SetRect(notices.x() + Half(notices.width() - w),
                      notices.bottom() + 10, w, 48);
     } else if (m.find) {
-      toasts.SetRect(find.right() - w, find.bottom() + 10, w, 48);
+      toasts.SetRect(right && m.compact ? find.x() : find.right() - w,
+                     find.bottom() + 10, w, 48);
     } else {
       toasts.SetRect(content.x() + Half(content.width() - w),
                      content.bottom() - 76, w, 48);

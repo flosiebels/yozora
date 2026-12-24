@@ -8,6 +8,7 @@ yozora/window.patch
 yozora/menus.patch
 yozora/tabs.patch
 yozora/pages.patch
+yozora/downloads.patch
 yozora/bubbles.patch
 yozora/defaults.patch
 yozora/name.patch

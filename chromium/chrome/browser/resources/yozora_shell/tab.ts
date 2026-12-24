@@ -4,6 +4,7 @@
 import {showBoards} from './boards.js';
 import {watchBlocker} from './blocker.js';
 import {releasesFor} from './changelog.js';
+import {showDownloads} from './downloads.js';
 import {counted, language, localize, text} from './language.js';
 import {applyTheme} from './theme.js';
 import type {BookmarkEntry, PageState} from './yozora_page.mojom-webui.js';
@@ -13,7 +14,8 @@ const handler = PageHandler.getRemote();
 const main = document.querySelector<HTMLElement>('#page')!;
 const titles = new Map([
   ['archive', text('Archived Tabs')], ['changelog', text('What’s New')],
-  ['welcome', text('Welcome')], ['whiteboards', text('Whiteboards')],
+  ['downloads', text('Downloads')], ['welcome', text('Welcome')],
+  ['whiteboards', text('Whiteboards')],
 ]);
 const page = new URLSearchParams(location.search).get('page') || '';
 
@@ -333,6 +335,8 @@ async function start() {
       return;
     }
     await showBoards(handler, state.profile, main, status);
+  } else if (page === 'downloads') {
+    showDownloads(handler, main, status);
   } else if (page === 'archive') {
     archive(state);
   } else if (page === 'changelog') {

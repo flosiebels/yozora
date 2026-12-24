@@ -37,7 +37,12 @@ export const labels = {
     'ink': text('Ink'),
   },
   iconHint: text('Shown in the Dock while Yozora is open.'),
-  tabs: text('Tabs'),
+  tabs: text('Sidebar and tabs'),
+  sidebar: text('Sidebar position'),
+  sides: {
+    'left': text('Left'),
+    'right': text('Right'),
+  },
   archive: text('Archive inactive tabs'),
   archiveHint: text('Pinned tabs, favorites and tabs playing media stay open.'),
   archived: text('Archived tabs'),

@@ -1,0 +1,14 @@
+--- a/chrome/browser/ui/chrome_pages.cc
++++ b/chrome/browser/ui/chrome_pages.cc
+@@ -377,7 +377,10 @@ void ShowDownloads(BrowserWindowInterface* browser) {
+         ->HideBubble();
+   }
+ #endif
+-  ShowSingletonTabOverwritingNTP(browser, GURL(kChromeUIDownloadsURL));
++  // Yozora's page of the Downloads folder. Chromium's own is still at its
++  // address, for the downloads it blocked.
++  ShowSingletonTabOverwritingNTP(
++      browser, GURL("chrome://yozora-shell/tab.html?page=downloads"));
+ }
+ 
+ void ShowExtensions(BrowserWindowInterface* browser,

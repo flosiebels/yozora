@@ -1,17 +1,17 @@
 {
-  "Remove from Favorites": "Remove from Favourites",
-  "Add to Favorites": "Add to Favourites",
-  "Add to or Remove from Favorites": "Add to or Remove from Favourites",
-  "Pinned tabs, favorites and tabs playing media stay open.": "Pinned tabs, favourites and tabs playing media stay open.",
-  "Color {color}": "Colour {color}",
-  "Spaces, pinned tabs and favorites": "Spaces, pinned tabs and favourites",
-  "Drop here to add to Favorites": "Drop here to add to Favourites",
-  "A tab you have not looked at for {count} days is closed and kept here. Pinned tabs and favorites are never closed.": {
-    "one": "A tab you have not looked at for {count} day is closed and kept here. Pinned tabs and favourites are never closed.",
-    "other": "A tab you have not looked at for {count} days is closed and kept here. Pinned tabs and favourites are never closed."
-  },
-  "A tab you have not looked at for {count} hours is closed and kept here. Pinned tabs and favorites are never closed.": {
-    "one": "A tab you have not looked at for {count} hour is closed and kept here. Pinned tabs and favourites are never closed.",
-    "other": "A tab you have not looked at for {count} hours is closed and kept here. Pinned tabs and favourites are never closed."
-  }
+ "Remove from Favorites": "Remove from Favourites",
+ "Add to Favorites": "Add to Favourites",
+ "Add to or Remove from Favorites": "Add to or Remove from Favourites",
+ "Pinned tabs, favorites and tabs playing media stay open.": "Pinned tabs, favourites and tabs playing media stay open.",
+ "Color {color}": "Colour {color}",
+ "Spaces, pinned tabs and favorites": "Spaces, pinned tabs and favourites",
+ "Drop here to add to Favorites": "Drop here to add to Favourites",
+ "A tab you have not looked at for {count} days is closed and kept here. Pinned tabs and favorites are never closed.": {
+  "one": "A tab you have not looked at for {count} day is closed and kept here. Pinned tabs and favourites are never closed.",
+  "other": "A tab you have not looked at for {count} days is closed and kept here. Pinned tabs and favourites are never closed."
+ },
+ "A tab you have not looked at for {count} hours is closed and kept here. Pinned tabs and favorites are never closed.": {
+  "one": "A tab you have not looked at for {count} hour is closed and kept here. Pinned tabs and favourites are never closed.",
+  "other": "A tab you have not looked at for {count} hours is closed and kept here. Pinned tabs and favourites are never closed."
+ }
 }

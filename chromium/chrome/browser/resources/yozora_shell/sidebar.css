@@ -958,6 +958,207 @@
   opacity: 0.7;
 }
 
+/* Downloads: what is in the folder, above the button that opens it. A row is
+   cut at the end of a long list, to show that there is more. */
+.downloads-card {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  max-height: min(452px, 60vh);
+  margin: 2px 2px 6px;
+  overflow: hidden;
+  background: var(--yz-selected);
+  box-shadow: var(--yz-selected-shadow);
+}
+
+.downloads-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 38px;
+  padding: 0 5px 0 11px;
+}
+
+.downloads-header h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.downloads-header .icon-button svg {
+  width: 15px;
+  height: 15px;
+}
+
+.downloads-list {
+  min-height: 0;
+  padding: 0 4px 4px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.downloads-title {
+  margin: 0;
+  padding: 7px 7px 4px;
+  color: var(--yz-text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.downloads-row {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  border-radius: 10px;
+}
+
+.downloads-row:hover,
+.downloads-row:has(:focus-visible) {
+  background: var(--yz-hover);
+}
+
+.downloads-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 7px 0 5px;
+  border-radius: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+.downloads-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+}
+
+.downloads-icon > * {
+  width: 100%;
+  height: 100%;
+}
+
+.downloads-copy {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 16px;
+}
+
+/* The two parts are kept apart, so that no character in a name can make it
+   look as if it had another ending. */
+.downloads-name {
+  display: flex;
+  white-space: pre;
+}
+
+.downloads-name > span {
+  flex-shrink: 0;
+  unicode-bidi: isolate;
+}
+
+.downloads-name > span:first-child {
+  flex-shrink: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.downloads-note {
+  display: block;
+  overflow: hidden;
+  color: var(--yz-text-muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.downloads-bar {
+  display: block;
+  height: 3px;
+  margin: 4px 0 1px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--yz-element);
+}
+
+.downloads-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--yz-accent);
+}
+
+/* Out of the way of the name until the row is pointed at. It keeps its place
+   in the order of the keyboard. */
+.downloads-act {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 0;
+  height: 28px;
+  overflow: hidden;
+  border-radius: var(--yz-radius-control);
+  color: inherit;
+  opacity: 0;
+}
+
+.downloads-row:hover .downloads-act,
+.downloads-row:has(:focus-visible) .downloads-act {
+  width: 28px;
+  margin-right: 4px;
+  opacity: 1;
+}
+
+.downloads-act:hover {
+  background: var(--yz-active);
+}
+
+.downloads-act svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.8;
+  opacity: 0.8;
+}
+
+.downloads-empty {
+  padding: 4px 7px 8px;
+  color: var(--yz-text-muted);
+}
+
+.downloads-empty p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.downloads-access {
+  width: 100%;
+  min-height: 30px;
+  margin-top: 10px;
+  padding: 6px 4px;
+  border-radius: var(--yz-radius-control);
+  background: var(--yz-element);
+  color: var(--yz-text);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.downloads-access:hover {
+  background: var(--yz-element-hover);
+}
+
 /* DownloadsButton */
 .downloads-button {
   position: relative;
@@ -967,18 +1168,14 @@
   height: 30px;
   border-radius: var(--yz-radius-button);
   color: var(--yz-text);
-  animation: downloads-button-in 0.35s cubic-bezier(0.3, 1.5, 0.5, 1);
-}
-
-@keyframes downloads-button-in {
-  from {
-    opacity: 0;
-    scale: 0.5;
-  }
 }
 
 .downloads-button:hover {
   background: var(--yz-hover);
+}
+
+.downloads-button[data-open] {
+  background: var(--yz-active);
 }
 
 .downloads-button > svg:last-child {

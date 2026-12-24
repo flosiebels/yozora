@@ -99,6 +99,24 @@ TEST(Wording, TranslatedNamesKeepTheAddressesOfPages) {
   EXPECT_EQ(SidebarAddress(GURL("chrome://settings/")), "Einstellungen");
 }
 
+TEST(Wording, PagesAreFoundInTheLanguageAndInEnglish) {
+  const auto first = [](const std::string& word) {
+    const auto pages = MatchingPages({word});
+    return pages.empty() ? std::string() : pages.front().title();
+  };
+  {
+    const Locale german("de");
+    EXPECT_EQ(first("verlauf"), "Verlauf");
+    EXPECT_EQ(first("history"), "Verlauf");
+    EXPECT_EQ(first("erlauf"), "");
+  }
+  // Without regard to case beyond ASCII, and without spaces between words.
+  const Locale russian("ru");
+  EXPECT_EQ(first(Lowercase("ИСТОР")), "История");
+  const Locale japanese("ja");
+  EXPECT_EQ(first("履歴"), "履歴");
+}
+
 TEST(Wording, NamesOfSpacesStayAsTheyWereSaved) {
   WorkspaceState state("default");
   state.Load({});

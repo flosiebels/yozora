@@ -81,7 +81,8 @@
   /* ── Motion ────────────────────────────────────────────────────────────── */
   --yz-ease: cubic-bezier(0.25, 1, 0.5, 1);
   /* A critically damped spring with a whisper of overshoot, for things that
-     slide in: fast off the mark, soft landing. */
+     slide in: fast off the mark, soft landing. The window's buttons use a
+     copy of it, in yozora_window_controls_mac.mm. */
   --yz-spring: linear(
     0,
     0.058,

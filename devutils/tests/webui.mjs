@@ -72,6 +72,22 @@ const fixture = () => {
       localStorage.setItem('boards', JSON.stringify([text]));
       return {done: true};
     },
+    watchDownloads(client) {
+      const file = (name, group, when) => ({name, group, when, size: '2.4 MB', icon: 'file-icon/' + name});
+      globalThis.testSend = value => client.listeners.forEach(run => run(value));
+      globalThis.testFiles = {allowed: !params.has('denied'), files: params.has('denied') ? [] : [
+        file('Résumé.pdf', 'Today', '14:32'), file('archive.tar', 'Today', '09:10'),
+        file('Photos', 'Yesterday', '18:05'), file('<b>bold</b>.txt', 'December', 'Dec 2'),
+      ], running: params.has('denied') ? [] : [
+        {id: 'r1', name: 'Installer.dmg', note: '64% · 269 of 420 MB', icon: 'file-icon/r', progress: 0.64, blocked: false},
+        {id: 'r2', name: 'setup.exe', note: 'Blocked. Click to review', icon: 'file-icon/b', progress: -1, blocked: true}]};
+      globalThis.testSend(globalThis.testFiles);
+    },
+    async actOnDownload(action, id) {
+      writes.push([action, id]);
+      return {done: !globalThis.rejectAct};
+    },
+    refreshDownloads() {writes.push(['refresh']);},
     async restoreArchived(id) {
       state.archived = state.archived.filter(item => item.id !== id);
       return {done: true};
@@ -80,7 +96,10 @@ const fixture = () => {
 };
 export const mock = 'const handler = (' + fixture.toString() + ')();' +
     'export const PageHandler = {getRemote: () => handler};' +
-    'export const SettingsHandler = PageHandler;';
+    'export const SettingsHandler = PageHandler;' +
+    'export class DownloadsClientCallbackRouter {' +
+    'constructor() {this.listeners = []; this.update = {addListener: run => this.listeners.push(run)};' +
+    'this.$ = {bindNewPipeAndPassRemote: () => this};}}';
 
 // Pages are in English unless their address asks for another language, such as
 // lang=de. This fills in what the browser does.
@@ -96,6 +115,8 @@ const localized = (html, language) => {
 };
 export function resource(name, language = 'en') {
   if (name === 'yozora_page.mojom-webui.js') return ['text/javascript', mock];
+  // A picture for every icon but the one that is to fall back.
+  if (name.startsWith('file-icon/')) return name.endsWith('/b') ? null : ['image/png', readFileSync(join(root, 'yozora/icon/choices.png'))];
   if (!/^[a-z_]+\.(js|html|png|css)$/.test(name)) return null;
   if (name.endsWith('.js')) {
     const script = join(src, dir, name);

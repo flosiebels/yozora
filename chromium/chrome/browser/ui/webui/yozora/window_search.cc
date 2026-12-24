@@ -27,15 +27,9 @@
 namespace yozora {
 namespace {
 using base::NumberToString;
-constexpr int kWelcome = -1;
-constexpr int kArchive = -2;
-constexpr int kWhiteboards = -3;
-constexpr int kDownloads = -4;
-constexpr int kCapture = -5;
-constexpr int kAddPage = -6;
-constexpr int kMakeDefault = -7;
-constexpr int kAppearance = -8;
-constexpr int kChangelog = -9;
+constexpr int kCapture = -1;
+constexpr int kAddPage = -2;
+constexpr int kMakeDefault = -3;
 struct CommandRow {
   int command;
   std::string_view english;
@@ -70,20 +64,9 @@ constexpr CommandRow kCommands[] = {
     {IDC_ZOOM_NORMAL, "Actual Size", "⌘0"},
     {IDC_YOZORA_NEW_SPLIT, "Add Split View", "⌃⇧="},
     {IDC_YOZORA_CLOSE_SPLIT, "Separate Split View", "⌃⇧-"},
-    {IDC_OPTIONS, "Settings", "⌘,"},
-    {kAppearance, "Change Theme", ""},
-    {kWelcome, "Show Welcome Page", ""},
-    {kChangelog, "Show What's New", ""},
-    {IDC_SHOW_DOWNLOADS, "Show All Downloads", ""},
-    {IDC_SHOW_HISTORY, "Show History", "⌘Y"},
-    {IDC_SHOW_PASSWORD_MANAGER, "Passwords", ""},
-    {IDC_SHOW_BOOKMARK_MANAGER, "Show Bookmarks", "⌥⌘B"},
-    {kArchive, "Show Archived Tabs", ""},
-    {kWhiteboards, "Show Whiteboards", "⌥⌘E"},
     {kAddPage, "Add Page to Whiteboard", "⇧⌘E"},
     {kCapture, "Capture Part of Page", "⇧⌘2"},
     {IDC_BOOKMARK_THIS_TAB, "Bookmark This Page", "⇧⌘D"},
-    {kDownloads, "Downloads", "⇧⌘J"},
     {IDC_FIND, "Find", "⌘F"},
     {IDC_COPY_URL, "Copy URL", "⇧⌘C"},
     {IDC_YOZORA_NEW_SPACE, "New Space", ""},
@@ -98,13 +81,6 @@ constexpr CommandRow kCommands[] = {
     {IDC_YOZORA_PEEK_SIDEBAR, "Show Floating Sidebar", "⌥⌘S"},
     {kMakeDefault, "Set as Default Browser", ""},
 };
-
-// Keep matching case-insensitive for non-ASCII names as well as URLs.
-std::string Lowercase(std::string_view text) {
-  if (base::IsStringASCII(text))
-    return base::ToLowerASCII(text);
-  return base::UTF16ToUTF8(base::i18n::ToLower(base::UTF8ToUTF16(text)));
-}
 
 // An open tab takes precedence over bookmark and history matches even if
 // one copy includes a trailing slash or points to a different fragment.
@@ -122,17 +98,7 @@ std::vector<CommandRow> MatchingCommands(
     return matches;
   for (const auto& action : kCommands) {
     // Its English name finds a command in every language.
-    const auto title =
-        Lowercase(action.title() + " " + std::string(action.english));
-    auto parts = base::SplitStringPiece(title, " ", base::TRIM_WHITESPACE,
-                                        base::SPLIT_WANT_NONEMPTY);
-    if (std::ranges::all_of(words, [&](const auto& word) {
-          return std::ranges::any_of(parts, [&](auto part) {
-            // Not every language has spaces between its words.
-            return part.starts_with(word) ||
-                   (!base::IsStringASCII(word) && part.contains(word));
-          });
-        }))
+    if (MatchesWords(action.title() + " " + std::string(action.english), words))
       matches.push_back(action);
   }
   std::ranges::stable_sort(matches, {}, [&](const auto& item) {
@@ -282,8 +248,12 @@ void WindowController::Matches(int version,
     const auto& tab = frame.tabs.at(id);
     const auto row = "tab-" + NumberToString(suggestions_.size()) + "-" +
                      NumberToString(version);
-    suggestions_.push_back(
-        {row, "tab", tab.title, Say("Switch to Tab"), tab.icon});
+    suggestions_.push_back({.id = row,
+                            .kind = "tab",
+                            .title = tab.title,
+                            .detail = Say("Switch to Tab"),
+                            .icon = tab.icon,
+                            .built_in = GURL(tab.url).SchemeIs("chrome")});
     actions_[row] = id;
     seen.insert(PageKey(GURL(tab.url)));
   };
@@ -331,7 +301,11 @@ void WindowController::Matches(int version,
         dest);
   } else if (!top.empty() || !seen.contains(PageKey(dest))) {
     auto title = EditUrl(dest);
-    add({"typed", "url", title.empty() ? dest.spec() : title, Say("Open"), {}},
+    add({.id = "typed",
+         .kind = "url",
+         .title = title.empty() ? dest.spec() : title,
+         .detail = Say("Open"),
+         .built_in = dest.SchemeIs("chrome")},
         dest);
   }
   seen.insert(PageKey(dest));
@@ -351,6 +325,25 @@ void WindowController::Matches(int version,
     }
   }
   size_t i = std::min<size_t>(suggestions_.size(), 1);
+  int room = 2;
+  for (const auto& page : MatchingPages(words)) {
+    const auto url = ParseAddress(page.address).url;
+    // An open tab with the page is among the results already.
+    if (!url.is_valid() || !seen.insert(PageKey(url)).second)
+      continue;
+    const std::string id =
+        "built-in-" + NumberToString(i) + "-" + NumberToString(version);
+    destinations_[id] = url;
+    suggestions_.insert(suggestions_.begin() + i++,
+                        Suggestion{.id = id,
+                                   .kind = "page",
+                                   .title = page.title(),
+                                   .detail = std::string(page.address),
+                                   .built_in = true,
+                                   .key = std::string(page.key)});
+    if (--room == 0)
+      break;
+  }
   for (const auto& command : MatchingCommands(words)) {
     const std::string id =
         "action-" + NumberToString(i) + "-" + NumberToString(version);
@@ -408,24 +401,6 @@ void WindowController::Accept(std::string id,
     if (!base::StringToInt(action, &code))
       return;
     switch (code) {
-      case kAppearance:
-        workspace_.OpenPage("appearance");
-        return;
-      case kWelcome:
-        workspace_.OpenPage("welcome");
-        return;
-      case kChangelog:
-        workspace_.OpenPage("changelog");
-        return;
-      case kArchive:
-        workspace_.OpenPage("archive");
-        return;
-      case kWhiteboards:
-        workspace_.OpenPage("whiteboards");
-        return;
-      case kDownloads:
-        PresentMenu("downloads", {});
-        return;
       case kCapture:
         Choose("capture", previous);
         return;

@@ -54,21 +54,6 @@ enum ExtensionPanelGone {
   kButtonPressed,
 };
 
-struct Download {
-  string id;
-  string name;
-  enum State {
-    kInProgress,
-    kComplete,
-    kCancelled,
-    kFailed,
-  };
-  State state;
-  int64 received_bytes;
-  int64 total_bytes;
-  bool can_open;
-};
-
 struct WindowState {
   bool active;
   bool fullscreen;

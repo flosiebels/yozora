@@ -35,7 +35,6 @@
 #include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/download/download_item_model.h"
 #include "chrome/browser/history/top_sites_factory.h"
 #include "chrome/browser/lifetime/application_lifetime.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
@@ -62,6 +61,7 @@
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/tab_muted_utils.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/webui/yozora/yozora_downloads.h"
 #include "chrome/browser/ui/webui/yozora/yozora_find_text.h"
 #include "chrome/browser/ui/webui/yozora/yozora_links.h"
 #include "chrome/browser/ui/webui/yozora/yozora_prefs.h"
@@ -69,6 +69,7 @@
 #include "chrome/browser/ui/webui/yozora/yozora_shell_host.h"
 #include "chrome/browser/ui/webui/yozora/yozora_updater.h"
 #include "chrome/browser/ui/yozora/address.h"
+#include "chrome/browser/ui/yozora/wording.h"
 #include "chrome/common/chrome_isolated_world_ids.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/grit/yozora_shell_resources.h"
@@ -76,7 +77,6 @@
 #include "components/bookmarks/browser/bookmark_node.h"
 #include "components/content_settings/browser/page_specific_content_settings.h"
 #include "components/content_settings/core/common/content_settings_types.h"
-#include "components/download/public/common/download_item.h"
 #include "components/find_in_page/find_notification_details.h"
 #include "components/find_in_page/find_types.h"
 #include "components/history/core/browser/history_types.h"
@@ -105,7 +105,6 @@
 #include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "components/zoom/zoom_controller.h"
 #include "content/public/browser/browser_thread.h"
-#include "content/public/browser/download_manager.h"
 #include "content/public/browser/host_zoom_map.h"
 #include "content/public/browser/media_session.h"
 #include "content/public/browser/navigation_controller.h"
@@ -1412,140 +1411,67 @@ void WindowController::OnIsCapturingAudioChanged(
   Schedule();
 }
 
-namespace {
-
-// The most downloads the shell is told of: what a list in a sidebar has
-// room for. The browser's own page has them all.
-constexpr size_t kMostDownloads = 20;
-
-// Whether a download is one the user is shown: not one the browser made
-// for itself, and not one that is still being asked about.
-bool IsShown(download::DownloadItem* item) {
-  return !item->IsTransient() && !item->IsTemporary() &&
-         DownloadItemModel(item).ShouldShowInUi() &&
-         !item->GetFileNameToReportUser().empty();
-}
-
-// The downloads the shell is shown, newest first.
-std::vector<download::DownloadItem*> ShownDownloads(
-    content::DownloadManager* manager) {
-  std::vector<raw_ptr<download::DownloadItem, VectorExperimental>> all;
-  manager->GetAllDownloads(&all);
-  std::vector<download::DownloadItem*> shown;
-  for (download::DownloadItem* item : all) {
-    if (IsShown(item)) {
-      shown.push_back(item);
-    }
-  }
-  std::ranges::sort(shown, std::ranges::greater(),
-                    &download::DownloadItem::GetStartTime);
-  if (shown.size() > kMostDownloads) {
-    shown.resize(kMostDownloads);
-  }
-  return shown;
-}
-
-mojom::Download::State StateOf(const download::DownloadItem& item) {
-  switch (item.GetState()) {
-    case download::DownloadItem::IN_PROGRESS:
-      return mojom::Download::State::kInProgress;
-    case download::DownloadItem::COMPLETE:
-      return mojom::Download::State::kComplete;
-    case download::DownloadItem::CANCELLED:
-      return mojom::Download::State::kCancelled;
-    case download::DownloadItem::INTERRUPTED:
-    case download::DownloadItem::MAX_DOWNLOAD_STATE:
-      return mojom::Download::State::kFailed;
-  }
-}
-
-}  // namespace
-
-std::vector<mojom::DownloadPtr> WindowController::GetDownloads() {
-  content::DownloadManager* const manager =
-      browser_->GetProfile()->GetDownloadManager();
+void WindowController::CollectDownloads(FrameState& frame) {
   if (!downloads_) {
-    downloads_ =
-        std::make_unique<download::AllDownloadItemNotifier>(manager, this);
+    downloads_ = std::make_unique<Downloads>(
+        browser_->GetProfile(),
+        base::BindRepeating(&WindowController::Schedule,
+                            weak_factory_.GetWeakPtr()));
   }
-  std::vector<mojom::DownloadPtr> downloads;
-  for (download::DownloadItem* item : ShownDownloads(manager)) {
-    auto download = mojom::Download::New();
-    download->id = item->GetGuid();
-    download->name = item->GetFileNameToReportUser().AsUTF8Unsafe();
-    download->state = StateOf(*item);
-    download->received_bytes = std::max<int64_t>(item->GetReceivedBytes(), 0);
-    download->total_bytes = std::max<int64_t>(item->GetTotalBytes(), 0);
-    download->can_open = item->CanOpenDownload() &&
-                         item->GetState() == download::DownloadItem::COMPLETE &&
-                         !item->GetFileExternallyRemoved();
-    downloads.push_back(std::move(download));
-  }
-  return downloads;
-}
-
-void WindowController::LookForMissingDownloads() {
-  // Every finished download the profile remembers is looked at, on the
-  // disk: so only when asked, and not with every reading of the list,
-  // which is read many times a second while a file arrives.
-  browser_->GetProfile()->GetDownloadManager()->CheckForHistoryFilesRemoval();
-}
-
-download::DownloadItem* WindowController::DownloadOf(
-    const std::string& id) const {
-  // Only one of those the shell is shown: it has no say over any other.
-  for (download::DownloadItem* item :
-       ShownDownloads(browser_->GetProfile()->GetDownloadManager())) {
-    if (item->GetGuid() == id) {
-      return item;
-    }
-  }
-  return nullptr;
-}
-
-void WindowController::OpenDownload(const std::string& id) {
-  download::DownloadItem* const item = DownloadOf(id);
-  if (item && item->GetState() == download::DownloadItem::COMPLETE &&
-      item->CanOpenDownload() && !item->GetFileExternallyRemoved()) {
-    item->OpenDownload();
-  }
-}
-
-void WindowController::ShowDownloadInFolder(const std::string& id) {
-  download::DownloadItem* const item = DownloadOf(id);
-  if (item && !item->GetFileExternallyRemoved()) {
-    item->ShowDownloadInShell();
-  }
-}
-
-void WindowController::DownloadsChanged() {
-  constexpr base::TimeDelta kStill = base::Milliseconds(250);
-  if (downloads_changed_.IsRunning()) {
+  frame.downloads = true;
+  frame.download_progress = downloads_->Progress();
+  auto& list = frame.download_list;
+  list.open = downloads_->shown();
+  if (!list.open) {
     return;
   }
-  downloads_changed_.Start(FROM_HERE, kStill,
-                           base::BindOnce(
-                               [](base::WeakPtr<WindowController> self) {
-                                 if (self) {
-                                   self->Schedule();
-                                 }
-                               },
-                               weak_factory_.GetWeakPtr()));
+  list.ready = downloads_->ready();
+  list.allowed = downloads_->allowed();
+  for (auto& file : downloads_->InProgress()) {
+    list.running.push_back({.id = std::move(file.id),
+                            .name = std::move(file.name),
+                            .note = std::move(file.note),
+                            .icon = std::move(file.icon),
+                            .progress = file.progress,
+                            .blocked = file.blocked});
+  }
+  for (auto& file : downloads_->Files()) {
+    if (list.files.size() >= downloads_rows_) {
+      list.more = true;
+      break;
+    }
+    std::string note = std::move(file.when);
+    if (!file.size.empty()) {
+      note += (note.empty() ? "" : " · ") + file.size;
+    }
+    list.files.push_back({.id = file.name,
+                          .name = file.name,
+                          .note = std::move(note),
+                          .group = std::move(file.group),
+                          .icon = std::move(file.icon)});
+  }
 }
 
-void WindowController::OnDownloadCreated(content::DownloadManager* manager,
-                                         download::DownloadItem* item) {
-  DownloadsChanged();
+void WindowController::ShowDownloads(bool on) {
+  downloads_rows_ = kDownloadRows;
+  if (downloads_) {
+    downloads_->Show(on);
+  }
 }
 
-void WindowController::OnDownloadUpdated(content::DownloadManager* manager,
-                                         download::DownloadItem* item) {
-  DownloadsChanged();
-}
-
-void WindowController::OnDownloadRemoved(content::DownloadManager* manager,
-                                         download::DownloadItem* item) {
-  DownloadsChanged();
+void WindowController::ActOnDownload(const std::string& action,
+                                     const std::string& id) {
+  if (!downloads_) {
+    return;
+  }
+  downloads_->Act(action, id,
+                  base::BindOnce(
+                      [](base::WeakPtr<WindowController> self, bool done) {
+                        if (self && !done) {
+                          self->Toast(Say("That is not there any more"));
+                        }
+                      },
+                      weak_factory_.GetWeakPtr()));
 }
 
 void WindowController::Quit() {
@@ -1612,6 +1538,9 @@ void WindowController::ObserveFullscreen() {
 }
 
 void WindowController::OnWindowStateChanged(BrowserWindowInterface* browser) {
+  // macOS tells nobody that access to the folder was given in its settings.
+  if (downloads_ && !downloads_->allowed())
+    downloads_->Refresh();
   Schedule();
 }
 

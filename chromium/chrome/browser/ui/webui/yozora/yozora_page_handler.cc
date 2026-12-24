@@ -26,6 +26,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/browser/ui/webui/yozora/window_controller.h"
+#include "chrome/browser/ui/webui/yozora/yozora_downloads.h"
 #include "chrome/browser/ui/webui/yozora/yozora_profiles.h"
 #include "chrome/browser/ui/webui/yozora/yozora_version.h"
 #include "chrome/browser/ui/webui/yozora/yozora_whiteboards.h"
@@ -116,6 +117,8 @@ void PageHandler::OpenDestination(const std::string& destination) {
       {"import", "chrome://settings/importData"},
       {"settings", "chrome://settings"},
       {"appearance", "chrome://settings/appearance"},
+      // Where a download that was blocked is kept or discarded.
+      {"blocked-downloads", "chrome://downloads"},
   };
   auto* browser = webui::GetBrowserWindowInterface(contents_);
   if (!browser || browser->GetProfile() != profile_)
@@ -253,6 +256,54 @@ void PageHandler::DeleteWhiteboard(const std::string& id,
       base::BindOnce(&yozora::DeleteWhiteboard, WhiteboardsDir(profile), id,
                      expected),
       mojo::WrapCallbackWithDefaultInvokeIfNotRun(std::move(callback), false));
+}
+
+void PageHandler::WatchDownloads(
+    mojo::PendingRemote<mojom::DownloadsClient> client) {
+  downloads_client_.reset();
+  downloads_client_.Bind(std::move(client));
+  // `downloads_` belongs to this handler, and calls nobody once it is gone.
+  downloads_ = std::make_unique<Downloads>(
+      profile_, base::BindRepeating(&PageHandler::SendDownloads,
+                                    base::Unretained(this)));
+  downloads_->Show(true);
+}
+
+void PageHandler::SendDownloads() {
+  if (!downloads_->ready()) {
+    return;
+  }
+  auto state = mojom::DownloadsState::New();
+  state->allowed = downloads_->allowed();
+  for (auto& file : downloads_->Files()) {
+    state->files.push_back(mojom::DownloadedFile::New(
+        std::move(file.name), std::move(file.size), std::move(file.when),
+        std::move(file.group), std::move(file.icon)));
+  }
+  for (auto& file : downloads_->InProgress()) {
+    state->running.push_back(mojom::RunningDownload::New(
+        std::move(file.id), std::move(file.name), std::move(file.note),
+        std::move(file.icon), file.progress, file.blocked));
+  }
+  downloads_client_->Update(std::move(state));
+}
+
+void PageHandler::ActOnDownload(const std::string& action,
+                                const std::string& id,
+                                ActOnDownloadCallback callback) {
+  if (!downloads_) {
+    std::move(callback).Run(false);
+    return;
+  }
+  downloads_->Act(action, id,
+                  mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+                      std::move(callback), false));
+}
+
+void PageHandler::RefreshDownloads() {
+  if (downloads_) {
+    downloads_->Refresh();
+  }
 }
 
 void PageHandler::IsDefaultBrowser(IsDefaultBrowserCallback callback) {

@@ -29,6 +29,10 @@ export const RELEASES: Release[] = [
       text('Winter theme with falling snow, from December to February'),
       text('Choose Yozora’s language in Settings'),
       text('Yozora in every language of the browser'),
+      text('Yozora’s own pages in the command bar'),
+      text('Sidebar on the left or right'),
+      text('Your whole Downloads folder in the sidebar, and on a page of its own'),
+      text('Fixed: window buttons did not move with the sidebar'),
     ],
   },
   {

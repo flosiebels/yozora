@@ -211,16 +211,16 @@ fieldset:disabled label {
   width: 54px;
 }
 
-#modes {
+.segments {
   background: var(--yozora-fill);
   border-radius: 11px;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--count, 3), minmax(0, 1fr));
   padding: 3px;
 }
 
 /* One thumb and one ring, which move to what is picked. */
-#modes::before,
+.segments::before,
 #discs::before {
   content: '';
   position: absolute;
@@ -228,20 +228,20 @@ fieldset:disabled label {
   translate: calc(100% * var(--place) * var(--toward, 1));
 }
 
-#modes::before {
+.segments::before {
   background: var(--yozora-thumb);
   border-radius: 8px;
   box-shadow: 0 1px 3px rgb(0 0 0 / .16);
   inset-block: 3px;
   inset-inline-start: 3px;
-  width: calc((100% - 6px) / 3);
+  width: calc((100% - 6px) / var(--count, 3));
 }
 
 :host-context([dir=rtl]) {
   --toward: -1;
 }
 
-#modes label {
+.segments label {
   align-items: center;
   display: flex;
   font-size: 13px;
@@ -251,7 +251,7 @@ fieldset:disabled label {
   justify-content: center;
 }
 
-#modes svg {
+.segments svg {
   fill: none;
   flex-shrink: 0;
   height: 15px;
@@ -260,6 +260,12 @@ fieldset:disabled label {
   stroke-linejoin: round;
   stroke-width: 1.5;
   width: 15px;
+}
+
+#sides {
+  --count: 2;
+  flex-shrink: 0;
+  width: 188px;
 }
 
 #name {
@@ -668,7 +674,7 @@ ul {
 }
 
 @media (forced-colors: active) {
-  #modes::before {
+  .segments::before {
     border: 2px solid Highlight;
     box-sizing: border-box;
   }

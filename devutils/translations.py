@@ -54,7 +54,8 @@ def script_text(source):
 def texts():
     """Every English text, and whether it has plural forms."""
     found = {}
-    for path in sorted([*BROWSER.glob("ui/yozora/*.cc"), *BROWSER.glob("ui/webui/yozora/*.cc")]):
+    for path in sorted([*BROWSER.glob("ui/yozora/*.cc"), *BROWSER.glob("ui/webui/yozora/*.cc"),
+                        *BROWSER.glob("ui/webui/yozora/*.mm")]):
         if path.stem.endswith("_unittest") or path.stem == "wording":
             continue
         source = path.read_text()
@@ -64,6 +65,10 @@ def texts():
         found.update((cpp_text(call), False) for call in calls)
         found.update((cpp_text(many), True)
                      for many in re.findall(rf"\bSayCount\(\s*{CPP},\s*({CPP})", source))
+        pages = re.search(r"kPages\[\] = \{(.*?)\n\};", source, re.S)
+        if pages:
+            found.update((cpp_text(name), False)
+                         for name in re.findall(rf"\{{{CPP},\s*({CPP}),", pages[1]))
         commands = re.search(r"kCommands\[\] = \{(.*?)\n\};", source, re.S)
         if commands:
             found.update((cpp_text(name), False)

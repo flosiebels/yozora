@@ -205,7 +205,8 @@ export class Winter {
   private next = random();
   private width = 0;
   private height = 0;
-  /** How much of the width the snow shows in: all of it, or the sidebar. */
+  /** Where across the window the snow shows: all of it, or the sidebar. */
+  private from = 0;
   private reach = 0;
   private scale = 0;
   private frame = 0;
@@ -258,7 +259,9 @@ export class Winter {
     const around = this.layer.parentElement!.parentElement!;
     const sidebar = around.querySelector('.sidebar');
     const empty = around.querySelector('.content-empty');
-    const edge = sidebar ? sidebar.getBoundingClientRect().right - box.left : 0;
+    const tabs = sidebar?.getBoundingClientRect();
+    const start = tabs ? tabs.left - box.left : 0;
+    const edge = tabs ? tabs.right - box.left : 0;
     const floating = around.classList.contains('floating-sidebar');
 
     this.quiet = [];
@@ -273,7 +276,7 @@ export class Winter {
       const list = sidebar.querySelector('.space-pane[data-active] .tab-list');
       const end = Math.min(list?.lastElementChild?.getBoundingClientRect().bottom ?? 0,
           list?.getBoundingClientRect().bottom ?? 0);
-      this.quiet.push({left: 0, top: 0, right: edge - 16, bottom: end - box.top, aside: 38, below: 100});
+      this.quiet.push({left: start, top: 0, right: edge - 16, bottom: end - box.top, aside: 38, below: 100});
       for (const name of ['.update-card', '.media-bar', '.build-note']) {
         keepClear(sidebar.querySelector(name), 20, 20);
       }
@@ -281,11 +284,12 @@ export class Winter {
     keepClear(around.querySelector('.little-bar'), 1, 30, 0);
     keepClear(empty?.firstElementChild ?? null, 60, 28);
 
-    this.resize(box.width, box.height,
-        Math.min(box.width, floating || empty ? box.width : edge && edge + 14));
+    const all = floating || !!empty;
+    this.resize(box.width, box.height, all ? 0 : Math.max(0, start - 14),
+        Math.min(box.width, all ? box.width : edge && edge + 14));
   }
 
-  private resize(width: number, height: number, reach: number) {
+  private resize(width: number, height: number, from: number, reach: number) {
     const scale = Math.min(2, Math.max(1, devicePixelRatio));
     if (scale !== this.scale) {
       this.crystalImages = BRANCHES.map(branches => crystal(branches, this.side, scale));
@@ -299,15 +303,17 @@ export class Winter {
       this.height = height;
       this.fill();
     }
-    if (reach === this.reach && scale === this.scale &&
+    if (from === this.from && reach === this.reach && scale === this.scale &&
         this.snow.height === Math.round(height * scale)) {
       return;
     }
+    this.from = from;
     this.reach = reach;
     this.scale = scale;
-    this.snow.width = Math.round(reach * scale);
+    this.snow.width = Math.round((reach - from) * scale);
     this.snow.height = Math.round(height * scale);
-    this.snow.style.width = reach + 'px';
+    this.snow.style.left = from + 'px';
+    this.snow.style.width = reach - from + 'px';
     this.snow.style.height = height + 'px';
   }
 
@@ -363,9 +369,9 @@ export class Winter {
   }
 
   private draw(time: number, passed: number) {
-    const {context, scale, reach} = this;
-    context.setTransform(scale, 0, 0, scale, 0, 0);
-    context.clearRect(0, 0, reach, this.height);
+    const {context, scale, from, reach} = this;
+    context.setTransform(scale, 0, 0, scale, -from * scale, 0);
+    context.clearRect(from, 0, reach - from, this.height);
     if (this.side === 'dark') {
       context.fillStyle = '#c9d8f0';
       for (const star of this.stars) {
@@ -378,7 +384,7 @@ export class Winter {
     for (const flake of this.flakes) {
       this.move(flake, time, passed);
       const radius = flake.size * 1.9;
-      if (flake.x - radius > reach) continue;
+      if (flake.x - radius > reach || flake.x + radius < from) continue;
       const alpha = Math.min(1, flake.alpha * SNOW[this.side].strength) *
           this.room(flake.x, flake.y, 0.7 + 0.3 * flake.z);
       if (alpha < 0.01) continue;
@@ -387,7 +393,7 @@ export class Winter {
     }
     for (const flake of this.crystals) {
       this.move(flake, time, passed);
-      if (flake.x - flake.size * 2 > reach) continue;
+      if (flake.x - flake.size * 2 > reach || flake.x + flake.size * 2 < from) continue;
       const alpha = flake.alpha * this.room(flake.x, flake.y, 1);
       if (alpha < 0.01) continue;
       // They turn slowly and tip as they fall, never so far that they look thin.
@@ -395,12 +401,12 @@ export class Winter {
       const image = this.crystalImages[flake.shape]!;
       const radius = image.width / 2 / scale * flake.size / ARM;
       context.globalAlpha = alpha * (0.4 + 0.6 * tip);
-      context.setTransform(scale, 0, 0, scale, flake.x * scale, flake.y * scale);
+      context.setTransform(scale, 0, 0, scale, (flake.x - from) * scale, flake.y * scale);
       context.rotate(flake.turn);
       context.scale(1, tip);
       context.rotate(time * flake.spin + flake.turn);
       context.drawImage(image, -radius, -radius, radius * 2, radius * 2);
-      context.setTransform(scale, 0, 0, scale, 0, 0);
+      context.setTransform(scale, 0, 0, scale, -from * scale, 0);
     }
     context.globalAlpha = 1;
   }
