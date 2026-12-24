@@ -26,15 +26,10 @@
 namespace yozora {
 namespace {
 using base::NumberToString;
-constexpr int kWelcome = -1;
-constexpr int kArchive = -2;
-constexpr int kWhiteboards = -3;
-constexpr int kDownloads = -4;
-constexpr int kCapture = -5;
-constexpr int kAddPage = -6;
-constexpr int kMakeDefault = -7;
-constexpr int kAppearance = -8;
-constexpr int kChangelog = -9;
+constexpr int kDownloads = -1;
+constexpr int kCapture = -2;
+constexpr int kAddPage = -3;
+constexpr int kMakeDefault = -4;
 struct CommandRow {
   int command;
   std::string_view title;
@@ -67,16 +62,6 @@ constexpr CommandRow kCommands[] = {
     {IDC_ZOOM_NORMAL, "Actual Size", "⌘0"},
     {IDC_YOZORA_NEW_SPLIT, "Add Split View", "⌃⇧="},
     {IDC_YOZORA_CLOSE_SPLIT, "Separate Split View", "⌃⇧-"},
-    {IDC_OPTIONS, "Settings", "⌘,"},
-    {kAppearance, "Change Theme", ""},
-    {kWelcome, "Show Welcome Page", ""},
-    {kChangelog, "Show What's New", ""},
-    {IDC_SHOW_DOWNLOADS, "Show All Downloads", ""},
-    {IDC_SHOW_HISTORY, "Show History", "⌘Y"},
-    {IDC_SHOW_PASSWORD_MANAGER, "Passwords", ""},
-    {IDC_SHOW_BOOKMARK_MANAGER, "Show Bookmarks", "⌥⌘B"},
-    {kArchive, "Show Archived Tabs", ""},
-    {kWhiteboards, "Show Whiteboards", "⌥⌘E"},
     {kAddPage, "Add Page to Whiteboard", "⇧⌘E"},
     {kCapture, "Capture Part of Page", "⇧⌘2"},
     {IDC_BOOKMARK_THIS_TAB, "Bookmark This Page", "⇧⌘D"},
@@ -118,13 +103,7 @@ std::vector<CommandRow> MatchingCommands(
   if (words.empty() || (words.size() == 1 && words[0].size() < 2))
     return matches;
   for (const auto& action : kCommands) {
-    auto title = base::ToLowerASCII(action.title);
-    auto parts = base::SplitStringPiece(title, " ", base::TRIM_WHITESPACE,
-                                        base::SPLIT_WANT_NONEMPTY);
-    if (std::ranges::all_of(words, [&](const auto& word) {
-          return std::ranges::any_of(
-              parts, [&](auto part) { return part.starts_with(word); });
-        }))
+    if (MatchesWords(action.title, words))
       matches.push_back(action);
   }
   std::ranges::stable_sort(matches, {}, [&](const auto& item) {
@@ -271,7 +250,12 @@ void WindowController::Matches(int version,
     const auto& tab = frame.tabs.at(id);
     const auto row = "tab-" + NumberToString(suggestions_.size()) + "-" +
                      NumberToString(version);
-    suggestions_.push_back({row, "tab", tab.title, "Switch to Tab", tab.icon});
+    suggestions_.push_back({.id = row,
+                            .kind = "tab",
+                            .title = tab.title,
+                            .detail = "Switch to Tab",
+                            .icon = tab.icon,
+                            .built_in = GURL(tab.url).SchemeIs("chrome")});
     actions_[row] = id;
     seen.insert(PageKey(GURL(tab.url)));
   };
@@ -319,7 +303,11 @@ void WindowController::Matches(int version,
         dest);
   } else if (!top.empty() || !seen.contains(PageKey(dest))) {
     auto title = EditUrl(dest);
-    add({"typed", "url", title.empty() ? dest.spec() : title, "Open", {}},
+    add({.id = "typed",
+         .kind = "url",
+         .title = title.empty() ? dest.spec() : title,
+         .detail = "Open",
+         .built_in = dest.SchemeIs("chrome")},
         dest);
   }
   seen.insert(PageKey(dest));
@@ -339,6 +327,25 @@ void WindowController::Matches(int version,
     }
   }
   size_t i = std::min<size_t>(suggestions_.size(), 1);
+  int room = 2;
+  for (const auto& page : MatchingPages(words)) {
+    const auto url = ParseAddress(page.address).url;
+    // An open tab with the page is among the results already.
+    if (!url.is_valid() || !seen.insert(PageKey(url)).second)
+      continue;
+    const std::string id =
+        "built-in-" + NumberToString(i) + "-" + NumberToString(version);
+    destinations_[id] = url;
+    suggestions_.insert(suggestions_.begin() + i++,
+                        Suggestion{.id = id,
+                                   .kind = "page",
+                                   .title = std::string(page.title),
+                                   .detail = std::string(page.address),
+                                   .built_in = true,
+                                   .key = std::string(page.key)});
+    if (--room == 0)
+      break;
+  }
   for (const auto& command : MatchingCommands(words)) {
     const std::string id =
         "action-" + NumberToString(i) + "-" + NumberToString(version);
@@ -396,21 +403,6 @@ void WindowController::Accept(std::string id,
     if (!base::StringToInt(action, &code))
       return;
     switch (code) {
-      case kAppearance:
-        workspace_.OpenPage("appearance");
-        return;
-      case kWelcome:
-        workspace_.OpenPage("welcome");
-        return;
-      case kChangelog:
-        workspace_.OpenPage("changelog");
-        return;
-      case kArchive:
-        workspace_.OpenPage("archive");
-        return;
-      case kWhiteboards:
-        workspace_.OpenPage("whiteboards");
-        return;
       case kDownloads:
         PresentMenu("downloads", {});
         return;

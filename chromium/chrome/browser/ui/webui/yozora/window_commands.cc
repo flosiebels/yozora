@@ -491,6 +491,21 @@ void WindowController::Activate(mojom::GesturePtr e) {
   auto* host = ShellHost::FromWebContents(shell_contents_);
   if (!host)
     return;
+  // The floating sidebar has begun to move, from `x` to `y` points from its
+  // place, `width` milliseconds ago. Not something the user did, so nothing else changes.
+  if (name == "slide") {
+    int duration = 0;
+    if (surface == Surface::kOverlay && base::StringToInt(text, &duration) &&
+        last_controls_ && std::get<0>(*last_controls_)) {
+      constexpr int kFurthest = 2 * WindowLayout::kMaxSidebar;
+      host->SlideWindowControls(
+          std::clamp(e->x, -kFurthest, kFurthest),
+          std::clamp(e->y, -kFurthest, kFurthest),
+          base::Milliseconds(std::clamp(duration, 0, 1000)),
+          base::Milliseconds(std::clamp(e->width, 0, 1000)), e->alternate);
+    }
+    return;
+  }
   revealed_for_update_ = false;
   auto& saved = state.data();
   auto run = [this](int code) {

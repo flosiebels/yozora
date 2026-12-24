@@ -6,6 +6,7 @@
 
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "url/gurl.h"
 
@@ -25,6 +26,20 @@ std::string LinkPreview(const GURL& url);
 std::string SitePrefix(std::string_view raw);
 std::string SiteLabel(const GURL& url);
 std::string PageIcon(const GURL& url);
+
+// A page of the browser itself, as the command bar offers it.
+struct BuiltInPage {
+  std::string_view address;
+  std::string_view title;
+  std::string_view key;
+  // What else it is looked for by.
+  std::string_view words;
+};
+// Whether every word, in lower case, begins one of the words in `text`.
+bool MatchesWords(std::string_view text, const std::vector<std::string>& words);
+// The best match comes first.
+std::vector<BuiltInPage> MatchingPages(const std::vector<std::string>& words);
+
 bool IsPlaceholder(const GURL& url, bool spare);
 
 }  // namespace yozora

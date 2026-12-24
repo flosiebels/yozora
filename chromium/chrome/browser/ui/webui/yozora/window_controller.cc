@@ -485,12 +485,23 @@ void WindowController::Paint() {
           ? layout.window.right() - bar.x()
           : 0);
   if (last_controls_ != controls) {
+    const bool were_hidden = last_controls_ && !std::get<0>(*last_controls_);
     last_controls_ = controls;
     std::apply(
         [host](bool visible, int inset, int trailing) {
           host->SetWindowControls(visible, inset, trailing);
         },
         controls);
+    // A sidebar that slides in brings them along. They wait out of sight
+    // until its page says that it is on its way (see "slide" in Activate).
+    if (were_hidden && !layout.floating.IsEmpty() && !frame.instant &&
+        clients_.contains(Surface::kOverlay)) {
+      const int away = layout.right
+                           ? layout.window.right() - layout.floating.x()
+                           : -layout.floating.right();
+      host->SlideWindowControls(away, away, base::TimeDelta(),
+                                base::TimeDelta(), false);
+    }
   }
   host->SetPressDragAreas(layout.field.IsEmpty()
                               ? std::vector<gfx::Rect>{}

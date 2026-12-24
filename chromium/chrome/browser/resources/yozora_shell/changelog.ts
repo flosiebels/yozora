@@ -25,7 +25,9 @@ export const RELEASES: Release[] = [
       'Every theme comes in light and dark, or follows your Mac',
       'Winter theme with falling snow, from December to February',
       'Choose Yozora’s language in Settings',
+      'Yozora’s own pages in the command bar',
       'Sidebar on the left or right',
+      'Fixed: window buttons did not move with the sidebar',
     ],
   },
   {

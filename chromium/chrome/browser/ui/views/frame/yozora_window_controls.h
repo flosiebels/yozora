@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "base/time/time.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/native_ui_types.h"
@@ -24,6 +25,18 @@ namespace yozora {
 void SetWindowControls(gfx::NativeWindow window,
                        bool visible,
                        gfx::Point offset);
+
+// Draws the buttons `from` points away from their place, to the trailing
+// side, and moves them to `to`, as the floating sidebar they lie on moves:
+// with the stylesheet's spring, or else its `ease`. The sidebar began
+// `elapsed` ago, which the buttons catch up with. They then wait there for
+// a moment to be hidden, and are back in their place if they are not.
+void SlideWindowControls(gfx::NativeWindow window,
+                         int from,
+                         int to,
+                         base::TimeDelta duration,
+                         base::TimeDelta elapsed,
+                         bool spring);
 
 // Sets where a drag on a page moves the window while a click still goes to
 // the page. In coordinates of the window's content, from its top left.
