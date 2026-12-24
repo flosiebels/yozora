@@ -440,16 +440,22 @@ void WindowController::Accept(std::string id,
   }
   auto* model = browser_->GetTabStripModel();
   auto* active = model->GetActiveWebContents();
-  auto* open = workspace_.FindPage(destination);
+  // A page of the browser that is open already comes to the front. With ⌘ a
+  // second one opens, and where the first cannot be half of the new split.
+  auto* open = alternate ? nullptr : workspace_.FindPage(destination);
+  if (split && open && CanJoinSplit(previous)) {
+    const auto& id = workspace_.tabs_.at(open).id;
+    if (id == previous || !CanJoinSplit(id))
+      open = nullptr;
+  }
   if (active && (edit || WindowState()->little ||
                  (!open && workspace_.EmptyPage(active)))) {
     Navigate(destination);
   } else {
-    // A page can only be beside itself in a second tab.
-    if (split && open == active)
-      workspace_.Open(destination);
-    else
+    if (open)
       workspace_.OpenOnce(destination);
+    else
+      workspace_.Open(destination);
     if (split) {
       auto it = workspace_.tabs_.find(model->GetActiveWebContents());
       if (it != workspace_.tabs_.end() && it->second.id != previous)

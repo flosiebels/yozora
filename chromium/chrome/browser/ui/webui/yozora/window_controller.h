@@ -163,6 +163,8 @@ class WindowController final
   void SplitTabs(const std::string& tab_id,
                  const std::string& other_tab_id,
                  SplitTabsCallback callback);
+  // Whether a tab can be half of a new split.
+  bool CanJoinSplit(const std::string& tab_id) const;
   void UnsplitTab(const std::string& tab_id);
   void SetSplitRatio(const std::string& tab_id, double ratio);
   void RunPageScript(const std::string& tab_id,
