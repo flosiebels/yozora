@@ -26,7 +26,7 @@ constexpr BuiltInPage kPages[] = {
     {"yozora://whiteboards", "Whiteboards", "⌥⌘E", "show boards"},
     {"yozora://history", "History", "⌘Y", "show"},
     {"yozora://bookmarks", "Bookmarks", "⌥⌘B", "show"},
-    {"yozora://downloads", "All Downloads", "", "show"},
+    {"yozora://downloads", "Downloads", "⇧⌘J", "show all"},
     {"yozora://extensions", "Extensions", "", "show add-ons addons"},
     {"yozora://password-manager/passwords", "Passwords", "", "show manager"},
 };
@@ -34,6 +34,8 @@ constexpr BuiltInPage kPages[] = {
 std::string_view OwnTitle(std::string_view name) {
   if (name == "archive")
     return "Archived Tabs";
+  if (name == "downloads")
+    return "Downloads";
   if (name == "changelog")
     return "What’s New";
   if (name == "welcome")

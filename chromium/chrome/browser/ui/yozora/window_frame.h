@@ -84,6 +84,28 @@ struct Suggestion {
   std::string key;
 };
 
+// A row of the downloads in the sidebar: a file, or one on its way.
+struct FrameDownload {
+  std::string id;
+  std::string name;
+  std::string note;
+  std::string group;
+  std::string icon;
+  double progress = -1;
+  bool blocked = false;
+};
+
+struct FrameDownloads {
+  bool open = false;
+  // The folder has been read, and macOS lets Yozora see it.
+  bool ready = false;
+  bool allowed = true;
+  // There are more files than these.
+  bool more = false;
+  std::vector<FrameDownload> running;
+  std::vector<FrameDownload> files;
+};
+
 struct FrameNotice {
   FrameNotice(int id,
               std::string_view text,
@@ -143,6 +165,7 @@ struct FrameState {
   std::string icon_space;
   bool capture = false;
   bool downloads = false;
+  FrameDownloads download_list;
   bool instant = false;
   bool extensions_open = false;
   bool panel_closed_by_window = false;

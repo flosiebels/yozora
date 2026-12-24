@@ -32,7 +32,6 @@
 #include "chrome/browser/ui/yozora/workspace.h"
 #include "components/bookmarks/browser/base_bookmark_model_observer.h"
 #include "components/bookmarks/browser/bookmark_model.h"
-#include "components/download/content/public/all_download_item_notifier.h"
 #include "components/find_in_page/find_result_observer.h"
 #include "components/find_in_page/find_tab_helper.h"
 #include "components/infobars/core/infobar_manager.h"
@@ -58,6 +57,7 @@ class TabInterface;
 }  // namespace tabs
 
 namespace yozora {
+class Downloads;
 
 // One per native window. Only WebContents created by its three frame Views
 // can receive paint updates or dispatch control events.
@@ -71,7 +71,6 @@ class WindowController final
       public TemplateURLServiceObserver,
       public infobars::InfoBarManager::Observer,
       public extensions::ExtensionRegistryObserver,
-      public download::AllDownloadItemNotifier::Observer,
       public MediaStreamCaptureIndicator::Observer {
  public:
   WindowController(BrowserWindowInterface* browser,
@@ -194,10 +193,9 @@ class WindowController final
   void ToggleReader();
   void CollectReader(content::WebContents* contents, FrameState& frame);
   void CollectIndicators(content::WebContents* contents, FrameState& frame);
-  std::vector<mojom::DownloadPtr> GetDownloads();
-  void LookForMissingDownloads();
-  void OpenDownload(const std::string& id);
-  void ShowDownloadInFolder(const std::string& id);
+  void CollectDownloads(FrameState& frame);
+  void ShowDownloads(bool on);
+  void ActOnDownload(const std::string& action, const std::string& id);
   void Quit();
   // AutocompleteController::Observer:
   void OnResultChanged(AutocompleteController* controller,
@@ -242,14 +240,6 @@ class WindowController final
   void OnIsCapturingAudioChanged(content::WebContents* web_contents,
                                  bool is_capturing_audio) override;
 
-  // download::AllDownloadItemNotifier::Observer:
-  void OnDownloadCreated(content::DownloadManager* manager,
-                         download::DownloadItem* item) override;
-  void OnDownloadUpdated(content::DownloadManager* manager,
-                         download::DownloadItem* item) override;
-  void OnDownloadRemoved(content::DownloadManager* manager,
-                         download::DownloadItem* item) override;
-
   // infobars::InfoBarManager::Observer:
   void OnInfoBarAdded(infobars::InfoBar* infobar) override;
   void OnInfoBarRemoved(infobars::InfoBar* infobar, bool animate) override;
@@ -278,10 +268,6 @@ class WindowController final
   // Tells the page that the notices of the tab `infobar` is a bar of have
   // changed.
   void NoticesChanged(infobars::InfoBar* infobar);
-  // Tells the page, before long, that the list of downloads changed.
-  void DownloadsChanged();
-  // The download the shell knows as `id`, if it is one of those it is shown.
-  download::DownloadItem* DownloadOf(const std::string& id) const;
   // Tells the page, before long, that the buttons of extensions changed.
   void ExtensionButtonsChanged();
   // The number the shell knows `infobar` by, given when first asked.
@@ -349,11 +335,13 @@ class WindowController final
   // of them time to catch up with what it is told of at the same time.
   base::OneShotTimer extension_buttons_changed_;
 
-  // Tells of the profile's downloads. Made when first asked for them.
-  std::unique_ptr<download::AllDownloadItemNotifier> downloads_;
-  // A file arrives in many pieces, each of them a change: the page is told
-  // once a moment, not with each.
-  base::OneShotTimer downloads_changed_;
+  // The profile's downloads and, while the sidebar shows it, their folder.
+  // Made when first asked for them.
+  std::unique_ptr<Downloads> downloads_;
+  // How many rows of the folder the sidebar has. The next ones follow when it
+  // is scrolled near the end: a folder can hold thousands.
+  static constexpr size_t kDownloadRows = 100;
+  size_t downloads_rows_ = kDownloadRows;
 
   // Tells of a page being shown larger or smaller.
   base::CallbackListSubscription zoom_changed_;

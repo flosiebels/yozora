@@ -574,6 +574,9 @@ void Workspace::OpenPage(std::string_view page, bool foreground) {
     Open(GURL("chrome://settings/appearance"), foreground);
   } else if (page == "about") {
     Open(GURL("chrome://settings/help"), foreground);
+  } else if (page == "blocked-downloads") {
+    // Chromium's own page asks whether to keep what it blocked.
+    Open(GURL("chrome://downloads/"), foreground);
   } else if (page == "whiteboards" || page == "archive" || page == "welcome" ||
              page == "changelog") {
     Open(GURL("chrome://yozora-shell/tab.html?page=" + std::string(page)),

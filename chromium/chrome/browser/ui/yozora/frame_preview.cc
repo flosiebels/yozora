@@ -189,6 +189,29 @@ FrameState Scene(std::string_view scene, int width, int height) {
     state.downloads = true;
     state.download_progress = 0.5;
   }
+  if (scene == "files" || scene == "unseen" || scene == "nofiles") {
+    state.downloads = true;
+    auto& list = state.download_list;
+    list.open = list.ready = true;
+    list.allowed = scene != "unseen";
+    if (scene == "files") {
+      state.download_progress = 0.64;
+      list.running = {{"r", "Sequoia Installer.dmg", "64% · 269 of 420 MB", "",
+                       "file-icon/a.dmg", 0.64},
+                      {"b", "setup.exe", "Blocked. Click to review", "",
+                       "file-icon/b.exe", -1, true}};
+      for (int i = 0; i < 12; ++i) {
+        const auto name = "A rather long name for a file " +
+                          base::NumberToString(i) + ".pdf";
+        list.files.push_back({name, name, "14:32 · 2.4 MB",
+                              i < 2   ? "Today"
+                              : i < 4 ? "Yesterday"
+                                      : "December",
+                              "file-icon/" + base::NumberToString(i)});
+      }
+      list.more = true;
+    }
+  }
   if (scene == "folder" || scene == "closed") {
     auto& pins = state.spaces.front().pinned;
     Shortcut folder{"f_test",        "Design", GURL(),
@@ -316,7 +339,8 @@ int main(int argc, char** argv) {
                                 "installing",     "checking",
                                 "current",        "failed",
                                 "uncheckable",    "right",
-                                "rightfloating"}) {
+                                "rightfloating",  "files",
+                                "unseen",         "nofiles"}) {
     auto state = yozora::Scene(name, width, height);
     const yozora::WindowLayout layout(state.metrics);
     auto* entry = output.EnsureDict(name);

@@ -27,6 +27,7 @@ export const RELEASES: Release[] = [
       'Choose Yozora’s language in Settings',
       'Yozora’s own pages in the command bar',
       'Sidebar on the left or right',
+      'Your whole Downloads folder in the sidebar, and on a page of its own',
       'Fixed: window buttons did not move with the sidebar',
     ],
   },

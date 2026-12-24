@@ -26,10 +26,9 @@
 namespace yozora {
 namespace {
 using base::NumberToString;
-constexpr int kDownloads = -1;
-constexpr int kCapture = -2;
-constexpr int kAddPage = -3;
-constexpr int kMakeDefault = -4;
+constexpr int kCapture = -1;
+constexpr int kAddPage = -2;
+constexpr int kMakeDefault = -3;
 struct CommandRow {
   int command;
   std::string_view title;
@@ -65,7 +64,6 @@ constexpr CommandRow kCommands[] = {
     {kAddPage, "Add Page to Whiteboard", "⇧⌘E"},
     {kCapture, "Capture Part of Page", "⇧⌘2"},
     {IDC_BOOKMARK_THIS_TAB, "Bookmark This Page", "⇧⌘D"},
-    {kDownloads, "Downloads", "⇧⌘J"},
     {IDC_FIND, "Find", "⌘F"},
     {IDC_COPY_URL, "Copy URL", "⇧⌘C"},
     {IDC_YOZORA_NEW_SPACE, "New Space", ""},
@@ -403,9 +401,6 @@ void WindowController::Accept(std::string id,
     if (!base::StringToInt(action, &code))
       return;
     switch (code) {
-      case kDownloads:
-        PresentMenu("downloads", {});
-        return;
       case kCapture:
         Choose("capture", previous);
         return;

@@ -93,6 +93,8 @@ source_set("impl") {
     "yozora_app_icon_mac.mm",
     "yozora_blocker.cc",
     "yozora_blocker.h",
+    "yozora_downloads.cc",
+    "yozora_downloads.h",
     "yozora_find_text.h",
     "yozora_find_text_mac.mm",
     "yozora_language_mac.mm",
@@ -115,6 +117,7 @@ source_set("impl") {
   ]
 
   deps = [
+    ":download_files",
     ":prefs",
     ":spatial_audio",
     ":tab_data",
@@ -181,6 +184,20 @@ source_set("impl") {
     "//ui/gfx/codec",
     "//ui/gfx/geometry",
     "//url",
+  ]
+}
+
+# What is in the Downloads folder. By itself, so that it can be tested without
+# a browser.
+source_set("download_files") {
+  sources = [
+    "yozora_download_files.h",
+    "yozora_download_files_mac.mm",
+  ]
+  public_deps = [ "//base" ]
+  frameworks = [
+    "AppKit.framework",
+    "UniformTypeIdentifiers.framework",
   ]
 }
 

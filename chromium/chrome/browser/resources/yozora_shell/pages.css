@@ -100,6 +100,237 @@
   height: 14px;
 }
 
+/* Downloads */
+.downloads-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 32px;
+}
+
+.own-page .downloads-header h1 {
+  flex: 1;
+  margin: 0;
+}
+
+.downloads-search {
+  display: flex;
+  flex: 0 1 200px;
+  align-items: center;
+  gap: 8px;
+  min-width: 90px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--yz-radius-control);
+  background: var(--yz-element);
+}
+
+.downloads-search:focus-within {
+  outline: 2px solid var(--yz-accent);
+}
+
+.downloads-search svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  opacity: 0.6;
+}
+
+.downloads-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.downloads-search input::placeholder {
+  color: var(--yz-text-muted);
+}
+
+.downloads-row {
+  display: flex;
+  align-items: center;
+  height: 48px;
+  padding-right: 16px;
+  user-select: none;
+}
+
+.downloads-row + .downloads-row {
+  border-top: 0.5px solid var(--yz-separator);
+}
+
+.downloads-row:hover,
+.downloads-row:has(:focus-visible) {
+  background: var(--yz-hover);
+}
+
+.own-page-card:has(> .downloads-row) {
+  overflow: clip;
+}
+
+.own-page .downloads-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 12px 0 16px;
+}
+
+.downloads-open:focus-visible {
+  outline-offset: -2px;
+}
+
+.downloads-icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+
+.downloads-copy {
+  flex: 1;
+  min-width: 0;
+  font-size: 13.5px;
+}
+
+/* The two parts are kept apart, so that no character in a name can make it
+   look as if it had another ending. */
+.downloads-name {
+  display: flex;
+  white-space: pre;
+}
+
+.downloads-name > span {
+  flex: none;
+  unicode-bidi: isolate;
+}
+
+.downloads-name > span:first-child {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.downloads-bar {
+  display: block;
+  height: 3px;
+  margin: 4px 0 1px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--yz-element);
+}
+
+.downloads-bar[hidden] {
+  display: none;
+}
+
+.downloads-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--yz-accent);
+}
+
+.downloads-size {
+  flex: none;
+  min-width: 112px;
+  color: var(--yz-text-muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.downloads-end {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  width: 76px;
+}
+
+.downloads-when {
+  color: var(--yz-text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* What can be done with a file takes the place of its time. */
+.downloads-acts {
+  position: absolute;
+  right: -4px;
+  display: flex;
+  opacity: 0;
+}
+
+.downloads-row:hover .downloads-acts,
+.downloads-row:has(:focus-visible) .downloads-acts {
+  opacity: 1;
+}
+
+.downloads-row:hover .downloads-when,
+.downloads-row:has(:focus-visible) .downloads-when {
+  visibility: hidden;
+}
+
+.own-page button.downloads-act {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--yz-radius-control);
+}
+
+.own-page button.downloads-act:hover {
+  background: var(--yz-active);
+}
+
+.downloads-act svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.8;
+  opacity: 0.8;
+}
+
+.downloads-unseen {
+  margin: 48px 0;
+  color: var(--yz-text-muted);
+  font-size: 13.5px;
+  text-align: center;
+}
+
+.downloads-unseen p {
+  margin: 0 0 14px;
+}
+
+@media (width < 520px) {
+  .downloads-header {
+    flex-wrap: wrap;
+  }
+
+  .own-page .downloads-header h1 {
+    flex-basis: 100%;
+  }
+
+  .downloads-search {
+    flex-grow: 1;
+  }
+
+  .downloads-size {
+    min-width: 0;
+  }
+
+  .downloads-running .downloads-end {
+    width: 24px;
+  }
+}
+
 /* Welcome */
 .welcome-lead {
   margin: -16px 0 28px;

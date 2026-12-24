@@ -28,6 +28,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   utimesSync,
   writeFileSync,
@@ -155,6 +156,16 @@ async function until(probe, { timeout = 15_000, every = 250 } = {}) {
 
 const pages = createServer((request, response) => {
   const name = new URL(request.url ?? '/', 'http://localhost').pathname.slice(1) || 'first';
+  // A download that stops half way, for as long as it is not cancelled.
+  if (name === 'slow') {
+    response.writeHead(200, {
+      'Content-Type': 'application/octet-stream',
+      'Content-Disposition': 'attachment; filename="Arriving.bin"',
+      'Content-Length': 2_000_000,
+    });
+    response.write(Buffer.alloc(1_000_000));
+    return;
+  }
   response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
   // A page for trying the blocker's switch asks for nothing: with blocking
   // switched off for it, a request would be sent.
@@ -190,6 +201,13 @@ const site = `http://127.0.0.1:${pages.address().port}`;
 // ─── The browser ─────────────────────────────────────────────────────────────
 
 const profile = mkdtempSync(join(tmpdir(), 'yozora-check-'));
+// A folder of its own for downloads: the user's is not looked at, or added to.
+const downloads = join(profile, 'Files');
+mkdirSync(join(profile, 'Default'));
+mkdirSync(downloads);
+writeFileSync(join(profile, 'Default/Preferences'), JSON.stringify({
+  download: { default_directory: downloads, prompt_for_download: false },
+}));
 const browser = spawn(
   binary,
   [
@@ -542,6 +560,64 @@ try {
       if (loaded) await capture(url, page);
       await control.send('Target.closeTarget', {targetId: opened.targetId});
     }
+
+    // The sidebar and the page both show what is in the folder, whoever put
+    // it there, for as long as it is there.
+    writeFileSync(join(downloads, 'Übersicht.pdf'), 'x'.repeat(2000));
+    mkdirSync(join(downloads, 'Photos'));
+    writeFileSync(join(downloads, 'Photos/one.png'), 'x');
+    const files = YOZORA + 'tab.html?page=downloads';
+    const names = address => evaluate(address,
+        'Array.from(document.querySelectorAll(".downloads-name"), el => el.textContent.normalize())');
+    const lists = async (address, ...expected) => Boolean(await until(async () => {
+      const found = await names(address);
+      return JSON.stringify(found) === JSON.stringify(expected);
+    }));
+    await click(SHELL, '.downloads-button');
+    report(await lists(SHELL, 'Photos', 'Übersicht.pdf'),
+        'the downloads button shows the folder in the sidebar, newest first');
+    report(await testing(SHELL, `document.querySelector('.downloads-title')?.textContent === 'Today' &&
+        document.querySelectorAll('.downloads-note')[0].textContent.endsWith(' · 1 item') &&
+        document.querySelectorAll('.downloads-note')[1].textContent.endsWith(' · 2 KB') &&
+        [...document.querySelectorAll('.downloads-icon > *')]
+            .every(icon => icon.matches('img') && icon.naturalWidth === 64)`),
+        'with their sizes, times and Finder icons');
+    await capture(SHELL, 'downloads-sidebar');
+    await click(SHELL, '[data-action=downloads-page]');
+    report(await lists(files, 'Photos', 'Übersicht.pdf') &&
+        await testing(SHELL, '!document.querySelector(".downloads-card")'),
+        'the card opens the same list as a page, and closes');
+    await click(SHELL, '.downloads-button');
+    await lists(SHELL, 'Photos', 'Übersicht.pdf');
+    writeFileSync(join(downloads, 'new.txt'), 'x');
+    report(await lists(SHELL, 'new.txt', 'Photos', 'Übersicht.pdf') &&
+        await lists(files, 'new.txt', 'Photos', 'Übersicht.pdf'),
+        'a file another app adds appears in both');
+    const removed = Date.now();
+    rmSync(join(downloads, 'Übersicht.pdf'));
+    report(await lists(SHELL, 'new.txt', 'Photos') && await lists(files, 'new.txt', 'Photos'),
+        'a file deleted on the Mac is gone from both', (Date.now() - removed) + ' ms');
+    renameSync(join(downloads, 'new.txt'), join(downloads, 'renamed.txt'));
+    report(Boolean(await until(async () => (await names(SHELL)).includes('renamed.txt') &&
+        !(await names(SHELL)).includes('new.txt'))), 'a renamed file has its new name');
+    const slow = await control.send('Target.createTarget', {url: site + '/slow'});
+    const arriving = '.downloads-row[data-running]';
+    report(await testing(SHELL, `document.querySelector('${arriving} .downloads-note')
+        ?.textContent === '50% · 1 of 2 MB'`) && (await names(SHELL)).length === 3,
+        'a running download is at the top, once, with its progress');
+    await capture(SHELL, 'downloads-running');
+    await capture(files, 'downloads');
+    await click(SHELL, arriving + ' [data-action=download-cancel]');
+    report(await testing(SHELL, `!document.querySelector('${arriving}') &&
+        document.querySelectorAll('.downloads-row').length === 2`) &&
+        await testing(files, 'document.querySelectorAll(".downloads-row").length === 2'),
+        'a cancelled download leaves nothing behind');
+    await control.send('Target.closeTarget', {targetId: slow.targetId}).catch(() => {});
+    await click(SHELL, '.downloads-button');
+    report(await testing(SHELL, '!document.querySelector(".downloads-card")'),
+        'the downloads button closes the list again');
+    const folder = await target(files);
+    if (folder) await control.send('Target.closeTarget', {targetId: folder.id});
 
     // A saved pre-migration URL should land in the same Settings tab as ⌘,.
     const settings = 'chrome://settings/';

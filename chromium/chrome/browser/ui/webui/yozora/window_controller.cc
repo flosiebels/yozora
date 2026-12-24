@@ -345,21 +345,7 @@ FrameState WindowController::Snapshot() {
     }
   }
   if (metrics.kind != WindowKind::kLittle) {
-    auto downloads = GetDownloads();
-    frame.downloads = !downloads.empty();
-    double bytes = 0, total = 0;
-    for (const auto& d : downloads) {
-      if (d->state != mojom::Download::State::kInProgress)
-        continue;
-      frame.download_progress = 0;
-      if (d->total_bytes > 0) {
-        bytes += d->received_bytes;
-        total += d->total_bytes;
-      }
-    }
-    if (total > 0)
-      frame.download_progress =
-          std::min(1.0, std::round(bytes / total * 50) / 50);
+    CollectDownloads(frame);
   }
   frame.ask_to_quit = g_browser_process->local_state()->GetBoolean(
       ::prefs::kConfirmToQuitEnabled);
