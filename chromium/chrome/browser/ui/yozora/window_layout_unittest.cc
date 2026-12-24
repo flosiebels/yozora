@@ -68,17 +68,23 @@ TEST(WindowLayoutTest, DockedCompactFloatingAndFullscreen) {
   EXPECT_EQ(dock.content.ToString(), gfx::Rect(230, 8, 962, 784).ToString());
   EXPECT_EQ(dock.radius, 10);
   EXPECT_TRUE(dock.overlay.IsEmpty());
+  EXPECT_TRUE(dock.hidden.IsEmpty());
   m.compact = true;
-  EXPECT_EQ(WindowLayout(m).content.ToString(),
-            gfx::Rect(8, 8, 1184, 784).ToString());
+  WindowLayout away(m);
+  EXPECT_EQ(away.content.ToString(), gfx::Rect(8, 8, 1184, 784).ToString());
+  EXPECT_TRUE(away.floating.IsEmpty());
   m.floating = true;
   WindowLayout hover(m);
   EXPECT_EQ(hover.floating.ToString(), gfx::Rect(6, 6, 230, 788).ToString());
+  // Its place is known before it comes in.
+  EXPECT_EQ(away.hidden.ToString(), hover.floating.ToString());
+  EXPECT_EQ(hover.hidden.ToString(), hover.floating.ToString());
   EXPECT_EQ(hover.overlay.ToString(), gfx::Rect(0, 0, 260, 800).ToString());
   m.page_fullscreen = true;
   WindowLayout full(m);
   EXPECT_TRUE(full.overlay.IsEmpty());
   EXPECT_TRUE(full.dock.IsEmpty());
+  EXPECT_TRUE(full.hidden.IsEmpty());
   EXPECT_EQ(full.content.ToString(), gfx::Rect(1200, 800).ToString());
   EXPECT_EQ(full.radius, 0);
 }
@@ -97,6 +103,7 @@ TEST(WindowLayoutTest, SidebarOnTheRight) {
   WindowLayout hover(m);
   EXPECT_EQ(hover.content.ToString(), gfx::Rect(8, 8, 1184, 784).ToString());
   EXPECT_EQ(hover.floating.ToString(), gfx::Rect(964, 6, 230, 788).ToString());
+  EXPECT_EQ(hover.hidden.ToString(), hover.floating.ToString());
   // The sidebar comes in over the page where these would be otherwise.
   EXPECT_FALSE(hover.find.Intersects(hover.floating));
   EXPECT_FALSE(hover.toasts.Intersects(hover.floating));
@@ -109,6 +116,8 @@ TEST(WindowLayoutTest, SidebarOnTheRight) {
   m.sidebar_right = true;
   const WindowLayout little(m);
   EXPECT_FALSE(little.right);
+  m.compact = true;
+  EXPECT_TRUE(WindowLayout(m).hidden.IsEmpty());
   EXPECT_EQ(little.content.ToString(), left.content.ToString());
   EXPECT_EQ(little.field.ToString(), left.field.ToString());
 }

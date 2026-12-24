@@ -256,6 +256,13 @@ void YozoraShellView::SetOverlay(const std::optional<gfx::Rect>& bounds) {
   }
 }
 
+void YozoraShellView::SetHiddenSidebar(const gfx::Rect& bounds) {
+  if (hidden_sidebar_ != bounds) {
+    hidden_sidebar_ = bounds;
+    browser_view()->InvalidateLayout();
+  }
+}
+
 void YozoraShellView::FocusOverlay() {
   if (overlay_view_) {
     overlay_view_->RequestFocus();

@@ -442,7 +442,7 @@ index c84c47a119..f1b9e58047 100644
    raw_ptr<views::View> top_container = nullptr;
    raw_ptr<WebAppFrameToolbarView> web_app_frame_toolbar = nullptr;
 diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
-index 87b2cca2a3..312e137795 100644
+index 87b2cca2a3..80a8dcc64d 100644
 --- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
 +++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
 @@ -5,6 +5,7 @@
@@ -461,7 +461,7 @@ index 87b2cca2a3..312e137795 100644
  #include "chrome/browser/ui/views/infobars/infobar_container_view.h"
  #include "chrome/browser/ui/views/side_panel/side_panel.h"
  #include "chrome/browser/ui/views/side_panel/side_panel_animation_content_view.h"
-@@ -1428,9 +1430,171 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+@@ -1428,9 +1430,188 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
                      is_scrim_visible);
    }
  
@@ -523,10 +523,27 @@ index 87b2cca2a3..312e137795 100644
 +  // page's. Those things then hang into the page from its upper trailing
 +  // corner, where a toolbar would have had them, clear of the page's own
 +  // edge, and not into the corner of the window.
++  //
++  // A hidden sidebar can come in there, with the window's buttons on it. The
++  // things keep clear of it: they hang beside its place or, where the window
++  // has no room for that, below the buttons.
 +  views::View* const top_container = views().top_container;
 +  if (top_container && IsParentedTo(top_container, views().browser_view)) {
 +    constexpr int kInset = 10;
-+    const gfx::Point corner(content.right() - kInset, content.y() + kInset);
++    gfx::Point corner(content.right() - kInset, content.y() + kInset);
++    const gfx::Rect sidebar = from_shell(shell->hidden_sidebar());
++    if (!sidebar.IsEmpty() &&
++        sidebar.CenterPoint().x() > window.CenterPoint().x()) {
++      // The bubbles are 320 wide, and the button they hang from is up to 90
++      // from the toolbar's end.
++      constexpr int kRoom = 410;
++      constexpr int kButtons = 40;
++      if (sidebar.x() - content.x() >= kRoom) {
++        corner.set_x(sidebar.x() - kInset);
++      } else {
++        corner.set_y(sidebar.y() + kButtons);
++      }
++    }
 +    const auto proposed = layout.children.find(top_container);
 +    if (proposed != layout.children.end()) {
 +      gfx::Rect& bounds = proposed->second.bounds;

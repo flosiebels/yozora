@@ -29,10 +29,12 @@ WindowLayout::WindowLayout(const WindowMetrics& m)
   } else {
     if (normal && !m.compact)
       dock = gfx::Rect(right ? width - sidebar : 0, 0, sidebar, height);
-    if (normal && m.compact && (m.floating || !m.page_visible)) {
-      floating = gfx::Rect(
+    if (normal && m.compact) {
+      hidden = gfx::Rect(
           right ? width - kSidebarInset - sidebar : kSidebarInset,
           kSidebarInset, sidebar, std::max(0, height - 2 * kSidebarInset));
+      if (m.floating || !m.page_visible)
+        floating = hidden;
     }
     if (!normal) {
       top_bar = kBar + (priv ? kPrivateStrip : 0);
