@@ -211,7 +211,10 @@ void Label(Control& parent,
         .Attr("spellcheck", "false")
         .Action("rename", id);
   } else {
-    parent.Span(cls, title).Attr("data-double", "edit").Attr("data-target", id);
+    parent.Span(cls, title)
+        .Attr("dir", "auto")
+        .Attr("data-double", "edit")
+        .Attr("data-target", id);
   }
 }
 void Row(Control& parent,
@@ -231,7 +234,7 @@ void Row(Control& parent,
                t.muted ? Say("Unmute tab") : Say("Mute tab"), "mute",
                t.muted ? "VolumeX" : "Volume2", t.id);
   if (horizontal)
-    row.Span("tab-strip-title", t.title);
+    row.Span("tab-strip-title", t.title).Attr("dir", "auto");
   else
     Label(row, s, "tab-row-title", t.id, t.title, Say("Tab name"));
   if (pinned && t.away)
@@ -336,7 +339,7 @@ void SpacePane(Control& strip,
     }
     split->Flag("data-selected", s.selected == id);
     auto& segment = Tab(*split, "split-segment", s, *t, true);
-    segment.Span("split-segment-title", t->title);
+    segment.Span("split-segment-title", t->title).Attr("dir", "auto");
     segment.Button({}, Say("Close tab"), "close", "X", id);
   }
 }
@@ -634,7 +637,7 @@ void AddSidebar(Control& root, const FrameState& s) {
     auto& go = player.Button("media-bar-tab", go_to, "activate", {}, media->id)
                    .Tooltip(go_to);
     AddFavicon(go, *media);
-    go.Span("media-bar-title", media->title);
+    go.Span("media-bar-title", media->title).Attr("dir", "auto");
     player.Button("media-bar-button",
                   media->playing ? Say("Pause") : Say("Play"), "play",
                   media->playing ? "Pause" : "Play", media->id);

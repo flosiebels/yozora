@@ -161,6 +161,18 @@ body {
   text-align: left;
 }
 
+/* A name starts where its script does, and stays on the left where there is
+   room for all of it. One written from right to left ends there, so a fade
+   would dim it even when it fits: it gets an ellipsis when it does not. */
+[dir='auto'] {
+  text-align: left;
+}
+
+:is(.tab-row-title, .tab-strip-title, .split-segment-title, .media-bar-title):dir(rtl) {
+  mask-image: none;
+  text-overflow: ellipsis;
+}
+
 /* The signs of keys are in the same order everywhere. */
 kbd {
   unicode-bidi: plaintext;

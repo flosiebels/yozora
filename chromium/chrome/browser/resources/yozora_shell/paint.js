@@ -8,7 +8,7 @@ import {applyTheme} from './theme.js';
 import {buildNote, buildAgeDays} from './build.js';
 import {Winter} from './winter.js';
 
-const attributes = /^(?:aria-[a-z-]+|data-[a-z-]+|type|role|alt|title|tabindex|placeholder|checked|disabled|hidden|inert|value|id|autocomplete|spellcheck|autocapitalize|draggable)$/;
+const attributes = /^(?:aria-[a-z-]+|data-[a-z-]+|type|role|alt|title|tabindex|placeholder|checked|disabled|hidden|inert|value|id|autocomplete|spellcheck|autocapitalize|draggable|dir)$/;
 const tags = new Set(['div', 'aside', 'nav', 'header', 'section', 'span', 'label',
   'input', 'button', 'kbd', 'p', 'img', 'h2', 'search']);
 const old = new WeakMap();
