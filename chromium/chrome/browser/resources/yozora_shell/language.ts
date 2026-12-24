@@ -8,11 +8,12 @@
 
 type Values = Record<string, string>;
 
-const root = typeof document === 'undefined' ? null : document.documentElement;
-const texts: Record<string, string|Values> = JSON.parse(root?.dataset['texts'] || '{}');
+const page = typeof document === 'undefined' ? null : document;
+const texts: Record<string, string|Values> = JSON.parse(
+    page?.querySelector<HTMLMetaElement>('meta[name=yozora-texts]')?.content || '{}');
 
 /** The language of the texts, for dates and numbers. */
-export const language = root?.lang || 'en';
+export const language = page?.documentElement.lang || 'en';
 
 function fill(message: string, values: Values): string {
   return message.replace(/\{(\w+)\}/g, (whole, name) => values[name] ?? whole);

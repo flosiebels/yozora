@@ -457,7 +457,8 @@ try {
     // The browser speaks the language of the Mac it is checked on, and its
     // pages come with their texts in it. Commands are found by their English
     // names as well.
-    const texts = JSON.parse(await evaluate(SHELL, 'document.documentElement.dataset.texts'));
+    const texts = JSON.parse(await evaluate(SHELL,
+        'document.querySelector("meta[name=yozora-texts]").content'));
     const say = (english, values = {}) => (texts[english] ?? english)
         .replace(/\{(\w+)\}/g, (_, name) => values[name]);
     // Dates and sizes are written by the browser, and compared in English only.
@@ -853,7 +854,7 @@ try {
         report((await target(scrim))?.type === 'browser_ui',
             'the Peek controls belong to the window');
         await capture(scrim, 'peek');
-        await click(scrim, '[data-action="peek-close"]');
+        await click(scrim, 'button[data-action="peek-close"]');
         report(Boolean(await until(async () => !(await target(site + '/peek')))) &&
             Boolean(await target(page)), 'closing the peek leaves the previous page open');
         await peekLink();

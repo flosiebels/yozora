@@ -44,9 +44,9 @@ struct Piece {
 };
 std::vector<Piece> Pieces(std::string_view text);
 
-// The language of the browser, such as "pt-BR", and all of its texts as JSON.
-// For the pages, whose language.ts does the same as the above.
-std::string Language();
+// The language of the texts, such as "pt-BR", and all of them as JSON. For the
+// pages, whose language.ts does the same as the above.
+std::string TextLanguage();
 std::string Translations();
 
 }  // namespace yozora

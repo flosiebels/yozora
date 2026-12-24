@@ -52,7 +52,7 @@ TEST(Wording, HasEveryLanguage) {
   EXPECT_EQ(TranslationFiles().size(), 81u);
   for (const auto& file : TranslationFiles()) {
     const Locale scoped((std::string(file.language)));
-    EXPECT_EQ(Language(), file.language);
+    EXPECT_EQ(TextLanguage(), file.language);
     EXPECT_TRUE(base::JSONReader::ReadDict(Translations(), 0)) << file.language;
     if (file.language != "en-GB")
       EXPECT_NE(Say("Close Tab"), "Close Tab") << file.language;

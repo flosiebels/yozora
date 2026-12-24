@@ -129,7 +129,7 @@ YozoraUI::YozoraUI(content::WebUI* web_ui)
   webui::SetupWebUIDataSource(source, kYozoraShellResources,
                               IDR_YOZORA_SHELL_TAB_HTML);
   // The language of the pages, and what their scripts say in it.
-  source->AddString("yozoraLanguage", Language());
+  source->AddString("yozoraLanguage", TextLanguage());
   source->AddString("yozoraTexts", Translations());
   source->OverrideContentSecurityPolicy(
       network::mojom::CSPDirectiveName::ImgSrc,

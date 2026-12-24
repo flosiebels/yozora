@@ -2642,13 +2642,14 @@ diff --git a/chrome/browser/resources/settings/system_page/system_page.html.ts b
 diff --git a/chrome/browser/resources/settings/settings.html b/chrome/browser/resources/settings/settings.html
 --- a/chrome/browser/resources/settings/settings.html
 +++ b/chrome/browser/resources/settings/settings.html
-@@ -1,5 +1,6 @@
- <!doctype html>
- <html dir="$i18n{textdirection}" lang="$i18n{language}" class="loading"
-+    data-texts="$i18n{yozoraTexts}"
+@@ -3,6 +3,7 @@
      $i18n{webuiRefresh2026} $i18n{settingsRefresh2026} $i18n{roundedIconsAttribute} $i18n{webuiRoundedIconsAttribute}>
  <head>
    <meta charset="utf-8">
++  <meta name="yozora-texts" content="$i18n{yozoraTexts}">
+   <meta name="color-scheme" content="light dark">
+   <title>$i18n{settings}</title>
+   <base href="chrome://settings">
 diff --git a/chrome/browser/ui/webui/settings/BUILD.gn b/chrome/browser/ui/webui/settings/BUILD.gn
 --- a/chrome/browser/ui/webui/settings/BUILD.gn
 +++ b/chrome/browser/ui/webui/settings/BUILD.gn

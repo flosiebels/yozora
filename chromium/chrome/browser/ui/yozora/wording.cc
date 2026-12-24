@@ -143,7 +143,7 @@ std::vector<Piece> Pieces(std::string_view text) {
   return pieces;
 }
 
-std::string Language() {
+std::string TextLanguage() {
   return base::i18n::GetConfiguredLocale();
 }
 
