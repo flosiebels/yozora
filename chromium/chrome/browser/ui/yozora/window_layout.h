@@ -56,6 +56,8 @@ struct WindowLayout {
   gfx::Rect content;
   std::vector<gfx::Rect> panes;
   gfx::Rect floating;
+  // Where a hidden sidebar floats when it is shown, which it need not be.
+  gfx::Rect hidden;
   gfx::Rect peek;
   gfx::Rect find;
   gfx::Rect toasts;

@@ -950,7 +950,22 @@ try {
         await evaluate(OVERLAY, row + '.click()');
         const page = await until(() => target(YOZORA + 'tab.html?page=changelog'));
         report(Boolean(page), 'the built-in page opens from the command bar');
-        if (page) await control.send('Target.closeTarget', {targetId: page.id});
+        if (page) {
+          // Chosen again while it is in front, it stays the only one.
+          await click(SHELL, '.space-pane[data-active] .new-tab-row');
+          await testing(OVERLAY, field + '?.value === ""');
+          await within(OVERLAY, session => session.send('Input.insertText', {text: 'changelog'}));
+          const again = await testing(OVERLAY, '!!' + row);
+          if (again) {
+            await evaluate(OVERLAY, row + '.click()');
+            await testing(OVERLAY, '!' + field);
+            await wait(500);
+          }
+          const open = (await targets()).filter(item =>
+              item.url.startsWith(YOZORA + 'tab.html?page=changelog'));
+          report(again && open.length === 1, 'choosing it again does not open it a second time');
+          for (const {id} of open) await control.send('Target.closeTarget', {targetId: id});
+        }
       }
     } else {
       report(false, 'the command bar reopens to look for a built-in page');

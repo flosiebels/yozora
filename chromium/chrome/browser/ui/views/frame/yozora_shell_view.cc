@@ -54,6 +54,8 @@
 #include "ui/views/bubble/bubble_border.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/controls/menu/menu_runner.h"
+#include "ui/views/controls/webview/webview.h"
+#include "ui/views/focus/focus_manager.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 
@@ -254,6 +256,13 @@ void YozoraShellView::SetOverlay(const std::optional<gfx::Rect>& bounds) {
   }
 }
 
+void YozoraShellView::SetHiddenSidebar(const gfx::Rect& bounds) {
+  if (hidden_sidebar_ != bounds) {
+    hidden_sidebar_ = bounds;
+    browser_view()->InvalidateLayout();
+  }
+}
+
 void YozoraShellView::FocusOverlay() {
   if (overlay_view_) {
     overlay_view_->RequestFocus();
@@ -261,6 +270,14 @@ void YozoraShellView::FocusOverlay() {
 }
 
 void YozoraShellView::FocusPage() {
+  // Focusing a view brings its window to the front. In a window that is behind
+  // another by now, the page gets the keyboard once the window comes back.
+  if (views::Widget* const widget = GetWidget();
+      widget && !widget->IsActive()) {
+    GetFocusManager()->SetStoredFocusView(
+        browser_view()->GetActiveContentsWebView());
+    return;
+  }
   if (content::WebContents* const page =
           browser_view()->GetActiveWebContents()) {
     page->Focus();

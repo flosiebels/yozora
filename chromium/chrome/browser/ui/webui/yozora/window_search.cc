@@ -17,6 +17,8 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/incognito_allowed_url.h"
+#include "chrome/browser/ui/singleton_tabs.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/yozora/address.h"
 #include "chrome/browser/ui/yozora/wording.h"
@@ -429,13 +431,31 @@ void WindowController::Accept(std::string id,
   if (!destination.is_valid())
     return;
   Dismiss();
+  // A private window cannot show Settings, the history and a few others. They
+  // open in a regular window, which comes to the front.
+  if (workspace_.IsPrivate() && !IsURLAllowedInIncognito(destination)) {
+    ShowSingletonTabOverwritingNTP(&*browser_, destination,
+                                   NavigateParams::IGNORE_AND_NAVIGATE);
+    return;
+  }
   auto* model = browser_->GetTabStripModel();
   auto* active = model->GetActiveWebContents();
-  if (active &&
-      (edit || workspace_.EmptyPage(active) || WindowState()->little)) {
+  // A page of the browser that is open already comes to the front. With ⌘ a
+  // second one opens, and where the first cannot be half of the new split.
+  auto* open = alternate ? nullptr : workspace_.FindPage(destination);
+  if (split && open && CanJoinSplit(previous)) {
+    const auto& id = workspace_.tabs_.at(open).id;
+    if (id == previous || !CanJoinSplit(id))
+      open = nullptr;
+  }
+  if (active && (edit || WindowState()->little ||
+                 (!open && workspace_.EmptyPage(active)))) {
     Navigate(destination);
   } else {
-    workspace_.Open(destination);
+    if (open)
+      workspace_.OpenOnce(destination);
+    else
+      workspace_.Open(destination);
     if (split) {
       auto it = workspace_.tabs_.find(model->GetActiveWebContents());
       if (it != workspace_.tabs_.end() && it->second.id != previous)

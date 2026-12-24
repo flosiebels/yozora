@@ -472,6 +472,13 @@ void WindowController::SplitTabs(const std::string& tab_id,
   std::move(callback).Run(true);
 }
 
+bool WindowController::CanJoinSplit(const std::string& tab_id) const {
+  const tabs::TabInterface* const tab = Tab(tab_id);
+  const WorkspaceState& state = workspace_.state();
+  return tab && !tab->IsSplit() && !state.IsFavorite(tab_id) &&
+         state.SpaceForShortcut(tab_id).empty();
+}
+
 void WindowController::UnsplitTab(const std::string& tab_id) {
   TabStripModel* const model = browser_->GetTabStripModel();
   const tabs::TabInterface* const tab = Tab(tab_id);

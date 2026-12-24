@@ -89,6 +89,10 @@ class YozoraShellView : public YozoraPageView, public yozora::ShellHost {
     return overlay_bounds_;
   }
 
+  // Where a hidden sidebar comes in over the web page, in this view's
+  // coordinates; empty when none is hidden.
+  const gfx::Rect& hidden_sidebar() const { return hidden_sidebar_; }
+
   // Where a peek is shown, in this view's coordinates; nothing when there
   // is none.
   const std::optional<gfx::Rect>& peek_bounds() const { return peek_bounds_; }
@@ -109,6 +113,7 @@ class YozoraShellView : public YozoraPageView, public yozora::ShellHost {
                         float corner_radius,
                         bool shown) override;
   void SetOverlay(const std::optional<gfx::Rect>& bounds) override;
+  void SetHiddenSidebar(const gfx::Rect& bounds) override;
   void FocusOverlay() override;
   void FocusPage() override;
   bool OverlayHasFocus() const override;
@@ -194,6 +199,7 @@ class YozoraShellView : public YozoraPageView, public yozora::ShellHost {
   bool drawn_ = false;
   bool awaiting_drawn_ = false;
   std::optional<gfx::Rect> overlay_bounds_;
+  gfx::Rect hidden_sidebar_;
   bool window_controls_visible_ = true;
   int window_controls_inset_ = 0;
   int window_controls_trailing_ = 0;

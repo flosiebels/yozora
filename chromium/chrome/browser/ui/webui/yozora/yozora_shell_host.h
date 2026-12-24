@@ -40,7 +40,12 @@ class ShellHost {
   // Where the overlay is shown over the web page, if anywhere.
   virtual void SetOverlay(const std::optional<gfx::Rect>& bounds) = 0;
 
-  // Gives the keyboard to the overlay, or to the web page in front.
+  // Where a hidden sidebar comes in over the web page; empty if none is
+  // hidden. What the browser itself hangs over the page keeps clear of it.
+  virtual void SetHiddenSidebar(const gfx::Rect& bounds) = 0;
+
+  // Gives the keyboard to the overlay, or to the web page in front. The page
+  // of a window behind another gets it later, and leaves its window there.
   virtual void FocusOverlay() = 0;
   virtual void FocusPage() = 0;
   // Whether the overlay has it.

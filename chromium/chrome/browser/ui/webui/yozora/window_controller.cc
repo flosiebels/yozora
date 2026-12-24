@@ -444,6 +444,7 @@ void WindowController::Paint() {
   }
   const auto& m = frame.metrics;
   host->SetContentBounds(layout.content, layout.radius, m.page_visible);
+  host->SetHiddenSidebar(layout.hidden);
   if (clients_.contains(Surface::kOverlay)) {
     host->SetOverlay(layout.overlay);
     const auto turn = keyboard_.Next(frame, layout, host->OverlayHasFocus());

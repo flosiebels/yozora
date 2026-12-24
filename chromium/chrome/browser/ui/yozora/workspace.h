@@ -122,6 +122,11 @@ class Workspace final : public TabStripModelObserver {
   void OnTabPinnedStateChanged(tabs::TabInterface* tab, int index) override;
   int FindTab(std::string_view id) const;
   void Open(const GURL& url, bool foreground = true);
+  // The same, but a page of the browser itself is open once in a space: the
+  // tab that has it comes to the front, and goes to the part asked for.
+  void OpenOnce(const GURL& url, bool foreground = true);
+  // The tab of the current space with that page, the one in front if several.
+  content::WebContents* FindPage(const GURL& url) const;
   bool EmptyPage(content::WebContents* contents) const;
   static bool Asleep(content::WebContents* contents);
   void ShowEmpty();
