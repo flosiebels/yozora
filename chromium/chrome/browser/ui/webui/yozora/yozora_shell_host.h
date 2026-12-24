@@ -40,7 +40,8 @@ class ShellHost {
   // Where the overlay is shown over the web page, if anywhere.
   virtual void SetOverlay(const std::optional<gfx::Rect>& bounds) = 0;
 
-  // Gives the keyboard to the overlay, or to the web page in front.
+  // Gives the keyboard to the overlay, or to the web page in front. The page
+  // of a window behind another gets it later, and leaves its window there.
   virtual void FocusOverlay() = 0;
   virtual void FocusPage() = 0;
   // Whether the overlay has it.

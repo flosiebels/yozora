@@ -17,6 +17,8 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/incognito_allowed_url.h"
+#include "chrome/browser/ui/singleton_tabs.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/yozora/address.h"
 #include "chrome/browser/ui/yozora/wording.h"
@@ -429,6 +431,13 @@ void WindowController::Accept(std::string id,
   if (!destination.is_valid())
     return;
   Dismiss();
+  // A private window cannot show Settings, the history and a few others. They
+  // open in a regular window, which comes to the front.
+  if (workspace_.IsPrivate() && !IsURLAllowedInIncognito(destination)) {
+    ShowSingletonTabOverwritingNTP(&*browser_, destination,
+                                   NavigateParams::IGNORE_AND_NAVIGATE);
+    return;
+  }
   auto* model = browser_->GetTabStripModel();
   auto* active = model->GetActiveWebContents();
   auto* open = workspace_.FindPage(destination);
