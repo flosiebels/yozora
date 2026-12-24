@@ -45,6 +45,9 @@ std::string Lowercase(std::string_view text);
 bool MatchesWords(std::string_view text, const std::vector<std::string>& words);
 // The best match comes first.
 std::vector<BuiltInPage> MatchingPages(const std::vector<std::string>& words);
+// Whether both are the same page of the browser itself, if perhaps different
+// parts of it. Never for any other page.
+bool IsSamePage(const GURL& first, const GURL& second);
 
 bool IsPlaceholder(const GURL& url, bool spare);
 

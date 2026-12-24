@@ -45,6 +45,7 @@
 #include "skia/ext/codec_utils.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/base_window.h"
+#include "ui/base/page_transition_types.h"
 #include "url/url_constants.h"
 
 namespace yozora {
@@ -487,6 +488,43 @@ void Workspace::Open(const GURL& url, bool foreground) {
   chrome::AddTabAt(&browser_.get(), url, -1, foreground);
 }
 
+void Workspace::OpenOnce(const GURL& url, bool foreground) {
+  auto* page = FindPage(url);
+  if (!page) {
+    Open(url, foreground);
+    return;
+  }
+  if (!foreground)
+    return;
+  auto* model = browser_->GetTabStripModel();
+  model->ActivateTabAt(model->GetIndexOfWebContents(page));
+  // The board that is open in Whiteboards stays, unless another is asked for.
+  const GURL& at = page->GetVisibleURL();
+  if (url != (url.has_ref() ? at : at.GetWithoutRef())) {
+    content::NavigationController::LoadURLParams params(url);
+    params.transition_type = ui::PAGE_TRANSITION_AUTO_BOOKMARK;
+    page->GetController().LoadURLWithParams(params);
+  }
+}
+
+content::WebContents* Workspace::FindPage(const GURL& url) const {
+  auto* active = browser_->GetTabStripModel()->GetActiveWebContents();
+  content::WebContents* found = nullptr;
+  double latest = -1;
+  for (const auto& [contents, info] : tabs_) {
+    if ((info.space != current_ && !state_.IsFavorite(info.id)) ||
+        !IsSamePage(contents->GetVisibleURL(), url))
+      continue;
+    if (contents == active)
+      return contents;
+    if (info.seen > latest) {
+      latest = info.seen;
+      found = contents;
+    }
+  }
+  return found;
+}
+
 bool Workspace::EmptyPage(content::WebContents* contents) const {
   const auto it = tabs_.find(contents);
   return IsPlaceholder(contents->GetVisibleURL(),
@@ -569,18 +607,18 @@ void Workspace::RetireSpare(base::WeakPtr<content::WebContents> page) {
 
 void Workspace::OpenPage(std::string_view page, bool foreground) {
   if (page == "settings") {
-    Open(GURL("chrome://settings/"), foreground);
+    OpenOnce(GURL("chrome://settings/"), foreground);
   } else if (page == "appearance") {
-    Open(GURL("chrome://settings/appearance"), foreground);
+    OpenOnce(GURL("chrome://settings/appearance"), foreground);
   } else if (page == "about") {
-    Open(GURL("chrome://settings/help"), foreground);
+    OpenOnce(GURL("chrome://settings/help"), foreground);
   } else if (page == "blocked-downloads") {
     // Chromium's own page asks whether to keep what it blocked.
-    Open(GURL("chrome://downloads/"), foreground);
+    OpenOnce(GURL("chrome://downloads/"), foreground);
   } else if (page == "whiteboards" || page == "archive" || page == "welcome" ||
              page == "changelog") {
-    Open(GURL("chrome://yozora-shell/tab.html?page=" + std::string(page)),
-         foreground);
+    OpenOnce(GURL("chrome://yozora-shell/tab.html?page=" + std::string(page)),
+             foreground);
   }
 }
 
@@ -597,7 +635,7 @@ void Workspace::OpenChangelog() {
   }
   OpenPage("changelog", foreground);
   if (const auto page = tabs_.find(model->GetActiveWebContents());
-      foreground && page != tabs_.end()) {
+      foreground && page != tabs_.end() && page->second.id != front) {
     page->second.opened_over = std::move(front);
   }
 }

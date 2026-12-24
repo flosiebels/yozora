@@ -431,11 +431,16 @@ void WindowController::Accept(std::string id,
   Dismiss();
   auto* model = browser_->GetTabStripModel();
   auto* active = model->GetActiveWebContents();
-  if (active &&
-      (edit || workspace_.EmptyPage(active) || WindowState()->little)) {
+  auto* open = workspace_.FindPage(destination);
+  if (active && (edit || WindowState()->little ||
+                 (!open && workspace_.EmptyPage(active)))) {
     Navigate(destination);
   } else {
-    workspace_.Open(destination);
+    // A page can only be beside itself in a second tab.
+    if (split && open == active)
+      workspace_.Open(destination);
+    else
+      workspace_.OpenOnce(destination);
     if (split) {
       auto it = workspace_.tabs_.find(model->GetActiveWebContents());
       if (it != workspace_.tabs_.end() && it->second.id != previous)

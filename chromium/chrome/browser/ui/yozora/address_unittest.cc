@@ -70,6 +70,32 @@ TEST(Address, KeepsBoardUrlsShort) {
   EXPECT_EQ(EditUrl(changelog), "yozora://changelog");
 }
 
+TEST(Address, KnowsTheSameBuiltInPageInAllItsParts) {
+  url::ScopedSchemeRegistryForTests schemes;
+  url::AddStandardScheme("chrome", url::SCHEME_WITH_HOST);
+  const auto same = [](const char* first, const char* second) {
+    return IsSamePage(ParseAddress(first).url, ParseAddress(second).url);
+  };
+  EXPECT_TRUE(same("yozora://settings", "yozora://settings/appearance"));
+  EXPECT_TRUE(same("yozora://settings/help", "yozora://settings"));
+  EXPECT_TRUE(same("yozora://history", "yozora://history/?q=tea"));
+  EXPECT_TRUE(same("yozora://password-manager/passwords",
+                   "yozora://password-manager/checkup"));
+  EXPECT_FALSE(same("yozora://settings", "yozora://history"));
+  // Yozora's own pages differ only in the name.
+  const std::string own = "chrome://yozora-shell/tab.html";
+  const GURL boards(own + "?page=whiteboards");
+  EXPECT_TRUE(IsSamePage(boards, GURL(own + "?page=whiteboards#board-123")));
+  EXPECT_TRUE(IsSamePage(GURL(own + "?id=123&page=whiteboards"), boards));
+  EXPECT_FALSE(IsSamePage(boards, GURL(own + "?page=changelog")));
+  EXPECT_FALSE(IsSamePage(GURL(own), GURL(own)));
+  // Any other page can be open as often as one likes.
+  EXPECT_FALSE(same("https://example.org/", "https://example.org/"));
+  EXPECT_FALSE(same("yozora://version", "yozora://version"));
+  EXPECT_FALSE(IsSamePage(GURL("chrome://newtab/"), GURL("chrome://newtab/")));
+  EXPECT_FALSE(IsSamePage(GURL(), GURL()));
+}
+
 TEST(Address, ShowsReadableFilenamesAndKeepsEscapedUrlDelimiters) {
   const GURL file("file:///tmp/Planning%20%E2%80%93%20M%C3%A1laga%202026.html");
   EXPECT_EQ(SidebarAddress(file), "Planning – Málaga 2026.html");

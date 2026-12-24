@@ -117,6 +117,19 @@ std::vector<BuiltInPage> MatchingPages(const std::vector<std::string>& words) {
   return matches;
 }
 
+bool IsSamePage(const GURL& first, const GURL& second) {
+  if (!first.SchemeIs("chrome") || !second.SchemeIs("chrome") ||
+      first.host() != second.host())
+    return false;
+  // Yozora's own pages have one host between them.
+  if (const auto name = OwnName(first); !name.empty())
+    return name == OwnName(second);
+  return std::ranges::any_of(kPages, [&](const auto& page) {
+    auto address = page.address.substr(std::string_view("yozora://").size());
+    return address.substr(0, address.find('/')) == first.host();
+  });
+}
+
 bool IsPlaceholder(const GURL& url, bool spare) {
   if (spare && (url.is_empty() || url.IsAboutBlank()))
     return true;
