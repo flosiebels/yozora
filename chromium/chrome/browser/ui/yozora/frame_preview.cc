@@ -141,6 +141,18 @@ FrameState Scene(std::string_view scene, int width, int height) {
         {"switch", "tab", "Example Domain", "Switch to Tab", {}},
         {"saved", "bookmark", "Example notes", "example.com/notes", {}, true}};
   }
+  if (scene == "pages") {
+    m.modal = true;
+    state.command = "new-tab";
+    state.query = "changelog";
+    state.suggestions = {
+        {"typed", "search", "changelog", "Search with DuckDuckGo", {}},
+        {.id = "page",
+         .kind = "page",
+         .title = "What’s New",
+         .detail = "yozora://changelog",
+         .built_in = true}};
+  }
   if (scene == "newtab") {
     m.modal = true;
     state.command = "new-tab";
@@ -283,6 +295,7 @@ int main(int argc, char** argv) {
                                 "detached",       "hovered",
                                 "privatefield",   "littlefield",
                                 "address",        "results",
+                                "pages",
                                 "media",          "paused",
                                 "combined",       "edge",
                                 "emptycompact",   "narrow",

@@ -122,5 +122,29 @@ TEST(Address, EditingAndCompleting) {
                   .contains("allowGoogleServerFallback=0"));
   EXPECT_TRUE(PageIcon(GURL("file:///private.txt")).empty());
 }
+
+TEST(Address, FindsBuiltInPages) {
+  url::ScopedSchemeRegistryForTests schemes;
+  url::AddStandardScheme("chrome", url::SCHEME_WITH_HOST);
+  const auto first = [](const std::vector<std::string>& words) {
+    const auto pages = MatchingPages(words);
+    return pages.empty() ? std::string() : std::string(pages.front().address);
+  };
+  EXPECT_EQ(first({"changelog"}), "yozora://changelog");
+  EXPECT_EQ(first({"what's", "new"}), "yozora://changelog");
+  EXPECT_EQ(first({"what’s", "new"}), "yozora://changelog");
+  EXPECT_EQ(first({"show", "history"}), "yozora://history");
+  EXPECT_EQ(first({"theme"}), "yozora://settings/appearance");
+  EXPECT_EQ(first({"set"}), "yozora://settings");
+  EXPECT_EQ(first({"c"}), "");
+  EXPECT_EQ(first({"changelog", "react"}), "");
+  EXPECT_EQ(first({}), "");
+  // Each one opens, and has the address it is shown with.
+  for (const auto& page : MatchingPages({"show"})) {
+    const auto url = ParseAddress(page.address).url;
+    EXPECT_TRUE(url.SchemeIs("chrome")) << page.address;
+    EXPECT_EQ(EditUrl(url), page.address);
+  }
+}
 }  // namespace
 }  // namespace yozora

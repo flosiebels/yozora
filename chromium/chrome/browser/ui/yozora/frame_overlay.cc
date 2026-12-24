@@ -76,7 +76,9 @@ void CommandBar(Control& root,
                     .Attr("tabindex", "-1")
                     .Attr("data-kind", item.kind);
     auto& icon = row.Span("command-bar-row-icon");
-    if (item.kind == "action")
+    if (item.built_in)
+      icon.Icon("Moon");
+    else if (item.kind == "action")
       icon.Icon("Command");
     else if (item.kind == "search" || item.kind == "suggestion")
       icon.Icon("Search");
@@ -99,6 +101,8 @@ void CommandBar(Control& root,
           detail.Icon("ArrowRight");
       }
     }
+    if (!item.key.empty())
+      row.Add("command-bar-row-key", "kbd").Text(item.key);
     if (item.bookmarked)
       row.Span("command-bar-row-mark")
           .Attr("role", "img")
