@@ -119,6 +119,9 @@ class WorkspaceState {
   // One theme for the whole browser. Empty until the first choice.
   std::string Theme() const;
   bool SetTheme(std::string_view name);
+  // Which side of its windows the sidebar is on. The left, until chosen.
+  bool SidebarRight() const;
+  bool SetSidebarRight(bool right);
   bool SetArchiveHours(int hours);
   int ArchiveHours() const;
   bool needs_initial_space() const { return needs_initial_space_; }

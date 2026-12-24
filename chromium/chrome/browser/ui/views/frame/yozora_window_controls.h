@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/time/time.h"
+#include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/native_ui_types.h"
 
@@ -19,9 +20,11 @@ namespace yozora {
 // They are the system's, and lie over whatever the window draws in its upper
 // leading corner. In a Yozora window that is the sidebar; when the sidebar is
 // not shown it would be the web page, and the buttons are hidden instead.
-// `inset` moves them that much further in from the window's corner, both
-// ways, for a sidebar that floats a little way in from the window's edge.
-void SetWindowControls(gfx::NativeWindow window, bool visible, int inset);
+// `offset` moves them in from the window's corner, for a sidebar that floats
+// a little way in from the window's edge, or is at its other side.
+void SetWindowControls(gfx::NativeWindow window,
+                       bool visible,
+                       gfx::Point offset);
 
 // Draws the buttons `from` points away from their place, to the trailing
 // side, and moves them to `to`, as the floating sidebar they lie on moves:

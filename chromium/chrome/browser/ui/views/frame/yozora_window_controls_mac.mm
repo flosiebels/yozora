@@ -35,7 +35,9 @@ constexpr double kSpring[] = {0,     0.058, 0.189, 0.344, 0.497, 0.632, 0.743,
 
 }  // namespace
 
-void SetWindowControls(gfx::NativeWindow window, bool visible, int inset) {
+void SetWindowControls(gfx::NativeWindow window,
+                       bool visible,
+                       gfx::Point offset) {
   NSWindow* const ns_window = window.GetNativeNSWindow();
   for (NSWindowButton button :
        {NSWindowCloseButton, NSWindowMiniaturizeButton, NSWindowZoomButton}) {
@@ -52,7 +54,7 @@ void SetWindowControls(gfx::NativeWindow window, bool visible, int inset) {
   if (auto* const browser_window =
           base::apple::ObjCCast<BrowserNativeWidgetWindow>(ns_window)) {
     browser_window.yozoraWindowButtonOffset =
-        NSMakePoint(inset + kYozoraX, inset + kYozoraY);
+        NSMakePoint(offset.x() + kYozoraX, offset.y() + kYozoraY);
   }
 }
 

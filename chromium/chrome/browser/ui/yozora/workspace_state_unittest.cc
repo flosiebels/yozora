@@ -125,6 +125,25 @@ TEST(WorkspaceStateTest, OneThemeForAllSpacesAndProfiles) {
   EXPECT_FALSE(state.SetTheme("dark"));
 }
 
+TEST(WorkspaceStateTest, SidebarIsOnTheLeftUntilMoved) {
+  WorkspaceState state("default");
+  state.Load(kSaved);
+  EXPECT_FALSE(state.SidebarRight());
+  EXPECT_TRUE(state.SetSidebarRight(true));
+  const auto saved = state.Serialize();
+  ASSERT_TRUE(saved);
+  WorkspaceState other("Profile 1");
+  other.Load(*saved);
+  EXPECT_TRUE(other.SidebarRight());
+  EXPECT_TRUE(other.SetSidebarRight(false));
+  EXPECT_FALSE(other.SidebarRight());
+  state.data().EnsureDict("settings")->Set("sidebarRight", "yes");
+  EXPECT_FALSE(state.SidebarRight());
+  // An unreadable document is never written over.
+  state.Load(R"({"version":3,"spaces":[]})");
+  EXPECT_FALSE(state.SetSidebarRight(true));
+}
+
 TEST(WorkspaceStateTest, ChangingAnotherSpaceLeavesProfilesAndTabsAlone) {
   WorkspaceState state("default");
   state.Load(kSaved);

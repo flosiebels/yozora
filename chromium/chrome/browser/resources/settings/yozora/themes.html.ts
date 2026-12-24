@@ -34,7 +34,7 @@ export function getHtml(this: SettingsYozoraThemesElement) {
       `)}
     </div>
     <div id="choice">
-      <fieldset id="modes" aria-label="${labels.mode}"
+      <fieldset id="modes" class="segments" aria-label="${labels.mode}"
           ?disabled="${!this.state?.canEditWorkspace}"
           style="--place: ${this.modes.indexOf(this.getCurrent().mode)}">
         ${this.modes.map(name => html`

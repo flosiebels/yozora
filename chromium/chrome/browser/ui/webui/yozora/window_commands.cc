@@ -496,7 +496,7 @@ void WindowController::Activate(mojom::GesturePtr e) {
   if (name == "slide") {
     int duration = 0;
     if (surface == Surface::kOverlay && base::StringToInt(text, &duration) &&
-        last_controls_ && last_controls_->first) {
+        last_controls_ && std::get<0>(*last_controls_)) {
       constexpr int kFurthest = 2 * WindowLayout::kMaxSidebar;
       host->SlideWindowControls(
           std::clamp(e->x, -kFurthest, kFurthest),

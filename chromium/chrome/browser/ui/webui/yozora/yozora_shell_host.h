@@ -60,8 +60,10 @@ class ShellHost {
   virtual std::string GetAccentColor() const = 0;
 
   // Shows or hides the window's own buttons (close, minimise, zoom), and
-  // moves them `inset` further in from the window's corner.
-  virtual void SetWindowControls(bool visible, int inset) = 0;
+  // moves them `inset` further in from the window's corner. On a sidebar at
+  // the right, `trailing` is how far from the window's right edge it starts,
+  // and they keep to that as the window is resized. Otherwise 0.
+  virtual void SetWindowControls(bool visible, int inset, int trailing) = 0;
   // Moves them with the floating sidebar: yozora::SlideWindowControls.
   virtual void SlideWindowControls(int from,
                                    int to,

@@ -92,6 +92,10 @@ FrameState Scene(std::string_view scene, int width, int height) {
     m.compact = true;
     m.floating = scene == "floating";
   }
+  if (scene == "right" || scene == "rightfloating") {
+    m.sidebar_right = true;
+    m.compact = m.floating = scene == "rightfloating";
+  }
   if (scene == "emptycompact") {
     m.compact = true;
     m.page_visible = false;
@@ -311,7 +315,8 @@ int main(int argc, char** argv) {
                                 "privatesplit",   "compact",
                                 "installing",     "checking",
                                 "current",        "failed",
-                                "uncheckable"}) {
+                                "uncheckable",    "right",
+                                "rightfloating"}) {
     auto state = yozora::Scene(name, width, height);
     const yozora::WindowLayout layout(state.metrics);
     auto* entry = output.EnsureDict(name);

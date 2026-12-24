@@ -606,6 +606,18 @@ try {
           await capture(settings, 'settings-' + name);
           await capture(SHELL, 'theme-' + name);
         }
+        // The sidebar and the page change places in the window itself.
+        for (const side of ['right', 'left']) {
+          await run(`tabs.querySelector('input[value=${side}]').click()`);
+          const placed = `(() => {
+            const bar = document.querySelector('.shell-sidebar')?.getBoundingClientRect();
+            return !!bar && ${side === 'right' ? 'bar.left > 0 && bar.right === innerWidth' : 'bar.left === 0'};
+          })()`;
+          report(await testing(SHELL, placed) &&
+              await check(`tabs?.querySelector('#sides :checked')?.value === '${side}'`),
+              'Settings moves the sidebar to the ' + side);
+          await capture(SHELL, 'sidebar-' + side);
+        }
         const original = await run("icons.querySelector(':checked').value");
         const hours = await run("tabs.querySelector('#hours').value");
         const nextHours = hours === '168' ? '24' : '168';
@@ -655,7 +667,7 @@ try {
               {width: 390, height: 840, deviceScaleFactor: 1, mobile: false});
           report(await check(`innerWidth === 390 && find('cr-toolbar').narrow &&
               document.documentElement.scrollWidth <= innerWidth &&
-              [themes, icons].every(section => [...section.querySelectorAll('fieldset')]
+              [themes, icons, tabs].every(section => [...section.querySelectorAll('fieldset')]
                   .every(field => field.getBoundingClientRect().right <= innerWidth))`),
               'narrow Settings wraps the themes and icons and uses the navigation drawer');
           await capture(settings, 'settings-narrow');

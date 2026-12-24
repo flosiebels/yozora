@@ -118,12 +118,14 @@ export function gestures(root, send) {
       a.animationName === e.animationName : a.transitionProperty === 'translate');
     if (!motion) return;
     const {duration, progress} = motion.effect.getComputedTiming();
-    const away = -panel.offsetWidth - 12;
+    const far = panel.offsetWidth + 12;
+    const away = panel.hasAttribute('data-right') ? far : -far;
     const y = panel.hasAttribute('data-leaving') ? away : 0;
     let x = away;
     if (!arriving) {
       // It has moved a little by now, and may have turned round halfway.
-      const at = panel.getBoundingClientRect().left - panel.offsetLeft;
+      const at = panel.getBoundingClientRect().left - panel.offsetLeft -
+        panel.offsetParent.getBoundingClientRect().left;
       x = progress < 1 ? (at - y * progress) / (1 - progress) : y;
     }
     const width = motion.startTime === null ? 0 : performance.now() - motion.startTime;
@@ -177,13 +179,20 @@ export function gestures(root, send) {
         e.clientX - target.offsetLeft - target.offsetWidth / 2 :
         floating ? floating.getBoundingClientRect().left +
           floating.querySelector('.floating-sidebar').offsetLeft : 0;
-      resize = {target, action, id: e.pointerId, offset};
+      // On the right, the width counts from the window's far edge. The overlay
+      // grows with the sidebar there, so only the screen stays put.
+      let edge;
+      if (target.hasAttribute('data-right')) {
+        const panel = floating?.querySelector('.floating-sidebar').getBoundingClientRect();
+        edge = e.screenX - e.clientX + (panel?.right ?? window.innerWidth);
+      }
+      resize = {target, action, id: e.pointerId, offset, edge};
     }
   });
   const drag = e => {
     if (!resize || e.pointerId !== resize.id) return;
-    const {action, offset} = resize;
-    const value = e.clientX - offset;
+    const {action, offset, edge} = resize;
+    const value = edge === undefined ? e.clientX - offset : edge - e.screenX;
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => send(action, '', String(Math.round(value))));
   };

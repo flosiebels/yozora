@@ -884,6 +884,10 @@ bool Workspace::SetTheme(std::string_view name) {
   return true;
 }
 
+bool Workspace::SetSidebarRight(bool right) {
+  return !IsPrivate() && state_.SetSidebarRight(right) && Commit();
+}
+
 bool Workspace::SetArchiveHours(int hours) {
   return !IsPrivate() && state_.SetArchiveHours(hours) && Commit();
 }

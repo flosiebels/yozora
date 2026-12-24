@@ -117,7 +117,7 @@ class YozoraShellView : public YozoraPageView, public yozora::ShellHost {
                float corner_radius) override;
   bool IsPeeking() const override;
   std::string GetAccentColor() const override;
-  void SetWindowControls(bool visible, int inset) override;
+  void SetWindowControls(bool visible, int inset, int trailing) override;
   void SlideWindowControls(int from,
                            int to,
                            base::TimeDelta duration,
@@ -196,6 +196,7 @@ class YozoraShellView : public YozoraPageView, public yozora::ShellHost {
   std::optional<gfx::Rect> overlay_bounds_;
   bool window_controls_visible_ = true;
   int window_controls_inset_ = 0;
+  int window_controls_trailing_ = 0;
   SkRegion draggable_region_;
   std::vector<gfx::Rect> press_drag_areas_;
 
