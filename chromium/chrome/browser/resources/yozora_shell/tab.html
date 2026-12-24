@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="en" dir="ltr">
+<html lang="$i18n{yozoraLanguage}" dir="$i18n{textdirection}">
 <head>
   <meta charset="utf-8">
+  <meta name="yozora-texts" content="$i18n{yozoraTexts}">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>Yozora</title>
@@ -14,104 +15,104 @@
   <div id="status" role="status" aria-live="polite"></div>
   <template id="welcome">
     <div class="own-page-column">
-      <h1>Welcome to Yozora</h1>
-      <p class="welcome-lead">A quiet browser: your tabs down the side, in spaces you name, and one bar for addresses, searches and commands. It is built on Chromium, with content blocking built in, and it tells nobody what you do in it.</p>
+      <h1 data-text>Welcome to Yozora</h1>
+      <p class="welcome-lead" data-text>A quiet browser: your tabs down the side, in spaces you name, and one bar for addresses, searches and commands. It is built on Chromium, with content blocking built in, and it tells nobody what you do in it.</p>
       <div class="own-page-card welcome-keys">
         <div class="welcome-key">
           <kbd>⌘T</kbd>
-          <span>A new tab: type an address, a search, or what you want done</span>
+          <span data-text>A new tab: type an address, a search, or what you want done</span>
         </div>
         <div class="welcome-key">
           <kbd>⌘L</kbd>
-          <span>The address of the page in front</span>
+          <span data-text>The address of the page in front</span>
         </div>
         <div class="welcome-key">
           <kbd>⌘S</kbd>
-          <span>Hide the sidebar, and bring it back</span>
+          <span data-text>Hide the sidebar, and bring it back</span>
         </div>
         <div class="welcome-key">
           <kbd>⌘D</kbd>
-          <span>Pin the tab: it stays in its space, and comes back to its page</span>
+          <span data-text>Pin the tab: it stays in its space, and comes back to its page</span>
         </div>
         <div class="welcome-key">
-          <kbd>⌥ click</kbd>
-          <span>Peek at a link without leaving the page</span>
+          <kbd data-text>⌥ click</kbd>
+          <span data-text>Peek at a link without leaving the page</span>
         </div>
       </div>
-      <h2>What Yozora fetches by itself</h2>
+      <h2 data-text>What Yozora fetches by itself</h2>
       <div class="own-page-card">
         <div class="own-page-row" data-item="blocker">
           <div class="own-page-row-text">
-            <strong>Newer block lists</strong>
-            <span>uBlock Origin, which blocks ads and trackers here, fetches newer lists of what to block about once a day, from the servers of those lists. Those servers see the address your Mac has on the internet, as any site you visit does, and nothing else of you.</span>
+            <strong data-text>Newer block lists</strong>
+            <span data-text>uBlock Origin, which blocks ads and trackers here, fetches newer lists of what to block about once a day, from the servers of those lists. Those servers see the address your Mac has on the internet, as any site you visit does, and nothing else of you.</span>
           </div>
           <button type="button" role="switch" class="own-page-switch" aria-label="Keep the block lists up to date" aria-checked="true"></button>
         </div>
         <div class="own-page-row" data-item="suggestions">
           <div class="own-page-row-text">
-            <strong>Search suggestions</strong>
-            <span>Off: nothing you type leaves this Mac until you press Return. Switched on, it is sent to your search engine as you type, so that it can suggest searches.</span>
+            <strong data-text>Search suggestions</strong>
+            <span data-text>Off: nothing you type leaves this Mac until you press Return. Switched on, it is sent to your search engine as you type, so that it can suggest searches.</span>
           </div>
           <button type="button" role="switch" class="own-page-switch" aria-label="Suggest searches while typing" aria-checked="false"></button>
         </div>
         <div class="own-page-row">
           <div class="own-page-row-text">
-            <strong>Newer versions of extensions you add</strong>
-            <span>Only if you add extensions from the Chrome Web Store: the browser then asks Google, every few hours, whether there are newer versions of those. With no such extension, nothing is asked.</span>
+            <strong data-text>Newer versions of extensions you add</strong>
+            <span data-text>Only if you add extensions from the Chrome Web Store: the browser then asks Google, every few hours, whether there are newer versions of those. With no such extension, nothing is asked.</span>
           </div>
         </div>
         <div class="own-page-row" data-item="updates">
           <div class="own-page-row-text">
-            <strong>A newer Yozora</strong>
-            <span>Yozora asks GitHub, where its releases are published, whether there is a newer version: when it starts, and every hour while it runs. A newer version is fetched, and put in place when Yozora is quit. GitHub is told the version you have, and sees the address your Mac has on the internet.</span>
+            <strong data-text>A newer Yozora</strong>
+            <span data-text>Yozora asks GitHub, where its releases are published, whether there is a newer version: when it starts, and every hour while it runs. A newer version is fetched, and put in place when Yozora is quit. GitHub is told the version you have, and sees the address your Mac has on the internet.</span>
           </div>
           <button type="button" role="switch" class="own-page-switch" aria-label="Keep Yozora up to date" aria-checked="true"></button>
         </div>
       </div>
-      <p class="welcome-note">That is all of it. No usage statistics, no crash reports, no account, and no sync.</p>
-      <h2>Bring things over</h2>
+      <p class="welcome-note" data-text>That is all of it. No usage statistics, no crash reports, no account, and no sync.</p>
+      <h2 data-text>Bring things over</h2>
       <div class="own-page-card">
         <div class="own-page-row" data-item="import">
           <div class="own-page-row-text">
-            <strong>Bookmarks from another browser</strong>
-            <span>The browser's own import. It takes a file of bookmarks that the other browser has exported; where it can read another browser on this Mac directly, it offers that browser's history and passwords too.</span>
+            <strong data-text>Bookmarks from another browser</strong>
+            <span data-text>The browser's own import. It takes a file of bookmarks that the other browser has exported; where it can read another browser on this Mac directly, it offers that browser's history and passwords too.</span>
           </div>
-          <button type="button" class="own-page-button">Import…</button>
+          <button type="button" class="own-page-button" data-text>Import…</button>
         </div>
         <div class="own-page-row" data-item="pin">
           <div class="own-page-row-text">
-            <strong>Pin what is on the bookmarks bar</strong>
-            <span>What you pick from the bookmarks bar becomes pinned tabs in this space, a folder of the bar a folder here. Import first, if your bookmarks are in another browser.</span>
+            <strong data-text>Pin what is on the bookmarks bar</strong>
+            <span data-text>What you pick from the bookmarks bar becomes pinned tabs in this space, a folder of the bar a folder here. Import first, if your bookmarks are in another browser.</span>
           </div>
-          <button type="button" class="own-page-button">Pin them…</button>
+          <button type="button" class="own-page-button" data-text>Pin them…</button>
         </div>
       </div>
-      <h2>Make it yours</h2>
+      <h2 data-text>Make it yours</h2>
       <div class="own-page-card">
         <div class="own-page-row" data-item="default">
           <div class="own-page-row-text">
-            <strong>Open links with Yozora</strong>
-            <span>Yozora is your default browser: links from other apps open here.</span>
+            <strong data-text>Open links with Yozora</strong>
+            <span></span>
           </div>
         </div>
         <div class="own-page-row" data-item="settings">
           <div class="own-page-row-text">
-            <strong>Settings</strong>
-            <span>Where links from other apps open, how long a tab may be left alone, and the way on to every setting of the browser. ⌘, opens them any time.</span>
+            <strong data-text>Settings</strong>
+            <span data-text>Where links from other apps open, how long a tab may be left alone, and the way on to every setting of the browser. ⌘, opens them any time.</span>
           </div>
-          <button type="button" class="own-page-button">Open…</button>
+          <button type="button" class="own-page-button" data-text>Open…</button>
         </div>
       </div>
     </div>
   </template>
   <template id="archive">
     <div class="own-page-column">
-      <h1>Archived Tabs</h1>
+      <h1 data-text>Archived Tabs</h1>
       <p class="archive-about">
-        <button type="button" class="archive-link">Settings</button>
+        <button type="button" class="archive-link" data-text>Settings</button>
       </p>
       <p class="own-page-foot">
-        <button type="button" class="archive-link">Empty the Archive</button>
+        <button type="button" class="archive-link" data-text>Empty the Archive</button>
       </p>
     </div>
   </template>

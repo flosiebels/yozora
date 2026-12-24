@@ -12,6 +12,7 @@
 #include "chrome/browser/profiles/profile_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/webui/yozora/yozora_profiles.h"
+#include "chrome/browser/ui/yozora/wording.h"
 #include "ui/base/base_window.h"
 
 namespace yozora {
@@ -62,8 +63,8 @@ void Workspace::SwitchProfile(const Space& space, std::optional<GURL> url) {
       ProfilePathOf(space.profile == "default" ? "Default" : space.profile);
   if (path.empty()) {
     ReportError(
-        "The profile of that space is gone. Give it another in the space’s "
-        "menu.");
+        Say("The profile of that space is gone. Give it another in the space’s "
+            "menu."));
     return;
   }
   if (path == browser_->GetProfile()->GetPath())
@@ -81,7 +82,7 @@ void Workspace::SwitchProfile(const Space& space, std::optional<GURL> url) {
               }
             } else if (from) {
               from->ReportError(
-                  "No window could be opened for that space’s profile");
+                  Say("No window could be opened for that space’s profile"));
             }
           },
           GetWeakPtr(), space.id, std::move(url)));

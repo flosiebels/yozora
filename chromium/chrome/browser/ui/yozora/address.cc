@@ -5,9 +5,12 @@
 
 #include <algorithm>
 #include <utility>
+#include "base/i18n/case_conversion.h"
 #include "base/strings/escape.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
+#include "base/strings/utf_string_conversions.h"
+#include "chrome/browser/ui/yozora/wording.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "url/url_constants.h"
 
@@ -31,17 +34,17 @@ constexpr BuiltInPage kPages[] = {
     {"yozora://password-manager/passwords", "Passwords", "", "show manager"},
 };
 
-std::string_view OwnTitle(std::string_view name) {
+std::string OwnTitle(std::string_view name) {
   if (name == "archive")
-    return "Archived Tabs";
+    return Say("Archived Tabs");
   if (name == "downloads")
-    return "Downloads";
+    return Say("Downloads");
   if (name == "changelog")
-    return "What’s New";
+    return Say("What’s New");
   if (name == "welcome")
-    return "Welcome";
+    return Say("Welcome");
   if (name == "whiteboards")
-    return "Whiteboards";
+    return Say("Whiteboards");
   return {};
 }
 
@@ -72,14 +75,28 @@ std::string Readable(std::string_view text, base::UnescapeRule::Type rules) {
 }
 }  // namespace
 
+std::string BuiltInPage::title() const {
+  return Say(english);
+}
+
+std::string Lowercase(std::string_view text) {
+  if (base::IsStringASCII(text))
+    return base::ToLowerASCII(text);
+  return base::UTF16ToUTF8(base::i18n::ToLower(base::UTF8ToUTF16(text)));
+}
+
 bool MatchesWords(std::string_view text,
                   const std::vector<std::string>& words) {
-  const auto lower = base::ToLowerASCII(text);
-  const auto parts = base::SplitStringPiece(lower, " ", base::TRIM_WHITESPACE,
-                                            base::SPLIT_WANT_NONEMPTY);
+  auto parts = base::SplitString(text, " ", base::TRIM_WHITESPACE,
+                                 base::SPLIT_WANT_NONEMPTY);
+  // Each by itself: in Turkish, the I of an English word is not a Turkish one.
+  for (auto& part : parts)
+    part = Lowercase(part);
   return std::ranges::all_of(words, [&](const auto& word) {
-    return std::ranges::any_of(
-        parts, [&](auto part) { return part.starts_with(word); });
+    return std::ranges::any_of(parts, [&](const auto& part) {
+      return part.starts_with(word) ||
+             (!base::IsStringASCII(word) && part.contains(word));
+    });
   });
 }
 
@@ -88,13 +105,14 @@ std::vector<BuiltInPage> MatchingPages(const std::vector<std::string>& words) {
   if (words.empty() || (words.size() == 1 && words[0].size() < 2))
     return matches;
   for (const auto& page : kPages) {
-    if (MatchesWords(std::string(page.title) + " " + std::string(page.words),
+    // Its English name finds a page in every language.
+    if (MatchesWords(page.title() + " " + std::string(page.english) + " " +
+                         std::string(page.words),
                      words))
       matches.push_back(page);
   }
   std::ranges::stable_sort(matches, {}, [&](const auto& page) {
-    return !base::StartsWith(page.title, words[0],
-                             base::CompareCase::INSENSITIVE_ASCII);
+    return !Lowercase(page.title()).starts_with(words[0]);
   });
   return matches;
 }
@@ -158,9 +176,9 @@ std::string SidebarAddress(const GURL& url) {
     return {};
   if (url.SchemeIs("chrome")) {
     if (auto page = OwnName(url); !page.empty())
-      return std::string(OwnTitle(page));
+      return OwnTitle(page);
     if (url.host() == "settings")
-      return "Settings";
+      return Say("Settings");
     return (OwnTitle(url.host()).empty() ? "yozora://" : "chrome://") +
            std::string(url.host());
   }

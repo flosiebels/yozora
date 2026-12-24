@@ -619,12 +619,9 @@ void YozoraShellView::LayoutChanged() {
 
 void YozoraShellView::AddedToWidget() {
   YozoraPageView::AddedToWidget();
-  // Said before there was a window to say it to.
-  if (!window_controls_visible_ || window_controls_inset_ != 0 ||
-      window_controls_trailing_ != 0) {
-    SetWindowControls(window_controls_visible_, window_controls_inset_,
-                      window_controls_trailing_);
-  }
+  // Before the window is shown, so that they are not seen on their way there.
+  SetWindowControls(window_controls_visible_, window_controls_inset_,
+                    window_controls_trailing_);
   UpdatePageDragAreas();
 }
 

@@ -168,7 +168,7 @@ index 261d990252..2da23436cc 100644
      return;
    }
 diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
-index abfefb902f..8ecc630b4e 100644
+index abfefb902f..e30d2cb2ae 100644
 --- a/chrome/browser/ui/views/frame/browser_view.cc
 +++ b/chrome/browser/ui/views/frame/browser_view.cc
 @@ -187,6 +187,10 @@
@@ -266,7 +266,7 @@ index abfefb902f..8ecc630b4e 100644
 +  // The shell lies under the web page: where the page is, the page is what
 +  // is pressed, whatever the shell has underneath it.
 +  if (multi_contents_view_ &&
-+      multi_contents_view_->bounds().Contains(point)) {
++      multi_contents_view_->GetMirroredBounds().Contains(point)) {
 +    return false;
 +  }
 +  gfx::Point point_in_shell(point);
@@ -442,7 +442,7 @@ index c84c47a119..f1b9e58047 100644
    raw_ptr<views::View> top_container = nullptr;
    raw_ptr<WebAppFrameToolbarView> web_app_frame_toolbar = nullptr;
 diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
-index 87b2cca2a3..35c4620945 100644
+index 87b2cca2a3..312e137795 100644
 --- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
 +++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
 @@ -5,6 +5,7 @@
@@ -461,7 +461,7 @@ index 87b2cca2a3..35c4620945 100644
  #include "chrome/browser/ui/views/infobars/infobar_container_view.h"
  #include "chrome/browser/ui/views/side_panel/side_panel.h"
  #include "chrome/browser/ui/views/side_panel/side_panel_animation_content_view.h"
-@@ -1428,9 +1430,166 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+@@ -1428,9 +1430,171 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
                      is_scrim_visible);
    }
  
@@ -504,9 +504,16 @@ index 87b2cca2a3..35c4620945 100644
 +  }
 +
 +  // The page goes where the shell says, which it says in its own
-+  // coordinates.
-+  gfx::Rect content = shell->GetContentBounds(gfx::Rect(window.size()));
-+  content.Offset(window.OffsetFromOrigin());
++  // coordinates: from the left in every language. The views of the window are
++  // counted from the right in one that is written from right to left.
++  const auto from_shell = [this, &window](const gfx::Rect& bounds) {
++    const int x = views().browser_view->GetMirrored()
++                      ? window.right() - bounds.right()
++                      : window.x() + bounds.x();
++    return gfx::Rect(gfx::Point(x, window.y() + bounds.y()), bounds.size());
++  };
++  gfx::Rect content =
++      from_shell(shell->GetContentBounds(gfx::Rect(window.size())));
 +
 +  // The browser's toolbar is not shown either. But what the browser hangs
 +  // from the toolbar's buttons is still placed by them: the list of
@@ -584,8 +591,7 @@ index 87b2cca2a3..35c4620945 100644
 +  if (views().yozora_overlay) {
 +    gfx::Rect overlay;
 +    if (shell->overlay_bounds()) {
-+      overlay = *shell->overlay_bounds();
-+      overlay.Offset(window.OffsetFromOrigin());
++      overlay = from_shell(*shell->overlay_bounds());
 +      overlay.Intersect(window);
 +    }
 +    if (overlay.IsEmpty()) {
@@ -601,8 +607,7 @@ index 87b2cca2a3..35c4620945 100644
 +  if (views().yozora_peek && views().yozora_scrim) {
 +    gfx::Rect peek;
 +    if (shell->peek_bounds()) {
-+      peek = *shell->peek_bounds();
-+      peek.Offset(window.OffsetFromOrigin());
++      peek = from_shell(*shell->peek_bounds());
 +      peek.Intersect(window);
 +    }
 +    const bool peeking = !peek.IsEmpty();
@@ -645,8 +650,37 @@ index 462a89218b..7b4c3743a3 100644
    gfx::Rect CalculateTopContainerLayout(ProposedLayout& layout,
                                          BrowserLayoutParams params,
                                          bool needs_exclusion) const override;
+diff --git a/chrome/browser/ui/views/frame/multi_contents_resize_area.cc b/chrome/browser/ui/views/frame/multi_contents_resize_area.cc
+index 37a68df743..6bc59c7854 100644
+--- a/chrome/browser/ui/views/frame/multi_contents_resize_area.cc
++++ b/chrome/browser/ui/views/frame/multi_contents_resize_area.cc
+@@ -184,19 +184,21 @@ void MultiContentsResizeArea::OnLayoutUpdated() {
+ 
+ ui::KeyboardCode MultiContentsResizeArea::DecreaseContentsSizeKeyCode() {
+   return axis() == Axis::kHorizontal
+-             ? (base::i18n::IsRTL() ? ui::VKEY_RIGHT : ui::VKEY_LEFT)
++             ? (multi_contents_view_->GetMirrored() ? ui::VKEY_RIGHT
++                                                    : ui::VKEY_LEFT)
+              : ui::VKEY_UP;
+ }
+ 
+ ui::KeyboardCode MultiContentsResizeArea::IncreaseContentsSizeKeyCode() {
+   return axis() == Axis::kHorizontal
+-             ? (base::i18n::IsRTL() ? ui::VKEY_LEFT : ui::VKEY_RIGHT)
++             ? (multi_contents_view_->GetMirrored() ? ui::VKEY_LEFT
++                                                    : ui::VKEY_RIGHT)
+              : ui::VKEY_DOWN;
+ }
+ 
+ std::pair<int, int> MultiContentsResizeArea::GetAccessibleAlertStringIds() {
+   return axis() == Axis::kHorizontal
+-             ? (base::i18n::IsRTL()
++             ? (multi_contents_view_->GetMirrored()
+                     ? std::
+                           pair{IDS_SPLIT_VIEW_RESIZE_RIGHT_SIDE_ACCESSIBLE_ALERT,
+                                IDS_SPLIT_VIEW_RESIZE_LEFT_SIDE_ACCESSIBLE_ALERT}
 diff --git a/chrome/browser/ui/views/frame/multi_contents_view.cc b/chrome/browser/ui/views/frame/multi_contents_view.cc
-index a756f076ff..1d0a05e2c1 100644
+index a756f076ff..4944735e88 100644
 --- a/chrome/browser/ui/views/frame/multi_contents_view.cc
 +++ b/chrome/browser/ui/views/frame/multi_contents_view.cc
 @@ -231,6 +231,8 @@ void MultiContentsView::SetBackgroundRadii(const gfx::RoundedCornersF& radii) {
@@ -688,7 +722,7 @@ index a756f076ff..1d0a05e2c1 100644
              : (is_active ? GetBackgroundRadii() : gfx::RoundedCornersF()));
      contents_container_view->UpdateBorderAndOverlay(
          is_in_split, is_active, is_active && active_contents_view_highlighted_);
-@@ -852,8 +859,23 @@ void MultiContentsView::SetShouldShowTopSeparator(bool should_show) {
+@@ -852,8 +859,26 @@ void MultiContentsView::SetShouldShowTopSeparator(bool should_show) {
    InvalidateLayout(/*avoid_propagate_during_layout=*/true);
  }
  
@@ -698,6 +732,9 @@ index a756f076ff..1d0a05e2c1 100644
 +  }
 +  yozora_split_gap_ = gap;
 +  split_view_insets_ = gfx::Insets();
++  // The first page is on the left in every language, as in the sidebar.
++  SetMirrored(false);
++  resize_area_->SetMirrored(false);
 +  for (auto& contents_container_view : contents_container_views_) {
 +    contents_container_view->set_yozora_plain_in_split(true);
 +  }
@@ -741,6 +778,19 @@ index e39f000c2a..4a2dbbb258 100644
    bool active_contents_view_highlighted_ = false;
  
    std::optional<int> min_contents_size_for_testing_;
+diff --git a/chrome/browser/ui/views/frame/multi_contents_view_drop_target_controller.cc b/chrome/browser/ui/views/frame/multi_contents_view_drop_target_controller.cc
+index 74d9015811..f719fb6342 100644
+--- a/chrome/browser/ui/views/frame/multi_contents_view_drop_target_controller.cc
++++ b/chrome/browser/ui/views/frame/multi_contents_view_drop_target_controller.cc
+@@ -323,7 +323,7 @@ void MultiContentsViewDropTargetController::HandleDragUpdate(
+     const gfx::Point& point_in_view,
+     MultiContentsDropTargetView::DragType drag_type) {
+   CHECK(IsPointEligibleForDrag(point_in_view, drop_target_parent_view_));
+-  const bool is_rtl = base::i18n::IsRTL();
++  const bool is_rtl = drop_target_parent_view_->GetMirrored();
+ 
+   bool can_show_nudge =
+       drag_type == MultiContentsDropTargetView::DragType::kLink &&
 diff --git a/chrome/browser/ui/window_feature_controller/window_feature_controller.cc b/chrome/browser/ui/window_feature_controller/window_feature_controller.cc
 index 4380222265..f5bdac8353 100644
 --- a/chrome/browser/ui/window_feature_controller/window_feature_controller.cc
@@ -794,7 +844,7 @@ index 48fec9db47..95fed993f9 100644
  
  #endif  // COMPONENTS_REMOTE_COCOA_APP_SHIM_BROWSER_NATIVE_WIDGET_WINDOW_MAC_H_
 diff --git a/components/remote_cocoa/app_shim/browser_native_widget_window_mac.mm b/components/remote_cocoa/app_shim/browser_native_widget_window_mac.mm
-index e15fff288a..da4dfcd125 100644
+index e15fff288a..5257eb9090 100644
 --- a/components/remote_cocoa/app_shim/browser_native_widget_window_mac.mm
 +++ b/components/remote_cocoa/app_shim/browser_native_widget_window_mac.mm
 @@ -14,12 +14,17 @@
@@ -856,7 +906,7 @@ index e15fff288a..da4dfcd125 100644
  }
  
  // Override -_getCachedWindowCornerRadius rather than -_cornerRadius because the
-@@ -162,9 +184,146 @@ - (void)maybeShowTrafficLights {
+@@ -162,9 +184,154 @@ - (void)maybeShowTrafficLights {
  
  @end
  
@@ -891,6 +941,14 @@ index e15fff288a..da4dfcd125 100644
 +  } else {
 +    frame.needsLayout = YES;
 +  }
++}
++
++// The buttons lie over Yozora's sidebar, which stays on its side of the window
++// on a Mac whose language is written from right to left.
++- (NSUserInterfaceLayoutDirection)windowTitlebarLayoutDirection {
++  return NSEqualPoints(_yozoraWindowButtonOffset, NSZeroPoint)
++             ? [super windowTitlebarLayoutDirection]
++             : NSUserInterfaceLayoutDirectionLeftToRight;
 +}
 +
 +// Whether `press` (a left mouse-down) is in one of the drag areas.
@@ -1004,3 +1062,24 @@ index e15fff288a..da4dfcd125 100644
  
  // NSWindow (PrivateAPI) overrides.
  
+diff --git a/ui/views/controls/resize_area.cc b/ui/views/controls/resize_area.cc
+index c8f514d22d..f530f50b1d 100644
+--- a/ui/views/controls/resize_area.cc
++++ b/ui/views/controls/resize_area.cc
+@@ -4,7 +4,6 @@
+ 
+ #include "ui/views/controls/resize_area.h"
+ 
+-#include "base/i18n/rtl.h"
+ #include "ui/accessibility/ax_enums.mojom.h"
+ #include "ui/base/cursor/cursor.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+@@ -80,7 +79,7 @@ void ResizeArea::ReportResizeAmount(int resize_amount, bool last_update) {
+   resize_amount =
+       (axis_ == Axis::kHorizontal ? point.x() : point.y()) - initial_position_;
+   is_resizing_ = !last_update;
+-  delegate_->OnResize((axis_ == Axis::kHorizontal && base::i18n::IsRTL())
++  delegate_->OnResize((axis_ == Axis::kHorizontal && GetMirrored())
+                           ? -resize_amount
+                           : resize_amount,
+                       last_update);

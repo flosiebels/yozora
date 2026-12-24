@@ -5,7 +5,6 @@ import 'chrome://resources/cr_elements/cr_link_row/cr_link_row.js';
 import '../controls/settings_toggle_button.js';
 
 import {buildAgeDays, buildNote} from '../build.js';
-import {buildWarning} from './strings.js';
 import {getHtml} from './about.html.js';
 import {YozoraSectionElement} from './section.js';
 
@@ -21,7 +20,7 @@ export class SettingsYozoraAboutElement extends YozoraSectionElement {
   protected getWarning() {
     const days = buildAgeDays(this.state?.built ?? 0, Date.now());
     const warning = buildNote(days);
-    return warning ? buildWarning(days, warning) : '';
+    return warning?.long ?? '';
   }
 
   protected async onUpdatesChange(event: CustomEvent<boolean>) {

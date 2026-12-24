@@ -11,15 +11,15 @@ export function getHtml(this: SettingsYozoraIconsElement) {
 <settings-section .pageTitle="${labels.icon}" .note="${labels.iconHint}">
   <fieldset aria-label="${labels.icon}"
       aria-description="${labels.iconHint}" ?disabled="${!this.state || this.state.incognito}">
-    ${this.icons.map((name, index) => html`
-      <label ?jumping="${this.jumping === name.toLowerCase()}"
+    ${this.icons.map((icon, index) => html`
+      <label ?jumping="${this.jumping === icon}"
           @animationend="${this.onAnimationend}">
-        <input type="radio" name="app-icon" value="${name.toLowerCase()}"
-            .checked="${this.state?.appIcon === name.toLowerCase()}"
+        <input type="radio" name="app-icon" value="${icon}"
+            .checked="${this.state?.appIcon === icon}"
             @change="${this.onIconChange}">
         <span class="icon" aria-hidden="true"
             style="background-position-x: ${index * 20}%"></span>
-        ${name}
+        ${labels.icons[icon]}
       </label>
     `)}
     <div id="dot" aria-hidden="true" ?hidden="${!this.state}"

@@ -49,6 +49,7 @@ build_webui("build") {
     "changelog.ts",
     "color.ts",
     "downloads.ts",
+    "language.ts",
     "theme.ts",
     "tab.ts",
     "whiteboard.ts",

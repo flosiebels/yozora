@@ -25,6 +25,7 @@
 #include "chrome/browser/ui/webui/yozora/yozora_profiles.h"
 #include "chrome/browser/ui/webui/yozora/yozora_shell_host.h"
 #include "chrome/browser/ui/yozora/address.h"
+#include "chrome/browser/ui/yozora/wording.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
@@ -34,6 +35,14 @@ namespace {
 std::string Label(std::string text) {
   base::ReplaceSubstringsAfterOffset(&text, 0, "&", "&&");
   return text;
+}
+std::string BlockLabel(const std::string& site, bool in_private) {
+  if (!site.empty()) {
+    return Say("Block Ads and Trackers on {site}", {{"site", site}});
+  }
+  return in_private
+             ? Say("Block Ads and Trackers (not switched in a private window)")
+             : Say("Block Ads and Trackers");
 }
 std::string ProfileId(const std::string& key) {
   return key == "Default" ? "default" : key;
@@ -64,32 +73,32 @@ void WindowController::PresentMenu(std::string name, std::string id) {
   const auto& state = workspace_.state();
   const bool sidebar = !workspace_.IsPrivate() && !WindowState()->little;
   if (name == "add" && sidebar) {
-    row("new-tab", "New Tab");
-    row("new-folder", "New Folder");
+    row("new-tab", Say("New Tab"));
+    row("new-folder", Say("New Folder"));
     divider();
-    row("new-space", "New Space");
+    row("new-space", Say("New Space"));
   } else if (name == "space-menu" && sidebar) {
     const auto* space = state.Find(id);
     if (!space)
       return;
-    row("rename", "Rename…");
-    row("icon", "Change Icon…");
+    row("rename", Say("Rename…"));
+    row("icon", Say("Change Icon…"));
     divider();
-    row("", "Profile", false);
+    row("", Say("Profile"), false);
     for (const auto& profile : BrowserProfiles())
       row("profile " + profile->key, profile->name, true,
           ProfileId(profile->key) == space->profile);
-    row("profile ", "New Profile “" + space->name + "”");
+    row("profile ", Say("New Profile “{name}”", {{"name", space->name}}));
     divider();
-    row("new-space", "New Space");
+    row("new-space", Say("New Space"));
     divider();
-    row("delete-space", "Delete Space", state.spaces().size() > 1);
+    row("delete-space", Say("Delete Space"), state.spaces().size() > 1);
   } else if (name == "folder-menu" && sidebar) {
     if (!state.Owns(state.SpaceForShortcut(id)))
       return;
-    row("rename", "Rename…");
+    row("rename", Say("Rename…"));
     divider();
-    row("ungroup", "Ungroup");
+    row("ungroup", Say("Ungroup"));
   } else if (name == "tab-menu") {
     const auto frame = Snapshot();
     auto space =
@@ -105,36 +114,39 @@ void WindowController::PresentMenu(std::string name, std::string id) {
     if (at == list.end() && !kept)
       return;
     if (sidebar && !favorite)
-      row("pin", pinned ? "Unpin Tab" : "Pin Tab");
+      row("pin", pinned ? Say("Unpin Tab") : Say("Pin Tab"));
     if (sidebar)
-      row("favorite", favorite ? "Remove from Favorites" : "Add to Favorites");
+      row("favorite",
+          favorite ? Say("Remove from Favorites") : Say("Add to Favorites"));
     if (kept)
-      row("rename", "Rename…");
+      row("rename", Say("Rename…"));
     if (!favorite && sidebar)
       for (const auto& other : state.spaces()) {
         if (state.Owns(other.id) && other.id != frame.current)
-          row("move " + other.id, "Move to " + other.icon + " " + other.name);
+          row("move " + other.id,
+              Say("Move to {space}",
+                  {{"space", other.icon + " " + other.name}}));
       }
     if (!kept && tab.split.empty() && id != frame.selected &&
         std::ranges::contains(list, frame.selected) &&
         frame.tabs.at(frame.selected).split.empty())
-      row("split", "Open in Split View");
+      row("split", Say("Open in Split View"));
     if (!tab.split.empty())
-      row("unsplit", "Separate Split View");
+      row("unsplit", Say("Separate Split View"));
     divider();
-    row("reload", "Reload");
-    row("duplicate", "Duplicate");
-    row("mute", tab.muted ? "Unmute" : "Mute");
+    row("reload", Say("Reload"));
+    row("duplicate", Say("Duplicate"));
+    row("mute", tab.muted ? Say("Unmute") : Say("Mute"));
     if (tab.awake && id != frame.selected)
-      row("unload", "Unload Tab");
+      row("unload", Say("Unload Tab"));
     divider();
-    row("copy", "Copy Link");
+    row("copy", Say("Copy Link"));
     divider();
-    row("close", kept ? "Close and Reset" : "Close Tab");
+    row("close", kept ? Say("Close and Reset") : Say("Close Tab"));
     if (at != list.end()) {
-      row("close-others", "Close Other Tabs", list.size() > 1);
+      row("close-others", Say("Close Other Tabs"), list.size() > 1);
       row("close-below",
-          sidebar ? "Close Tabs Below" : "Close Tabs to the Right",
+          sidebar ? Say("Close Tabs Below") : Say("Close Tabs to the Right"),
           at + 1 != list.end());
     }
   } else if (name == "site") {
@@ -147,21 +159,17 @@ void WindowController::PresentMenu(std::string name, std::string id) {
     auto button = std::ranges::find_if(
         buttons, [](const auto& b) { return b->id == kUBlockOriginId; });
     if (button == buttons.end()) {
-      row("", "Block Ads and Trackers (uBlock Origin is switched off)", false);
+      row("", Say("Block Ads and Trackers (uBlock Origin is switched off)"),
+          false);
     } else {
       auto site = workspace_.IsPrivate() ? std::string() : BlockerSiteOf(tab);
       const bool blocking = BlockerIsOnFor((*button)->title);
       auto shown = site.size() > 60 ? site.substr(0, 59) + "…" : site;
       row((blocking ? "unblock " : "block ") + site,
-          "Block Ads and Trackers" +
-              (!site.empty() ? " on " + shown
-               : workspace_.IsPrivate()
-                   ? std::string(" (not switched in a private window)")
-                   : std::string()),
-          !site.empty(), blocking);
+          BlockLabel(shown, workspace_.IsPrivate()), !site.empty(), blocking);
     }
     divider();
-    row("site-info", "Connection and Permissions…");
+    row("site-info", Say("Connection and Permissions…"));
   }
   if (items.empty())
     return;
@@ -213,18 +221,18 @@ void WindowController::Choose(std::string action, std::string id) {
            contents && !workspace_.IsPrivate()) {
     auto site = action.substr(action.find(' ') + 1);
     if (!site.empty() && site == BlockerSiteOf(contents))
-      SetBlockerOn(
-          contents, site, action.starts_with("block "),
-          base::BindOnce(
-              [](base::WeakPtr<WindowController> self, const std::string& id,
-                 bool done) {
-                if (self && !done && self->selected_ == id)
-                  self->Toast("Blocking could not be switched for this page");
-              },
-              weak_factory_.GetWeakPtr(), id));
+      SetBlockerOn(contents, site, action.starts_with("block "),
+                   base::BindOnce(
+                       [](base::WeakPtr<WindowController> self,
+                          const std::string& id, bool done) {
+                         if (self && !done && self->selected_ == id)
+                           self->Toast(Say(
+                               "Blocking could not be switched for this page"));
+                       },
+                       weak_factory_.GetWeakPtr(), id));
   } else if (action == "make-default") {
     if (workspace_.IsPrivate())
-      Toast("Open an ordinary window to make Yozora the default browser");
+      Toast(Say("Open an ordinary window to make Yozora the default browser"));
     else
       base::MakeRefCounted<shell_integration::DefaultBrowserWorker>()
           ->StartSetAsDefault(base::DoNothing());
@@ -287,7 +295,7 @@ void WindowController::Choose(std::string action, std::string id) {
       if (url.starts_with("chrome://"))
         url.replace(0, 6, "yozora");
       CopyText(url);
-      Toast("Copied URL");
+      Toast(Say("Copied URL"));
     } else {
       GURL destination(url);
       if (destination.is_valid() && !destination.SchemeIs("javascript"))

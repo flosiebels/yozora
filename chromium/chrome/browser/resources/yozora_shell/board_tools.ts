@@ -3,17 +3,18 @@
 
 import {box, glyph} from './board_view.js';
 import type {BoardView} from './board_view.js';
+import {percent, text} from './language.js';
 import {BOARD_COLORS, LINE_SIZES} from './whiteboard.js';
 import type {Fill, TextScale} from './whiteboard.js';
 import {fileName, lookOf, pictureOf, pngOf, save} from './board_export.js';
 
 const tools = [
-  [['select', 'Select and move', 'V', 'MousePointer2'], ['hand', 'Move the board', 'H', 'Hand']],
-  [['pen', 'Draw', 'P', 'Pencil'], ['eraser', 'Rub out', 'E', 'Eraser']],
-  [['rect', 'Rectangle', 'R', 'Square'], ['ellipse', 'Ellipse', 'O', 'Circle'],
-   ['diamond', 'Diamond', 'D', 'Diamond'], ['arrow', 'Arrow', 'A', 'MoveUpRight'],
-   ['line', 'Line', 'L', 'Minus']],
-  [['text', 'Text', 'T', 'Type'], ['note', 'Sticky note', 'N', 'StickyNote']],
+  [['select', text('Select and move'), 'V', 'MousePointer2'], ['hand', text('Move the board'), 'H', 'Hand']],
+  [['pen', text('Draw'), 'P', 'Pencil'], ['eraser', text('Rub out'), 'E', 'Eraser']],
+  [['rect', text('Rectangle'), 'R', 'Square'], ['ellipse', text('Ellipse'), 'O', 'Circle'],
+   ['diamond', text('Diamond'), 'D', 'Diamond'], ['arrow', text('Arrow'), 'A', 'MoveUpRight'],
+   ['line', text('Line'), 'L', 'Minus']],
+  [['text', text('Text'), 'T', 'Type'], ['note', text('Sticky note'), 'N', 'StickyNote']],
 ] as const;
 
 export type Tool = typeof tools[number][number][0];
@@ -62,7 +63,7 @@ export function keyTool(key: string) {
 }
 
 export function controls(panel: HTMLElement, view: BoardView, actions: Actions) {
-  const bar = toolbar(panel, 'wb-tools', 'Tools');
+  const bar = toolbar(panel, 'wb-tools', text('Tools'));
   const buttons = new Map<Tool, HTMLButtonElement>();
   for (const group of tools) {
     const row = box(bar, 'wb-group');
@@ -73,15 +74,15 @@ export function controls(panel: HTMLElement, view: BoardView, actions: Actions) 
     }
   }
   const corner = box(panel, 'wb-corner');
-  const history = toolbar(corner, 'wb-view-bar', 'History and zoom');
+  const history = toolbar(corner, 'wb-view-bar', text('History and zoom'));
   const steps = box(history, 'wb-group');
-  const undo = button(steps, 'Undo (⌘Z)', 'Undo2', actions.undo);
-  const redo = button(steps, 'Redo (⇧⌘Z)', 'Redo2', actions.redo);
+  const undo = button(steps, text('Undo (⌘Z)'), 'Undo2', actions.undo);
+  const redo = button(steps, text('Redo (⇧⌘Z)'), 'Redo2', actions.redo);
   const zoom = box(history, 'wb-group');
-  button(zoom, 'Zoom out', 'ZoomOut', () => view.changeZoom(-1));
-  const actual = button(zoom, 'Actual size', '', () => view.changeZoom(0), 'wb-button wb-zoom');
-  button(zoom, 'Zoom in', 'ZoomIn', () => view.changeZoom(1));
-  button(zoom, 'Show everything', 'Maximize', () => view.fit());
+  button(zoom, text('Zoom out'), 'ZoomOut', () => view.changeZoom(-1));
+  const actual = button(zoom, text('Actual size'), '', () => view.changeZoom(0), 'wb-button wb-zoom');
+  button(zoom, text('Zoom in'), 'ZoomIn', () => view.changeZoom(1));
+  button(zoom, text('Show everything'), 'Maximize', () => view.fit());
   const output = box(corner, 'wb-bar wb-export');
   const exportButton = button(output, '', 'Download', () => {
     if (output.querySelector('.wb-menu')) {
@@ -90,22 +91,22 @@ export function controls(panel: HTMLElement, view: BoardView, actions: Actions) 
     }
     const menu = box(output, 'wb-menu');
     menu.role = 'menu';
-    const what = view.selected().length ? 'Selection' : 'Board';
+    const some = view.selected().length > 0;
     exportButton.setAttribute('aria-expanded', 'true');
     for (const [kind, icon, label] of [
-      ['PNG', 'Image', [what, ' as PNG image']],
-      ['SVG', 'FileCode2', [what, ' as SVG drawing']],
-      ['Copy', 'ClipboardCopy', ['Copy ', what.toLowerCase(), ' as image']],
+      ['PNG', 'Image', some ? text('Selection as PNG image') : text('Board as PNG image')],
+      ['SVG', 'FileCode2', some ? text('Selection as SVG drawing') : text('Board as SVG drawing')],
+      ['Copy', 'ClipboardCopy', some ? text('Copy selection as image') : text('Copy board as image')],
     ] as const) {
       const choice = button(menu, '', icon, () => {
         close();
         void exportItems(view, kind, actions.notify);
       }, '');
       choice.role = 'menuitem';
-      choice.append(...label);
+      choice.append(label);
     }
   }, 'wb-button wb-export-button');
-  exportButton.append('Export');
+  exportButton.append(text('Export'));
   exportButton.setAttribute('aria-haspopup', 'menu');
   exportButton.setAttribute('aria-expanded', 'false');
   function close() {
@@ -123,7 +124,7 @@ export function controls(panel: HTMLElement, view: BoardView, actions: Actions) 
   let selectionTools: HTMLElement|undefined;
   const pressed = new Map<HTMLButtonElement, (style: Style) => boolean>();
   return (tool: Tool, style: Style, canUndo: boolean, canRedo: boolean) => {
-    actual.textContent = Math.round(view.zoom * 100) + '%';
+    actual.textContent = percent(view.zoom);
     undo.disabled = !canUndo;
     redo.disabled = !canRedo;
     exportButton.disabled = !view.board.items.length;
@@ -143,15 +144,15 @@ export function controls(panel: HTMLElement, view: BoardView, actions: Actions) 
     const last = panel.querySelector<HTMLElement>('.wb-style');
     const fill = kinds.some(k => ['rect', 'ellipse', 'diamond'].includes(k));
     const line = fill || kinds.some(k => ['stroke', 'pen', 'line', 'arrow'].includes(k));
-    const text = kinds.includes('text');
-    const colored = text || line || kinds.includes('note');
+    const lettering = kinds.includes('text');
+    const colored = lettering || line || kinds.includes('note');
     if (!colored && !picked.length) {
       last?.remove();
       return;
     }
-    const looks = last || toolbar(panel, 'wb-style', 'Look');
+    const looks = last || toolbar(panel, 'wb-style', text('Look'));
     if (!last) bar.before(looks);
-    const layout = JSON.stringify([colored, line, fill, text]);
+    const layout = JSON.stringify([colored, line, fill, lettering]);
     // Keep focus, hover state and the backdrop layer through a selection
     // change. Only replace groups when the applicable tools change.
     if (!last || previousLook !== layout) {
@@ -159,7 +160,7 @@ export function controls(panel: HTMLElement, view: BoardView, actions: Actions) 
       looks.replaceChildren();
       selectionTools = undefined;
       pressed.clear();
-      addGroups(looks, colored, line, fill, text);
+      addGroups(looks, colored, line, fill, lettering);
     }
     for (const [b, test] of pressed) {
       b.setAttribute('aria-pressed', String(test(current)));
@@ -170,20 +171,20 @@ export function controls(panel: HTMLElement, view: BoardView, actions: Actions) 
     } else if (picked.length && !selectionTools) {
       const group = box(looks, 'wb-group');
       selectionTools = group;
-      button(group, 'Bring to front', 'BringToFront', () => actions.reorder(true));
-      button(group, 'Send to back', 'SendToBack', () => actions.reorder(false));
-      button(group, 'Duplicate', 'Copy', actions.duplicate);
-      button(group, 'Delete (⌫)', 'Trash2', actions.delete);
+      button(group, text('Bring to front'), 'BringToFront', () => actions.reorder(true));
+      button(group, text('Send to back'), 'SendToBack', () => actions.reorder(false));
+      button(group, text('Duplicate'), 'Copy', actions.duplicate);
+      button(group, text('Delete (⌫)'), 'Trash2', actions.delete);
     }
   };
 
-  function addGroups(looks: HTMLElement, colored: boolean, line: boolean, fill: boolean, text: boolean) {
+  function addGroups(looks: HTMLElement, colored: boolean, line: boolean, fill: boolean, lettering: boolean) {
     if (colored) {
       const group = box(looks, 'wb-group');
       for (const color of BOARD_COLORS) {
-        const name = color === 'ink' ? 'Ink' : color;
+        const name = color === 'ink' ? text('Ink') : color;
         const swatch = button(group, name, '', () => actions.style({color}), 'wb-swatch');
-        swatch.setAttribute('aria-label', color === 'ink' ? name : 'Colour ' + color);
+        swatch.setAttribute('aria-label', color === 'ink' ? name : text('Color {color}', {color}));
         pressed.set(swatch, style => style.color === color);
         swatch.style.color = color === 'ink' ? 'currentColor' : color;
       }
@@ -191,9 +192,12 @@ export function controls(panel: HTMLElement, view: BoardView, actions: Actions) 
     if (line) {
       const group = box(looks, 'wb-group');
       LINE_SIZES.forEach((size, index) => {
-        const label = ['Fine', 'Medium', 'Bold'][index]!;
+        const [label, about] = [
+          [text('Fine'), text('Fine line')], [text('Medium'), text('Medium line')],
+          [text('Bold'), text('Bold line')],
+        ][index] as [string, string];
         const b = button(group, label, '', () => actions.style({size}));
-        b.setAttribute('aria-label', label + ' line');
+        b.setAttribute('aria-label', about);
         pressed.set(b, style => style.size === size);
         const sample = document.createElement('span');
         sample.className = 'wb-line-sample';
@@ -203,7 +207,7 @@ export function controls(panel: HTMLElement, view: BoardView, actions: Actions) 
     }
     if (fill) {
       const group = box(looks, 'wb-group');
-      for (const [key, label] of [['none', 'No fill'], ['tint', 'Light fill'], ['solid', 'Solid fill']] as const) {
+      for (const [key, label] of [['none', text('No fill')], ['tint', text('Light fill')], ['solid', text('Solid fill')]] as const) {
         const b = button(group, label, '', () => actions.style({fill: key}));
         pressed.set(b, style => style.fill === key);
         const sample = document.createElement('span');
@@ -212,10 +216,13 @@ export function controls(panel: HTMLElement, view: BoardView, actions: Actions) 
         b.append(sample);
       }
     }
-    if (text) {
+    if (lettering) {
       const group = box(looks, 'wb-group');
-      for (const [scale, label] of [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']] as const) {
-        const b = button(group, label + ' text', '', () => actions.style({scale}), 'wb-button wb-letter');
+      for (const [scale, label] of [
+        ['s', text('Small text')], ['m', text('Medium text')],
+        ['l', text('Large text')],
+      ] as const) {
+        const b = button(group, label, '', () => actions.style({scale}), 'wb-button wb-letter');
         pressed.set(b, style => style.scale === scale);
         b.dataset['scale'] = scale;
         b.textContent = 'A';
@@ -237,13 +244,13 @@ async function exportItems(view: BoardView, kind: string, notify: (message: stri
   if (image && kind === 'Copy') {
     try {
       await navigator.clipboard.write([new ClipboardItem({'image/png': image})]);
-      notify('Copied');
+      notify(text('Copied'));
     } catch {
-      notify('It could not be copied');
+      notify(text('It could not be copied'));
     }
   } else if (image) {
     save(image, fileName(view.board.name, 'png'));
   } else {
-    notify('The picture could not be made');
+    notify(text('The picture could not be made'));
   }
 }

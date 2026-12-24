@@ -25,6 +25,7 @@
 #include "chrome/browser/ui/webui/yozora/yozora_page_handler.h"
 #include "chrome/browser/ui/webui/yozora/yozora_settings_handler.h"
 #include "chrome/browser/ui/webui/yozora/yozora_whiteboards.h"
+#include "chrome/browser/ui/yozora/wording.h"
 #include "chrome/grit/yozora_shell_resources.h"
 #include "chrome/grit/yozora_shell_resources_map.h"
 #include "components/favicon_base/favicon_url_parser.h"
@@ -127,6 +128,9 @@ YozoraUI::YozoraUI(content::WebUI* web_ui)
 
   webui::SetupWebUIDataSource(source, kYozoraShellResources,
                               IDR_YOZORA_SHELL_TAB_HTML);
+  // The language of the pages, and what their scripts say in it.
+  source->AddString("yozoraLanguage", TextLanguage());
+  source->AddString("yozoraTexts", Translations());
   source->OverrideContentSecurityPolicy(
       network::mojom::CSPDirectiveName::ImgSrc,
       "img-src 'self' data: chrome://favicon2;");

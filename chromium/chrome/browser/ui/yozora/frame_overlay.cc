@@ -9,6 +9,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/third_party/icu/icu_utf.h"
+#include "chrome/browser/ui/yozora/wording.h"
 
 namespace yozora {
 namespace {
@@ -36,7 +37,7 @@ void CommandBar(Control& root,
   const bool split = s.command == "split";
   const bool little = s.metrics.kind == WindowKind::kLittle;
   const std::string prompt =
-      split ? "Open beside this page…" : "Search or enter address…";
+      split ? Say("Open beside this page…") : Say("Search or enter address…");
   auto& backdrop =
       root.Add(little ? "little-field-backdrop" : "command-bar-backdrop")
           .Key(s.command + NumberToString(s.edit_id))
@@ -48,19 +49,20 @@ void CommandBar(Control& root,
     field.Span("little-field-icon").Icon("Search");
     field.Input("omnibox", prompt, s.initial_text)
         .Attr("autocapitalize", "off")
-        .Attr("aria-label", "Search or enter address");
+        .Attr("aria-label", Say("Search or enter address"));
     return;
   }
-  auto& bar = backdrop.Add("command-bar")
-                  .Attr("role", "dialog")
-                  .Attr("aria-label", split ? "Add split view"
-                                      : s.command == "edit-url" ? "Edit address"
-                                                                : "New tab");
+  auto& bar =
+      backdrop.Add("command-bar")
+          .Attr("role", "dialog")
+          .Attr("aria-label", split                     ? Say("Add split view")
+                              : s.command == "edit-url" ? Say("Edit address")
+                                                        : Say("New tab"));
   auto& field = bar.Add("command-bar-field");
   field.Icon("Search", "command-bar-field-icon");
   field.Input("omnibox", prompt, s.initial_text)
       .Attr("autocapitalize", "off")
-      .Attr("aria-label", "Search or enter address")
+      .Attr("aria-label", Say("Search or enter address"))
       .Attr("aria-controls", "command-bar-results");
   if (s.suggestions.empty())
     return;
@@ -106,7 +108,7 @@ void CommandBar(Control& root,
     if (item.bookmarked)
       row.Span("command-bar-row-mark")
           .Attr("role", "img")
-          .Attr("aria-label", "Bookmark")
+          .Attr("aria-label", Say("Bookmark"))
           .Icon("Star", "command-bar-row-star");
   }
 }
@@ -115,20 +117,21 @@ void Find(Control& stage, const FrameState& s, const gfx::Rect& rect) {
                   .Bounds(rect)
                   .Flag("data-nothing", !s.find_text.empty() && !s.matches);
   bar.Icon("Search", "find-bar-icon");
-  bar.Input("find", "Find in page", s.find_text)
+  bar.Input("find", Say("Find in page"), s.find_text)
       .Key("find-" + NumberToString(s.find_focus))
       .Attr("data-replaced", NumberToString(s.find_replacement));
   if (!s.find_text.empty())
     bar.Span("find-bar-count",
-             s.matches == 0
-                 ? "No results"
-                 : NumberToString(s.match) + " of " + NumberToString(s.matches))
+             s.matches == 0 ? Say("No results")
+                            : Say("{match} of {count}",
+                                  {{"match", NumberToString(s.match)},
+                                   {"count", NumberToString(s.matches)}}))
         .Attr("aria-live", "polite");
-  bar.Button({}, "Previous match", "previous", "ChevronUp")
+  bar.Button({}, Say("Previous match"), "previous", "ChevronUp")
       .Flag("disabled", s.matches == 0);
-  bar.Button({}, "Next match", "next", "ChevronDown")
+  bar.Button({}, Say("Next match"), "next", "ChevronDown")
       .Flag("disabled", s.matches == 0);
-  bar.Button({}, "Close find bar", "close-find", "X");
+  bar.Button({}, Say("Close find bar"), "close-find", "X");
 }
 void Notices(Control& stage, const FrameState& s, const gfx::Rect& rect) {
   auto& notices = stage.Add("notices").Bounds(rect);
@@ -144,7 +147,7 @@ void Notices(Control& stage, const FrameState& s, const gfx::Rect& rect) {
     if (!item.accept.empty())
       n.Button("notice-primary", {}, "notice-accept", {}, id).Text(item.accept);
     if (item.closeable)
-      n.Button("notice-close", "Dismiss", "notice-dismiss", "X", id);
+      n.Button("notice-close", Say("Dismiss"), "notice-dismiss", "X", id);
   }
 }
 void Quit(Control& root, const FrameState& s) {
@@ -156,24 +159,24 @@ void Quit(Control& root, const FrameState& s) {
                     .Attr("aria-labelledby", "quit-title");
   modal.Add("quit-title", "h2")
       .Attr("id", "quit-title")
-      .Text("Quit Yozora or close current tab?");
+      .Text(Say("Quit Yozora or close current tab?"));
   auto& label = modal.Add("quit-ask", "label");
   label.Add({}, "input")
       .Action("ask-quit")
       .Attr("type", "checkbox")
       .Flag("checked", s.ask_to_quit);
-  label.Text("Ask before quitting with ⌘Q");
+  label.Text(Say("Ask before quitting with ⌘Q"));
   auto& buttons = modal.Add("quit-buttons");
   buttons.Button("quit-button", {}, "dismiss")
-      .Text("Cancel ")
+      .Text(Say("Cancel") + " ")
       .Add("quit-key", "kbd")
       .Text("esc");
   buttons.Button("quit-button", {}, "close-current")
       .Flag("disabled",
             s.selected.empty() || s.metrics.kind == WindowKind::kLittle)
-      .Text("Close current tab");
+      .Text(Say("Close current tab"));
   buttons.Button("quit-button quit-main", {}, "quit")
-      .Text("Quit Yozora")
+      .Text(Say("Quit Yozora"))
       .Span("quit-return")
       .Icon("Return");
 }
@@ -189,14 +192,16 @@ void IconPicker(Control& root,
           .Add("icon-picker")
           .Key(space->id)
           .Attr("role", "dialog")
-          .Attr("aria-label", "Icon for " + space->name)
+          .Attr("aria-label", Say("Icon for {space}", {{"space", space->name}}))
           .Flag("data-right", layout.right)
           .Px(layout.right ? "right" : "left",
               layout.dock.IsEmpty() ? 14 : layout.dock.width() + 10);
   for (const std::string icon :
        {"🌙", "⭐️", "🪐", "☄️", "🌌", "🔭", "🌊", "🌿", "🔥", "🍊", "🌸", "💼",
         "🏠", "🎧", "📚", "🧪"}) {
-    panel.Button({}, "Icon " + icon, "space-icon", {}, icon)
+    panel
+        .Button({}, Say("Icon {emoji}", {{"emoji", icon}}), "space-icon", {},
+                icon)
         .Flag("data-selected", icon == space->icon)
         .Text(icon);
   }
@@ -216,7 +221,8 @@ FrameNotice::FrameNotice(int id,
       closeable(closeable) {
   auto plain = PlainText(text);
   if (plain.empty())
-    plain = u"The browser has something to ask about this page";
+    plain = base::UTF8ToUTF16(
+        Say("The browser has something to ask about this page"));
   full = ClipNotice(plain, 1000);
 
   // The actual warning often follows an extension or page name. Preserve
@@ -244,11 +250,12 @@ void AddScrim(Control& root, const WindowLayout& layout) {
           .Add("scrim-controls")
           .Px("left", layout.peek.right() - layout.content.x() + 12)
           .Px("top", 27);
-  controls.Button({}, "Close peek", "peek-close", "X").Tooltip("Close (Esc)");
-  controls.Button({}, "Open as tab", "peek-open", "Maximize2")
-      .Tooltip("Open as tab (⌘O)");
-  controls.Button({}, "Open in split view", "peek-split", "Columns2")
-      .Tooltip("Open in split view");
+  controls.Button({}, Say("Close peek"), "peek-close", "X")
+      .Tooltip(Say("Close (Esc)"));
+  controls.Button({}, Say("Open as tab"), "peek-open", "Maximize2")
+      .Tooltip(Say("Open as tab (⌘O)"));
+  controls.Button({}, Say("Open in split view"), "peek-split", "Columns2")
+      .Tooltip(Say("Open in split view"));
 }
 void AddOverlay(Control& root,
                 const FrameState& s,
@@ -270,15 +277,20 @@ void AddOverlay(Control& root,
                            ? layout.content
                            : (s.metrics.second_active ? layout.panes.back()
                                                       : layout.panes.front());
-    auto& hint =
-        stage.Add("capture-picker")
-            .Bounds(pane)
-            .Attr("role", "application")
-            .Attr("aria-label", "Drag over the part of the page to capture")
-            .Add("capture-picker-hint", "p");
-    hint.Text("Drag over what you want to keep ").Add({}, "kbd").Text("↩");
-    hint.Text(" the whole page ").Add({}, "kbd").Text("esc");
-    hint.Text(" cancel");
+    auto& hint = stage.Add("capture-picker")
+                     .Bounds(pane)
+                     .Attr("role", "application")
+                     .Attr("aria-label",
+                           Say("Drag over the part of the page to capture"))
+                     .Add("capture-picker-hint", "p");
+    for (const auto& piece :
+         Pieces(Say("Drag over what you want to keep {return} the whole page "
+                    "{escape} cancel"))) {
+      if (piece.placeholder)
+        hint.Add({}, "kbd").Text(piece.text == "return" ? "↩" : "esc");
+      else
+        hint.Text(piece.text);
+    }
   }
   const auto& f = layout.floating;
   if (!f.IsEmpty()) {

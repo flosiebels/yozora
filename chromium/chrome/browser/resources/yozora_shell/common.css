@@ -141,6 +141,43 @@ body {
   cursor: default;
 }
 
+/* In a language written from right to left the window and the whiteboards keep
+   their sides, and each text in them starts where it does in that language.
+   The other pages are mirrored. */
+.wb-page {
+  direction: ltr;
+}
+
+:root:not([dir]):is(:lang(ar), :lang(fa), :lang(he), :lang(ur)) *,
+[dir='rtl'] .wb-page * {
+  &,
+  &::placeholder {
+    unicode-bidi: plaintext;
+  }
+}
+
+:root:not([dir]):is(:lang(ar), :lang(fa), :lang(he), :lang(ur)) body,
+[dir='rtl'] .wb-page {
+  text-align: left;
+}
+
+/* A name starts where its script does, and stays on the left where there is
+   room for all of it. One written from right to left ends there, so a fade
+   would dim it even when it fits: it gets an ellipsis when it does not. */
+[dir='auto'] {
+  text-align: left;
+}
+
+:is(.tab-row-title, .tab-strip-title, .split-segment-title, .media-bar-title):dir(rtl) {
+  mask-image: none;
+  text-overflow: ellipsis;
+}
+
+/* The signs of keys are in the same order everywhere. */
+kbd {
+  unicode-bidi: plaintext;
+}
+
 button {
   all: unset;
   box-sizing: border-box;

@@ -13,6 +13,8 @@
  * what the board's page does with the pointer is built on it.
  */
 
+import {text} from './language.js';
+
 export interface Rect { x: number; y: number; width: number; height: number; }
 type ProfileId = string;
 
@@ -352,7 +354,7 @@ export function withAddedSince(
 }
 
 /** A name as typed, made fit to keep; `fallback` when nothing is left of it. */
-export function boardName(value: unknown, fallback = 'Untitled Whiteboard'): string {
+export function boardName(value: unknown, fallback = text('Untitled Whiteboard')): string {
   const name =
     typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, MAX_NAME) : '';
   return name || fallback;

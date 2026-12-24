@@ -69,6 +69,7 @@
 #include "chrome/browser/ui/webui/yozora/yozora_shell_host.h"
 #include "chrome/browser/ui/webui/yozora/yozora_updater.h"
 #include "chrome/browser/ui/yozora/address.h"
+#include "chrome/browser/ui/yozora/wording.h"
 #include "chrome/common/chrome_isolated_world_ids.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/grit/yozora_shell_resources.h"
@@ -1467,7 +1468,7 @@ void WindowController::ActOnDownload(const std::string& action,
                   base::BindOnce(
                       [](base::WeakPtr<WindowController> self, bool done) {
                         if (self && !done) {
-                          self->Toast("That is not there any more");
+                          self->Toast(Say("That is not there any more"));
                         }
                       },
                       weak_factory_.GetWeakPtr()));

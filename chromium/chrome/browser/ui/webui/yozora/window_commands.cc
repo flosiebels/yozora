@@ -27,6 +27,7 @@
 #include "chrome/browser/ui/webui/yozora/yozora_shell_host.h"
 #include "chrome/browser/ui/webui/yozora/yozora_updater.h"
 #include "chrome/browser/ui/yozora/address.h"
+#include "chrome/browser/ui/yozora/wording.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_interface.h"
@@ -377,7 +378,7 @@ bool WindowController::Command(int code) {
     case IDC_COPY_URL:
       if (active && !selected_.empty()) {
         CopyText(active->GetVisibleURL().spec());
-        Toast("Copied URL");
+        Toast(Say("Copied URL"));
       }
       break;
     case IDC_YOZORA_TOGGLE_SIDEBAR:
@@ -402,13 +403,13 @@ bool WindowController::Command(int code) {
     }
     case IDC_YOZORA_NEW_FOLDER:
       if (sidebar) {
-        editing_ = state.AddFolder(workspace_.current(), "New Folder");
+        editing_ = state.AddFolder(workspace_.current(), Say("New Folder"));
         workspace_.Commit();
       }
       break;
     case IDC_YOZORA_NEW_SPACE:
       if (sidebar) {
-        editing_ = state.Add("New Space");
+        editing_ = state.Add(Say("New Space"));
         workspace_.Commit();
         workspace_.Select(editing_);
       }
@@ -455,7 +456,7 @@ bool WindowController::Command(int code) {
                         [](base::WeakPtr<WindowController> self, std::string id,
                            const std::string& answer) {
                           if (self && self->selected_ == id && answer != "true")
-                            self->Toast("This page has no video to float");
+                            self->Toast(Say("This page has no video to float"));
                         },
                         weak_factory_.GetWeakPtr(), selected_));
       break;

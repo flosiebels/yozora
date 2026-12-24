@@ -10,35 +10,53 @@
 #include <array>
 
 #include "base/apple/foundation_util.h"
-#include "base/strings/string_number_conversions.h"
-#include "base/strings/stringprintf.h"
+#include "base/strings/string_util.h"
 #include "base/strings/sys_string_conversions.h"
+#include "chrome/browser/ui/yozora/wording.h"
+#include "third_party/icu/source/i18n/unicode/measunit.h"
+#include "third_party/icu/source/i18n/unicode/numberformatter.h"
 
 namespace yozora {
 namespace {
 
-constexpr std::array<const char*, 5> kUnits = {"bytes", "KB", "MB", "GB", "TB"};
+constexpr size_t kUnits = 5;
 
 size_t UnitOf(int64_t bytes) {
   size_t unit = 0;
   // Rounded as it is shown, so that nothing is ever "1000 KB".
-  for (double n = bytes; n >= 999.5 && unit + 1 < kUnits.size(); n /= 1000) {
+  for (double n = bytes; n >= 999.5 && unit + 1 < kUnits; n /= 1000) {
     ++unit;
   }
   return unit;
 }
 
-std::string In(int64_t bytes, size_t unit) {
+// A number of a unit, the way it is written in the language of the browser.
+std::string In(int64_t bytes, size_t unit, bool with_unit) {
   double n = bytes;
   for (size_t i = 0; i < unit; ++i) {
     n /= 1000;
   }
   // One decimal while it says something: "2.4", but "24" and "2".
-  if (unit > 0 && n < 9.95) {
-    std::string text = base::StringPrintf("%.1f", n);
-    return text.ends_with(".0") ? text.substr(0, text.size() - 2) : text;
+  const int decimals = unit > 0 && n < 9.95 ? 1 : 0;
+  auto format =
+      icu::number::NumberFormatter::withLocale(icu::Locale::getDefault())
+          .precision(icu::number::Precision::maxFraction(decimals))
+          .roundingMode(UNUM_ROUND_HALFEVEN);
+  if (with_unit) {
+    const std::array<icu::MeasureUnit, kUnits> units = {
+        icu::MeasureUnit::getByte(), icu::MeasureUnit::getKilobyte(),
+        icu::MeasureUnit::getMegabyte(), icu::MeasureUnit::getGigabyte(),
+        icu::MeasureUnit::getTerabyte()};
+    format = format.unit(units[unit])
+                 .unitWidth(unit ? UNUM_UNIT_WIDTH_SHORT
+                                 : UNUM_UNIT_WIDTH_FULL_NAME);
   }
-  return base::StringPrintf("%.0f", n);
+  UErrorCode status = U_ZERO_ERROR;
+  std::string text;
+  format.formatDouble(n, status).toString(status).toUTF8String(text);
+  // Finder has a large K.
+  base::ReplaceSubstringsAfterOffset(&text, 0, "kB", "KB");
+  return text;
 }
 
 bool IsDenied(NSError* error) {
@@ -177,11 +195,7 @@ bool MoveDownloadToTrash(const base::FilePath& path) {
 
 std::string DownloadSize(int64_t bytes) {
   bytes = std::max<int64_t>(bytes, 0);
-  if (bytes == 1) {
-    return "1 byte";
-  }
-  const size_t unit = UnitOf(bytes);
-  return In(bytes, unit) + " " + kUnits[unit];
+  return In(bytes, UnitOf(bytes), true);
 }
 
 std::string DownloadProgress(int64_t received, int64_t total) {
@@ -192,9 +206,10 @@ std::string DownloadProgress(int64_t received, int64_t total) {
   // Not done until the browser says so.
   const int percent = static_cast<int>(
       std::min(99.0, 100.0 * static_cast<double>(received) / total));
-  const size_t unit = UnitOf(total);
-  return base::NumberToString(percent) + "% · " + In(received, unit) + " of " +
-         DownloadSize(total);
+  return Percent(percent) + " · " +
+         Say("{received} of {size}",
+             {{"received", In(received, UnitOf(total), false)},
+              {"size", DownloadSize(total)}});
 }
 
 }  // namespace yozora

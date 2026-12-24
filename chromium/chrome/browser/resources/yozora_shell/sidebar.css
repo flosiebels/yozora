@@ -981,7 +981,11 @@
 
 .downloads-header h2 {
   flex: 1;
+  min-width: 0;
   margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 13px;
   font-weight: 600;
 }
@@ -1140,8 +1144,9 @@
 
 .downloads-access {
   width: 100%;
-  height: 30px;
+  min-height: 30px;
   margin-top: 10px;
+  padding: 6px 4px;
   border-radius: var(--yz-radius-control);
   background: var(--yz-element);
   color: var(--yz-text);

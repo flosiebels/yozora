@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import {glyph} from './board_view.js';
+import {text} from './language.js';
 import type {DownloadedFile, DownloadsState, PageHandlerRemote, RunningDownload} from './yozora_page.mojom-webui.js';
 import {DownloadsClientCallbackRouter} from './yozora_page.mojom-webui.js';
 
 function element<K extends keyof HTMLElementTagNameMap>(
-    tag: K, style = '', text = ''): HTMLElementTagNameMap[K] {
+    tag: K, style = '', content = ''): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
-  if (text) el.textContent = text;
+  if (content) el.textContent = content;
   if (style) el.className = style;
   return el;
 }
@@ -35,13 +36,13 @@ export function showDownloads(
   const field = element('label', 'downloads-search');
   const search = element('input');
   search.type = 'text';
-  search.placeholder = 'Search';
+  search.placeholder = text('Search');
   search.spellcheck = false;
-  search.setAttribute('aria-label', 'Search downloads');
+  search.setAttribute('aria-label', text('Search downloads'));
   field.append(glyph('Search'), search);
   const folder = button('own-page-button', () => void act('folder'));
-  folder.textContent = 'Open in Finder';
-  header.append(element('h1', '', 'Downloads'), field, folder);
+  folder.textContent = text('Open in Finder');
+  header.append(element('h1', '', text('Downloads')), field, folder);
   const running = element('div', 'own-page-card downloads-running');
   running.hidden = true;
   const list = element('div');
@@ -54,7 +55,7 @@ export function showDownloads(
   let rows = new Map<string, HTMLElement>();
   let active = new Map<string, HTMLElement>();
 
-  async function act(action: string, id = '', problem = 'That is not there any more') {
+  async function act(action: string, id = '', problem = text('That is not there any more')) {
     const {done} = await handler.actOnDownload(action, id);
     if (!done) status(problem);
   }
@@ -96,9 +97,9 @@ export function showDownloads(
 
   function finished(file: DownloadedFile) {
     const el = row(file, button('downloads-open', () => void act('open', file.name)), [
-      action('Folder', 'Show in Finder', () => void act('show', file.name)),
-      action('Trash2', 'Move to Trash', () => void act('trash', file.name,
-          'This could not be moved to the Trash')),
+      action('Folder', text('Show in Finder'), () => void act('show', file.name)),
+      action('Trash2', text('Move to Trash'), () => void act('trash', file.name,
+          text('This could not be moved to the Trash'))),
     ]);
     el.querySelector('.downloads-size')!.textContent = file.size;
     el.querySelector('.downloads-when')!.textContent = file.when;
@@ -116,7 +117,7 @@ export function showDownloads(
             button('downloads-open', () => handler.openDestination('blocked-downloads')) :
             element('div', 'downloads-open');
         el = row(file, open, [
-          action('X', 'Cancel download', () => void act('cancel', file.id)),
+          action('X', text('Cancel download'), () => void act('cancel', file.id)),
         ]);
         if (!file.blocked) {
           const bar = element('span', 'downloads-bar');
@@ -143,8 +144,8 @@ export function showDownloads(
     running.hidden = !next.size;
   }
 
-  function empty(text: string) {
-    return element('p', 'archive-empty', text);
+  function empty(note: string) {
+    return element('p', 'archive-empty', note);
   }
 
   function update() {
@@ -160,14 +161,14 @@ export function showDownloads(
     shown = now;
     if (!state.allowed) {
       const allow = button('own-page-button', () => void act('access'));
-      allow.textContent = 'Allow in System Settings';
+      allow.textContent = text('Allow in System Settings');
       const note = element('div', 'downloads-unseen');
-      note.append(element('p', '', 'Yozora can’t see your Downloads folder.'), allow);
+      note.append(element('p', '', text('Yozora can’t see your Downloads folder.')), allow);
       list.replaceChildren(note);
       return;
     }
     if (!files.length) {
-      list.replaceChildren(...(found.length ? [] : [empty(words ? 'Nothing found.' : 'No downloads.')]));
+      list.replaceChildren(...(found.length ? [] : [empty(words ? text('Nothing found.') : text('No downloads.'))]));
       return;
     }
     const focused = document.activeElement;

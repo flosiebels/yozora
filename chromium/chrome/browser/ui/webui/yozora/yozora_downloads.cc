@@ -23,6 +23,7 @@
 #include "chrome/browser/download/download_prefs.h"
 #include "chrome/browser/platform_util.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/yozora/wording.h"
 #include "chrome/common/pref_names.h"
 #include "components/download/public/common/download_item.h"
 #include "content/public/browser/download_manager.h"
@@ -220,14 +221,14 @@ std::vector<Downloads::File> Downloads::Files() const {
     if (file.size) {
       row.size = DownloadSize(*file.size);
     } else if (file.items) {
-      row.size = base::NumberToString(*file.items) +
-                 (*file.items == 1 ? " item" : " items");
+      row.size = SayCount("{count} item", "{count} items",
+                          static_cast<size_t>(*file.items));
     }
     if (file.added >= yesterday) {
-      row.group = file.added >= today ? "Today" : "Yesterday";
+      row.group = file.added >= today ? Say("Today") : Say("Yesterday");
       row.when = base::UTF16ToUTF8(base::TimeFormatTimeOfDay(file.added));
     } else if (file.added.is_null()) {
-      row.group = "Earlier";
+      row.group = Say("Earlier");
     } else {
       base::Time::Exploded then;
       file.added.LocalExplode(&then);
@@ -254,12 +255,12 @@ std::vector<Downloads::Running> Downloads::InProgress() const {
     row.icon = IconUrl(row.name, row.id);
     row.blocked = item->IsDangerous() || item->IsInsecure();
     if (row.blocked) {
-      row.note = "Blocked. Click to review";
+      row.note = Say("Blocked. Click to review");
     } else {
       row.note =
           DownloadProgress(item->GetReceivedBytes(), item->GetTotalBytes());
       if (item->IsPaused()) {
-        row.note = "Paused · " + row.note;
+        row.note = Say("Paused") + " · " + row.note;
       }
       if (item->GetTotalBytes() > 0) {
         row.progress = std::clamp(

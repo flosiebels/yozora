@@ -19,6 +19,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/yozora/address.h"
+#include "chrome/browser/ui/yozora/wording.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/web_contents.h"
@@ -31,8 +32,10 @@ constexpr int kAddPage = -2;
 constexpr int kMakeDefault = -3;
 struct CommandRow {
   int command;
-  std::string_view title;
+  std::string_view english;
   std::string_view key;
+
+  std::string title() const { return Say(english); }
 };
 constexpr CommandRow kCommands[] = {
     {IDC_CLOSE_TAB, "Close Tab", "⌘W"},
@@ -79,13 +82,6 @@ constexpr CommandRow kCommands[] = {
     {kMakeDefault, "Set as Default Browser", ""},
 };
 
-// Keep matching case-insensitive for non-ASCII names as well as URLs.
-std::string Lowercase(std::string_view text) {
-  if (base::IsStringASCII(text))
-    return base::ToLowerASCII(text);
-  return base::UTF16ToUTF8(base::i18n::ToLower(base::UTF8ToUTF16(text)));
-}
-
 // An open tab takes precedence over bookmark and history matches even if
 // one copy includes a trailing slash or points to a different fragment.
 std::string PageKey(const GURL& url) {
@@ -101,17 +97,21 @@ std::vector<CommandRow> MatchingCommands(
   if (words.empty() || (words.size() == 1 && words[0].size() < 2))
     return matches;
   for (const auto& action : kCommands) {
-    if (MatchesWords(action.title, words))
+    // Its English name finds a command in every language.
+    if (MatchesWords(action.title() + " " + std::string(action.english), words))
       matches.push_back(action);
   }
   std::ranges::stable_sort(matches, {}, [&](const auto& item) {
-    return std::pair(!base::StartsWith(item.title, words[0],
-                                       base::CompareCase::INSENSITIVE_ASCII),
-                     item.title.size());
+    return std::pair(!Lowercase(item.title()).starts_with(words[0]),
+                     item.title().size());
   });
   if (matches.size() > 2)
     matches.resize(2);
   return matches;
+}
+
+std::string SearchLabel(const std::string& engine) {
+  return Say("Search with {engine}", {{"engine", engine}});
 }
 
 std::string Template(const mojom::SearchEngine& engine) {
@@ -251,7 +251,7 @@ void WindowController::Matches(int version,
     suggestions_.push_back({.id = row,
                             .kind = "tab",
                             .title = tab.title,
-                            .detail = "Switch to Tab",
+                            .detail = Say("Switch to Tab"),
                             .icon = tab.icon,
                             .built_in = GURL(tab.url).SchemeIs("chrome")});
     actions_[row] = id;
@@ -296,7 +296,7 @@ void WindowController::Matches(int version,
     add({"typed",
          "search",
          parsed.search,
-         "Search with " + (engine->name.empty() ? "DuckDuckGo" : engine->name),
+         SearchLabel(engine->name.empty() ? "DuckDuckGo" : engine->name),
          {}},
         dest);
   } else if (!top.empty() || !seen.contains(PageKey(dest))) {
@@ -304,7 +304,7 @@ void WindowController::Matches(int version,
     add({.id = "typed",
          .kind = "url",
          .title = title.empty() ? dest.spec() : title,
-         .detail = "Open",
+         .detail = Say("Open"),
          .built_in = dest.SchemeIs("chrome")},
         dest);
   }
@@ -337,7 +337,7 @@ void WindowController::Matches(int version,
     suggestions_.insert(suggestions_.begin() + i++,
                         Suggestion{.id = id,
                                    .kind = "page",
-                                   .title = std::string(page.title),
+                                   .title = page.title(),
                                    .detail = std::string(page.address),
                                    .built_in = true,
                                    .key = std::string(page.key)});
@@ -351,7 +351,7 @@ void WindowController::Matches(int version,
     suggestions_.insert(suggestions_.begin() + i++,
                         Suggestion{id,
                                    "action",
-                                   std::string(command.title),
+                                   std::string(command.title()),
                                    std::string(command.key),
                                    {}});
   }

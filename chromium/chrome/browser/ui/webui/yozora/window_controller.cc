@@ -24,6 +24,7 @@
 #include "chrome/browser/ui/webui/yozora/yozora_updater.h"
 #include "chrome/browser/ui/webui/yozora/yozora_version.h"
 #include "chrome/browser/ui/yozora/address.h"
+#include "chrome/browser/ui/yozora/wording.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/tabs/public/split_tab_data.h"
@@ -69,7 +70,7 @@ void Page(FrameTab& tab, const GURL& url, std::string title) {
                   ? tab.host
                   : std::move(title);
   if (tab.title.empty())
-    tab.title = tab.host.empty() ? "New Tab" : tab.host;
+    tab.title = tab.host.empty() ? Say("New Tab") : tab.host;
 }
 void Populate(FrameState& frame, const std::vector<Shortcut>& nodes) {
   for (const auto& item : nodes) {
@@ -121,7 +122,7 @@ void WindowController::CollectReader(content::WebContents* contents,
 void WindowController::ToggleReader() {
   auto* page = ReaderFor(TabContents(selected_));
   if (!page) {
-    Toast("This page has no article to show by itself");
+    Toast(Say("This page has no article to show by itself"));
     return;
   }
   RunPageScript(
@@ -136,7 +137,7 @@ void WindowController::ToggleReader() {
             if (!self || self->selected_ != id)
               return;
             if (!state->reading && answer != "left")
-              self->Toast("This page has no article to show by itself");
+              self->Toast(Say("This page has no article to show by itself"));
             self->Schedule();
           },
           weak_factory_.GetWeakPtr(), page->GetWeakPtr(), selected_));

@@ -194,6 +194,10 @@ source_set("download_files") {
     "yozora_download_files.h",
     "yozora_download_files_mac.mm",
   ]
+  deps = [
+    "//chrome/browser/ui/yozora:wording",
+    "//third_party/icu",
+  ]
   public_deps = [ "//base" ]
   frameworks = [
     "AppKit.framework",
@@ -206,7 +210,10 @@ source_set("whiteboards") {
     "yozora_whiteboards.cc",
     "yozora_whiteboards.h",
   ]
-  deps = [ "//url" ]
+  deps = [
+    "//chrome/browser/ui/yozora:wording",
+    "//url",
+  ]
   public_deps = [ "//base" ]
 }
 

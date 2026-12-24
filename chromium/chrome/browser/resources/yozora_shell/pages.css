@@ -29,7 +29,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  padding-right: 8px;
+  padding-inline-end: 8px;
 }
 
 .archive-row + .archive-row {
@@ -72,7 +72,7 @@
 .archive-site {
   flex: none;
   max-width: 45%;
-  margin-left: auto;
+  margin-inline-start: auto;
   overflow: hidden;
   color: var(--yz-text-faint);
   font-size: 12.5px;
@@ -156,7 +156,7 @@
   display: flex;
   align-items: center;
   height: 48px;
-  padding-right: 16px;
+  padding-inline-end: 16px;
   user-select: none;
 }
 
@@ -180,7 +180,8 @@
   gap: 12px;
   min-width: 0;
   height: 100%;
-  padding: 0 12px 0 16px;
+  padding: 0;
+  padding-inline: 16px 12px;
 }
 
 .downloads-open:focus-visible {
@@ -203,7 +204,12 @@
    look as if it had another ending. */
 .downloads-name {
   display: flex;
+  direction: ltr;
   white-space: pre;
+}
+
+[dir='rtl'] .downloads-name {
+  justify-content: flex-end;
 }
 
 .downloads-name > span {
@@ -243,7 +249,7 @@
   color: var(--yz-text-muted);
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
-  text-align: right;
+  text-align: end;
 }
 
 .downloads-end {
@@ -264,7 +270,7 @@
 /* What can be done with a file takes the place of its time. */
 .downloads-acts {
   position: absolute;
-  right: -4px;
+  inset-inline-end: -4px;
   display: flex;
   opacity: 0;
 }
@@ -341,24 +347,31 @@
 
 /* Keys in a column of their own width, each with what it does beside it. */
 .welcome-keys {
+  display: grid;
+  grid-template-columns: fit-content(45%) 1fr;
+  column-gap: 14px;
   padding: 8px 16px;
 }
 
 .welcome-key {
-  display: flex;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: baseline;
-  gap: 14px;
   padding: 7px 0;
   font-size: 13px;
 }
 
 .welcome-key kbd {
-  flex: none;
-  width: 64px;
+  min-width: 64px;
   color: var(--yz-text);
   font: inherit;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+[dir='rtl'] .welcome-key kbd {
+  text-align: right;
 }
 
 .welcome-key span {
@@ -400,7 +413,7 @@
 }
 
 .welcome-bar-count {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--yz-text-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -1158,7 +1171,7 @@ textarea.wb-field.wb-note {
   content: '';
   position: absolute;
   top: 2px;
-  left: 2px;
+  inset-inline-start: 2px;
   width: 18px;
   height: 18px;
   border-radius: 50%;
@@ -1173,6 +1186,10 @@ textarea.wb-field.wb-note {
 
 .own-page button.own-page-switch[aria-checked='true']::after {
   translate: 16px 0;
+}
+
+[dir='rtl'] .own-page button.own-page-switch[aria-checked='true']::after {
+  translate: -16px 0;
 }
 
 /* Not to be pressed yet: what it switches is not known. */
@@ -1211,7 +1228,7 @@ textarea.wb-field.wb-note {
 
 .changelog-changes {
   margin: 0;
-  padding-left: 18px;
+  padding-inline-start: 18px;
   font-size: 14px;
   line-height: 22px;
 }

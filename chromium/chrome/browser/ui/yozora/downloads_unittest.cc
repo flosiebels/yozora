@@ -5,6 +5,7 @@
 
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/test/icu_test_util.h"
 #include "base/threading/platform_thread.h"
 #include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -109,6 +110,18 @@ TEST(DownloadFilesTest, WritesSizesAsFinderDoes) {
   EXPECT_EQ(DownloadProgress(269000000, 420000000), "64% · 269 of 420 MB");
   EXPECT_EQ(DownloadProgress(420000000, 420000000), "99% · 420 of 420 MB");
   EXPECT_EQ(DownloadProgress(5000000, 0), "5 MB");
+}
+
+TEST(DownloadFilesTest, WritesSizesInTheLanguageOfTheBrowser) {
+  {
+    const base::test::ScopedRestoreICUDefaultLocale german("de");
+    EXPECT_EQ(DownloadSize(2000), "2 KB");
+    EXPECT_EQ(DownloadSize(2449000), "2,4 MB");
+    EXPECT_EQ(DownloadProgress(269000000, 420000000),
+              "64\u00a0% · 269 von 420 MB");
+  }
+  const base::test::ScopedRestoreICUDefaultLocale french("fr");
+  EXPECT_EQ(DownloadSize(2449000), "2,4\u202fMo");
 }
 
 }  // namespace

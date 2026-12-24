@@ -51,7 +51,7 @@ diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources
 index 49ae288c45..ed5af40ed1 100644
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -14802,6 +14802,69 @@ Please help our engineers fix this problem. Tell us what happened right before y
+@@ -14802,6 +14802,75 @@ Please help our engineers fix this problem. Tell us what happened right before y
          <message name="IDS_SAVE_PAGE_MAC" desc="In Title Case: The Mac menu item to save a page in the file menu.">
            Save Page As...
          </message>
@@ -117,6 +117,12 @@ index 49ae288c45..ed5af40ed1 100644
 +        </message>
 +        <message name="IDS_YOZORA_CHECK_FOR_UPDATES_MAC" desc="In Title Case: The Mac menu item in the app menu that looks for a newer version of the browser now.">
 +          Check for Updates...
++        </message>
++        <message name="IDS_YOZORA_UBLOCK_REQUIRED" desc="Why the content blocker that is a part of the browser cannot be uninstalled. uBlock Origin is a name.">
++          uBlock Origin comes with Yozora and cannot be removed.
++        </message>
++        <message name="IDS_YOZORA_UBLOCK_INCLUDED" desc="The tooltip of Yozora's mark on the content blocker in the list of extensions: that it is a part of the browser and was not installed.">
++          Comes with Yozora
 +        </message>
          <message name="IDS_EMAIL_LINK_MAC" desc="In Title Case: The Mac menu item to email a link to the current page in the share submenu">
            Email Link
