@@ -268,6 +268,7 @@
  "Open links in a Little Window": "ເປີດລິ້ງໃນໜ້າຕ່າງນ້ອຍ",
  "Choose a space for certain websites": "ເລືອກພື້ນທີ່ເຮັດວຽກສຳລັບບາງເວັບໄຊ",
  "Website": "ເວັບໄຊ",
+ "Space": "ພື້ນທີ່ເຮັດວຽກ",
  "Space unavailable": "ພື້ນທີ່ເຮັດວຽກບໍ່ພ້ອມໃຊ້ງານ",
  "Enter a website, like example.org or example.org/docs.": "ປ້ອນເວັບໄຊ ເຊັ່ນ: example.org ຫຼື example.org/docs.",
  "You can assign up to 200 websites.": "ທ່ານກຳນົດໄດ້ສູງສຸດ 200 ເວັບໄຊ.",

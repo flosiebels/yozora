@@ -57,6 +57,7 @@ export const labels = {
   little: text('Open links in a Little Window'),
   assign: text('Choose a space for certain websites'),
   site: text('Website'),
+  space: text('Space'),
   missingSpace: text('Space unavailable'),
   invalidSite: text('Enter a website, like example.org or example.org/docs.'),
   full: text('You can assign up to 200 websites.'),

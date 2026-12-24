@@ -271,6 +271,7 @@
  "Open links in a Little Window": "Avaa linkit pikkuikkunassa",
  "Choose a space for certain websites": "Valitse työtila tietyille sivustoille",
  "Website": "Sivusto",
+ "Space": "Työtila",
  "Space unavailable": "Työtila ei ole käytettävissä",
  "Enter a website, like example.org or example.org/docs.": "Anna sivusto, kuten example.org tai example.org/docs.",
  "You can assign up to 200 websites.": "Voit määrittää enintään 200 sivustoa.",

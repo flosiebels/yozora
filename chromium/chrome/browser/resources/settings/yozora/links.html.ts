@@ -30,7 +30,7 @@ export function getHtml(this: SettingsYozoraLinksElement) {
             maxlength="2048" spellcheck="false" autocomplete="off"
             aria-invalid="${!!this.error}" aria-describedby="error"
             dir="ltr" @input="${this.onSiteInput}">
-        <select class="md-select" id="space" aria-label="Space">
+        <select class="md-select" id="space" aria-label="${labels.space}">
           ${this.state?.spaces.map(space => html`
             <option value="${space.id}" ?selected="${space.id === this.state?.spaceId}">
               ${space.icon} ${space.name}

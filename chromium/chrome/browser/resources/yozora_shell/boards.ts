@@ -14,7 +14,7 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
   const page = box(main, 'wb-page');
   const tabs = box(page, 'wb-tabs');
   tabs.role = 'tablist';
-  tabs.setAttribute('aria-label', 'Whiteboards');
+  tabs.setAttribute('aria-label', text('Whiteboards'));
   const saved = new Map<string, Whiteboard>();
   const boards = new Map<string, Whiteboard>();
   const failed = new Set<string>();

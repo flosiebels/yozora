@@ -183,15 +183,19 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   await go('welcome', '[data-item=pin]');
   await go('whiteboards', '.wb-item');
   assert.equal(await evaluate(length), 1);
-  // In German nothing may be left in English: a text that is the same in both
-  // languages is one that has no translation, unless it is listed here.
-  const same = new Set(['Yozora 0.1.2', 'Yozora 0.1.1', 'Yozora 0.1.0', 'Chromium 157', 'Whiteboards',
+  // In another language nothing may be left in English: a text that stays the
+  // same is one that has no translation, unless it is listed here.
+  const names = ['Yozora 0.1.2', 'Yozora 0.1.1', 'Yozora 0.1.0', 'Chromium 157',
     'Notebook', '· Personal', 'example.com', 'https://example.com/', 'Reading',
-    '⌘T', '⌘L', '⌘S', '⌘D', 'Untitled Whiteboard', 'Ellipse', 'Ellipse (O)', 'Text', 'Text (T)', 'A',
+    '⌘T', '⌘L', '⌘S', '⌘D', 'Untitled Whiteboard', 'A',
     // What the browser says about the files, which it does in the language itself.
-    'Downloads', 'Installer.dmg', 'Installer', '.dmg', 'setup.exe', 'setup', '.exe', 'Résumé.pdf', 'Résumé', '.pdf',
+    'Installer.dmg', 'Installer', '.dmg', 'setup.exe', 'setup', '.exe', 'Résumé.pdf', 'Résumé', '.pdf',
     'archive.tar', 'archive', '.tar', 'Photos', '<b>bold</b>.txt', '<b>bold</b>', '.txt', 'Today', 'Yesterday',
-    'December', 'Dec 2', '2.4 MB', '64% · 269 of 420 MB', 'Blocked. Click to review']);
+    'December', 'Dec 2', '2.4 MB', '64% · 269 of 420 MB', 'Blocked. Click to review'];
+  const same = {
+    de: ['Whiteboards', 'Downloads', 'Ellipse', 'Ellipse (O)', 'Text', 'Text (T)'],
+    ja: [],
+  };
   const texts = () => evaluate(`(() => {
     const found = new Set([document.title]);
     const walk = document.createTreeWalker(document.body);
@@ -225,15 +229,18 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
     }],
   };
   for (const [name, [selector, act]] of Object.entries(open)) {
-    const seen = [];
-    for (const language of ['en', 'de']) {
+    let english;
+    for (const language of ['en', 'de', 'ja']) {
       await go(name + '&lang=' + language, selector);
       await act?.();
       assert.equal(await evaluate('document.documentElement.lang'), language);
-      seen.push(await texts());
-      if (language === 'de') await screenshot('de-' + name.replace(/\W+/g, '-'));
+      const seen = await texts();
+      english ??= seen;
+      if (language === 'en') continue;
+      await screenshot(language + '-' + name.replace(/\W+/g, '-'));
+      const known = [...names, ...same[language]];
+      assert.deepEqual(seen.filter(text => english.includes(text) && !known.includes(text)), [], language + ' ' + name);
     }
-    assert.deepEqual(seen[1].filter(text => seen[0].includes(text) && !same.has(text)), [], name);
   }
   await go('changelog&version=0.1.2&lang=de', '.changelog-version');
   assert.equal(await evaluate('document.querySelector(".changelog-version span").textContent'), '19. November 2026');

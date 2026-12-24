@@ -268,6 +268,7 @@
  "Open links in a Little Window": "미니 창에서 링크 열기",
  "Choose a space for certain websites": "특정 웹사이트를 열 스페이스 선택",
  "Website": "웹사이트",
+ "Space": "스페이스",
  "Space unavailable": "스페이스를 사용할 수 없음",
  "Enter a website, like example.org or example.org/docs.": "example.org 또는 example.org/docs와 같이 웹사이트를 입력하세요.",
  "You can assign up to 200 websites.": "웹사이트를 최대 200개까지 지정할 수 있습니다.",

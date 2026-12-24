@@ -268,6 +268,7 @@
  "Open links in a Little Window": "リンクをミニウィンドウで開く",
  "Choose a space for certain websites": "特定のウェブサイトを開くスペースを選択",
  "Website": "ウェブサイト",
+ "Space": "スペース",
  "Space unavailable": "スペースを利用できません",
  "Enter a website, like example.org or example.org/docs.": "example.org や example.org/docs のようにウェブサイトを入力してください。",
  "You can assign up to 200 websites.": "割り当てられるウェブサイトは 200 件までです。",

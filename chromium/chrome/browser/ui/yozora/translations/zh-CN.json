@@ -268,6 +268,7 @@
  "Open links in a Little Window": "在小窗口中打开链接",
  "Choose a space for certain websites": "为特定网站选择空间",
  "Website": "网站",
+ "Space": "空间",
  "Space unavailable": "空间不可用",
  "Enter a website, like example.org or example.org/docs.": "请输入网站，例如 example.org 或 example.org/docs。",
  "You can assign up to 200 websites.": "最多可以指定 200 个网站。",

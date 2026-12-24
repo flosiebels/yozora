@@ -329,7 +329,7 @@ async function start() {
   } else if (page === 'whiteboards') {
     if (state.incognito) {
       const column = element('div', 'own-page-column');
-      column.append(element('h1', '', 'Whiteboards'), element('p', 'own-page-foot',
+      column.append(element('h1', '', document.title), element('p', 'own-page-foot',
           text('A private window keeps nothing, and so has no whiteboards.')));
       main.replaceChildren(column);
       return;
