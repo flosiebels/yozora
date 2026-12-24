@@ -5,6 +5,7 @@
 
 #include "chrome/browser/ui/views/frame/yozora_shell_view.h"
 
+#include <algorithm>
 #include <utility>
 
 #include "base/auto_reset.h"
@@ -185,6 +186,10 @@ void YozoraShellView::AttachSurfaces(YozoraOverlayView* overlay,
 
 void YozoraShellView::OnBoundsChanged(const gfx::Rect& previous_bounds) {
   YozoraPageView::OnBoundsChanged(previous_bounds);
+  if (window_controls_trailing_ && previous_bounds.width() != width()) {
+    SetWindowControls(window_controls_visible_, window_controls_inset_,
+                      window_controls_trailing_);
+  }
   if (controller_)
     controller_->Resize(size());
 }
@@ -298,11 +303,25 @@ void YozoraShellView::ReleasePeek(content::WebContents* contents) {
   }
 }
 
-void YozoraShellView::SetWindowControls(bool visible, int inset) {
+void YozoraShellView::SetWindowControls(bool visible, int inset, int trailing) {
   window_controls_visible_ = visible;
   window_controls_inset_ = inset;
+  window_controls_trailing_ = trailing;
   if (GetWidget()) {
-    yozora::SetWindowControls(GetWidget()->GetNativeWindow(), visible, inset);
+    const int x = trailing ? std::max(0, width() - trailing) : inset;
+    yozora::SetWindowControls(GetWidget()->GetNativeWindow(), visible,
+                              gfx::Point(x, inset));
+  }
+}
+
+void YozoraShellView::SlideWindowControls(int from,
+                                          int to,
+                                          base::TimeDelta duration,
+                                          base::TimeDelta elapsed,
+                                          bool spring) {
+  if (GetWidget()) {
+    yozora::SlideWindowControls(GetWidget()->GetNativeWindow(), from, to,
+                                duration, elapsed, spring);
   }
 }
 
@@ -601,8 +620,10 @@ void YozoraShellView::LayoutChanged() {
 void YozoraShellView::AddedToWidget() {
   YozoraPageView::AddedToWidget();
   // Said before there was a window to say it to.
-  if (!window_controls_visible_ || window_controls_inset_ != 0) {
-    SetWindowControls(window_controls_visible_, window_controls_inset_);
+  if (!window_controls_visible_ || window_controls_inset_ != 0 ||
+      window_controls_trailing_ != 0) {
+    SetWindowControls(window_controls_visible_, window_controls_inset_,
+                      window_controls_trailing_);
   }
   UpdatePageDragAreas();
 }

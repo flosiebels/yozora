@@ -230,7 +230,9 @@ void Frame(Control& root, const FrameState& state, const WindowLayout& layout) {
   shell.Add("background");
   if (!layout.dock.IsEmpty()) {
     AddSidebar(
-        shell.Add("shell-sidebar", "aside").Px("width", layout.dock.width()),
+        shell.Add("shell-sidebar", "aside")
+            .Flag("data-right", layout.right)
+            .Px("width", layout.dock.width()),
         state);
   }
   if (layout.top_bar)
@@ -238,13 +240,14 @@ void Frame(Control& root, const FrameState& state, const WindowLayout& layout) {
   Content(shell, state, layout);
   if (!layout.dock.IsEmpty()) {
     shell.Add("sidebar-resizer no-drag")
-        .Px("left", layout.dock.width() - 6)
+        .Flag("data-right", layout.right)
+        .Px(layout.right ? "right" : "left", layout.dock.width() - 6)
         .Action("resize")
         .Attr("data-double", "reset-width");
   }
   if (state.metrics.compact && state.metrics.kind == WindowKind::kNormal &&
       !state.metrics.page_fullscreen)
-    shell.Add("shell-edge");
+    shell.Add("shell-edge").Flag("data-right", layout.right);
   if (!layout.overlay.IsEmpty())
     shell.Add("shell-covered no-drag").Bounds(layout.overlay);
 }

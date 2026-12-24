@@ -793,6 +793,17 @@ bool WorkspaceState::SetTheme(std::string_view name) {
   return true;
 }
 
+bool WorkspaceState::SidebarRight() const {
+  return data_.FindBoolByDottedPath("settings.sidebarRight").value_or(false);
+}
+
+bool WorkspaceState::SetSidebarRight(bool right) {
+  if (!writable_)
+    return false;
+  data_.EnsureDict("settings")->Set("sidebarRight", right);
+  return true;
+}
+
 bool WorkspaceState::SetArchiveHours(int hours) {
   if (hours != 0 && hours != 12 && hours != 24 && hours != 168 &&
       hours != 720) {

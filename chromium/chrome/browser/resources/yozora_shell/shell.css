@@ -439,6 +439,11 @@ html[data-dragging='true'] .tab-strip * {
   width: var(--yz-gap);
 }
 
+.shell-sidebar[data-right],
+.shell-edge[data-right] {
+  inset: 0 0 0 auto;
+}
+
 .shell-covered {
   position: absolute;
 }

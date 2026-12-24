@@ -92,6 +92,10 @@ FrameState Scene(std::string_view scene, int width, int height) {
     m.compact = true;
     m.floating = scene == "floating";
   }
+  if (scene == "right" || scene == "rightfloating") {
+    m.sidebar_right = true;
+    m.compact = m.floating = scene == "rightfloating";
+  }
   if (scene == "emptycompact") {
     m.compact = true;
     m.page_visible = false;
@@ -140,6 +144,18 @@ FrameState Scene(std::string_view scene, int width, int height) {
         {"action", "action", "Export", "⇧⌘E", {}},
         {"switch", "tab", "Example Domain", "Switch to Tab", {}},
         {"saved", "bookmark", "Example notes", "example.com/notes", {}, true}};
+  }
+  if (scene == "pages") {
+    m.modal = true;
+    state.command = "new-tab";
+    state.query = "changelog";
+    state.suggestions = {
+        {"typed", "search", "changelog", "Search with DuckDuckGo", {}},
+        {.id = "page",
+         .kind = "page",
+         .title = "What’s New",
+         .detail = "yozora://changelog",
+         .built_in = true}};
   }
   if (scene == "newtab") {
     m.modal = true;
@@ -306,6 +322,7 @@ int main(int argc, char** argv) {
                                 "detached",       "hovered",
                                 "privatefield",   "littlefield",
                                 "address",        "results",
+                                "pages",
                                 "media",          "paused",
                                 "combined",       "edge",
                                 "emptycompact",   "narrow",
@@ -321,7 +338,8 @@ int main(int argc, char** argv) {
                                 "privatesplit",   "compact",
                                 "installing",     "checking",
                                 "current",        "failed",
-                                "uncheckable",    "files",
+                                "uncheckable",    "right",
+                                "rightfloating",  "files",
                                 "unseen",         "nofiles"}) {
     auto state = yozora::Scene(name, width, height);
     const yozora::WindowLayout layout(state.metrics);

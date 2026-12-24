@@ -205,6 +205,7 @@ FrameState WindowController::Snapshot() {
   metrics.sidebar = std::clamp(
       saved.FindIntByDottedPath("settings.sidebarWidth").value_or(230), 169,
       500);
+  metrics.sidebar_right = state.SidebarRight();
   metrics.compact =
       saved.FindBoolByDottedPath("settings.sidebarHidden").value_or(false) &&
       metrics.kind == WindowKind::kNormal;
@@ -461,12 +462,32 @@ void WindowController::Paint() {
   if (m.peek || host->IsPeeking())
     host->SetPeek(m.peek ? TabContents(peek_) : nullptr, layout.peek,
                   layout.radius);
-  const std::pair controls(
+  // In full screen they are the menu bar's, on the left as in any window.
+  const auto& bar = layout.floating.IsEmpty() ? layout.dock : layout.floating;
+  const std::tuple controls(
       !m.page_fullscreen && (!m.compact || !layout.floating.IsEmpty()),
-      m.compact ? 6 : 0);
+      m.compact ? WindowLayout::kSidebarInset : 0,
+      layout.right && !m.fullscreen && !bar.IsEmpty()
+          ? layout.window.right() - bar.x()
+          : 0);
   if (last_controls_ != controls) {
+    const bool were_hidden = last_controls_ && !std::get<0>(*last_controls_);
     last_controls_ = controls;
-    host->SetWindowControls(controls.first, controls.second);
+    std::apply(
+        [host](bool visible, int inset, int trailing) {
+          host->SetWindowControls(visible, inset, trailing);
+        },
+        controls);
+    // A sidebar that slides in brings them along. They wait out of sight
+    // until its page says that it is on its way (see "slide" in Activate).
+    if (were_hidden && !layout.floating.IsEmpty() && !frame.instant &&
+        clients_.contains(Surface::kOverlay)) {
+      const int away = layout.right
+                           ? layout.window.right() - layout.floating.x()
+                           : -layout.floating.right();
+      host->SlideWindowControls(away, away, base::TimeDelta(),
+                                base::TimeDelta(), false);
+    }
   }
   host->SetPressDragAreas(layout.field.IsEmpty()
                               ? std::vector<gfx::Rect>{}

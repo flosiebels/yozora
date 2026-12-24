@@ -28,6 +28,7 @@ const icons = {
   Minus: ["lucide lucide-minus", [["path", {"d": "M5 12h14"}]]],
   Moon: ["lucide lucide-moon", [["path", {"d": "M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"}]]],
   PanelLeft: ["lucide lucide-panel-left lucide-sidebar", [["rect", {"width": "18", "height": "18", "x": "3", "y": "3", "rx": "2"}], ["path", {"d": "M9 3v18"}]]],
+  PanelRight: ["lucide lucide-panel-right", [["rect", {"width": "18", "height": "18", "x": "3", "y": "3", "rx": "2"}], ["path", {"d": "M15 3v18"}]]],
   PanelTopClose: ["lucide lucide-panel-top-close", [["rect", {"width": "18", "height": "18", "x": "3", "y": "3", "rx": "2"}], ["path", {"d": "M3 9h18"}], ["path", {"d": "m9 16 3-3 3 3"}]]],
   Pause: ["lucide lucide-pause", [["rect", {"x": "14", "y": "3", "width": "5", "height": "18", "rx": "1"}], ["rect", {"x": "5", "y": "3", "width": "5", "height": "18", "rx": "1"}]]],
   Pin: ["lucide lucide-pin", [["path", {"d": "M12 17v5"}], ["path", {"d": "M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"}]]],

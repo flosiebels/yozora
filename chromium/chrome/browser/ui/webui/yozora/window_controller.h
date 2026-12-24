@@ -12,6 +12,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -362,7 +363,7 @@ class WindowController final
   bool pending_ = false;
   gfx::Size size_;
   bool first_frame_ = true;
-  std::optional<std::pair<bool, int>> last_controls_;
+  std::optional<std::tuple<bool, int, int>> last_controls_;
   bool floating_ = false;
   bool instant_ = false;
   // The hidden sidebar came out for the update card, and leaves with it.

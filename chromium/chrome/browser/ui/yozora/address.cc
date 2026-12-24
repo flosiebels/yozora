@@ -15,6 +15,22 @@ namespace yozora {
 namespace {
 constexpr std::string_view kOwnPage = "chrome://yozora-shell/tab.html?";
 
+constexpr BuiltInPage kPages[] = {
+    {"yozora://settings", "Settings", "⌘,", "preferences options"},
+    {"yozora://settings/appearance", "Appearance", "", "change themes"},
+    {"yozora://settings/help", "About Yozora", "", "version updates"},
+    {"yozora://changelog", "What’s New", "",
+     "what's whats show changelog changes release notes"},
+    {"yozora://welcome", "Welcome", "", "show page"},
+    {"yozora://archive", "Archived Tabs", "", "show"},
+    {"yozora://whiteboards", "Whiteboards", "⌥⌘E", "show boards"},
+    {"yozora://history", "History", "⌘Y", "show"},
+    {"yozora://bookmarks", "Bookmarks", "⌥⌘B", "show"},
+    {"yozora://downloads", "Downloads", "⇧⌘J", "show all"},
+    {"yozora://extensions", "Extensions", "", "show add-ons addons"},
+    {"yozora://password-manager/passwords", "Passwords", "", "show manager"},
+};
+
 std::string_view OwnTitle(std::string_view name) {
   if (name == "archive")
     return "Archived Tabs";
@@ -55,6 +71,33 @@ std::string Readable(std::string_view text, base::UnescapeRule::Type rules) {
   return decoded;
 }
 }  // namespace
+
+bool MatchesWords(std::string_view text,
+                  const std::vector<std::string>& words) {
+  const auto lower = base::ToLowerASCII(text);
+  const auto parts = base::SplitStringPiece(lower, " ", base::TRIM_WHITESPACE,
+                                            base::SPLIT_WANT_NONEMPTY);
+  return std::ranges::all_of(words, [&](const auto& word) {
+    return std::ranges::any_of(
+        parts, [&](auto part) { return part.starts_with(word); });
+  });
+}
+
+std::vector<BuiltInPage> MatchingPages(const std::vector<std::string>& words) {
+  std::vector<BuiltInPage> matches;
+  if (words.empty() || (words.size() == 1 && words[0].size() < 2))
+    return matches;
+  for (const auto& page : kPages) {
+    if (MatchesWords(std::string(page.title) + " " + std::string(page.words),
+                     words))
+      matches.push_back(page);
+  }
+  std::ranges::stable_sort(matches, {}, [&](const auto& page) {
+    return !base::StartsWith(page.title, words[0],
+                             base::CompareCase::INSENSITIVE_ASCII);
+  });
+  return matches;
+}
 
 bool IsPlaceholder(const GURL& url, bool spare) {
   if (spare && (url.is_empty() || url.IsAboutBlank()))
