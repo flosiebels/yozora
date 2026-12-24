@@ -26,6 +26,7 @@ export const RELEASES: Release[] = [
       'Winter theme with falling snow, from December to February',
       'Choose Yozora’s language in Settings',
       'Yozora’s own pages in the command bar',
+      'Fixed: window buttons did not move with the sidebar',
     ],
   },
   {

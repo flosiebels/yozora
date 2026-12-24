@@ -306,6 +306,17 @@ void YozoraShellView::SetWindowControls(bool visible, int inset) {
   }
 }
 
+void YozoraShellView::SlideWindowControls(int from,
+                                          int to,
+                                          base::TimeDelta duration,
+                                          base::TimeDelta elapsed,
+                                          bool spring) {
+  if (GetWidget()) {
+    yozora::SlideWindowControls(GetWidget()->GetNativeWindow(), from, to,
+                                duration, elapsed, spring);
+  }
+}
+
 void YozoraShellView::SetPressDragAreas(const std::vector<gfx::Rect>& areas) {
   if (press_drag_areas_ == areas) {
     return;
