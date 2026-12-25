@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import {roomOf} from './board_text.js';
-import type {BoardItem, CaptureItem, Handle, LinkItem, Point, Rect, Whiteboard, Written} from './whiteboard.js';
-import {boundsOf, boundsOfAll, cut, fontOf, handlesOf, isShape, isWritten, MAX_TEXT, MIDDLE, NOTE_PADDING, onBoard, overlaps, zoomStep, zoomToFit, ZOOM_LEAST, ZOOM_MOST} from './whiteboard.js';
+import type {BoardItem, CaptureItem, Handle, LinkItem, NoteItem, Point, Rect, ShapeItem, Whiteboard, Written} from './whiteboard.js';
+import {between, boundsOf, boundsOfAll, cut, fontOf, handlesOf, imageAddress, isLine, isShape, isWritten, MAX_TEXT, MIDDLE, NOTE_PADDING, onBoard, overlaps, siteOf, zoomStep, zoomToFit, ZOOM_LEAST, ZOOM_MOST} from './whiteboard.js';
 import type {Guide} from './whiteboard_geometry.js';
+import {grown, halfOf, within} from './whiteboard_geometry.js';
 import {strokePath} from './whiteboard_ink.js';
-import {arrowHead, letteringOn, shapePath, TINT} from './whiteboard_svg.js';
+import {arrowHead, letteringIn, linePath, shapePath, TINT} from './whiteboard_svg.js';
 
 export function glyph(name: string) {
   const icons = document.querySelector<HTMLTemplateElement>('#board-icons')!;
@@ -34,11 +35,15 @@ function place(el: HTMLElement|SVGElement, rect: Rect) {
   el.style.height = rect.height + 'px';
 }
 
-const ink = (color: string) => color === 'ink' ? 'currentColor' : color;
+/** A board colour as CSS. */
+export const ink = (color: string) => color === 'ink' ? 'currentColor' : color;
 
-// ─── The things on the board ─────────────────────────────────────────────────
+/** The text colour of a note or a shape as CSS; empty for the board's own text colour. */
+const letteringOf = (item: NoteItem|ShapeItem) => letteringIn(item, 'var(--yz-page)', '');
 
-/** A page kept as a card. */
+// ─── Items ───────────────────────────────────────────────────────────────────
+
+/** Creates the element of a page's card. */
 function card(item: LinkItem) {
   const el = document.createElement('div');
   el.className = 'wb-item wb-card';
@@ -55,7 +60,7 @@ function card(item: LinkItem) {
     image.src = 'chrome://favicon2/?size=16&scaleFactor=2x&pageUrl=' +
         encodeURIComponent(item.url) + '&allowGoogleServerFallback=0&forceEmptyDefaultFavicon=1';
   }
-  const host = new URL(item.url).host.replace(/^www\./, '');
+  const host = siteOf(item.url);
   const title = document.createElement('span');
   title.className = 'wb-card-title';
   title.textContent = item.title || host;
@@ -69,17 +74,17 @@ function card(item: LinkItem) {
 function picture(item: CaptureItem, boardId: string) {
   const el = new Image();
   el.className = 'wb-item wb-picture';
-  el.src = 'whiteboard-image/' + boardId + '/' + item.image;
+  el.src = imageAddress(boardId, item);
   el.alt = item.title;
   el.draggable = false;
   return el;
 }
 
-/** The empty element of an item. What it looks like is set by `show`. */
+/** Creates the element of an item. Its style and text are set by `show`. */
 function make(item: BoardItem, boardId: string): HTMLElement|SVGElement {
   if (item.kind === 'link') return card(item);
   if (item.kind === 'capture') return picture(item, boardId);
-  if (item.kind === 'stroke' || item.kind === 'line') {
+  if (isLine(item)) {
     const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     el.setAttribute('class', 'wb-item wb-drawn');
     el.setAttribute('aria-hidden', 'true');
@@ -95,7 +100,7 @@ function make(item: BoardItem, boardId: string): HTMLElement|SVGElement {
   return el;
 }
 
-/** Whether one version of an item looks like another and is only somewhere else. */
+/** Whether two versions of an item differ only in their position. */
 function onlyMoved(from: BoardItem, to: BoardItem): boolean {
   const [a, b] = [boundsOf(from), boundsOf(to)];
   if (Math.abs(a.width - b.width) > 0.02 || Math.abs(a.height - b.height) > 0.02) return false;
@@ -103,7 +108,7 @@ function onlyMoved(from: BoardItem, to: BoardItem): boolean {
     return from.widths === to.widths && from.points.length === to.points.length &&
         from.color === to.color && from.size === to.size;
   }
-  // A line of the same size may still go the other way.
+  // Lines with the same size can still have different directions.
   if (from.kind === 'line' && to.kind === 'line' &&
       ((from.x1 < from.x2) !== (to.x1 < to.x2) || (from.y1 < from.y2) !== (to.y1 < to.y2))) {
     return false;
@@ -113,17 +118,16 @@ function onlyMoved(from: BoardItem, to: BoardItem): boolean {
     ['x', 'y', 'x1', 'y1', 'x2', 'y2', 'from', 'to'].includes(key) || old[key] === next[key]);
 }
 
-/** Makes an item's element look like the item. */
+/** Updates the element of an item. `before` is the version that it shows now. */
 function show(el: HTMLElement|SVGElement, item: BoardItem, before?: BoardItem) {
   const rect = boundsOf(item);
   el.style.left = rect.x + 'px';
   el.style.top = rect.y + 'px';
   if (before && onlyMoved(before, item)) return;
-  if (item.kind === 'stroke' || item.kind === 'line') {
+  if (isLine(item)) {
     const path = el.firstElementChild!;
     const drawn = item.kind === 'stroke' ? strokePath(item, -rect.x, -rect.y) : {
-      path: 'M' + (item.x1 - rect.x) + ' ' + (item.y1 - rect.y) + 'L' + (item.x2 - rect.x) + ' ' + (item.y2 - rect.y) +
-          (item.arrow ? arrowHead(item, -rect.x, -rect.y) : ''),
+      path: linePath(item, -rect.x, -rect.y) + (item.arrow ? arrowHead(item, -rect.x, -rect.y) : ''),
       filled: false,
     };
     path.setAttribute('d', drawn.path);
@@ -136,7 +140,7 @@ function show(el: HTMLElement|SVGElement, item: BoardItem, before?: BoardItem) {
     el.style.color = ink(item.color);
     el.style.fontSize = fontOf(item) + 'px';
     el.style.maxWidth = (item.hug ?? item.width) + 'px';
-    // Where it was given a width, a line may begin at the other end of that.
+    // A fixed width matters for right-to-left text, which starts at its end.
     el.style.width = item.hug ? '' : item.width + 'px';
     el.textContent = item.text;
     return;
@@ -147,8 +151,7 @@ function show(el: HTMLElement|SVGElement, item: BoardItem, before?: BoardItem) {
   if (item.kind === 'note') {
     el.style.background = ink(item.color);
     el.style.fontSize = fontOf(item) + 'px';
-    (el as HTMLElement).dataset['ink'] = String(item.color === 'ink');
-    el.style.setProperty('--wb-lettering', letteringOn(item.color, 'var(--yz-page)'));
+    el.style.setProperty('--wb-lettering', letteringOf(item));
     el.textContent = item.text;
   } else if (isShape(item)) {
     const path = el.querySelector('path')!;
@@ -162,54 +165,54 @@ function show(el: HTMLElement|SVGElement, item: BoardItem, before?: BoardItem) {
     place(label, {...room, x: room.x - item.x, y: room.y - item.y});
     const words = label.firstElementChild as HTMLElement;
     words.style.fontSize = fontOf(item) + 'px';
-    words.style.color = item.fill === 'solid' ? letteringOn(item.color, 'var(--yz-page)') : '';
+    words.style.color = letteringOf(item);
     words.textContent = item.text ?? '';
   }
 }
 
-/** What is drawn around an item to mark it, as a path on the board. */
+/** The path of the outline that highlights an item. */
 function markOf(item: BoardItem): string {
   if (item.kind === 'stroke') return strokePath({points: item.points, size: item.size}).path;
-  if (item.kind === 'line') return 'M' + item.x1 + ' ' + item.y1 + 'L' + item.x2 + ' ' + item.y2;
+  if (item.kind === 'line') return linePath(item);
   if (isShape(item)) return shapePath(item.kind, item);
-  const {x, y, width, height} = boundsOf(item);
-  // A text has no edge, and the line is not to touch its letters.
-  const gap = item.kind === 'text' ? 3 : 0;
-  return 'M' + (x - gap) + ' ' + (y - gap) + 'h' + (width + 2 * gap) + 'v' + (height + 2 * gap) + 'h' + -(width + 2 * gap) + 'z';
+  // Leave a gap around text, or the line would touch the letters.
+  const {x, y, width, height} = grown(boundsOf(item), item.kind === 'text' ? 3 : 0);
+  return 'M' + x + ' ' + y + 'h' + width + 'v' + height + 'h' + -width + 'z';
 }
 
-// ─── The board as it is looked at ────────────────────────────────────────────
+// ─── View ────────────────────────────────────────────────────────────────────
 
-/** Which part of a board is looked at: what is at its top left corner, and how near. */
+/** The visible part of a board: the point in the top left corner of the view, and the zoom. */
 export interface Camera { x: number; y: number; zoom: number; }
 
-/** The end of a line, which is dragged like a handle. */
+/** An end of a line. It can be dragged like a handle. */
 export type End = 'from'|'to';
 
-/** How far the frame around what is picked out is from it, and how near to a handle counts, on the screen. */
+/** The distance in screen pixels between the selection and its frame, for one and for several items. */
 const FRAME = 5;
 const FRAME_OF_MANY = 9;
+/** How close to a handle a press hits it, in screen pixels. */
 const REACH = 10;
 
 export class BoardView {
-  /** What takes the pointer. Nothing in it does, but a field that is typed in. */
+  /** Receives the pointer events. No element inside does, except for a text field. */
   readonly element: HTMLDivElement;
   readonly surface: HTMLDivElement;
   readonly board: Whiteboard;
-  /** What is shown, which while something is dragged is not yet what the board holds. */
+  /** The items that are shown. During a drag they differ from those of the board. */
   items: BoardItem[];
   camera: Camera = {x: 0, y: 0, zoom: 1};
   select = new Set<string>();
   fading = new Set<string>();
-  /** What a press would pick out, and what an arrow would hold on to. */
+  /** The highlighted items: the one that a click selects, and those that an arrow is attached to. */
   near: BoardItem|null = null;
   holders: BoardItem[] = [];
   guides: readonly Guide[] = [];
   marquee: Rect|null = null;
-  /** Something is being drawn, or moved: the frame, or its handles, would be in the way. */
+  /** Whether an item is being drawn, which hides the frame, or moved, which hides its handles. */
   drawing = false;
   moving = false;
-  /** A tab that was not in front yet has no size, and the board is fitted into it once it has. */
+  /** Whether the view has no size yet, as in a background tab. `fit` runs again once it has one. */
   unseen = false;
   update = () => {};
 
@@ -220,6 +223,8 @@ export class BoardView {
   private readonly frame: HTMLDivElement;
   private readonly area: HTMLDivElement;
   private readonly nodes = new Map<string, {item: BoardItem, el: HTMLElement|SVGElement}>();
+  /** The outlines of the selected items, so that a frame only computes those of items that changed. */
+  private marked = new Map<BoardItem, string>();
   private readonly watch: ResizeObserver;
   private field: {id: string, el: HTMLTextAreaElement, room: HTMLElement|null}|null = null;
   private pending = 0;
@@ -242,8 +247,8 @@ export class BoardView {
     this.frame = box(this.element, 'wb-frame');
     this.watch = new ResizeObserver(() => this.unseen ? this.fit() : this.draw());
     this.watch.observe(this.element);
-    // To keep the caret in sight while something is typed the browser scrolls
-    // what it is in. Here it is the camera that is to follow it.
+    // The browser scrolls this element to keep the caret visible during typing.
+    // Move the camera instead.
     this.element.addEventListener('scroll', () => {
       const {scrollLeft, scrollTop} = this.element;
       if (!scrollLeft && !scrollTop) return;
@@ -261,9 +266,9 @@ export class BoardView {
     return this.items.filter(item => this.select.has(item.id));
   }
 
-  // ── Places ──
+  // ── Coordinates ──
 
-  /** The place on the board under a place in the window, or the nearest there is. */
+  /** The point on the board at a position in the window, or the closest one on the board. */
   point(at: {clientX: number, clientY: number}): Point {
     const rect = this.element.getBoundingClientRect();
     return onBoard({
@@ -272,40 +277,38 @@ export class BoardView {
     });
   }
 
-  /** The part of the board that is seen. */
+  /** The visible part of the board. */
   seen(): Rect {
     const {x, y, zoom} = this.camera;
     return {x, y, width: this.element.clientWidth / zoom, height: this.element.clientHeight / zoom};
   }
 
-  /** The middle of what is seen of the board between its bars. */
+  /** The centre of the visible part of the board. */
   center(): Point {
     const seen = this.seen();
     return {x: seen.x + seen.width / 2, y: seen.y + seen.height / 2};
   }
 
-  /** A rectangle of the board as it is in the view. */
+  /** Converts a rectangle from board coordinates to those of the view. */
   private inView(rect: Rect): Rect {
     const {x, y, zoom} = this.camera;
     return {x: (rect.x - x) * zoom, y: (rect.y - y) * zoom, width: rect.width * zoom, height: rect.height * zoom};
   }
 
-  /** What is framed, in the view: itself, and the frame a little way off from what is seen of it. */
+  /** The selection with its bounds (`inner`) and its frame (`outer`) in the view; `null` if no frame is shown. */
   private framed() {
-    const picked = this.field ? this.items.filter(item => item.id === this.field?.id) : this.selected();
+    const picked = this.selected();
     const rect = boundsOfAll(picked);
     if (!rect || this.drawing) return null;
     const inner = this.inView(rect);
     const only = picked.length === 1 ? picked[0]! : null;
-    // What is within the frame of several things has an outline of its own.
-    const gap = only ? FRAME + ('size' in only ? only.size / 2 * this.camera.zoom : 0) : FRAME_OF_MANY;
-    return {
-      only, picked, inner, handles: only ? handlesOf(only) : ['nw', 'ne', 'se', 'sw'] as const,
-      outer: {x: inner.x - gap, y: inner.y - gap, width: inner.width + 2 * gap, height: inner.height + 2 * gap},
-    };
+    // Several items also have an outline each, so their frame is farther out.
+    const gap = only ? FRAME + halfOf(only) * this.camera.zoom : FRAME_OF_MANY;
+    const handles = only ? handlesOf(only) : ['nw', 'ne', 'se', 'sw'] as const;
+    return {only, picked, inner, outer: grown(inner, gap), handles};
   }
 
-  /** The handle under the pointer. The whole length of a side is one. */
+  /** The handle under the pointer. A side can be dragged at any point of its length. */
   handleAt(at: {clientX: number, clientY: number}): Handle|End|null {
     const framed = !this.field && this.framed();
     if (!framed) return null;
@@ -318,8 +321,8 @@ export class BoardView {
       const to = Math.hypot((only.x2 - left) * zoom - x, (only.y2 - top) * zoom - y);
       return Math.min(from, to) > REACH ? null : to <= from ? 'to' : 'from';
     }
-    // Within a thing nothing is a handle, however small it is on the screen:
-    // that is where it is taken to be moved.
+    // Ignore the handles inside the bounds, so that a small item can still be
+    // moved.
     const depth = Math.min(x - inner.x, inner.x + inner.width - x, y - inner.y, inner.y + inner.height - y);
     if (depth > Math.min(4, inner.width / 5, inner.height / 5)) return null;
     const [left, top, right, bottom] = [outer.x, outer.y, outer.x + outer.width, outer.y + outer.height];
@@ -338,18 +341,17 @@ export class BoardView {
     return null;
   }
 
-  /** Whether a place is within the frame around what is picked out. A single line has none. */
+  /** Whether a position in the window is inside the selection frame. A single line has none. */
   inFrame(at: {clientX: number, clientY: number}): boolean {
     const framed = this.framed();
     if (!framed || framed.only?.kind === 'line') return false;
     const view = this.element.getBoundingClientRect();
-    const [x, y, {outer}] = [at.clientX - view.x, at.clientY - view.y, framed];
-    return x >= outer.x && x <= outer.x + outer.width && y >= outer.y && y <= outer.y + outer.height;
+    return within(framed.outer, at.clientX - view.x, at.clientY - view.y);
   }
 
-  // ── The camera ──
+  // ── Camera ──
 
-  /** Puts the camera to a place. The middle of what it sees is always on the board. */
+  /** Moves the camera, but never the centre of the view off the board. */
   private look(x: number, y: number, zoom: number) {
     const [width, height] = [this.element.clientWidth / zoom / 2, this.element.clientHeight / zoom / 2];
     const middle = onBoard({x: x + width, y: y + height});
@@ -357,15 +359,15 @@ export class BoardView {
     this.draw();
   }
 
-  /** Moves the camera, by a distance on the screen. */
+  /** Moves the camera by a distance in screen pixels. */
   pan(dx: number, dy: number) {
     const {x, y, zoom} = this.camera;
     this.look(x + dx / zoom, y + dy / zoom, zoom);
   }
 
-  /** Looks from nearer or farther. What is at a place in the window stays there. */
+  /** Changes the zoom. The point at `at`, or in the centre of the view, stays in place. */
   zoomTo(zoom: number, at?: {clientX: number, clientY: number}) {
-    const next = Math.max(ZOOM_LEAST, Math.min(ZOOM_MOST, zoom));
+    const next = between(zoom, ZOOM_LEAST, ZOOM_MOST);
     const {x, y} = at ? this.point(at) : this.center();
     const by = this.camera.zoom / next;
     this.look(x - (x - this.camera.x) * by, y - (y - this.camera.y) * by, next);
@@ -375,13 +377,13 @@ export class BoardView {
     this.zoomTo(direction ? zoomStep(this.camera.zoom, direction) : 1);
   }
 
-  /** Looks at everything on the board, or at the middle of an empty one. */
+  /** Shows all items, or the centre of an empty board. */
   fit() {
     const rect = boundsOfAll(this.items) ?? {...MIDDLE, width: 0, height: 0};
     const {clientWidth: width, clientHeight: height} = this.element;
     this.unseen = !width;
     if (this.unseen) return;
-    // The bar along the bottom is taller than those at the top.
+    // The toolbar at the bottom is taller than those at the top.
     const zoom = zoomToFit(rect, width, height - 30, 72);
     this.camera = {
       zoom, x: rect.x + rect.width / 2 - width / 2 / zoom, y: rect.y + rect.height / 2 - (height - 30) / 2 / zoom,
@@ -389,7 +391,7 @@ export class BoardView {
     this.draw();
   }
 
-  /** Moves the camera just as far as it takes to see a part of the board. */
+  /** Moves the camera no farther than necessary to show a part of the board. */
   reveal(rect: Rect|null) {
     if (!rect || this.unseen) return;
     const {zoom} = this.camera;
@@ -401,10 +403,15 @@ export class BoardView {
     this.draw();
   }
 
-  /** Whether there are things on the board, and none of them is seen. */
-  get lost() {
+  /** Whether any of the items is in view. */
+  sees(items: readonly BoardItem[]) {
     const seen = this.seen();
-    return this.items.length > 0 && !this.items.some(item => overlaps(boundsOf(item), seen));
+    return items.some(item => overlaps(boundsOf(item), seen));
+  }
+
+  /** Whether the board has items but none of them is in view. */
+  get lost() {
+    return this.items.length > 0 && !this.sees(this.items);
   }
 
   // ── Typing ──
@@ -418,9 +425,9 @@ export class BoardView {
   }
 
   /**
-   * Puts a field where an item's text is, set just like it, with the caret at
-   * a place in the window or at the end. `typed` is told of every change, and
-   * `left` when the field no longer has the keyboard.
+   * Replaces the text of an item by a text field, with the caret at a position
+   * in the window or at the end. Calls `typed` after every change, and `left`
+   * when the field loses focus.
    */
   type(item: Written, typed: () => void, left: () => void, at?: {clientX: number, clientY: number}) {
     const el = document.createElement('textarea');
@@ -441,7 +448,7 @@ export class BoardView {
     this.draw();
   }
 
-  /** Takes the field away. */
+  /** Removes the text field. */
   leave() {
     const {field} = this;
     this.field = null;
@@ -454,19 +461,19 @@ export class BoardView {
     el.style.fontSize = fontOf(item) + 'px';
     if (isShape(item)) {
       place(room!, roomOf(item));
-      el.style.color = item.fill === 'solid' ? letteringOn(item.color, 'var(--yz-page)') : '';
+      el.style.color = letteringOf(item);
       return;
     }
     el.style.left = item.x + 'px';
     el.style.top = item.y + 'px';
     if (item.kind === 'text') {
-      // Spaces at the end of a line do not make it longer, but the caret is
-      // behind them all the same, and needs room there.
+      // Leave room for the caret after spaces at the end of a line, which are
+      // not part of its measured width.
       const room = fontOf(item);
       el.style.paddingInlineEnd = room + 'px';
       el.style.color = ink(item.color);
       if (item.hug) {
-        // With no room at all the caret would stand on the last letter.
+        // Without the 2 extra pixels the caret would cover the last letter.
         el.style.minWidth = Math.min(item.width + 2, item.hug) + room + 'px';
         el.style.maxWidth = item.hug + room + 'px';
       } else {
@@ -477,10 +484,10 @@ export class BoardView {
     el.style.width = item.width + 'px';
     el.style.minHeight = item.height + 'px';
     el.style.padding = NOTE_PADDING + 'px';
-    el.style.color = letteringOn(item.color, 'var(--yz-page)');
+    el.style.color = letteringOf(item);
   }
 
-  // ── Drawing ──
+  // ── Rendering ──
 
   draw() {
     if (this.pending) return;
@@ -498,7 +505,7 @@ export class BoardView {
     this.layer.style.transform = 'translate(' + left + 'px,' + top + 'px)';
     this.surface.style.transform = 'scale(' + zoom + ')';
     this.marks.setAttribute('transform', 'translate(' + left + ' ' + top + ') scale(' + zoom + ')');
-    // Dots at a distance that is easy on the eye, whatever the zoom.
+    // Keep the dots 22 to 56 pixels apart at every zoom level.
     let step = 32 * zoom;
     while (step < 22) step *= 2;
     while (step > 56) step /= 2;
@@ -512,10 +519,11 @@ export class BoardView {
     };
     const framed = this.framed();
     const several = framed && !framed.only && framed.picked.length <= 300 ? framed.picked : [];
-    mark(this.paths.picked, several.map(markOf).join(''));
+    this.marked = new Map(several.map(item => [item, this.marked.get(item) ?? markOf(item)]));
+    mark(this.paths.picked, [...this.marked.values()].join(''));
     mark(this.paths.near, this.near ? markOf(this.near) : '');
     mark(this.paths.holders, this.holders.map(markOf).join(''));
-    mark(this.paths.guides, this.guides.map(line => 'M' + line.x1 + ' ' + line.y1 + 'L' + line.x2 + ' ' + line.y2).join(''));
+    mark(this.paths.guides, this.guides.map(guide => linePath(guide)).join(''));
 
     this.area.hidden = !this.marquee;
     if (this.marquee) place(this.area, this.inView(this.marquee));
@@ -527,21 +535,21 @@ export class BoardView {
     const gone = new Set(this.nodes.keys());
     let next: ChildNode|null = root.firstChild;
     for (const item of this.items) {
-      const node = this.nodes.get(item.id);
-      let el = node?.el;
-      if (!node || !el) {
-        el = make(item, this.board.id);
-        show(el, item);
-        this.nodes.set(item.id, {item, el});
+      let node = this.nodes.get(item.id);
+      if (!node) {
+        node = {item, el: make(item, this.board.id)};
+        show(node.el, item);
+        this.nodes.set(item.id, node);
       } else if (node.item !== item) {
-        show(el, item, node.item);
+        show(node.el, item, node.item);
         node.item = item;
       }
+      const {el} = node;
       gone.delete(item.id);
       if (el !== next) root.insertBefore(el, next);
       next = el.nextSibling;
       el.toggleAttribute('data-fading', this.fading.has(item.id));
-      // Of what is typed in only the text gives way, to the field with it.
+      // The style sheet hides the text of the item behind the text field.
       const typing = this.field?.id === item.id;
       el.toggleAttribute('data-typing', typing);
       if (typing && isWritten(item)) this.fieldTo(item);
@@ -559,8 +567,8 @@ export class BoardView {
     const line = only?.kind === 'line' ? only : null;
     this.frame.toggleAttribute('data-line', Boolean(line));
     place(this.frame, line ? inner : outer);
-    // The sides are taken anywhere, so only the corners are shown. A card has
-    // none, and shows its sides.
+    // Sides can be dragged anywhere, so only show handles at the corners. A card
+    // has no corner handles and shows those at its sides.
     const corners = handles.filter(handle => handle.length === 2);
     const shown: readonly (Handle|End)[] = this.field || this.moving ? [] : line ? ['from', 'to'] : corners.length ? corners : handles;
     if (this.frame.dataset['handles'] !== shown.join()) {

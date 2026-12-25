@@ -489,8 +489,8 @@
   white-space: nowrap;
 }
 
-/* What can be done with a board shows on it when the pointer is there, and
-   stays while its menu is open. */
+/* The menu button of a tab is visible while the pointer is on the tab or the
+   menu is open. */
 .wb-page button.wb-tab-menu {
   display: grid;
   flex: none;
@@ -519,8 +519,8 @@
   height: 14px;
 }
 
-/* As large as the tab is with the name that is typed: nothing beside it moves
-   when the typing begins or ends. */
+/* The name field is as wide as the tab would be with that name, so that the
+   other tabs do not move when it opens or closes. */
 .wb-tab-name {
   box-sizing: border-box;
   field-sizing: content;
@@ -592,18 +592,17 @@
   box-shadow: inset 0 0 0 1px var(--yz-element-hover);
 }
 
-/* What is seen of the board, and what takes the pointer. What the pointer is on
-   is found by reckoning, so nothing in it takes the pointer but a field. */
+/* Receives all pointer events. The item under the pointer is determined in
+   whiteboard_geometry.ts, so only a text field inside receives any. */
 .wb-view {
   position: relative;
   width: 100%;
   height: 100%;
   overflow: hidden;
-  /* The colour text has on the page, but opaque: lines would be darker where
-     they cross. */
-  --wb-ink: color-mix(in srgb, rgb(from var(--yz-text) r g b / 100%) 90%, var(--yz-page));
   background: var(--yz-page);
-  color: var(--wb-ink);
+  /* The text colour of the page, but opaque. Otherwise lines would be darker
+     where they cross. */
+  color: color-mix(in srgb, rgb(from var(--yz-text) r g b / 100%) 90%, var(--yz-page));
   cursor: default;
   touch-action: none;
 }
@@ -636,7 +635,7 @@
   cursor: crosshair;
 }
 
-/* A ring as large as what it rubs out. */
+/* A circle with the radius of the eraser. */
 .wb-view[data-tool='eraser'] {
   cursor:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%23fff' fill-opacity='.6' stroke='%23333' stroke-width='1.25'/%3E%3C/svg%3E")
@@ -644,8 +643,8 @@
     cell;
 }
 
-/* Dots to place things by. They are larger than the view by one step each way,
-   and are moved by less than a step. */
+/* The dots in the background. The grid extends beyond the view, because it is
+   moved by up to the distance between two dots. */
 .wb-grid {
   position: absolute;
   inset: -64px;
@@ -655,8 +654,9 @@
   );
 }
 
-/* The camera moves this, and what is in it is as much larger as it is near.
-   The two are apart so that text is set anew at each size, and stays sharp. */
+/* The camera moves this element and scales the board inside it. `will-change` on
+   the scaled element would keep its text at the original resolution, which looks
+   blurred when zoomed in. */
 .wb-camera {
   position: absolute;
   top: 0;
@@ -680,7 +680,7 @@
   opacity: 0.25;
 }
 
-/* While something is typed in, the field shows its text. */
+/* During typing the text field shows the text instead. */
 .wb-text[data-typing],
 .wb-shape[data-typing] .wb-label {
   visibility: hidden;
@@ -697,8 +697,8 @@
   stroke-linejoin: round;
 }
 
-/* How text is set, on the board, in the field it is typed in, and out of sight
-   where it is measured: these have to be the same to the last letter. */
+/* The text style of items, of the text field, and of the hidden elements that
+   measure text. Any difference between them would change the line breaks. */
 .wb-set {
   box-sizing: border-box;
   width: max-content;
@@ -739,7 +739,7 @@
   color: transparent;
 }
 
-/* The text of a shape is in the middle of it. */
+/* The centred text of a shape. */
 .wb-label {
   position: absolute;
   display: grid;
@@ -795,8 +795,8 @@
   object-fit: fill;
 }
 
-/* The field something is typed in stands where the text is, set like it, and
-   is as large as what is typed. */
+/* The text field has the position and style of the text that it replaces, and
+   grows with it. */
 textarea.wb-field {
   position: absolute;
   z-index: 1;
@@ -818,9 +818,10 @@ textarea.wb-field {
   position: static;
 }
 
-/* ── What is picked out ── */
+/* ── Selection ── */
 
-/* Drawn over the board in points of the screen, whatever the zoom. */
+/* The outlines and guides on top of the board. Their line width does not depend
+   on the zoom. */
 .wb-marks {
   position: absolute;
   top: 0;
@@ -837,7 +838,7 @@ textarea.wb-field {
   vector-effect: non-scaling-stroke;
 }
 
-/* What a press would pick out, and what is picked out along with other things. */
+/* The item that a click selects, and the items in a selection of several. */
 .wb-near,
 .wb-picked {
   opacity: 0.6;
@@ -864,7 +865,7 @@ textarea.wb-field {
   border: none;
 }
 
-/* A handle on each corner. The sides are taken hold of anywhere. */
+/* A handle at a corner, at a side of a card or at an end of a line. */
 .wb-handle {
   position: absolute;
   box-sizing: border-box;
@@ -913,8 +914,6 @@ textarea.wb-field {
 /* ── The bars that float over the board ── */
 
 .wb-bar {
-  position: absolute;
-  z-index: 2;
   display: flex;
   align-items: center;
   gap: 13px;
@@ -927,8 +926,8 @@ textarea.wb-field {
   backdrop-filter: blur(12px);
 }
 
-/* The tools along the bottom, in the middle, and above them how things look.
-   Between the bars the board is there for the pointer. */
+/* The tools at the bottom, and the style toolbar above them. The space around
+   the toolbars belongs to the board. */
 .wb-dock {
   position: absolute;
   bottom: 14px;
@@ -943,24 +942,22 @@ textarea.wb-field {
 }
 
 .wb-dock > .wb-bar {
-  position: relative;
   max-width: 100%;
   pointer-events: auto;
 }
 
-.wb-bar[hidden],
-.wb .wb-lost[hidden] {
+.wb-bar[hidden] {
   display: none;
 }
 
-/* If there is still not enough room the tools are scrolled. */
+/* The tools scroll if they do not fit into the window. */
 .wb-tools {
   overflow-x: auto;
   scrollbar-width: none;
 }
 
-/* In a narrow window the looks take several rows. A row does not begin with a
-   rule: that is outside of what is seen. */
+/* In a narrow window the style toolbar wraps. The divider at the start of a row
+   is clipped. */
 .wb-style {
   flex-wrap: wrap;
   row-gap: 4px;
@@ -968,7 +965,7 @@ textarea.wb-field {
   overflow-clip-margin: content-box 3px;
 }
 
-/* The way back when nothing that is on the board is seen. */
+/* Shown while no item is in view. */
 .wb button.wb-lost {
   gap: 8px;
   padding: 8px 14px 8px 11px;
@@ -992,10 +989,6 @@ textarea.wb-field {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-}
-
-.wb-corner .wb-bar {
-  position: relative;
 }
 
 .wb-group {
@@ -1050,7 +1043,7 @@ textarea.wb-field {
   font-variant-numeric: tabular-nums;
 }
 
-/* All tools are there beside another tab as well. */
+/* Make all tools fit into one half of a split view. */
 @container (width < 480px) {
   .wb-bar {
     gap: 9px;
@@ -1151,7 +1144,7 @@ textarea.wb-field {
     0 10px 30px rgb(0 0 0 / 22%);
 }
 
-/* A thin rule between what belongs together and the rest. */
+/* The divider between two groups in a menu. */
 .wb-menu-part + .wb-menu-part {
   margin-top: 5px;
   padding-top: 5px;

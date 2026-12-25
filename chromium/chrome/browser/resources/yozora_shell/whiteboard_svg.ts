@@ -12,7 +12,7 @@
  * and for the picture alike, so that the two cannot drift apart.
  */
 
-import type {BoardItem, Fill, LineItem, Rect, ShapeItem} from './whiteboard.js';
+import type {BoardItem, Fill, LineItem, NoteItem, Rect, ShapeItem} from './whiteboard.js';
 import {
   boundsOfAll,
   CARD_HEIGHT,
@@ -21,13 +21,14 @@ import {
   isShape,
   LINE_HEIGHT,
   NOTE_PADDING,
+  siteOf,
 } from './whiteboard.js';
 import {strokePath} from './whiteboard_ink.js';
 
-/** How round the corners of a rectangle are. */
+/** The corner radius of a rectangle. */
 const cornerOf = ({ width, height }: Rect) => Math.min(8, width / 2, height / 2);
 
-/** The outline of a shape in a rectangle, as a path. */
+/** The outline of a shape with the given bounds, as a path. */
 export function shapePath(kind: ShapeItem['kind'], box: Rect): string {
   const { x, y, width, height } = box;
   const [right, bottom] = [fine(x + width), fine(y + height)];
@@ -72,14 +73,9 @@ export function arrowHead(
   return `M${wing(0.5)}L${fine(line.x2 + dx)} ${fine(line.y2 + dy)}L${wing(-0.5)}`;
 }
 
-/** The site of an address, as a card shows it: its host, without `www.`. */
-function siteOf(address: string): string {
-  try {
-    return new URL(address).host.replace(/^www\./, '');
-  } catch {
-    return address;
-  }
-}
+/** A straight line as a path, moved by a distance. */
+export const linePath = ({ x1, y1, x2, y2 }: Pick<LineItem, 'x1' | 'y1' | 'x2' | 'y2'>, dx = 0, dy = 0): string =>
+  `M${fine(x1 + dx)} ${fine(y1 + dy)}L${fine(x2 + dx)} ${fine(y2 + dy)}`;
 
 const segmenter =
   typeof Intl !== 'undefined' && 'Segmenter' in Intl
@@ -117,9 +113,9 @@ export interface SvgOptions {
   look: SvgLook;
   /** The pictures on the board, by file name, each as a `data:` address. */
   images: Readonly<Record<string, string>>;
-  /** Breaks each paragraph of a text into the lines it takes at a width and a size of letters. */
+  /** Splits each paragraph of a text into lines of at most `width`. */
   wrap(text: string, width: number, fontSize: number, bold?: boolean): string[][];
-  /** The part of a shape its text is set in. */
+  /** The rectangle in which a shape's text is laid out. */
   room(item: ShapeItem): Rect;
   /** Room left around what is drawn. */
   padding?: number;
@@ -144,26 +140,28 @@ const xml = (text: string) =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;');
 
-/** The page's own (common.css): letters of every script then come from the same fonts as on the board. */
+/** The same fonts as in common.css, so that every script looks as it does on the board. */
 const FONT = 'system-ui, sans-serif, "Apple Color Emoji"';
 const DARK = '#1d1d1f';
 
 /**
- * The colour of text on a ground of one of the board's colours: dark, for they
- * are all light. Only on ink, which is as dark as text, it is the page's.
+ * The text colour of a note or a shape; `plain` for a shape without a solid
+ * fill. All board colours are light and need dark text, except for ink, on
+ * which the text has the colour of the page.
  */
-export const letteringOn = (ground: string, page: string): string => (ground === 'ink' ? page : DARK);
+export const letteringIn = (item: NoteItem | ShapeItem, page: string, plain: string): string =>
+  isShape(item) && item.fill !== 'solid' ? plain : item.color === 'ink' ? page : DARK;
 
 function fillOf(fill: Fill, color: string): string {
   if (fill === 'none') return 'fill="none"';
   return `fill="${color}"${fill === 'tint' ? ` fill-opacity="${TINT}"` : ''}`;
 }
 
-/** A paragraph that is read from the right: its first letter is one of a script that is. */
+/** Matches a right-to-left paragraph, which is one that begins with a letter of such a script. */
 const FROM_RIGHT =
   /^[^\p{L}\u200E\u200F]*[\u200F\p{Script=Hebr}\p{Script=Arab}\p{Script=Syrc}\p{Script=Thaa}\p{Script=Nkoo}\p{Script=Adlm}]/u;
 
-/** The paragraphs of a text, set in a column from `left` and as wide as `width`. */
+/** The SVG elements for paragraphs in a column that starts at `left` and is `width` wide. */
 function textLines(
   paragraphs: readonly (readonly string[])[],
   left: number,
@@ -175,7 +173,7 @@ function textLines(
   anchor: 'start' | 'middle' = 'start',
 ): string {
   const step = Math.round(fontSize * LINE_HEIGHT * 10) / 10;
-  // Lines below each other are one text for as long as they begin on the same side.
+  // Combine consecutive paragraphs with the same direction into one element.
   const texts: { right: boolean; above: number; lines: string[] }[] = [];
   let count = 0;
   for (const lines of paragraphs) {
@@ -235,7 +233,7 @@ export function boardSvg(
     if (item.kind === 'line') {
       const stroke = `fill="none" stroke="${paint(item.color)}" stroke-width="${item.size}" stroke-linecap="round" stroke-linejoin="round"`;
       parts.push(
-        `<path d="M${fine(item.x1 + dx)} ${fine(item.y1 + dy)}L${fine(item.x2 + dx)} ${fine(item.y2 + dy)}" ${stroke}/>`,
+        `<path d="${linePath(item, dx, dy)}" ${stroke}/>`,
       );
       if (item.arrow) parts.push(`<path d="${arrowHead(item, dx, dy)}" ${stroke}/>`);
       continue;
@@ -262,7 +260,7 @@ export function boardSvg(
         const fontSize = fontOf(item);
         const lines = wrap(item.text, room.width, fontSize);
         const top = room.y + dy + (room.height - lines.flat().length * fontSize * LINE_HEIGHT) / 2;
-        const color = item.fill === 'solid' ? letteringOn(item.color, look.page) : look.ink;
+        const color = letteringIn(item, look.page, look.ink);
         parts.push(textLines(lines, room.x + dx, room.width, top, fontSize, color, 400, 'middle'));
       }
       continue;
@@ -283,14 +281,14 @@ export function boardSvg(
           item.width - NOTE_PADDING * 2,
           y + NOTE_PADDING,
           fontOf(item),
-          letteringOn(item.color, look.page),
+          letteringIn(item, look.page, look.ink),
         ),
       );
       continue;
     }
     if (item.kind === 'link') {
       const inner = item.width - 28;
-      // One line, and a sign that there was more if that is not all.
+      // Only show the first line, with an ellipsis if there is more.
       const start = (words: string, size: number, bold: boolean) => {
         const line = (width: number) => wrap(words, width, size, bold).flat();
         return line(inner).length > 1 ? `${line(inner - size)[0]}…` : words;

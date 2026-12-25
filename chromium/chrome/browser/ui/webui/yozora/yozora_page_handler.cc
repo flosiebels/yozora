@@ -95,13 +95,30 @@ Shortcut MakeShortcut(const mojom::BookmarkEntry& entry) {
   return item;
 }
 
-// A large picture takes a while to decode, so that is done where it is written.
+// Decodes on the file sequence because large pictures would block the UI thread.
 bool WriteDecodedImage(const base::FilePath& dir,
                        const std::string& id,
                        const std::string& name,
                        const std::string& png) {
   const auto bytes = base::Base64Decode(png);
   return bytes && yozora::WriteWhiteboardImage(dir, id, name, *bytes);
+}
+
+// Runs `task` on the file sequence of the whiteboards and replies with its
+// result. Incognito has no whiteboards and gets the default result, as does a
+// reply that is dropped at shutdown.
+template <typename Result>
+void ChangeWhiteboards(Profile* profile,
+                       base::OnceCallback<Result()> task,
+                       base::OnceCallback<void(Result)> callback) {
+  if (profile->IsOffTheRecord()) {
+    std::move(callback).Run(Result());
+    return;
+  }
+  WhiteboardFiles()->PostTaskAndReplyWithResult(
+      FROM_HERE, std::move(task),
+      mojo::WrapCallbackWithDefaultInvokeIfNotRun(std::move(callback),
+                                                  Result()));
 }
 
 }  // namespace
@@ -242,47 +259,42 @@ void PageHandler::WriteWhiteboard(const std::string& id,
                                   const std::string& text,
                                   double expected,
                                   WriteWhiteboardCallback callback) {
-  Profile* const profile = profile_.get();
-  if (profile->IsOffTheRecord() || !IsWhiteboardId(id)) {
-    std::move(callback).Run(false);
-    return;
-  }
-  WhiteboardFiles()->PostTaskAndReplyWithResult(
-      FROM_HERE,
-      base::BindOnce(&yozora::WriteWhiteboard, WhiteboardsDir(profile), id,
+  ChangeWhiteboards(
+      profile_,
+      base::BindOnce(&yozora::WriteWhiteboard, WhiteboardsDir(profile_), id,
                      text, expected),
-      mojo::WrapCallbackWithDefaultInvokeIfNotRun(std::move(callback), false));
+      std::move(callback));
 }
 
 void PageHandler::DeleteWhiteboard(const std::string& id,
                                    double expected,
                                    DeleteWhiteboardCallback callback) {
-  Profile* const profile = profile_.get();
-  if (profile->IsOffTheRecord() || !IsWhiteboardId(id)) {
-    std::move(callback).Run(false);
-    return;
-  }
-  WhiteboardFiles()->PostTaskAndReplyWithResult(
-      FROM_HERE,
-      base::BindOnce(&yozora::DeleteWhiteboard, WhiteboardsDir(profile), id,
-                     expected),
-      mojo::WrapCallbackWithDefaultInvokeIfNotRun(std::move(callback), false));
+  ChangeWhiteboards(profile_,
+                    base::BindOnce(&yozora::DeleteWhiteboard,
+                                   WhiteboardsDir(profile_), id, expected),
+                    std::move(callback));
 }
 
 void PageHandler::WriteWhiteboardImage(const std::string& id,
                                        const std::string& name,
                                        const std::string& png,
                                        WriteWhiteboardImageCallback callback) {
-  Profile* const profile = profile_.get();
-  if (profile->IsOffTheRecord() || !IsWhiteboardId(id)) {
-    std::move(callback).Run(false);
-    return;
-  }
-  WhiteboardFiles()->PostTaskAndReplyWithResult(
-      FROM_HERE,
-      base::BindOnce(&WriteDecodedImage, WhiteboardsDir(profile), id, name,
-                     png),
-      mojo::WrapCallbackWithDefaultInvokeIfNotRun(std::move(callback), false));
+  ChangeWhiteboards(profile_,
+                    base::BindOnce(&WriteDecodedImage,
+                                   WhiteboardsDir(profile_), id, name, png),
+                    std::move(callback));
+}
+
+void PageHandler::CopyWhiteboardImage(const std::string& from,
+                                      const std::string& name,
+                                      const std::string& to,
+                                      const std::string& new_name,
+                                      CopyWhiteboardImageCallback callback) {
+  ChangeWhiteboards(
+      profile_,
+      base::BindOnce(&yozora::CopyWhiteboardImage, WhiteboardsDir(profile_),
+                     from, name, to, new_name),
+      std::move(callback));
 }
 
 void PageHandler::Paste() {

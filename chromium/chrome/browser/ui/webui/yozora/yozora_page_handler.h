@@ -56,6 +56,11 @@ class PageHandler final : public mojom::PageHandler {
                             const std::string& name,
                             const std::string& png,
                             WriteWhiteboardImageCallback callback) override;
+  void CopyWhiteboardImage(const std::string& from,
+                           const std::string& name,
+                           const std::string& to,
+                           const std::string& new_name,
+                           CopyWhiteboardImageCallback callback) override;
   void Paste() override;
   void WatchDownloads(
       mojo::PendingRemote<mojom::DownloadsClient> client) override;

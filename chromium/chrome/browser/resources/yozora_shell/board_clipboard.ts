@@ -2,23 +2,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 /**
- * What goes from a whiteboard to the clipboard, and what comes onto one from
- * there or is dropped on it: things from this or another whiteboard, pictures,
- * addresses and text.
+ * Copies items to the clipboard, and reads what is pasted or dropped onto a
+ * board: items from this or another whiteboard, pictures, addresses and text.
  *
- * Any page can put anything on the clipboard, so what is found there goes
- * through `readItems` like a file does.
+ * Any page can write to the clipboard, so items from there are validated by
+ * `readItems`, like those from a file.
  */
 
-import type {BoardItem, CaptureItem} from './whiteboard.js';
-import {boardUrl, cut, isShape, MAX_TEXT, MAX_TITLE, readItems} from './whiteboard.js';
+import {pictureAt} from './board_export.js';
+import type {BoardItem} from './whiteboard.js';
+import {boardUrl, cut, isId, isWritten, MAX_TEXT, MAX_TITLE, readItems, siteOf} from './whiteboard.js';
 
 const TYPE = 'application/x-yozora-board';
-const BOARD = /^[A-Za-z0-9_-]{1,40}$/;
 
-/** What an item says in a place that knows only text. */
+/** The plain text for an item, for programs that only read text. */
 function wordsOf(item: BoardItem): string {
-  if (item.kind === 'text' || item.kind === 'note' || isShape(item)) return item.text ?? '';
+  if (isWritten(item)) return item.text ?? '';
   return 'url' in item ? item.url : '';
 }
 
@@ -28,9 +27,9 @@ export function put(data: DataTransfer, board: string, items: readonly BoardItem
   if (words) data.setData('text/plain', words);
 }
 
-/** What was found, one of these and not more. */
+/** The data that was found, in exactly one of these forms. */
 export interface Found {
-  /** Things from a whiteboard, and from which. */
+  /** Items from a whiteboard, and its id. */
   items?: BoardItem[];
   board?: string;
   pictures?: File[];
@@ -38,21 +37,21 @@ export interface Found {
   words?: string;
 }
 
-/** What a clipboard has that a whiteboard can hold. To be asked for while the event is handled. */
+/** Finds data that can be added to a whiteboard. It can only be read during the paste or drop event. */
 export function find(data: DataTransfer): Found {
   const own = data.getData(TYPE);
   if (own) {
     try {
       const {board, items} = JSON.parse(own) as {board?: unknown, items?: unknown};
       const read = readItems(items);
-      if (typeof board === 'string' && BOARD.test(board) && read.length) return {board, items: read};
+      if (isId(board) && read.length) return {board, items: read};
     } catch {
-      // Not from a whiteboard after all.
+      // Not valid JSON, so not from a whiteboard.
     }
   }
-  // Words with a picture of themselves are words: that is how a spreadsheet
-  // copies. A picture copied from a page comes without any, and one copied in
-  // the Finder with nothing but its name.
+  // A spreadsheet copies cells as text and as a picture. Use the text then. A
+  // picture that was copied from a page has no text, and one that was copied in
+  // the Finder only has its file name.
   const words = cut(data.getData('text/plain').replace(/\r\n?/g, '\n'), MAX_TEXT);
   const files = [...data.files];
   const pictures = files.filter(file => file.type.startsWith('image/'));
@@ -64,45 +63,46 @@ export function find(data: DataTransfer): Found {
   return address ? {address} : words.trim() ? {words: words.trimEnd()} : pictures.length ? {pictures} : {};
 }
 
-/** An address as a card says it when the title of the page is not known. */
+/** A short form of an address, as the title of a card for a page whose title is not known. */
 export function titleOf(address: string): string {
-  const {host, pathname} = new URL(address);
-  let path = pathname;
+  let path = new URL(address).pathname;
   try {
-    path = decodeURI(pathname);
+    path = decodeURI(path);
   } catch {
-    // It is shown as it is.
+    // Not valid UTF-8. Show it with its escapes.
   }
-  return cut(host.replace(/^www\./, '') + path.replace(/\/$/, ''), MAX_TITLE);
+  return cut(siteOf(address) + path.replace(/\/$/, ''), MAX_TITLE);
 }
 
 // ─── Pictures ────────────────────────────────────────────────────────────────
 
 /**
- * A picture is kept with no more points than this. Its longer side is not what
- * counts, or a page from top to bottom could not be read any more.
+ * The maximum number of pixels in a stored picture. A limit on the longer side
+ * alone would make the text in a screenshot of a whole page unreadable.
  */
 const MOST_POINTS = 9_000_000;
-/** And with no longer side, for the sake of what draws it. */
+/** The maximum length of a side in pixels. GPUs only support textures of up to 16,384. */
 const LONGEST_SIDE = 16_000;
-/** Letters of Base64 for a picture the browser would still take: see WriteWhiteboardImage. */
+/** The maximum length of the Base64 text. The browser rejects larger pictures, see WriteWhiteboardImage. */
 const LONGEST = 40_000_000;
 
-/** A picture as the browser keeps it: a PNG in Base64, and its size. */
-export interface Kept { png: string; width: number; height: number; }
+/** A picture as the browser stores it: a PNG in Base64, and the size of the original. */
+interface Kept { png: string; width: number; height: number; }
 
-async function loaded(address: string): Promise<Kept|null> {
-  const image = new Image();
-  image.src = address;
-  try {
-    await image.decode();
-  } catch {
-    return null;
-  }
+/** Converts a pasted or dropped picture to a PNG, or returns `null` if it cannot be read. */
+export async function pictureIn(file: File): Promise<Kept|null> {
+  const address = await new Promise<string>(done => {
+    const reader = new FileReader();
+    reader.onload = () => done(String(reader.result));
+    reader.onerror = () => done('');
+    reader.readAsDataURL(file);
+  });
+  const image = address && await pictureAt(address);
+  if (!image) return null;
   const {naturalWidth: width, naturalHeight: height} = image;
   if (!width || !height) return null;
   const most = Math.min(1, Math.sqrt(MOST_POINTS / (width * height)), LONGEST_SIDE / Math.max(width, height));
-  // Few pictures are too much for the browser at that size, and none at half of it.
+  // Few PNGs are too large for the browser at that size, and none at half of it.
   for (const scale of [most, most / 2]) {
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(width * scale));
@@ -116,17 +116,3 @@ async function loaded(address: string): Promise<Kept|null> {
   }
   return null;
 }
-
-/** A picture that was pasted or dropped, whatever kind of picture it is. */
-export async function pictureIn(file: File): Promise<Kept|null> {
-  const address = await new Promise<string>(done => {
-    const reader = new FileReader();
-    reader.onload = () => done(String(reader.result));
-    reader.onerror = () => done('');
-    reader.readAsDataURL(file);
-  });
-  return address ? loaded(address) : null;
-}
-
-/** The picture of an item on another whiteboard. */
-export const pictureFrom = (board: string, item: CaptureItem) => loaded('whiteboard-image/' + board + '/' + item.image);

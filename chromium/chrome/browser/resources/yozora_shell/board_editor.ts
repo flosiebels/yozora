@@ -1,115 +1,127 @@
 // Copyright 2026 The Yozora Authors
 // SPDX-License-Identifier: GPL-3.0-only
 
-import {find, pictureFrom, pictureIn, put, titleOf} from './board_clipboard.js';
-import type {Kept} from './board_clipboard.js';
-import {fitted, narrowest, noteHeight} from './board_text.js';
+import {find, pictureIn, put, titleOf} from './board_clipboard.js';
+import {fit, fitted, narrowest, ungrown} from './board_text.js';
 import type {Style, Tool} from './board_tools.js';
 import {controls, keyTool, openMenu} from './board_tools.js';
 import type {Camera, End} from './board_view.js';
 import {BoardView} from './board_view.js';
 import {text} from './language.js';
-import type {BoardItem, Handle, LineItem, Point, Rect, ShapeItem, Whiteboard, Written} from './whiteboard.js';
-import {allowedMove, boardUrl, boundsOf, boundsOfAll, broughtIn, copiesOf, dragHandle, fine, fontOf, isShape, isWritten, LINE_HEIGHT, MAX_ITEMS, MAX_PLACES, moved, NOTE, NOTE_COLOR, overlaps, rectFrom, resized, scaled, TEXT_SIZES} from './whiteboard.js';
-import {ALL_EDGES, areaOf, attached, crosses, holderAt, holdOn, holdsOthers, isLine, linedUp, loosened, pickAt, pointOn, touches} from './whiteboard_geometry.js';
-import type {Edges} from './whiteboard_geometry.js';
+import type {BoardItem, Handle, LineItem, Point, Rect, ShapeItem, TextItem, Whiteboard, Written} from './whiteboard.js';
+import {allowedMove, between, boardUrl, boundsOf, boundsOfAll, broughtIn, CARD_WIDTH, copiesOf, dragHandle, fine, fontOf, heldBy, isLine, isShape, isWritten, LINE_HEIGHT, MAX_ITEMS, MAX_PLACES, moved, NOTE, NOTE_COLOR, overlaps, rectFrom, resized, scaled, SMALLEST, TEXT_SIZES} from './whiteboard.js';
+import {ALL_EDGES, areaOf, attached, crosses, guidesOf, holderAt, holdOn, holdsOthers, linedUp, pickAt, pointOn, shifted, touches} from './whiteboard_geometry.js';
 import type {Sample} from './whiteboard_ink.js';
 import {inkOf} from './whiteboard_ink.js';
 
 const uid = () => crypto.randomUUID();
 
-// How it feels under the hand, in points of the screen whatever the zoom.
+// Distances in screen pixels, which do not depend on the zoom.
 
-/** This near to a line is on it. */
+/** How close to a line a press hits it. */
 const REACH = 6;
-/** A press that stays within this is a click. */
+/** How far the pointer moves before a press becomes a drag. */
 const STILL = 3;
-/** Things that are this near to being in line are put in line. */
+/** The distance at which dragged items snap to others. */
 const SNAP = 6;
-/** What is dragged this near to the edge of the view takes the board along, after a moment. */
+/** Dragging this close to the edge of the view scrolls the board after EDGE_WAIT milliseconds. */
 const EDGE = 24;
 const EDGE_WAIT = 250;
-/** An end of an arrow this near to the middle of a thing points at its middle. */
+/** The distance at which an end of an arrow snaps to the centre of an item, see `holdOn`. */
 const MIDDLE_REACH = 40;
 
-/** Lines of new text are no longer than this, on the board. */
+/** The maximum line length of new text, in board coordinates. */
 const HUG = 600;
-/** How often what is being typed is saved: this long after the last letter, in milliseconds. */
+/** Typed text is saved this many milliseconds after the last keystroke. */
 const TYPED_WAIT = 300;
+/** The maximum number of undo steps. */
 const STEPS = 100;
 
-/** What a new thing looks like. It stays as it is from one board to the next. */
+/** The style of new items. All boards share it. */
 const style: Style = {color: 'ink', note: NOTE_COLOR, size: 4, fill: 'none', scale: 'm'};
 
-/** What the board held before a change, and what was picked out. */
+/** An undo or redo step: the items and the selection it goes back to. */
 interface Step { items: BoardItem[]; select: ReadonlySet<string>; }
 
-/** What is known of a board only as long as its page is open. */
+/** The state of a board that is kept until the page is closed, even while another board is open. */
 interface Session {
   camera: Camera|null;
   undo: Step[];
   redo: Step[];
-  /** Puts things on the board, in the editor that was opened for it last. */
-  add: (items: BoardItem[]) => void;
+  /** The editor of the board, or `null` while the board is not open. */
+  open: {
+    add: (items: BoardItem[]) => void,
+    /** Items were added to the board from outside the editor. */
+    came: (added: BoardItem[]) => void,
+    /** The items of the board were replaced from outside the editor. */
+    renewed: (before: BoardItem[]) => void,
+  }|null;
 }
 const sessions = new WeakMap<Whiteboard, Session>();
 
 function sessionOf(board: Whiteboard): Session {
-  const session = sessions.get(board) ?? {camera: null, undo: [], redo: [], add: () => {}};
+  const session = sessions.get(board) ?? {camera: null, undo: [], redo: [], open: null};
   sessions.set(board, session);
   return session;
 }
 
 /**
- * Takes in what was put on a board from elsewhere, whether the board is open
- * or not. None of it is undone with what was done here.
+ * Adds items that another window or the browser put on a board. They are added
+ * to every undo step as well, so that undo does not remove them.
  */
-export function takeIn(board: Whiteboard, added: readonly BoardItem[], underWay: readonly Step[] = []) {
-  const {undo, redo} = sessionOf(board);
-  const names = new Set(added.map(item => item.id));
-  for (const holds of [board, ...undo, ...redo, ...underWay]) {
-    holds.items = [...holds.items.filter(item => !names.has(item.id)), ...added];
+export function takeIn(board: Whiteboard, added: readonly BoardItem[]) {
+  const {undo, redo, open} = sessionOf(board);
+  const fresh = fitted(added);
+  const ids = new Set(fresh.map(item => item.id));
+  for (const holds of [board, ...undo, ...redo]) {
+    holds.items = [...holds.items.filter(item => !ids.has(item.id)), ...fresh];
   }
+  open?.came(fresh);
 }
 
-/** Forgets what was done to a board here, for it was changed elsewhere since. */
-export function forget(board: Whiteboard) {
-  const {undo, redo} = sessionOf(board);
+/** Replaces the items of a board that was changed in another window. Its undo steps no longer apply. */
+export function renew(board: Whiteboard, items: BoardItem[]) {
+  const {undo, redo, open} = sessionOf(board);
   undo.length = redo.length = 0;
+  const before = board.items;
+  board.items = attached(fitted(items));
+  open?.renewed(before);
 }
 
-/** What an editor needs of the page it is on. */
+/** The functions that the page provides for an editor. */
 export interface Host {
   persist: () => void;
   notify: (message: string) => void;
-  /** Puts a picture into the whiteboard's folder. */
-  keepPicture: (name: string, png: string) => Promise<boolean>;
-  /** Has the browser paste, as its menu does. */
+  /** Stores a PNG in the whiteboard's folder and returns its file name, or `null` if that failed. */
+  keepPicture: (png: string) => Promise<string|null>;
+  /** Copies a picture of another whiteboard, with the same result. */
+  copyPicture: (from: string, name: string) => Promise<string|null>;
+  /** Runs the browser's Paste command. */
   paste: () => void;
 }
 
 export interface Editor {
-  /** Takes in what was put on the board from elsewhere. */
-  absorb: (added: readonly BoardItem[]) => void;
-  /** Shows the board with what it was changed to elsewhere. */
-  renew: (items: BoardItem[]) => void;
-  /** Saves what is being typed. */
+  /** Saves the text that is being typed. */
   keep: () => void;
   dispose: () => void;
 }
 
-/** Where the pointer is, and which keys are held with it. */
+/** The position of the pointer in the window, and the modifier keys. */
 type At = Pick<PointerEvent, 'clientX'|'clientY'|'shiftKey'|'altKey'|'metaKey'>;
 
-/** What a press turned out to be the start of. */
+/** An action that a press starts, such as moving items or drawing a line. */
 interface Way {
-  /** Shows what it comes to with the pointer at a place on the board. */
-  follow?: (p: Point, at: At, event?: PointerEvent) => void;
-  /** The pointer was let go; `went` if it was more than a click. */
+  /**
+   * Shows the action with the pointer at a point on the board. `passed` are the
+   * pointer events since the last call, as the browser combines several
+   * movements into one event.
+   */
+  follow?: (p: Point, at: At, passed: readonly PointerEvent[]) => void;
+  /** Finishes the action when the pointer is released. `went` is false for a click. */
   drop: (went: boolean, at: At) => void;
-  /** It has begun with the press, and does not wait for the pointer to go anywhere. */
+  /** Whether the action starts with the press instead of the first movement. */
   atOnce?: boolean;
-  /** The board comes along when the pointer is at its edge. */
+  /** Whether the board scrolls while the pointer is at the edge of the view. */
   edges?: boolean;
 }
 
@@ -118,7 +130,7 @@ interface Drag extends Way {
   from: At;
   at: At;
   went: boolean;
-  /** Since when the pointer is at the edge; 0 if it is not. */
+  /** The time at which the pointer reached the edge of the view; 0 if it is not there. */
   edge: number;
   select: ReadonlySet<string>;
 }
@@ -131,20 +143,24 @@ const CURSORS: Record<Handle|End, string> = {
 export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Editor {
   const session = sessionOf(board);
   const {undo, redo, camera} = session;
-  session.add = add;
-  // How large text comes out is only known here, and a board may come from
-  // another Mac, or from before texts were as wide as their words.
-  board.items = attached(settled(board.items, fitted(board.items)));
+  // Measure all text again: fonts differ between Macs, and older versions gave
+  // every text the same width.
+  board.items = attached(fitted(board.items));
   const view = new BoardView(panel, board);
   const surface = view.element;
   let tool: Tool = 'select';
   let hand = false;
   let drag: Drag|null = null;
-  /** What is being typed in, and what undoing it goes back to. */
-  let typing: {item: Written, least: number|undefined, step: Step, timer: number}|null = null;
-  /** The last change by keys, to which the next may belong. */
+  /**
+   * The item that is being edited, the item as it `was` before, its `place` in
+   * the list of items (-1 for a new item), and the selection before.
+   */
+  let typing: {
+    item: Written, was: Written|undefined, place: number, select: ReadonlySet<string>, timer: number,
+  }|null = null;
+  /** The time and the selection of the last move with the arrow keys, see `push`. */
   let nudge = {time: 0, select: view.select as ReadonlySet<string>};
-  /** Where the pointer was last, for what is pasted, and where a menu was that pasted. */
+  /** Where to paste: the last position of the pointer, or of the context menu if Paste was chosen there. */
   let pointer: At|null = null;
   let landing: {at: At, time: number}|null = null;
   const listeners = new AbortController();
@@ -152,28 +168,38 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
 
   // ── Changes ──
 
-  /** Keeps what the board held before a change, to go back to. */
+  /** Shows items without storing them, such as during a drag. */
+  function preview(items: BoardItem[]) {
+    view.items = attached(items);
+  }
+
+  /** Stores the items of the board, if they differ from those it has. */
+  function store(items: BoardItem[]) {
+    if (same(board.items, items)) return;
+    board.items = items;
+    host.persist();
+  }
+
+  /** Adds an undo step. */
   function remember(step: Step) {
+    if (undo.at(-1) === step) return;
     undo.push(step);
     if (undo.length > STEPS) undo.shift();
     redo.length = 0;
   }
 
-  /** Makes a change of the board one that is kept, and can be undone. */
-  function commit(items: BoardItem[], select: Iterable<string> = view.select, step?: Step) {
+  /** Stores a change that can be undone. Undo goes back to `step`. */
+  function commit(items: BoardItem[], select: Iterable<string> = view.select,
+                  step: Step = {items: board.items, select: view.select}) {
     const old = new Set(board.items);
     const next = attached(items.map(item => old.has(item) ? item : broughtIn(item)));
-    const before = step ?? {items: board.items, select: view.select};
-    if (settled(before.items, next) !== before.items) remember(before);
-    if (settled(board.items, next) !== board.items) {
-      board.items = next;
-      host.persist();
-    }
+    if (!same(step.items, next)) remember(step);
+    store(next);
     nudge.time = 0;
     show(select);
   }
 
-  /** Shows the board as it is kept, with nothing under way. */
+  /** Shows the stored items, and removes everything that an unfinished action shows. */
   function show(select: Iterable<string> = view.select) {
     const there = new Set(board.items.map(item => item.id));
     view.items = board.items;
@@ -192,21 +218,21 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     cancel();
     const step = from.pop();
     if (!step) return;
-    const [was, will] = [new Set(board.items), new Set(step.items)];
+    const changed = [...new Set(board.items).symmetricDifference(new Set(step.items))];
     to.push({items: board.items, select: view.select});
-    board.items = step.items;
-    host.persist();
+    store(step.items);
     nudge.time = 0;
     show(step.select);
-    // Something changed, and that has to be seen.
-    const changed = [...was].filter(item => !will.has(item)).concat([...will].filter(item => !was.has(item)));
-    if (!changed.some(item => overlaps(boundsOf(item), view.seen()))) view.reveal(boundsOfAll(changed));
+    if (!view.sees(changed)) view.reveal(boundsOfAll(changed));
   }
 
   function pick(ids: Iterable<string>) {
     view.select = new Set(ids);
     view.draw();
   }
+
+  /** The tool a press uses. The hand replaces the chosen one while the space bar is held. */
+  const inUse = (): Tool => hand ? 'hand' : tool;
 
   function choose(next: Tool) {
     finish();
@@ -216,11 +242,16 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     view.near = null;
     view.holders = [];
     surface.style.cursor = '';
-    surface.dataset['tool'] = hand ? 'hand' : next;
+    surface.dataset['tool'] = inUse();
     view.draw();
   }
 
-  /** Whether there is room for so many more things; says so if there is not. */
+  function hold(space: boolean) {
+    hand = space;
+    surface.dataset['tool'] = inUse();
+  }
+
+  /** Whether `count` more items fit on the board. Shows a message if they do not. */
   function room(count = 1): boolean {
     if (board.items.length + count <= MAX_ITEMS) return true;
     host.notify(text('“{whiteboard}” is full. Nothing more fits on it.', {whiteboard: board.name}));
@@ -230,21 +261,19 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
   function add(items: BoardItem[]) {
     if (!items.length || !room(items.length)) return;
     if (typing || drag) {
-      // A picture that took a moment to be read. What was begun meanwhile
-      // goes on, and is undone by itself.
-      remember(typing ? {...typing.step} : {items: board.items, select: drag!.select});
-      if (typing) typing.step.items = [...typing.step.items, ...items];
-      board.items = [...board.items, ...items];
-      host.persist();
+      // A pasted picture can arrive during the next action. It gets an undo
+      // step of its own, and the action goes on.
+      remember(typing ? untyped() : {items: board.items, select: drag!.select});
+      store([...board.items, ...items]);
       again();
       return;
     }
     commit([...board.items, ...items], items.map(item => item.id));
-    if (!items.some(item => overlaps(boundsOf(item), view.seen()))) view.reveal(boundsOfAll(items));
+    if (!view.sees(items)) view.reveal(boundsOfAll(items));
   }
 
   function remove(ids: ReadonlySet<string> = view.select) {
-    commit(board.items.filter(item => !ids.has(item.id)), [...view.select].filter(id => !ids.has(id)));
+    commit(board.items.filter(item => !ids.has(item.id)));
   }
 
   function duplicate() {
@@ -258,7 +287,7 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     commit(front ? [...rest, ...picked] : [...picked, ...rest]);
   }
 
-  /** The items with some of them replaced by what they have become. */
+  /** The items of the board with new versions of some of them. */
   const replaced = (changed: readonly BoardItem[]) => {
     const byId = new Map(changed.map(item => [item.id, item]));
     return board.items.map(item => byId.get(item.id) ?? item);
@@ -273,7 +302,7 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
       const font = fontOf(next);
       next.scale = values.scale;
       delete next.font;
-      // Its lines end where they did.
+      // Scale the line length as well, so that the line breaks stay the same.
       if (next.kind === 'text' && next.hug) next.hug = fine(next.hug * fontOf(next) / font);
     }
     return next;
@@ -298,62 +327,65 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
 
   // ── Typing ──
 
-  /** What is typed in with a text in it, as large as that makes it. */
+  /** The edited item with the given text, resized to fit it. */
   function written(words: string): Written {
-    const {item, least} = typing!;
-    if (words === (item.text ?? '')) return fitted([item], least)[0]!;
-    if (!isShape(item)) return fitted([{...item, text: words}], least)[0]!;
+    const {item} = typing!;
+    if (words === (item.text ?? '')) return fit(item);
+    if (!isShape(item)) return fit({...item, text: words});
     const {text: _, ...bare} = item;
-    return words ? fitted([{...bare, text: words}])[0]! : bare;
+    return words ? fit({...bare, text: words}) : bare;
   }
 
-  function withItem(item: BoardItem): BoardItem[] {
+  /** The items of the board with the edited one, in its old place if it was removed. */
+  function withItem(item: Written): BoardItem[] {
     if (board.items.some(({id}) => id === item.id)) return replaced([item]);
-    // One that was emptied is back where it was among the others.
-    const place = typing?.step.items.findIndex(({id}) => id === item.id) ?? -1;
+    const {place} = typing!;
     return place < 0 ? [...board.items, item] : board.items.toSpliced(place, 0, item);
   }
 
-  function type(item: Written, fresh = false, at?: At) {
+  const without = ({id}: Written) => board.items.filter(item => item.id !== id);
+
+  /** The board with the typed text. A text item without text is removed. */
+  function soFar(words: string): BoardItem[] {
+    const {item} = typing!;
+    // Not attached(): arrows would come off a text that is only being replaced.
+    if (item.kind === 'text' && !words.trim()) return without(item);
+    return attached(withItem(written(words)));
+  }
+
+  /** The board without the typed text. Undo goes back to this. */
+  function untyped(): Step {
+    const {item, was, select} = typing!;
+    return {items: was ? attached(withItem(was)) : without(item), select};
+  }
+
+  function type(item: Written, at?: At) {
     choose('select');
-    // A note that grew with its text gets smaller with it again.
-    const grew = item.kind === 'note' && item.height > NOTE.height && item.height <= noteHeight(item);
-    typing = {
-      item, least: grew ? NOTE.height : undefined, timer: 0,
-      step: {items: board.items, select: fresh ? view.select : new Set([item.id])},
-    };
+    const place = board.items.findIndex(({id}) => id === item.id);
+    const was = board.items[place] as Written|undefined;
+    typing = {item: ungrown(item), was, place, select: was ? new Set([item.id]) : view.select, timer: 0};
     view.select = new Set([item.id]);
-    if (fresh) view.items = withItem(item);
+    if (!was) preview(withItem(item));
     view.type(item, typed, left, at);
-    // Where something was clicked on it is seen, and stays where it is.
+    // After a click the item is in view already and must not move.
     if (!at) view.reveal(boundsOf(item));
   }
 
   function typed() {
     if (!typing) return;
-    view.items = attached(withItem(written(view.typed)));
+    preview(withItem(written(view.typed)));
     view.draw();
     window.clearTimeout(typing.timer);
     typing.timer = window.setTimeout(keep, TYPED_WAIT);
   }
 
-  /** What the board holds with what has been typed so far. An empty text is nothing. */
-  function soFar(words: string): BoardItem[] {
-    const {item} = typing!;
-    if (item.kind !== 'text' || words.trim()) return attached(withItem(written(words)));
-    return board.items.filter(({id}) => id !== item.id);
-  }
-
   function keep() {
     if (!typing) return;
     window.clearTimeout(typing.timer);
-    const items = soFar(view.typed);
-    if (settled(board.items, items) === board.items) return;
-    board.items = items;
-    host.persist();
+    store(soFar(view.typed));
   }
 
-  /** The field no longer has the keyboard. If it is only the window that has not, typing goes on after. */
+  /** Runs when the text field loses focus. If only the window lost focus, the field stays open. */
   function left() {
     if (document.activeElement?.matches('.wb-field')) keep();
     else finish();
@@ -361,48 +393,52 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
 
   function finish() {
     if (!typing) return;
-    const {step, item} = typing;
-    const items = soFar(view.typed.trimEnd());
+    const {item: {id}} = typing;
+    const [items, step] = [soFar(view.typed.trimEnd()), untyped()];
     stop();
-    commit(items, [item.id], step);
+    commit(items, [id], step);
   }
 
-  /** Ends typing, and leaves the board as it is. */
+  /** Closes the text field without storing its text. */
   function stop() {
     window.clearTimeout(typing?.timer);
     typing = null;
     view.leave();
   }
 
-  /** Puts down a new text, or a note, and has it typed in. */
+  function newText(words: string, x = 0, y = 0): TextItem {
+    const {color, scale} = style;
+    return fit({id: uid(), kind: 'text', x, y, width: SMALLEST, height: SMALLEST, text: words, color, scale, hug: HUG});
+  }
+
+  /** Puts a new text or note on the board and starts typing in it. */
   function place(p: Point, note: boolean) {
     if (!room()) return;
-    const {scale, color} = style;
+    const {scale} = style;
     if (note) {
       const [x, y] = [grain(p.x - NOTE.width / 2), grain(p.y - NOTE.height / 2)];
-      type({id: uid(), kind: 'note', text: '', x, y, ...NOTE, color: style.note, scale}, true);
+      type({id: uid(), kind: 'note', x, y, ...NOTE, text: '', color: style.note, scale});
     } else {
-      const y = grain(p.y - TEXT_SIZES[scale] * LINE_HEIGHT / 2);
-      type(fitted([{id: uid(), kind: 'text', text: '', x: grain(p.x), y, width: 4, height: 4, color, scale, hug: HUG}])[0]!, true);
+      type(newText('', grain(p.x), grain(p.y - TEXT_SIZES[scale] * LINE_HEIGHT / 2)));
     }
   }
 
-  // ── What the pointer is on ──
+  // ── Hit testing ──
 
   const near = (distance: number) => distance / view.camera.zoom;
 
-  /** Things sit on whole points of the board, or on finer ones when it is looked at from near. */
+  /** Rounds a coordinate to a whole number, or to a fraction if the board is zoomed in. */
   function grain(value: number): number {
     const least = view.camera.zoom <= 1 ? 1 : view.camera.zoom <= 2 ? 0.5 : 0.25;
     return Math.round(value / least) * least;
   }
 
   /**
-   * What a press at a place takes. `item` is what a click there picks out.
-   * `held` says that all that is picked out is taken: anywhere within the
-   * frame around it, unless on something that is clearly meant instead. And
-   * `open` that the place is only the inside of a frame around other things,
-   * where a press begins to pick out some of those.
+   * Determines what a press at a position does. `item` is the item that a click
+   * selects. If `held` is true, a drag moves the selection. That is the case
+   * anywhere inside its frame, unless another item is clearly meant. If `open`
+   * is true, the position is inside an unfilled shape around other items, and a
+   * drag starts a selection rectangle.
    */
   function under(at: At) {
     const p = view.point(at);
@@ -416,18 +452,18 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
       const meant = item && (isLine(item) || areaOf(item) < box.width * box.height || (direct && onTop()));
       held = !meant;
     }
-    const open = !held && !direct && item !== undefined && holdsOthers(item as ShapeItem, board.items);
+    const open = !held && !direct && item !== undefined && holdsOthers(item, board.items);
     return {item, direct, held, open};
   }
 
   function hover(at: At) {
     if (drag || typing) return;
-    const selecting = tool === 'select' && !hand;
+    const selecting = inUse() === 'select';
     const handle = selecting ? view.handleAt(at) : null;
     surface.style.cursor = handle ? CURSORS[handle] : '';
     const {item, held} = selecting && !handle ? under(at) : {item: undefined, held: false};
     const next = item && !held ? item : null;
-    const holder = tool === 'arrow' && !hand && !at.metaKey ? holderFor(view.point(at)) : undefined;
+    const holder = inUse() === 'arrow' && !at.metaKey ? holderFor(view.point(at)) : undefined;
     const address = item && 'url' in item ? item.url : '';
     if (surface.title !== address) surface.title = address;
     if (next === view.near && holder === view.holders[0]) return;
@@ -436,13 +472,13 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     view.draw();
   }
 
-  /** What could be lined up with: what is seen, but for some, and but for lines. */
+  /** The bounds of the items to snap to: the visible ones, except for lines and the items in `but`. */
   function neighbors(but: ReadonlySet<string>): Rect[] {
     const seen = view.seen();
     return board.items.filter(item => !but.has(item.id) && !isLine(item)).map(boundsOf).filter(box => overlaps(box, seen));
   }
 
-  // ── What a press starts ──
+  // ── Pointer actions ──
 
   const nothing: ReadonlySet<string> = new Set();
 
@@ -461,7 +497,7 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     };
   }
 
-  /** With the tool that picks things out. */
+  /** Starts an action with the selection tool. */
   function pressing(p: Point, at: At): Way {
     const handle = view.handleAt(at);
     if (handle === 'from' || handle === 'to') return aiming(handle);
@@ -470,7 +506,7 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     if (at.shiftKey) {
       const has = item && view.select.has(item.id);
       if (!item || (open && !has)) return surrounding(p, view.select, () => pick([...view.select, ...item ? [item.id] : []]));
-      // Taking something out waits for the release: it may be the start of a move.
+      // Deselect the item on release only, as this can be the start of a drag.
       if (has) return moving(p, () => pick([...view.select].filter(id => id !== item.id)));
       pick([...view.select, item.id]);
       return moving(p, () => {});
@@ -482,7 +518,7 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     return moving(p, () => {});
   }
 
-  /** Draws a rectangle around things to pick them out. */
+  /** Selects items with a rectangle, in addition to those in `kept`. */
   function surrounding(start: Point, kept: ReadonlySet<string>, click: () => void): Way {
     pick(kept);
     return {
@@ -498,7 +534,7 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     };
   }
 
-  /** Moves what is picked out, or copies of it while ⌥ is held. */
+  /** Moves the selected items, or copies of them while ⌥ is held. */
   function moving(start: Point, click: () => void): Way {
     const ids = view.select;
     let copies: BoardItem[]|null = null;
@@ -509,28 +545,28 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
         const box = boundsOfAll(picked);
         if (!box) return;
         let [dx, dy] = [grain(box.x + p.x - start.x) - box.x, grain(box.y + p.y - start.y) - box.y];
-        const edges = {...ALL_EDGES} as {-readonly [Key in keyof Edges]: Edges[Key]};
+        const edges = {...ALL_EDGES};
         if (at.shiftKey) {
           if (Math.abs(p.x - start.x) >= Math.abs(p.y - start.y)) [dy, edges.y] = [0, []];
           else [dx, edges.x] = [0, []];
         }
         view.guides = [];
         if (!at.metaKey && !picked.every(isLine)) {
-          const by = linedUp({...box, x: box.x + dx, y: box.y + dy}, neighbors(ids), near(SNAP), edges);
-          [dx, dy, view.guides] = [dx + by.dx, dy + by.dy, by.guides];
+          const others = neighbors(ids);
+          const by = linedUp({...box, x: box.x + dx, y: box.y + dy}, others, near(SNAP), edges);
+          [dx, dy] = [dx + by.dx, dy + by.dy];
+          view.guides = guidesOf({...box, x: box.x + dx, y: box.y + dy}, others, edges);
         }
         ({dx, dy} = allowedMove(picked, dx, dy));
         view.moving = true;
         if (at.altKey && board.items.length + picked.length <= MAX_ITEMS) {
           copies ??= copiesOf(picked, uid, 0);
           view.select = new Set(copies.map(item => item.id));
-          view.items = attached([...board.items, ...copies.map(item => moved(item, dx, dy))]);
+          preview([...board.items, ...copies.map(item => moved(item, dx, dy))]);
           return;
         }
         view.select = ids;
-        // An arrow that is taken away from what it is held by is held no longer.
-        view.items = dx || dy ? attached(board.items.map(item => !ids.has(item.id) ? item :
-            moved(item.kind === 'line' ? loosened(item, ids) : item, dx, dy))) : board.items;
+        preview(shifted(board.items, ids, dx, dy));
       },
       drop: went => {
         if (went) commit(view.items);
@@ -543,8 +579,10 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     const before = view.selected();
     const from = boundsOfAll(before)!;
     const only = before.length === 1 ? before[0]! : null;
-    // The corners of a text, and of several things, make all of it larger.
+    // The corners of a text and of several items scale them as a whole.
     const whole = !only || (only.kind === 'text' && handle.length === 2);
+    // Keep notes and texts at least as wide as their longest word.
+    const least = only?.kind === 'note' || (only?.kind === 'text' && !whole) ? narrowest(only) : 0;
     const [west, north] = [handle.includes('w'), handle.includes('n')];
     const edges = {
       x: west ? [0] : handle.includes('e') ? [1] : [], y: north ? [0] : handle.includes('s') ? [1] : [],
@@ -555,15 +593,13 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
       edges: true,
       follow: (p, at) => {
         const keepShape = whole || only.kind === 'capture' || at.shiftKey;
-        let [x, y] = [grain(grip.x + p.x - start.x), grain(grip.y + p.y - start.y)];
+        const [x, y] = [grain(grip.x + p.x - start.x), grain(grip.y + p.y - start.y)];
         const others = keepShape || at.metaKey ? [] : neighbors(view.select);
-        const by = linedUp({x, y, width: 0, height: 0}, others, near(SNAP), {x: edges.x.length ? [0] : [], y: edges.y.length ? [0] : []});
-        [x, y] = [x + by.dx, y + by.dy];
-        const to = dragHandle(from, handle, x, y, keepShape, at.altKey);
-        view.guides = linedUp(to, others, 0.01, edges).guides;
+        const by = linedUp({x, y, width: 0, height: 0}, others, near(SNAP), edges);
+        const to = dragHandle(from, handle, x + by.dx, y + by.dy, keepShape, at.altKey);
+        view.guides = guidesOf(to, others, edges);
         view.moving = true;
-        const next = only ? one(only, to, at.altKey) : null;
-        view.items = attached(replaced(next ? [next] : fitted(before.map(item => scaled(item, from, to)))));
+        preview(replaced(only ? [one(only, to, at.altKey)] : fitted(before.map(item => scaled(item, from, to)))));
       },
       drop: went => {
         surface.style.cursor = '';
@@ -571,19 +607,19 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
       },
     };
 
-    /** A single item in its new rectangle. What its text makes of it may be larger than that. */
+    /** Resizes a single item. The result can be larger than `to`, so that the text fits. */
     function one(item: BoardItem, to: Rect, aboutMiddle: boolean): BoardItem {
       let next = whole ? scaled(item, from, to) : resized(item, from, to);
-      if ((next.kind === 'text' && !whole) || next.kind === 'note') next = {...next, width: Math.max(next.width, narrowest(next))};
-      [next] = fitted([next]) as [BoardItem];
-      if (next.kind === 'text' && whole && next.width > 0) {
-        // Large letters are set closer than small ones, so the size that was
-        // reckoned is a little off.
+      if (isWritten(next)) next = {...next, width: Math.max(next.width, least)};
+      next = fit(next);
+      if (next.kind === 'text' && whole) {
+        // Letter spacing changes with the font size, so the width is slightly
+        // off after scaling. Correct it.
         const box = boundsOf(next);
-        [next] = fitted([scaled(next, box, {...box, width: to.width})]) as [BoardItem];
+        next = fit(scaled(next, box, {...box, width: to.width}));
       }
-      if (isLine(next) || !('x' in next)) return next;
-      // The side across from the one that is dragged stays where it is.
+      if (isLine(next)) return next;
+      // Keep the opposite side in place.
       const {width, height} = boundsOf(next);
       const [middleX, middleY] = [to.x + (to.width - width) / 2, to.y + (to.height - height) / 2];
       return {
@@ -594,10 +630,10 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     }
   }
 
-  /** What would hold an arrow that ends at a place. */
+  /** The item to which an arrow's end at a point is attached. */
   const holderFor = (p: Point) => holderAt(board.items, p.x, p.y, near(REACH));
 
-  /** A place that is in one of eight directions from another. */
+  /** Moves `to` so that its direction from `from` is a multiple of 45°. */
   function turned(from: Point, to: Point): Point {
     const angle = Math.round(Math.atan2(to.y - from.y, to.x - from.x) / (Math.PI / 4)) * Math.PI / 4;
     const length = (to.x - from.x) * Math.cos(angle) + (to.y - from.y) * Math.sin(angle);
@@ -605,23 +641,22 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
   }
 
   /**
-   * A line with one end put to a place, and held there by what is under it if
-   * it is an arrow. One thing does not hold both ends.
+   * Moves an end of a line to a point. Arrows are attached to the item there,
+   * unless `free` is true. An arrow with both ends on the same item is not
+   * attached at all.
    */
   function aimed(line: LineItem, end: End, p: Point, free: boolean): LineItem {
-    const {from, to, ...rest} = line;
-    const other = end === 'to' ? from : to;
+    const other = end === 'to' ? line.from : line.to;
     const holder = line.arrow && !free ? holderFor(p) : undefined;
     const [x, y] = [fine(p.x), fine(p.y)];
-    const bare = {...rest, ...(end === 'to' ? {x2: x, y2: y} : {x1: x, y1: y})};
+    const next = {...line, ...(end === 'to' ? {x2: x, y2: y} : {x1: x, y1: y})};
     view.holders = [holder, board.items.find(item => item.id === other?.id)].filter(item => item !== undefined);
-    if (holder && holder.id === other?.id) return bare;
+    if (holder && holder.id === other?.id) return heldBy(next);
     const hold = holder && holdOn(holder, p.x, p.y, near(MIDDLE_REACH));
-    const [first, last] = end === 'to' ? [other, hold] : [hold, other];
-    return {...bare, ...(first && {from: first}), ...(last && {to: last})};
+    return end === 'to' ? heldBy(next, other, hold) : heldBy(next, hold, other);
   }
 
-  /** Where an end of a line comes from: the place on what holds it, or where it is seen. */
+  /** The position of the attachment at an end of a line, or the end itself if it is not attached. */
   function rootOf(line: LineItem, end: End): Point {
     const hold = line[end];
     const holder = hold && board.items.find(item => item.id === hold.id);
@@ -636,7 +671,7 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
       edges: true,
       follow: (p, at) => {
         const place = at.shiftKey ? turned(root, p) : p;
-        view.items = attached(replaced([aimed(line, end, place, at.metaKey)]));
+        preview(replaced([aimed(line, end, place, at.metaKey)]));
       },
       drop: went => {
         if (went) commit(view.items);
@@ -644,13 +679,13 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     };
   }
 
-  /** Shows something that is being drawn, over everything else. */
+  /** Shows an item that is being drawn, in front of all others. */
   function draft(item: BoardItem) {
     view.drawing = true;
-    view.items = attached([...board.items, item]);
+    preview([...board.items, item]);
   }
 
-  /** Keeps what was drawn, picked out so that it can be put right. */
+  /** Stores the new item and selects it, so that it can be adjusted. */
   function drawn(id: string) {
     const items = view.items;
     choose('select');
@@ -683,7 +718,7 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     };
     const first = corner(start, at);
     const shape = (area: Rect): ShapeItem =>
-      ({id, kind, ...area, width: Math.max(area.width, 4), height: Math.max(area.height, 4), color, size, fill});
+      ({id, kind, ...area, width: Math.max(area.width, SMALLEST), height: Math.max(area.height, SMALLEST), color, size, fill});
     return {
       edges: true,
       follow: (p, now) => {
@@ -695,11 +730,11 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
         }
         const area = now.altKey ? rectFrom(first.x - width, first.y - height, first.x + width, first.y + height) :
             rectFrom(first.x, first.y, first.x + width, first.y + height);
-        view.guides = now.shiftKey || now.metaKey ? [] : linedUp(area, neighbors(nothing), 0.01, {x: [0, 1], y: [0, 1]}).guides;
+        view.guides = now.shiftKey || now.metaKey ? [] : guidesOf(area, neighbors(nothing), {x: [0, 1], y: [0, 1]});
         draft(shape(area));
       },
       drop: went => {
-        // A click puts one of an ordinary size around the pointer.
+        // A click adds a shape of the default size around the pointer.
         if (!went) draft(shape({x: grain(start.x - 80), y: grain(start.y - 55), width: 160, height: 110}));
         drawn(id);
       },
@@ -715,15 +750,12 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     let samples = [sample(e)];
     return {
       atOnce: true,
-      follow: (p, at, event) => {
-        if (event && event.type !== 'pointerdown') {
-          const all = event.type === 'pointermove' ? event.getCoalescedEvents() : [];
-          samples.push(...(all.length ? all : [event]).map(sample));
-          // A line that goes on and on gets coarser. It does not come to an end.
-          if (samples.length > MAX_PLACES) samples = samples.filter((_, index) => index % 2 === 0 || index === samples.length - 1);
-        }
+      follow: (p, at, passed) => {
+        samples.push(...passed.map(sample));
+        // Thin out a very long stroke instead of ending it.
+        if (samples.length > MAX_PLACES) samples = samples.filter((_, index) => index % 2 === 0 || index === samples.length - 1);
         const first = samples[0]!;
-        // One thickness from end to end: a straight line is not a quick one.
+        // A straight line has the same thickness everywhere.
         const line = at.shiftKey ? {points: [first.x, first.y, p.x, p.y].map(fine), widths: [1, 1]} : inkOf(samples, zoom);
         draft({id, kind: 'stroke', ...line, color, size});
       },
@@ -735,9 +767,8 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     let last = start;
     return {
       atOnce: true,
-      follow: (p, _, event) => {
-        const places = event?.type === 'pointermove' ? event.getCoalescedEvents().map(one => view.point(one)) : [];
-        for (const next of [...places, p]) {
+      follow: (p, _, passed) => {
+        for (const next of [...passed.map(event => view.point(event)), p]) {
           for (const item of board.items) {
             if (!view.fading.has(item.id) && crosses(item, last, next, near(REACH))) view.fading.add(item.id);
           }
@@ -748,31 +779,32 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     };
   }
 
-  /** With the tools that put down something to be typed in. */
+  /** Adds a text or a note where the pointer is released. */
   function placing(note: boolean): Way {
     return {
       drop: (_, at) => {
         const p = view.point(at);
         const {item, direct} = pickAt(board.items, p.x, p.y, 0);
-        // On a text that is there already, that is meant.
-        if (!note && direct && item && isWritten(item) && (item.text || item.kind === 'note')) type(item, false, at);
+        // Edit an existing text instead of adding one on top of it.
+        if (!note && direct && item && isWritten(item) && (item.text || item.kind === 'note')) type(item, at);
         else place(p, note);
       },
     };
   }
 
   function begin(p: Point, e: PointerEvent): Way|null {
-    if (hand || tool === 'hand' || e.button === 1) return panning(e);
-    if (tool === 'select') return pressing(p, e);
-    if (tool === 'eraser') return erasing(p);
-    if (tool === 'text') return placing(false);
+    const used = inUse();
+    if (used === 'hand' || e.button === 1) return panning(e);
+    if (used === 'select') return pressing(p, e);
+    if (used === 'eraser') return erasing(p);
+    if (used === 'text') return placing(false);
     if (!room()) return null;
-    if (tool === 'note') return placing(true);
-    if (tool === 'pen') return drawing(e);
-    return tool === 'line' || tool === 'arrow' ? lining(p, e) : shaping(tool, p, e);
+    if (used === 'note') return placing(true);
+    if (used === 'pen') return drawing(e);
+    return used === 'line' || used === 'arrow' ? lining(p, e) : shaping(used, p, e);
   }
 
-  // ── The pointer ──
+  // ── Pointer events ──
 
   const inField = (e: Event) => (e.target as Element).matches?.('.wb-field');
 
@@ -780,7 +812,8 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     if (!drag) return;
     drag.went ||= Math.hypot(drag.at.clientX - drag.from.clientX, drag.at.clientY - drag.from.clientY) >= STILL;
     if (!drag.went && !drag.atOnce) return;
-    drag.follow?.(view.point(drag.at), drag.at, event);
+    const all = event?.type === 'pointermove' ? event.getCoalescedEvents() : [];
+    drag.follow?.(view.point(drag.at), drag.at, all.length || !event ? all : [event]);
     view.draw();
   }
 
@@ -789,7 +822,7 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     return {clientX, clientY, shiftKey, altKey, metaKey};
   }
 
-  /** How far the board is to go for the pointer to be off its edge, each way. */
+  /** How far the pointer is within or beyond the edge of the view, which sets the scrolling speed. */
   function beyond({clientX, clientY}: At): Point {
     const {left, top, right, bottom} = surface.getBoundingClientRect();
     const by = (at: number, start: number, end: number) =>
@@ -821,7 +854,7 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
   }
 
   surface.addEventListener('pointerdown', e => {
-    // With ⌃ it is the other button.
+    // On a Mac, a click with ⌃ is a right click.
     if (inField(e) || drag || e.button === 2 || (e.button === 0 && e.ctrlKey)) return;
     finish();
     const at = atOf(e);
@@ -831,7 +864,7 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     if (!way) return;
     drag = {...way, pointer: e.pointerId, from: at, at, went: false, edge: 0, select};
     surface.setPointerCapture(e.pointerId);
-    follow(e);
+    follow();
     view.draw();
   });
   surface.addEventListener('pointermove', e => {
@@ -862,7 +895,7 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     view.draw();
   });
 
-  /** Gives up what the pointer has begun. */
+  /** Cancels the current pointer action. Returns false if there is none. */
   function cancel(): boolean {
     if (!drag) return false;
     const {select, pointer: id} = drag;
@@ -875,37 +908,37 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
   surface.addEventListener('pointercancel', cancel);
 
   surface.addEventListener('dblclick', e => {
-    if (inField(e) || typing || tool !== 'select' || hand) return;
+    if (inField(e) || typing || inUse() !== 'select') return;
     const handle = view.handleAt(e);
     const [only] = view.selected();
     if (only?.kind === 'text' && (handle === 'e' || handle === 'w')) {
-      // A text that was given a width is as wide as its words again.
+      // Reset a fixed width, so that the text is as wide as its longest line.
       commit(replaced(fitted([{...only, hug: only.hug ?? fine(HUG * fontOf(only) / TEXT_SIZES.m)}])));
       return;
     }
     if (handle) return;
     const {item, direct} = under(e);
-    if (item && (direct || !holdsOthers(item as ShapeItem, board.items))) visit(item, e);
+    if (item && (direct || !holdsOthers(item, board.items))) visit(item, e);
     else place(view.point(e), false);
   });
 
-  /** What a double click on a thing does, and ↩ when it is picked out. */
+  /** Handles a double click on an item, and ↩ if it is selected: edits its text or opens its address. */
   function visit(item: BoardItem, at?: At) {
-    if (isWritten(item)) type(item, false, at);
+    if (isWritten(item)) type(item, at);
     else if ('url' in item && boardUrl(item.url)) window.open(item.url, '_blank', 'noopener');
   }
 
-  // Over the bars as well: a pinch there would enlarge the page with them. Only
-  // tools that there is no room for are scrolled themselves.
+  // Include the toolbars, where a pinch would zoom the page otherwise. Only
+  // menus and tools that do not fit into the window scroll themselves.
   panel.addEventListener('wheel', e => {
     const bar = (e.target as Element).closest('.wb-menu, .wb-tools');
     if (bar && !e.ctrlKey && (bar.matches('.wb-menu') || bar.scrollWidth > bar.clientWidth)) return;
     e.preventDefault();
     if (e.ctrlKey || e.metaKey) {
-      // A pinch arrives as ⌃ and the wheel, and is followed exactly. The steps
-      // of a real wheel are far larger, and are held back.
+      // A pinch is reported as a wheel event with ⌃, in small steps. Those of a
+      // mouse wheel are much larger and need a lower limit.
       const most = e.ctrlKey ? 0.5 : 0.25;
-      const by = Math.max(-most, Math.min(most, -e.deltaY * 0.01));
+      const by = between(-e.deltaY * 0.01, -most, most);
       view.zoomTo(view.camera.zoom * Math.exp(by), e);
     } else {
       const line = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
@@ -952,24 +985,22 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     pick(board.items.map(item => item.id));
   }
 
-  /** Moves what is picked out by keys. Several presses after each other are one change. */
+  /** Moves the selection with the arrow keys. Presses in quick succession share one undo step. */
   function push(dx: number, dy: number) {
     const ids = view.select;
-    const picked = view.selected();
-    const by = allowedMove(picked, dx, dy);
+    const by = allowedMove(view.selected(), dx, dy);
     if (!by.dx && !by.dy) return;
-    const items = attached(board.items.map(item => !ids.has(item.id) ? item :
-        moved(item.kind === 'line' ? loosened(item, ids) : item, by.dx, by.dy)));
     const now = performance.now();
-    if (now - nudge.time < 800 && nudge.select === ids) {
-      board.items = items;
-      host.persist();
-      view.items = items;
-      view.draw();
-    } else {
-      commit(items);
-    }
+    const goesOn = now - nudge.time < 800 && nudge.select === ids;
+    commit(shifted(board.items, ids, by.dx, by.dy), ids, goesOn ? undo.at(-1) : undefined);
     nudge = {time: now, select: view.select};
+  }
+
+  /** Updates the current pointer action after a modifier key was pressed or released. */
+  function withKeys({shiftKey, altKey, metaKey}: KeyboardEvent) {
+    if (!drag) return;
+    drag.at = {...drag.at, shiftKey, altKey, metaKey};
+    follow();
   }
 
   function key(e: KeyboardEvent): boolean {
@@ -982,9 +1013,7 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
       return true;
     }
     if (drag) {
-      // What the keys held mean may change with the pointer where it is.
-      drag.at = {...drag.at, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey};
-      follow();
+      withKeys(e);
       return name === ' ';
     }
     if (command) {
@@ -999,8 +1028,7 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     }
     const [only, more] = view.selected();
     if (name === ' ') {
-      hand = true;
-      surface.dataset['tool'] = 'hand';
+      hold(true);
       surface.style.cursor = '';
     } else if (name === 'delete' || name === 'backspace') {
       remove();
@@ -1026,7 +1054,7 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     if (e.defaultPrevented || e.isComposing) return;
     const target = e.target as Element;
     if (inField(e)) {
-      // ↩ makes a new line, so these end what is typed.
+      // ↩ inserts a line break. Escape, Tab and ⌘↩ end typing.
       if (e.key !== 'Escape' && e.key !== 'Tab' && !(e.key === 'Enter' && (e.metaKey || e.ctrlKey))) return;
       finish();
     } else if (target.matches?.('input, textarea') || target.closest?.('.wb-menu') ||
@@ -1036,17 +1064,11 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     e.preventDefault();
   }, options);
 
-  const release = () => {
-    hand = false;
-    surface.dataset['tool'] = tool;
-  };
   window.addEventListener('keyup', e => {
-    if (e.key === ' ') release();
-    if (!drag) return;
-    drag.at = {...drag.at, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey};
-    follow();
+    if (e.key === ' ') hold(false);
+    withKeys(e);
   }, options);
-  window.addEventListener('blur', release, options);
+  window.addEventListener('blur', () => hold(false), options);
 
   // ── The clipboard ──
 
@@ -1054,8 +1076,8 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     typing !== null || drag !== null || (e.target as Element).matches?.('input, textarea');
 
   for (const kind of ['copy', 'cut'] as const) {
-    // Without anything marked in the page there is nothing to copy as far as
-    // the browser knows, unless it is told otherwise.
+    // The browser disables Copy and Cut if no text is selected in the page.
+    // Cancelling this event enables them.
     document.addEventListener(('before' + kind) as 'copy', e => {
       if (!elsewhere(e) && view.select.size) e.preventDefault();
     }, options);
@@ -1075,7 +1097,7 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
   }, options);
   surface.addEventListener('dragover', e => {
     e.preventDefault();
-    // Never a move: what is dropped is to stay where it came from.
+    // Never request a move, which would remove the data from its source.
     if (e.dataTransfer) e.dataTransfer.dropEffect = e.dataTransfer.effectAllowed.startsWith('link') ? 'link' : 'copy';
   });
   surface.addEventListener('drop', e => {
@@ -1084,7 +1106,7 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     if (e.dataTransfer) void take(e.dataTransfer, view.point(e));
   });
 
-  /** Puts what was pasted or dropped onto the board, around a place. */
+  /** Adds pasted or dropped data to the board, centred on a point. */
   async function take(data: DataTransfer, p: Point) {
     const found = find(data);
     if (tool !== 'select') choose('select');
@@ -1093,14 +1115,14 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     } else if (found.pictures) {
       await hang(found.pictures, p);
     } else if (found.address) {
-      land([{id: uid(), kind: 'link', x: 0, y: 0, width: 280, url: found.address, title: titleOf(found.address)}], p);
+      const [url, title] = [found.address, titleOf(found.address)];
+      land([{id: uid(), kind: 'link', x: 0, y: 0, width: CARD_WIDTH, url, title}], p);
     } else if (found.words) {
-      const {color, scale} = style;
-      land(fitted([{id: uid(), kind: 'text', x: 0, y: 0, width: 4, height: 4, text: found.words, color, scale, hug: HUG}]), p);
+      land([newText(found.words)], p);
     }
   }
 
-  /** Adds items with their middle at a place, but not right over some that are the same. */
+  /** Adds items centred on a point. Shifts them if they would exactly cover existing ones. */
   function land(items: BoardItem[], p: Point) {
     const box = boundsOfAll(items);
     if (!box) return;
@@ -1109,17 +1131,18 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     const over = () => items.every(item => taken.has(JSON.stringify(boundsOf(moved(item, dx, dy)))));
     while (over()) [dx, dy] = [dx + 24, dy + 24];
     ({dx, dy} = allowedMove(items, dx, dy));
-    // A picture takes a moment, and the board may have been left and opened again.
-    session.add(items.map(item => moved(item, dx, dy)));
+    // Reading a picture takes a moment. The board may have been closed since,
+    // or opened again in another editor.
+    (session.open?.add ?? add)(items.map(item => moved(item, dx, dy)));
   }
 
-  /** Things from this or another whiteboard. Their pictures are in its folder, and are copied into this one's. */
+  /** Adds items from this or another whiteboard. Every whiteboard has picture files of its own, so copy those first. */
   async function bring(items: BoardItem[], from: string, p: Point) {
     const names = new Map<string, string>();
     if (from !== board.id) {
       for (const item of items) {
         if (item.kind !== 'capture' || names.has(item.image)) continue;
-        const name = await keepPicture(await pictureFrom(from, item));
+        const name = await host.copyPicture(from, item.image);
         if (name) names.set(item.image, name);
       }
     }
@@ -1129,32 +1152,27 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
         {...item, image: names.get(item.image) ?? item.image} : item), p);
   }
 
-  async function keepPicture(picture: Kept|null): Promise<string|null> {
-    const name = uid() + '.png';
-    return picture && await host.keepPicture(name, picture.png) ? name : null;
-  }
-
-  /** Pictures, side by side, and none larger than is easily seen. */
+  /** Adds pictures side by side, scaled down to fit into the view. */
   async function hang(files: File[], p: Point) {
     const seen = view.seen();
     const items: BoardItem[] = [];
     let x = 0;
     for (const file of files.slice(0, 20)) {
       const picture = await pictureIn(file);
-      const image = await keepPicture(picture);
-      if (!picture || !image) {
+      const image = picture && await host.keepPicture(picture.png);
+      if (!image) {
         host.notify(text('It could not be copied'));
         continue;
       }
       const by = Math.min(1 / devicePixelRatio, seen.width * 0.6 / picture.width, seen.height * 0.6 / picture.height);
-      const [width, height] = [Math.max(4, Math.round(picture.width * by)), Math.max(4, Math.round(picture.height * by))];
+      const [width, height] = [picture.width, picture.height].map(side => Math.max(SMALLEST, Math.round(side * by))) as [number, number];
       items.push({id: uid(), kind: 'capture', x, y: 0, width, height, image, url: '', title: ''});
       x += width + 24;
     }
     land(items, p);
   }
 
-  // ── The bars, and the page ──
+  // ── Toolbars and camera ──
 
   const update = controls(panel, view, {
     choose, style: change, delete: () => {
@@ -1171,48 +1189,51 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     view.fit();
   }
 
-  /** What the board was changed to elsewhere, while something may be under way here. */
+  // ── Changes from outside ──
+
+  /** Shows the changed board. An action that is under way goes on. */
   function again() {
     if (typing) typed();
     else if (drag) follow();
     else show();
   }
 
-  return {
-    absorb: added => {
-      const fresh = fitted(added);
-      takeIn(board, fresh, typing ? [typing.step] : []);
+  session.open = {
+    add,
+    came: added => {
       again();
-      if (!drag && !typing) view.reveal(boundsOfAll(fresh));
+      if (!drag && !typing) view.reveal(boundsOfAll(added));
     },
-    renew: items => {
+    renewed: before => {
       cancel();
-      forget(board);
-      const typedIn = (all: BoardItem[]) => all.find(({id}) => id === typing?.item.id) as Written|undefined;
-      const [was, is] = [typedIn(board.items), typedIn(items)];
-      board.items = attached(settled(items, fitted(items)));
+      const typedIn = (items: BoardItem[]) => items.find(({id}) => id === typing?.item.id) as Written|undefined;
+      const [was, is] = [typedIn(before), typedIn(board.items)];
       if (typing && Boolean(was) === Boolean(is) && was?.text === is?.text) {
-        // Its text was not changed elsewhere, wherever it is now, and more can be typed.
-        Object.assign(typing, {item: typedIn(board.items) ?? typing.item, step: {items: board.items, select: view.select}});
+        // Its text was not changed, so typing can go on.
+        const [item, place] = is ? [ungrown(is), board.items.indexOf(is)] : [typing.item, -1];
+        Object.assign(typing, {item, was: is, place});
         typed();
       } else {
         stop();
         show();
       }
     },
+  };
+
+  return {
     keep,
     dispose: () => {
       finish();
       cancel();
       listeners.abort();
       session.camera = view.unseen ? null : view.camera;
+      // The session outlives the editor and must not keep it in memory.
+      session.open = null;
       view.dispose();
     },
   };
 }
 
-/** The second of two lists, or the first if there is no difference. */
-function settled(before: BoardItem[], after: BoardItem[]): BoardItem[] {
-  return before.length === after.length && before.every((item, index) =>
-    item === after[index] || JSON.stringify(item) === JSON.stringify(after[index])) ? before : after;
-}
+/** Whether two lists of items have the same contents. */
+const same = (a: readonly BoardItem[], b: readonly BoardItem[]): boolean =>
+  a.length === b.length && a.every((item, index) => item === b[index] || JSON.stringify(item) === JSON.stringify(b[index]));

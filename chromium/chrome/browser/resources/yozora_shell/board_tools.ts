@@ -1,7 +1,7 @@
 // Copyright 2026 The Yozora Authors
 // SPDX-License-Identifier: GPL-3.0-only
 
-import {box, glyph} from './board_view.js';
+import {box, glyph, ink} from './board_view.js';
 import type {BoardView} from './board_view.js';
 import {percent, text} from './language.js';
 import {BOARD_COLORS, isShape, isWritten, LINE_SIZES} from './whiteboard.js';
@@ -25,7 +25,7 @@ const colors: Readonly<Record<string, string>> = {
 export type Tool = typeof tools[number][number][0];
 export interface Style {
   color: string;
-  /** The colour of sticky notes, which is chosen for them alone. */
+  /** The colour of sticky notes, which does not depend on that of other items. */
   note: string;
   size: number;
   fill: Fill;
@@ -51,7 +51,7 @@ function toolbar(parent: HTMLElement, className: string, label: string) {
   const bar = box(parent, 'wb-bar ' + className);
   bar.role = 'toolbar';
   bar.setAttribute('aria-label', label);
-  // What is typed goes on being typed while its look is changed.
+  // Keep the focus in the text field while the style of its text is changed.
   bar.addEventListener('mousedown', e => e.preventDefault());
   return bar;
 }
@@ -60,14 +60,16 @@ function toolbar(parent: HTMLElement, className: string, label: string) {
 
 export interface Choice { label: string; icon?: string; run: () => void; }
 
-let shut = () => {};
+const nothing = () => {};
+/** Closes the open menu. Reset afterwards, or it would keep the menu and its board in memory. */
+let shut = nothing;
 
-/** Where a menu is in the window: its top left corner, or with `end` its top right one. */
+/** The position of a menu in the window: its top left corner, or its top right one if `end` is set. */
 interface Place { x: number; y: number; end?: boolean; }
 
 /**
- * Opens a menu, for the button that has it if there is one. Only one is open
- * at a time, and it goes away with anything done elsewhere.
+ * Opens a menu, and closes one that is already open. A click, scrolling or
+ * typing anywhere else closes it. `owner` is the button that opened it, if any.
  */
 export function openMenu(parent: HTMLElement, at: Place, groups: Choice[][], owner?: HTMLButtonElement) {
   shut();
@@ -96,7 +98,7 @@ export function openMenu(parent: HTMLElement, at: Place, groups: Choice[][], own
   const listeners = new AbortController();
   const options = {signal: listeners.signal, capture: true};
   shut = () => {
-    shut = () => {};
+    shut = nothing;
     listeners.abort();
     if (menu.contains(document.activeElement)) owner?.focus();
     menu.remove();
@@ -120,11 +122,11 @@ export function openMenu(parent: HTMLElement, at: Place, groups: Choice[][], own
     e.preventDefault();
     e.stopPropagation();
   }, options);
-  // Opened from the keyboard, it is used from the keyboard.
+  // If the button was pressed with the keyboard, focus the first entry.
   if (owner && owner === document.activeElement) menu.querySelector('button')?.focus();
 }
 
-/** Gives a button a menu, which another click on the button puts away. */
+/** Makes a button open a menu, and close it on the next click. */
 export function hasMenu(owner: HTMLButtonElement, parent: HTMLElement, place: () => Place, groups: () => Choice[][]) {
   owner.setAttribute('aria-haspopup', 'menu');
   owner.setAttribute('aria-expanded', 'false');
@@ -134,7 +136,7 @@ export function hasMenu(owner: HTMLButtonElement, parent: HTMLElement, place: ()
   };
 }
 
-// ─── The bars ────────────────────────────────────────────────────────────────
+// ─── Toolbars ────────────────────────────────────────────────────────────────
 
 interface Actions {
   choose: (next: Tool) => void;
@@ -152,8 +154,7 @@ export function keyTool(key: string) {
 }
 
 export function controls(panel: HTMLElement, view: BoardView, actions: Actions) {
-  // The tools, and right above them what goes with the one in use, or with
-  // what is picked out.
+  // The tools, and above them the style for the current tool or the selection.
   const dock = box(panel, 'wb-dock');
   const lost = button(dock, '', 'Maximize', () => view.fit(), 'wb-bar wb-lost');
   lost.append(text('Show everything'));
@@ -212,14 +213,13 @@ export function controls(panel: HTMLElement, view: BoardView, actions: Actions) 
     const line = fill || kinds.some(k => ['stroke', 'pen', 'line', 'arrow'].includes(k));
     const lettering = kinds.some(k => k === 'text' || k === 'note') ||
         picked.some(item => isShape(item) && (item.text || item.id === view.typing));
-    const colored = lettering || line;
-    const next = JSON.stringify([colored, fill, line, lettering, current, picked.length > 0, tool]);
+    const next = JSON.stringify([fill, line, lettering, current, picked.length > 0, tool]);
     if (signature === next) return;
     signature = next;
     for (const [id, b] of buttons) b.setAttribute('aria-pressed', String(id === tool));
-    looks.hidden = !colored && !picked.length;
+    looks.hidden = !line && !lettering && !picked.length;
     if (looks.hidden) return;
-    const layout = JSON.stringify([colored, line, fill, lettering]);
+    const layout = JSON.stringify([line, fill, lettering]);
     // Keep focus, hover state and the backdrop layer through a selection
     // change. Only replace groups when the applicable tools change.
     if (previousLook !== layout) {
@@ -227,7 +227,7 @@ export function controls(panel: HTMLElement, view: BoardView, actions: Actions) 
       looks.replaceChildren();
       selectionTools = undefined;
       pressed.clear();
-      addGroups(looks, colored, line, fill, lettering);
+      addGroups(looks, line, fill, lettering);
     }
     for (const [b, test] of pressed) {
       b.setAttribute('aria-pressed', String(test(current)));
@@ -245,13 +245,13 @@ export function controls(panel: HTMLElement, view: BoardView, actions: Actions) 
     }
   };
 
-  function addGroups(looks: HTMLElement, colored: boolean, line: boolean, fill: boolean, lettering: boolean) {
-    if (colored) {
+  function addGroups(looks: HTMLElement, line: boolean, fill: boolean, lettering: boolean) {
+    if (line || lettering) {
       const group = box(looks, 'wb-group');
       for (const color of BOARD_COLORS) {
         const swatch = button(group, colors[color] ?? color, '', () => actions.style({color}), 'wb-swatch');
         pressed.set(swatch, style => style.color === color);
-        swatch.style.color = color === 'ink' ? 'currentColor' : color;
+        swatch.style.color = ink(color);
       }
     }
     if (line) {
@@ -296,7 +296,7 @@ export function controls(panel: HTMLElement, view: BoardView, actions: Actions) 
   }
 }
 
-/** What the choices of looks stand at: the first of what is picked out, or what the next thing will have. */
+/** The style that the toolbar shows: that of the first selected item, or that of new items. */
 function lookIn(picked: readonly BoardItem[], tool: Tool, style: Style) {
   const first = <T>(find: (item: BoardItem) => T|undefined) => {
     for (const item of picked) {
@@ -309,7 +309,7 @@ function lookIn(picked: readonly BoardItem[], tool: Tool, style: Style) {
     color: first(item => 'color' in item ? item.color : undefined) ?? (tool === 'note' ? style.note : style.color),
     size: first(item => 'size' in item ? item.size : undefined) ?? style.size,
     fill: first(item => 'fill' in item ? item.fill : undefined) ?? style.fill,
-    // Letters that were made larger or smaller by hand are none of the sizes.
+    // The font size of a scaled text is none of the sizes in the toolbar.
     scale: first(item => isWritten(item) ? item.font ? '' : item.scale ?? 'm' : undefined) ?? style.scale,
   };
 }

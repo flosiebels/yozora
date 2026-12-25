@@ -1,9 +1,9 @@
 // Copyright 2026 The Yozora Authors
 // SPDX-License-Identifier: GPL-3.0-only
 
-// Draws, types and drags on the whiteboards as a person does, in the real
-// page with a fixture instead of a profile. `node whiteboards.mjs 'text|note'`
-// runs only the parts whose names have one of the words in them.
+// Tests the whiteboard page in a real browser with simulated mouse and
+// keyboard input. webui.mjs stands in for the browser side of the page.
+// `node whiteboards.mjs 'text|note'` runs only the tests whose names match.
 import assert from 'node:assert/strict';
 import {setTimeout as delay} from 'node:timers/promises';
 import {browse, resource} from './webui.mjs';
@@ -18,10 +18,13 @@ const words = (id, x, y, text, more = {}) =>
   ({id, kind: 'text', x, y, width: 100, height: 25, text, color: 'ink', scale: 'm', hug: 600, ...more});
 const card = (id, x, y) => ({id, kind: 'link', x, y, width: 280, url: 'https://example.com/', title: 'Card'});
 const line = (id, x1, y1, x2, y2, more = {}) => ({id, kind: 'line', x1, y1, x2, y2, color: 'ink', size: 4, arrow: false, ...more});
+/** Small squares in rows of 50. */
+const many = count => Array.from({length: count}, (_, index) =>
+  box('b' + index, 3000 + index % 50 * 40, 2000 + Math.floor(index / 50) * 40, 30, 30));
 const near = (value, wanted, by, what) => assert.ok(Math.abs(value - wanted) <= by, `${what}: ${value}, not ${wanted}`);
 
-await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
-  // ── The hands ──
+await browse(resource, async ({tab, evaluate, wait, settle, errors, origin}) => {
+  // ── Input ──
 
   const mouse = (type, [x, y], more = {}) => tab('Input.dispatchMouseEvent', {
     type, x, y, button: type === 'mouseMoved' && !more.buttons ? 'none' : 'left',
@@ -32,7 +35,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
     await mouse('mousePressed', points[0], {modifiers});
     for (const [index, point] of points.slice(1).entries()) {
       const [x, y] = points[index];
-      // On the way, and there.
+      // Move in two steps, so that the page gets more than one event.
       await mouse('mouseMoved', [(x + point[0]) / 2, (y + point[1]) / 2], {buttons: 1, modifiers});
       await mouse('mouseMoved', point, {buttons: 1, modifiers});
     }
@@ -47,6 +50,10 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   const twice = async point => {
     await click(point);
     await click(point, {clickCount: 2});
+  };
+  const rightClick = async point => {
+    for (const type of ['mousePressed', 'mouseReleased']) await mouse(type, point, {button: 'right', buttons: type === 'mousePressed' ? 2 : 0});
+    await settle();
   };
   const CODES = {Escape: 27, Enter: 13, Backspace: 8, ' ': 32, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40};
   const key = async (name, modifiers = 0) => {
@@ -65,13 +72,14 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
     await tab('Input.dispatchMouseEvent', {type: 'mouseWheel', x: point[0], y: point[1], deltaX, deltaY, modifiers});
     await settle();
   };
-  /** Until what was done is drawn. */
-  const settle = () => evaluate('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
 
-  // ── The eyes ──
+  // ── State ──
 
+  let height = 820;
+  const size = (width = 1280, high = height) =>
+    tab('Emulation.setDeviceMetricsOverride', {width, height: high, deviceScaleFactor: 1, mobile: false});
   const url = origin + '/tab.html?page=whiteboards';
-  /** Shows boards that are on disk; the last changed one is open. */
+  /** Stores a board for each list of items and loads the page, which opens the last one. */
   const open = async (...boards) => {
     await tab('Page.navigate', {url: origin + '/ready.html'});
     await wait('document.title === "Test window"');
@@ -84,20 +92,21 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
     await settle();
   };
   const file = (id = 'b1') => evaluate(`(localStorage.boards ? JSON.parse(localStorage.boards) : []).map(text => JSON.parse(text)).find(({id}) => id === ${JSON.stringify(id)}) ?? null`);
-  /** The things on the board that is open, as they are on disk. */
+  /** The stored items of the open board. */
   const items = async () => (await file(await evaluate('location.hash.slice(1)'))).items;
   const item = async id => (await items()).find(one => one.id === id);
-  /** Waits until something holds of the things on disk. */
-  const until = async (test, what) => {
+  /** Waits until the stored items pass a test, and returns them. */
+  const until = async (test, what, read = items) => {
     let found;
-    for (let tries = 0; tries < 160; ++tries) {
-      found = await items();
+    // A browser that was just started can hold back a request for seconds.
+    for (let tries = 0; tries < 400; ++tries) {
+      found = await read();
       if (test(found)) return found;
       await delay(25);
     }
     assert.fail(what + ': ' + JSON.stringify(found));
   };
-  /** Where a place on the board is in the window. */
+  /** Converts a position on the board to a position in the window. */
   const on = async (x, y) => {
     const [left, top, zoom] = await evaluate(`(() => {
       const view = document.querySelector('.wb-view').getBoundingClientRect();
@@ -111,22 +120,26 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   const hidden = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).hidden`);
   const press = label => evaluate(`Array.from(document.querySelectorAll('button')).find(b => [b.textContent.trim(), b.getAttribute('aria-label')].includes(${JSON.stringify(label)})).click()`).then(settle);
   const sent = kind => evaluate(`testWrites.filter(([name]) => name === ${JSON.stringify(kind)}).length`);
-  /** As the Edit menu does it. A browser without windows has a clipboard of its own. */
+  /** Runs a command of the Edit menu. A headless browser has a clipboard of its own. */
   const edit = async command => {
     await tab('Input.dispatchKeyEvent', {type: 'keyDown', key: '', commands: [command]});
     await settle();
   };
-  /** Pastes what another program could have put on the clipboard. */
+  /** Code that adds a picture file to `clip`. */
   const picture = (name = 'x.png') => `
     const bytes = Uint8Array.from(atob('${PNG}'), c => c.charCodeAt(0));
     clip.items.add(new File([bytes], '${name}', {type: 'image/png'}));`;
+  /** Waits until the page shows a picture file of a board. */
+  const shown = (id, image) => until(Boolean, 'the picture on the page', () =>
+    evaluate(`Array.from(document.images).some(one => one.src.endsWith('/${id}/${image}') && one.naturalWidth === 2)`));
+  /** Pastes what the code in `fill` adds to `clip`, as if it came from another program. */
   const paste = fill => evaluate(`(() => {
     const clip = new DataTransfer();
     ${fill}
     document.body.dispatchEvent(new ClipboardEvent('paste', {clipboardData: clip, bubbles: true, cancelable: true}));
   })()`).then(settle);
 
-  /** Pastes a picture that takes until `develop()` is called to be read. */
+  /** Pastes a picture that is not decoded before `develop()` is called. */
   const slowly = async (fill = picture()) => {
     await evaluate(`{
       delete globalThis.develop;
@@ -141,7 +154,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
     await wait('!!globalThis.develop');
   };
 
-  /** Changes a board as another window does, and what puts something on it. */
+  /** Code that changes a stored board, as another window does. */
   const changed = (change, id = 'b1') => `{
     const boards = JSON.parse(localStorage.boards).map(text => JSON.parse(text));
     const board = boards.find(({id}) => id === '${id}');
@@ -153,11 +166,11 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   const put = item => `board => board.items.push(${JSON.stringify(item)})`;
   const comeBack = () => evaluate('window.dispatchEvent(new Event("focus"))').then(() => delay(60)).then(settle);
 
-  // ── The tabs ──
+  // ── Tabs ──
 
   const tabs = () => evaluate('Array.from(document.querySelectorAll(".wb-tab-button"), tab => tab.textContent)');
   const current = () => evaluate('document.querySelector("[data-current] .wb-tab-button")?.textContent');
-  /** The middle of a tab, or of something else that is there more than once. */
+  /** The centre of a tab, or of an element that another selector finds. */
   const middle = async (index, selector = '.wb-tab') => {
     const {x, y, width, height} = await evaluate(`document.querySelectorAll('${selector}')[${index}].getBoundingClientRect().toJSON()`);
     return [x + width / 2, y + height / 2];
@@ -168,10 +181,10 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   };
   const chooseFrom = label => evaluate(`Array.from(document.querySelectorAll('.wb-menu button')).find(b => b.textContent === ${JSON.stringify(label)}).click()`).then(settle);
 
-  // ── What is done on a board ──
+  // ── Tests ──
 
-  const parts = {
-    async 'a text is as wide as its words'() {
+  const tests = {
+    async 'the box of a text is as wide as the text'() {
       await open([]);
       await key('t');
       await click(await on(3700, 2800));
@@ -187,10 +200,10 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       const seen = await rect('.wb-text');
       near(seen.width, text.width, 1.5, 'the width that is kept');
       near(seen.height, text.height, 1, 'the height that is kept');
-      // It can be taken anywhere to be moved.
+      // It is dragged from anywhere inside its box.
       await drag([await on(text.x + text.width / 2, text.y + 12), await on(text.x + text.width / 2 + 100, text.y + 52)]);
       assert.partialDeepStrictEqual((await items())[0], {x: text.x + 100, y: text.y + 40, width: text.width});
-      // An empty text is nothing, and nothing to undo.
+      // An empty text is not stored and adds no undo step.
       await key('t');
       await click(await on(3700, 3100));
       await key('Escape');
@@ -199,7 +212,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.equal((await items())[0].x, text.x);
     },
 
-    async 'a long text breaks, and its sides and corners are dragged'() {
+    async 'a long text wraps and is resized by its sides and corners'() {
       await open([]);
       await key('t');
       await click(await on(3700, 2800));
@@ -216,7 +229,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       frame = await rect('.wb-frame');
       await twice([frame.right, frame.y + frame.height / 2]);
       assert.partialDeepStrictEqual((await items())[0], {width: text.width, height: text.height, hug: 600});
-      // A corner makes the letters larger, and stays under the pointer.
+      // A corner scales the font and stays under the pointer.
       frame = await rect('.wb-frame');
       await drag([[frame.right, frame.bottom], [frame.right - frame.width * 0.4, frame.bottom - frame.height * 0.4]]);
       const [smaller] = await items();
@@ -226,7 +239,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.partialDeepStrictEqual(smaller, {x: text.x, y: text.y});
     },
 
-    async 'a shape that is picked out is dragged from anywhere in it'() {
+    async 'a selected shape is dragged from anywhere inside it'() {
       await open([]);
       await key('r');
       await click(await on(4000, 3000));
@@ -235,42 +248,42 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.equal(await count('.wb-handle'), 4);
       await drag([await on(3990, 2990), await on(4090, 3040)]);
       assert.partialDeepStrictEqual((await items())[0], {x: 4020, y: 2995, width: 160, height: 110});
-      // And one that is not, if nothing else is in it.
+      // So is an unselected one, if there are no other items inside.
       await click(await on(3700, 2800));
       assert.equal(await hidden('.wb-frame'), true);
       await drag([await on(4100, 3050), await on(4000, 3000)]);
       assert.partialDeepStrictEqual((await items())[0], {x: 3920, y: 2945});
       assert.equal(await hidden('.wb-frame'), false);
-      // Its sides are taken hold of anywhere.
+      // It is resized from any point of its sides.
       const frame = await rect('.wb-frame');
       await drag([[frame.right, frame.y + 30], [frame.right + 60, frame.y + 30]]);
       assert.partialDeepStrictEqual((await items())[0], {x: 3920, y: 2945, width: 220, height: 110});
     },
 
-    async 'a frame around things leaves them within reach'() {
+    async 'items inside a larger shape can still be selected'() {
       await open([box('frame', 3700, 2700, 600, 500), note('n', 3800, 2800)]);
-      // Within it a press begins to pick out things.
+      // A drag that starts inside the shape selects items.
       await drag([await on(3750, 2750), await on(3900, 2900)]);
       assert.deepEqual((await items()).map(({x}) => x), [3700, 3800]);
       await key('Backspace');
       assert.deepEqual((await until(all => all.length === 1, 'the frame alone')).map(({id}) => id), ['frame']);
       await key('z', META);
-      // A click picks it out, and from then on it is dragged from anywhere.
+      // After a click the shape is dragged from anywhere inside it.
       await click(await on(4200, 3100));
       await drag([await on(4200, 3100), await on(4250, 3100)], META);
       assert.deepEqual((await items()).map(({x}) => x), [3750, 3800]);
-      // But for the note, which is meant when it is pressed on.
+      // A press on the note still drags the note.
       await drag([await on(3900, 2900), await on(3900, 2950)], META);
       assert.deepEqual((await items()).map(({x, y}) => [x, y]), [[3750, 2700], [3800, 2850]]);
     },
 
-    async 'text in a shape stays in it'() {
+    async 'a shape grows to fit its text'() {
       await open([box('a', 3900, 2900, 160, 110), box('d', 3600, 2900, 160, 110, {kind: 'diamond'})]);
       await twice(await on(3980, 2955));
       await type('Yes');
       await key('Escape');
       assert.partialDeepStrictEqual(await item('a'), {text: 'Yes', x: 3900, y: 2900, width: 160, height: 110});
-      // It gets larger around its middle when there is no room for more.
+      // It grows around its centre.
       await key('Enter');
       await type(', and quite a few more words than there is room for in a shape of this size at first');
       await key('Escape');
@@ -287,7 +300,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       })()`);
       assert.ok(seen[0] < 40 && seen[1] > 0 && seen[2] > 0 && seen[3] > 160, 'one line, in the diamond: ' + seen);
       await key('Escape');
-      // All of its text taken away, it is a shape without any.
+      // Without text the stored shape has no text property.
       await twice(await on(3680, 2955));
       await key('a', META);
       await evaluate('document.querySelector(".wb-field").select()');
@@ -296,7 +309,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.equal('text' in await item('d'), false);
     },
 
-    async 'a note grows with its text, and gets smaller again'() {
+    async 'a note grows and shrinks with its text'() {
       await open([]);
       await key('n');
       await click(await on(4000, 3000));
@@ -312,18 +325,18 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.partialDeepStrictEqual((await items())[0], {text: 'short', height: 160, y: 2920});
     },
 
-    async 'an arrow holds on to what it points at'() {
+    async 'an arrow stays attached to the items it connects'() {
       await open([box('a', 3600, 2900, 160, 110), box('b', 4100, 2900, 160, 110), note('n', 4100, 3150)]);
       await key('a');
       await drag([await on(3750, 2950), await on(3900, 2960), await on(4120, 2950)]);
       const arrow = (await items()).at(-1);
       assert.partialDeepStrictEqual(arrow, {kind: 'line', arrow: true, from: {id: 'a'}, to: {id: 'b'}, y1: 2955, y2: 2955});
       assert.ok(arrow.x1 > 3762 && arrow.x1 < 3776 && arrow.x2 > 4084 && arrow.x2 < 4098, 'from edge to edge: ' + JSON.stringify(arrow));
-      // It goes where they go.
+      // It follows an item that is moved.
       await click(await on(4180, 2955));
       await drag([await on(4180, 2955), await on(4180, 3055)], META);
       assert.ok((await item(arrow.id)).y2 > 2990);
-      // An end is taken off, and put on something else.
+      // Its end is dragged to another item, and then to an empty place.
       const {x1, y1, x2, y2} = await item(arrow.id);
       await click(await on((x1 + x2) / 2, (y1 + y2) / 2));
       assert.equal(await count('.wb-handle'), 2);
@@ -332,7 +345,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       await drag([await on((await item(arrow.id)).x2, (await item(arrow.id)).y2), await on(3950, 3300)]);
       assert.partialDeepStrictEqual(await item(arrow.id), {x2: 3950, y2: 3300});
       assert.equal('to' in await item(arrow.id), false);
-      // What held it is gone, and it stays where it was.
+      // When the item at its start is deleted, it stays in place.
       const before = await item(arrow.id);
       await click(await on(3680, 2955));
       await key('Backspace');
@@ -341,7 +354,19 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.deepEqual([after.x1, after.y1], [before.x1, before.y1]);
     },
 
-    async 'things line up'() {
+    async 'arrows stay attached to a text while it is replaced'() {
+      await open([words('t', 3800, 2900, 'Before'), line('l', 3600, 2912, 3790, 2912, {arrow: true, to: {id: 't', x: 0, y: 0.5}})]);
+      await twice(await on(3820, 2912));
+      await evaluate('document.querySelector(".wb-field").select()');
+      await key('Backspace');
+      await until(all => all.length === 1, 'the text is saved as removed');
+      await type('After');
+      await key('Escape');
+      const all = await until(all => all.length === 2, 'the text');
+      assert.deepEqual([all[0].text, all[1].to?.id], ['After', 't']);
+    },
+
+    async 'dragged items snap to others'() {
       await open([box('a', 3600, 2800, 160, 110), box('b', 3700, 3100, 160, 110)]);
       await drag([await on(3780, 3155), await on(3740, 3160), await on(3684, 3163)], 0, true);
       assert.ok((await evaluate('document.querySelector(".wb-guide").getAttribute("d")')).startsWith('M3600'));
@@ -349,7 +374,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       await settle();
       assert.partialDeepStrictEqual(await item('b'), {x: 3600, y: 3108});
       assert.equal(await evaluate('document.querySelector(".wb-guide").getAttribute("d")'), '');
-      // With ⌘ they do not, with ⇧ they go straight, and with ⌥ a copy goes.
+      // ⌘ turns snapping off, ⇧ keeps to one axis, and ⌥ drags a copy.
       await drag([await on(3680, 3163), await on(3684, 3163)], META);
       assert.equal((await item('b')).x, 3604);
       await drag([await on(3680, 3163), await on(3900, 3180)], SHIFT);
@@ -359,11 +384,11 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.equal((await item('b')).y, 3108);
     },
 
-    async 'several things are picked out, moved and made larger together'() {
+    async 'several items are selected, moved and scaled together'() {
       await open([box('a', 3700, 2800, 100, 100, {fill: 'solid'}), note('n', 3900, 2800), words('t', 3700, 3050, 'Some words'), line('l', 4300, 2800, 4300, 3000)]);
       await drag([await on(3650, 2750), await on(3950, 2850)]);
       assert.equal(await count('.wb-handle'), 4);
-      // One more with ⇧, and one less.
+      // ⇧ and a click add an item to the selection, or remove one.
       await click(await on(3730, 3062), {modifiers: SHIFT});
       await click(await on(4000, 2900), {modifiers: SHIFT});
       await drag([await on(3750, 2850), await on(3750, 2870)], META);
@@ -381,7 +406,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.equal((await items())[0].width, 100);
     },
 
-    async 'things are copied, cut and pasted'() {
+    async 'items are copied, cut and pasted'() {
       await open([box('a', 3700, 2800, 100, 100, {fill: 'solid', text: 'Copied'}), note('n', 3900, 2800, {text: 'Note'}), line('l', 3800, 2850, 3900, 2850, {arrow: true, from: {id: 'a', x: 1, y: 0.5}, to: {id: 'n', x: 0, y: 0.5}})], []);
       await press('Board 1');
       await key('a', META);
@@ -394,15 +419,15 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       const [a, n, l] = all.slice(3);
       near(a.x + (n.x + n.width - a.x) / 2, 4000, 2, 'the middle of what was pasted');
       assert.deepEqual([l.from.id, l.to.id], [a.id, n.id]);
-      // What was pasted is picked out.
+      // The pasted items are selected.
       await edit('cut');
       assert.equal((await items()).length, 3);
-      // On another board.
+      // They can be pasted on another board.
       await press('Board 2');
       await mouse('mouseMoved', await on(4000, 3000));
       await edit('paste');
       assert.equal((await until(found => found.length === 3, 'pasted on another board'))[0].text, 'Copied');
-      // The same twice is not one on top of the other.
+      // A second copy is not placed exactly on the first.
       await edit('paste');
       const twiceNow = await until(found => found.length === 6, 'pasted twice');
       assert.notDeepEqual([twiceNow[0].x, twiceNow[0].y], [twiceNow[3].x, twiceNow[3].y]);
@@ -421,8 +446,8 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       await paste(picture());
       const [, , shot] = await until(all => all.length === 3, 'a picture');
       assert.partialDeepStrictEqual(shot, {kind: 'capture', url: '', width: 4, height: 4});
-      await wait('Array.from(document.images).some(image => image.src.endsWith(' + JSON.stringify(shot.image) + ') && image.naturalWidth === 2)');
-      // What is no web address is only text, and a page cannot bring in just anything.
+      await shown('b1', shot.image);
+      // Other addresses are pasted as text, and invalid items are ignored.
       await paste('clip.setData("text/plain", "javascript:alert(1)")');
       assert.equal((await until(all => all.length === 4, 'text again'))[3].kind, 'text');
       await paste('clip.setData("application/x-yozora-board", JSON.stringify({board: "../up", items: [{id: "x", kind: "link", x: 0, y: 0, url: "file:///etc"}]}))');
@@ -436,14 +461,40 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       const dropped = (await until(all => all.length === 5, 'dropped'))[4];
       assert.equal(dropped.url, 'https://example.org/');
       near(dropped.x + dropped.width / 2, 3700, 1, 'where it was dropped');
-      // The Finder copies a picture with its name. A spreadsheet copies words with a picture of them.
+      // The Finder adds the file name to a picture, and a spreadsheet a picture to its text.
       await paste('clip.setData("text/plain", "Holiday 1.png");' + picture('Holiday 1.png'));
       await paste('clip.setData("text/plain", "One\\tTwo");' + picture());
       const last = (await until(all => all.length === 7, 'both')).slice(-2);
       assert.partialDeepStrictEqual(last, [{kind: 'capture', width: 4}, {kind: 'text', text: 'One\tTwo'}]);
     },
 
-    async 'an emoji that is cut in two does not keep a board from being saved'() {
+    async 'pictures are copied with their items and boards'() {
+      await open([], [{id: 'lost', kind: 'capture', x: 3700, y: 2600, width: 40, height: 40, image: 'lost.png', url: '', title: ''}]);
+      const captures = async () => (await until(all => all.some(({image}) => image && image !== 'lost.png'), 'the picture'))
+        .filter(({image}) => image !== 'lost.png');
+      await mouse('mouseMoved', await on(4000, 3000));
+      await paste(picture());
+      const [{image}] = await captures();
+      await key('a', META);
+      await edit('copy');
+      // The copy has a file of its own. The item without a file is left out.
+      await press('Board 1');
+      await mouse('mouseMoved', await on(4000, 3000));
+      await edit('paste');
+      const [copy, ...others] = await captures();
+      assert.equal(others.length, 0);
+      assert.notEqual(copy.image, image);
+      await shown('b1', copy.image);
+      await wait('document.querySelector(".wb-said")?.textContent === "It could not be copied"');
+      // A duplicated board has copies of the files, and of the item without one.
+      await choose(1, 'Duplicate');
+      await wait('document.querySelectorAll(".wb-tab").length === 3');
+      await captures();
+      assert.equal((await items()).length, 2);
+      await shown(await evaluate('location.hash.slice(1)'), image);
+    },
+
+    async 'text is never cut in the middle of an emoji'() {
       await open([]);
       await mouse('mouseMoved', await on(4000, 3000));
       const long = 'a'.repeat(19_999);
@@ -461,7 +512,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.equal(await count('.wb-unsaved'), 0);
     },
 
-    async 'a picture that takes a moment does not get in the way'() {
+    async 'a picture that arrives late does not interrupt typing or dragging'() {
       await open([box('a', 3900, 2900, 160, 110)]);
       const develop = async () => {
         await evaluate('develop()');
@@ -475,7 +526,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       await type(' two');
       await key('Escape');
       assert.partialDeepStrictEqual(await until(all => all[0].text === 'One two', 'the text'), [{id: 'a'}, {kind: 'capture'}]);
-      // They are two steps, and what was typed was the last of them.
+      // The picture and the text have an undo step each, the text the later one.
       await key('z', META);
       assert.deepEqual((await items()).map(({kind, text}) => [kind, text]), [['rect', undefined], ['capture', undefined]]);
       await key('z', META);
@@ -493,46 +544,40 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.equal((await items()).length, 1);
     },
 
-    async 'a picture that takes a moment gets onto its board, whatever is open by then'() {
+    async 'a picture that arrives late is added to the board it was pasted on'() {
       await open([box('a', 3900, 2900, 160, 110)], []);
       const go = async index => {
         await click(await middle(index, '.wb-tab-button'));
         await wait(`location.hash === '#b${index + 1}'`);
       };
-      const arrived = async count => {
-        for (let tries = 0; tries < 80; ++tries) {
-          if ((await file()).items.filter(({kind}) => kind === 'capture').length === count) return settle();
-          await delay(25);
-        }
-        assert.fail('the picture is not on its board: ' + JSON.stringify((await file()).items));
-      };
-      // The board was left and opened again: the picture is seen at once, and can be undone.
+      const arrived = () => until(all => all.some(({kind}) => kind === 'capture'), 'the picture', async () => (await file()).items).then(settle);
+      // The board was closed and opened again. The picture appears and can be undone.
       await go(0);
       await slowly();
       await go(1);
       await go(0);
       await evaluate('develop()');
-      await arrived(1);
+      await arrived();
       assert.equal(await count('.wb-picture'), 1);
       assert.equal(await hidden('.wb-frame'), false);
       await key('z', META);
       assert.deepEqual([(await items()).length, await count('.wb-picture')], [1, 0]);
-      // The board is closed, and was changed in another window.
+      // The board is closed and was changed in another window.
       await slowly();
       await go(1);
       await elsewhere('board => { board.items[0].y = 2700; }');
       await comeBack();
       await evaluate('develop()');
-      await arrived(1);
+      await arrived();
       assert.equal((await file()).items[0].y, 2700);
       await go(0);
       assert.equal(await count('.wb-picture'), 1);
-      // One that cannot be read: that is said where it can be seen.
+      // A picture that cannot be read is reported on the open board.
       await slowly(`clip.items.add(new File([new Uint8Array(8)], 'x.png', {type: 'image/png'}));`);
       await go(1);
       await evaluate('develop()');
       await wait('document.querySelector(".wb-said")?.textContent === "It could not be copied"');
-      // The board is gone. Nothing is left behind of the picture either.
+      // The board was deleted. The picture is not written to disk.
       await go(0);
       await slowly();
       const before = await sent('picture');
@@ -545,29 +590,30 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.equal(await file(), null);
     },
 
-    async 'a long picture is kept, and as sharp as there is room for'() {
+    async 'a very long picture is stored in the highest resolution that fits'() {
       const long = (width, height) => paste(`
         const canvas = document.createElement('canvas');
         [canvas.width, canvas.height] = [${width}, ${height}];
         canvas.getContext('2d').fillRect(0, 0, ${width}, ${height});
         const bytes = Uint8Array.from(atob(canvas.toDataURL().split(',')[1]), c => c.charCodeAt(0));
         clip.items.add(new File([bytes], 'long.png', {type: 'image/png'}));`);
-      const sizes = 'JSON.stringify(Array.from(document.querySelectorAll(".wb-picture"), img => [img.naturalWidth, img.naturalHeight]))';
+      const sizes = wanted => until(found => found === wanted, 'the sizes of the pictures', () => evaluate(
+          'JSON.stringify(Array.from(document.querySelectorAll(".wb-picture"), img => [img.naturalWidth, img.naturalHeight]))'));
       await open([]);
-      // A page from top to bottom: its words can still be read.
+      // A screenshot of a whole page, in which text stays readable.
       await long(1200, 8000);
-      await wait(sizes + ' === "[[1162,7746]]"');
+      await sizes('[[1162,7746]]');
       await long(100, 60_000);
-      await wait(sizes + ' === "[[1162,7746],[27,16000]]"');
+      await sizes('[[1162,7746],[27,16000]]');
       assert.equal(await count('.wb-said'), 0);
     },
 
-    async 'every step is undone, and typing is one'() {
+    async 'every change can be undone, and typing is one step'() {
       await open([box('a', 3900, 2900, 160, 110)]);
       const first = await items();
       await twice(await on(3980, 2955));
       for (const letter of 'Label') await type(letter);
-      await until(all => all[0].text === 'Label', 'what is typed is kept while it is typed');
+      await until(all => all[0].text === 'Label', 'the text is saved during typing');
       await key('Escape');
       for (let i = 0; i < 5; ++i) await key('ArrowRight');
       await key('ArrowDown', SHIFT);
@@ -581,7 +627,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.partialDeepStrictEqual(await item('a'), {x: 3905, y: 2910, text: 'Label'});
       await key('z', META | SHIFT);
       assert.partialDeepStrictEqual(await item('a'), {x: 3905});
-      // Given up half way, a drag never was.
+      // Escape cancels a drag, which then changes nothing.
       await drag([await on(3980, 2965), await on(4100, 3100)], 0, true);
       await key('Escape');
       await mouse('mouseReleased', await on(4100, 3100));
@@ -590,7 +636,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.equal(await evaluate('document.querySelector("button[aria-label^=Redo]").disabled'), true);
     },
 
-    async 'lines are drawn and rubbed out'() {
+    async 'strokes are drawn and erased'() {
       await open([]);
       await key('p');
       const wave = Array.from({length: 24}, (_, i) => [300 + i * 13, 300 + Math.sin(i / 2.5) * 40]);
@@ -599,7 +645,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       const [stroke] = await until(all => all.length === 2, 'two lines');
       assert.equal(stroke.widths.length * 2, stroke.points.length);
       assert.ok(stroke.points.length > 30, 'its points: ' + stroke.points.length);
-      // The pen stays in the hand, until another tool is taken.
+      // The pen stays selected after a stroke.
       assert.equal(await evaluate('document.querySelector("button[title$=\'(P)\']").getAttribute("aria-pressed")'), 'true');
       await key('e');
       await drag([[400, 200], [400, 370]], 0, true);
@@ -610,12 +656,12 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.equal(await evaluate('document.querySelector("button[title$=\'(V)\']").getAttribute("aria-pressed")'), 'true');
     },
 
-    async 'a line drawn by hand is whole, however long it gets'() {
+    async 'a very long stroke is thinned out and not cut off'() {
       await open([]);
       await key('p');
       await mouse('mouseMoved', [300, 300]);
       await mouse('mousePressed', [300, 300]);
-      // More places than one line can have, as many at a time as a busy page gets.
+      // More points than a stroke can store, in batches as large as a busy page gets.
       await evaluate(`{
         const move = (index, more) => new PointerEvent('pointermove', {
           pointerId: 1, buttons: 1, bubbles: true, clientX: 300 + index / 48, clientY: 400 + 90 * Math.sin(index / 4), ...more});
@@ -631,13 +677,13 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.deepEqual([start.map(Math.round), end.map(Math.round)], [[300, 300], [820, 400]]);
     },
 
-    async 'what is drawn far out comes back as it was drawn'() {
+    async 'items at the edge of the board stay on it'() {
       await open([box('a', 3900, 2900, 160, 110)]);
       const view = await rect('.wb-view');
       const center = [view.x + view.width / 2, view.y + view.height / 2];
       for (let i = 0; i < 8; ++i) await wheel(center, 0, 500, 2);
       for (let i = 0; i < 12; ++i) await wheel(center, 9000, 9000);
-      // The view goes as far as the board does, and what is drawn no farther.
+      // The view can be moved to the corner of the board, where drawing stops.
       assert.deepEqual((await on(54_000, 53_000)).map(Math.round), center.map(Math.round));
       const from = center.map(at => at - 200);
       for (const [name, by] of [['p', 300], ['r', 330], ['a', 360]]) {
@@ -648,7 +694,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       const [, stroke, shape, arrow] = await until(all => all.length === 4, 'what was drawn');
       assert.deepEqual([Math.max(...stroke.points), arrow.x2, arrow.y2], [54_000, 54_000, 53_000]);
       assert.deepEqual([shape.x + shape.width, shape.y + shape.height], [54_000, 53_000]);
-      // Something put down at the end of the board is all on it.
+      // A note that is placed at the corner is moved inside.
       await key('n');
       await click(center);
       await type('Far out');
@@ -656,7 +702,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.partialDeepStrictEqual((await until(all => all.length === 5, 'the note'))[4], {x: 53_800, y: 52_840});
     },
 
-    async 'what is drawn from near is kept with no finer numbers than are read again'() {
+    async 'positions are stored with the precision they are read with'() {
       await open([box('a', 3900, 2900, 160, 110), note('n', 4200, 2900)]);
       await wheel(await on(3950, 2950), 0, -37, 2);
       let count = 2;
@@ -670,7 +716,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       const {to} = (await items()).find(one => one.arrow);
       assert.equal(to.id, 'a');
       assert.notEqual(to.x, 0.5);
-      // Made far smaller together, a note is as small as one can be.
+      // Items that are scaled down a lot stop at their smallest size.
       await key('a', META);
       const frame = await rect('.wb-frame');
       const corner = [frame.x + frame.width, frame.y + frame.height];
@@ -678,7 +724,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.equal((await until(all => all.find(({id}) => id === 'n').width < 200, 'the smaller note')).find(({id}) => id === 'n').width, 40);
     },
 
-    async 'the board is moved, and looked at from near and far'() {
+    async 'the view is scrolled and zoomed'() {
       await open([box('a', 3900, 2900, 160, 110)]);
       const at = await on(3900, 2900);
       await wheel(at, 0, -30, 2);
@@ -688,7 +734,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       const [x, y] = await on(3900, 2900);
       await wheel([500, 400], 40, 60);
       assert.deepEqual((await on(3900, 2900)).map(Math.round), [x - 40, y - 60].map(Math.round));
-      // Over a bar as well, where a pinch would enlarge the page otherwise.
+      // This works over a toolbar too, where a pinch would zoom the page otherwise.
       const bar = await rect('.wb-tools');
       const over = [bar.x + 40, bar.y + bar.height / 2];
       await wheel(over, -40, -60);
@@ -701,10 +747,10 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       await press('Show everything');
       assert.equal(await hidden('.wb-lost'), true);
       assert.equal((await items()).length, 1);
-      assert.equal(await sent('board'), 0, 'nothing was changed by looking');
+      assert.equal(await sent('board'), 0, 'moving the view saves nothing');
     },
 
-    async 'boards from earlier versions come up as they were'() {
+    async 'boards from earlier versions keep their appearance'() {
       const old = [
         {id: 't', kind: 'text', x: 3700, y: 2800, width: 260, height: 25, text: 'Short', color: 'ink', scale: 'm'},
         {id: 'w', kind: 'text', x: 3700, y: 2900, width: 180, height: 50, text: 'A width that it was given by hand', color: 'ink', scale: 'm'},
@@ -713,8 +759,8 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       ];
       await open(old);
       assert.equal(await count('.wb-item'), 6);
-      assert.ok((await rect('.wb-text')).width < 80, 'a text nobody gave a width is as wide as its words');
-      assert.equal(await sent('board'), 0, 'opening it changes nothing on disk');
+      assert.ok((await rect('.wb-text')).width < 80, 'a text with the old default width is as wide as its text');
+      assert.equal(await sent('board'), 0, 'opening a board does not save it');
       await click(await on(3980, 3000));
       await key('ArrowRight');
       const now = await until(all => all.find(({id}) => id === 'n').x === 3901, 'the note moved');
@@ -722,7 +768,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.equal(now.find(({id}) => id === 'w').width, 180);
     },
 
-    async 'what is put on a board from elsewhere is kept with what is typed'() {
+    async 'items added by the browser are merged while text is being typed'() {
       await open([box('a', 3900, 2900, 160, 110)]);
       await twice(await on(3980, 2955));
       await type('One');
@@ -735,44 +781,44 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.equal(await count('.wb-unsaved'), 0);
       await key('Escape');
       assert.equal(await count('.wb-item'), 2);
-      // The page is looked at again after something came: it is there, and nothing else has moved.
+      // An added item appears when the page gets the focus, and the view stays in place.
       const place = await on(3900, 2900);
       await elsewhere(put(card('more', 4200, 3000)));
       await evaluate('window.dispatchEvent(new Event("focus"))');
       await wait('document.querySelectorAll(".wb-item").length === 3');
       assert.deepEqual(await on(3900, 2900), place);
-      // Something that was changed there and here is never written over.
+      // An item that was changed in both places is not overwritten.
       const disk = await evaluate('localStorage.boards');
       await elsewhere('board => board.items[0].x = 3000');
       await key('a', META);
       await key('ArrowRight');
       await wait('!!document.querySelector(".wb-unsaved[role=alert]")');
       assert.equal((await item('a')).x, 3000);
-      // The warning goes once it can be saved again.
+      // The warning disappears once saving works again.
       await evaluate('localStorage.boards = ' + JSON.stringify(disk));
       await key('ArrowRight');
       await wait('!document.querySelector(".wb-unsaved")');
       assert.equal((await item('a')).x, 3902);
     },
 
-    async 'typing goes on after the board was changed in another window'() {
+    async 'typing continues after a change in another window'() {
       await open([box('a', 3900, 2900, 160, 110), box('b', 4200, 2900, 160, 110)]);
       await twice(await on(3980, 2955));
       await type('One');
       await until(all => all[0].text === 'One', 'the first word');
-      // A page that was put on the board is there at once.
+      // An added card appears at once.
       await elsewhere(put(card('card', 4200, 3200)));
       await comeBack();
-      assert.equal(await count('.wb-item'), 3, 'what is shown with a page');
+      assert.equal(await count('.wb-item'), 3, 'the items with the card');
       assert.equal(await count('.wb-field'), 1);
-      // What was moved is where it was moved to, and nothing of it is lost.
+      // Items that the other window moved keep their new positions.
       await elsewhere('board => { board.items[1].x = 4300; board.items[0].y = 2950; }');
       await comeBack();
       await type(' two');
       const now = await until(all => all.find(({id}) => id === 'a').text === 'One two', 'the second word');
       assert.deepEqual(now.map(({id, x, y}) => [id, x, y]), [['a', 3900, 2950], ['b', 4300, 2900], ['card', 4200, 3200]]);
       assert.equal(await count('.wb-unsaved'), 0);
-      // Nor what was typed only a moment ago.
+      // Text that was not saved yet is not lost.
       await evaluate(`{
         document.execCommand('insertText', false, ', three');
         ${changed('board => { board.items[1].x = 4400; }')}
@@ -782,13 +828,13 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       const last = await until(all => all.find(({id}) => id === 'a').text === 'One two, three!', 'the third word');
       assert.equal(last.find(({id}) => id === 'b').x, 4400);
       assert.equal(await count('.wb-unsaved'), 0);
-      // What was typed there, or taken away, is not written over by what is typed here.
+      // Typing ends if the other window changed or deleted the same text.
       await elsewhere('board => { board.items[0].text = "Three"; }');
       await comeBack();
       assert.equal(await count('.wb-field'), 0);
       await twice(await on(3980, 3005));
       await type('Four');
-      await until(all => /^T.*Four/.test(all[0].text), 'the words from there and from here');
+      await until(all => /^T.*Four/.test(all[0].text), 'the text of both windows');
       await elsewhere('board => board.items.shift()');
       await comeBack();
       assert.equal(await count('.wb-field'), 0);
@@ -798,13 +844,13 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.equal(await count('.wb-item'), 2);
     },
 
-    async 'undoing takes away nothing that came from elsewhere'() {
+    async 'undo does not remove items that another window added'() {
       await open([box('a', 3900, 2900, 160, 110)], []);
       await press('Board 1');
       await click(await on(3980, 2955));
       await key('ArrowRight');
       await until(all => all[0].x === 3901, 'the move');
-      // It comes while another board is open, and while this one is.
+      // The first is added while another board is open, the second while this one is.
       await press('Board 2');
       await elsewhere(put(card('first', 4200, 2900)));
       await comeBack();
@@ -818,11 +864,11 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       }
     },
 
-    async 'what could not be saved is saved as soon as it can be'() {
+    async 'a failed save is retried'() {
       await open([box('a', 3900, 2900, 160, 110)]);
       const full = on => evaluate('globalThis.rejectWrite = ' + on);
       const unsaved = () => wait('!!document.querySelector(".wb-unsaved")');
-      // Something came from elsewhere, and there is no room on the disk just when both are put together.
+      // Another window added an item, and writing the merged board fails.
       await elsewhere(put(card('card', 4200, 2900)));
       await full(true);
       await click(await on(3980, 2955));
@@ -832,7 +878,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       await key('ArrowRight');
       assert.deepEqual((await until(all => all[0].x === 3902, 'the next change')).map(({id}) => id), ['a', 'card']);
       assert.equal(await count('.wb-unsaved'), 0);
-      // Without another change it is when the page is looked at again.
+      // Without another change the save is retried when the page gets the focus.
       await full(true);
       await key('ArrowRight');
       await unsaved();
@@ -842,9 +888,8 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.equal(await count('.wb-unsaved'), 0);
     },
 
-    async 'a board that got too full in two places is saved once something is taken off it'() {
-      await open(Array.from({length: 1999}, (_, index) =>
-        box('b' + index, 3000 + index % 50 * 40, 2000 + Math.floor(index / 50) * 40, 30, 30)));
+    async 'a board that two windows filled up is saved once an item is deleted'() {
+      await open(many(1999));
       await elsewhere(put(card('card', 5200, 2000)));
       await key('n');
       await click([300, 300]);
@@ -858,10 +903,8 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       await wait('!document.querySelector(".wb-unsaved")');
     },
 
-    async 'nothing on a full board is lost to what is put on it from elsewhere'() {
-      const many = count => Array.from({length: count}, (_, index) =>
-        box('b' + index, 3000 + index % 50 * 40, 2000 + Math.floor(index / 50) * 40, 30, 30));
-      // What was taken off it comes back.
+    async 'a full board loses no items when another window adds one'() {
+      // A deleted item can still be restored.
       await open(many(2000));
       await click(await on(4000, 2815));
       await key('Backspace');
@@ -871,7 +914,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       await key('z', META);
       assert.equal((await until(all => all.length === 2001, 'all of them and one more')).at(-1).id, 'card');
       assert.equal(await count('.wb-item'), 2001);
-      // The last that it has room for is still being typed.
+      // The last item that fits is still being typed when the other one is added.
       await open(many(1999));
       await key('t');
       await click([300, 300]);
@@ -880,21 +923,21 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       await type('The last');
       await key('Escape');
       assert.partialDeepStrictEqual((await until(all => all.length === 2001, 'both')).slice(-2), [{id: 'card'}, {text: 'The last'}]);
-      // That is all: nothing more is put on it here.
+      // After that nothing more can be added.
       await key('n');
       await click([500, 300]);
       await wait('document.body.innerText.includes("Nothing more fits on it.")');
-      // And all of it is there when the board is opened again.
+      // All items are still there when the board is opened again.
       await open(await items());
       assert.equal(await count('.wb-item'), 2001);
     },
 
-    async 'a text that is written anew stays where it is among the others'() {
+    async 'a text that is replaced keeps its place in the stacking order'() {
       await open([words('t', 3800, 2900, 'Before'), box('b', 3700, 3000, 160, 110)]);
       await twice(await on(3820, 2912));
       await evaluate('document.querySelector(".wb-field").select()');
       await key('Backspace');
-      await until(all => all.length === 1, 'nothing is kept of an empty text');
+      await until(all => all.length === 1, 'the empty text is not stored');
       await type('After');
       assert.deepEqual((await until(all => all.length === 2, 'the text')).map(({id}) => id), ['t', 'b']);
       await key('Escape');
@@ -903,7 +946,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.partialDeepStrictEqual(await items(), [{id: 't', text: 'Before'}, {id: 'b'}]);
     },
 
-    async 'boards are named, copied and deleted from their tabs'() {
+    async 'boards are renamed, duplicated and deleted from their tabs'() {
       await open([box('a', 3900, 2900, 160, 110)], []);
       assert.deepEqual(await tabs(), ['Board 1', 'Board 2']);
       await choose(0, 'Duplicate');
@@ -914,7 +957,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       await type('  My   plan ');
       await key('Enter');
       assert.equal(await current(), 'My plan');
-      // One with nothing on it goes without a question.
+      // An empty board is deleted without a confirmation.
       await choose(1, 'Delete');
       await wait('document.querySelectorAll(".wb-tab").length === 2');
       assert.deepEqual(await tabs(), ['Board 1', 'My plan']);
@@ -925,7 +968,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.match(await evaluate('asked'), /My plan/);
       assert.equal(await current(), 'Board 1');
       assert.equal(await count('.wb-item'), 1);
-      // One that never could be written is only here, and goes as well.
+      // So is a board that could never be saved.
       await evaluate('globalThis.rejectWrite = true');
       await click(await middle(0, '.wb-tab-new'));
       await wait('!!document.querySelector(".wb-unsaved")');
@@ -935,7 +978,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.equal(await count('.wb-unsaved'), 0);
     },
 
-    async 'a board that is deleted does not come back with what was still to be written'() {
+    async 'a save that is waiting does not bring back a deleted board'() {
       await open([box('a', 3900, 2900, 160, 110)], []);
       await evaluate('window.confirm = () => true');
       const gone = async index => {
@@ -947,13 +990,13 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
         await wait('document.querySelectorAll(".wb-tab").length === 1');
         await delay(60);
         assert.deepEqual(await evaluate('JSON.parse(localStorage.boards).map(text => JSON.parse(text).id)'), ['b2']);
-        // Nor is there anything to ask about when the window is closed.
+        // Closing the window does not warn of unsaved changes.
         assert.equal(await evaluate('window.dispatchEvent(new Event("beforeunload", {cancelable: true}))'), true);
       };
       await press('Board 1');
       await click(await on(3980, 2955));
       await gone(0);
-      // One that could never be written before.
+      // The same for a board that could never be saved.
       await evaluate('globalThis.rejectWrite = true');
       await click(await middle(0, '.wb-tab-new'));
       await key('r');
@@ -963,14 +1006,26 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       await gone(1);
     },
 
-    async 'nothing gets in the way of a name that is typed, nor that in the way of anything'() {
+    async 'a board that another window renamed keeps that name'() {
+      await open([], []);
+      await twice(await middle(0));
+      await elsewhere('board => { board.name = "Trips"; }');
+      await comeBack();
+      // The name field is still open, and nothing was typed in it.
+      assert.equal(await count('.wb-tab-name'), 1);
+      await key('Enter');
+      assert.deepEqual(await tabs(), ['Trips', 'Board 2']);
+      assert.equal((await file()).name, 'Trips');
+    },
+
+    async 'a name that is being typed is kept when something else is clicked'() {
       await open([], [], []);
       const wide = () => evaluate('Array.from(document.querySelectorAll(".wb-tab, .wb-tab-new"), tab => Math.round(tab.getBoundingClientRect().right))');
       const places = await wide();
       await twice(await middle(1));
       assert.equal(await count('.wb-tab-name'), 1);
       assert.deepEqual(await wide(), places);
-      // What is clicked while a name is typed is done, and the name is kept.
+      // The click also does what it does otherwise.
       await type('Plans');
       await click(await middle(2));
       assert.deepEqual([await count('.wb-tab-name'), await current()], [0, 'Board 3']);
@@ -980,32 +1035,28 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       await click(await middle(0, '.wb-tab-new'));
       assert.deepEqual(await tabs(), ['Ideas', 'Plans', 'Board 3', 'Untitled Whiteboard']);
       assert.equal(await current(), 'Untitled Whiteboard');
-      // Given up, nothing of it is kept.
+      // Escape discards the name.
       await twice(await middle(2));
       await type('Nothing');
       await key('Escape');
       assert.equal((await tabs())[2], 'Board 3');
-      // A menu is still good when something was changed while it was open.
+      // An open menu still works after another window changed the board.
       await click(await middle(2, '.wb-tab-menu'));
       await elsewhere('board => { board.name = "Trips"; }', 'b3');
       await comeBack();
       await chooseFrom('Rename…');
       assert.equal(await evaluate('document.querySelector(".wb-tab-name").value'), 'Trips');
       await key('Enter');
-      // The keyboard is the board's after all this.
+      // Afterwards the board has the keyboard again.
       await key('r');
       assert.equal(await evaluate('document.querySelector(".wb-view").dataset.tool'), 'rect');
     },
 
-    async 'a menu opens where the pointer is'() {
+    async 'the context menu opens at the pointer'() {
       await open([box('a', 3900, 2900, 160, 110)]);
-      const right = async point => {
-        for (const type of ['mousePressed', 'mouseReleased']) await mouse(type, point, {button: 'right', buttons: type === 'mousePressed' ? 2 : 0});
-        await settle();
-      };
       const choices = () => evaluate('Array.from(document.querySelectorAll(".wb-menu button"), b => b.textContent)');
       const point = await on(3980, 2955);
-      await right(point);
+      await rightClick(point);
       assert.deepEqual(await choices(), ['Cut', 'Copy', 'Paste', 'Duplicate', 'Bring to front', 'Send to back', 'Delete']);
       const menu = await rect('.wb-menu');
       near(menu.x, point[0], 1, 'its left edge');
@@ -1014,19 +1065,19 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.equal((await items()).length, 2);
       assert.equal(await count('.wb-menu'), 0);
       const [, copy] = await items();
-      await right(await on(copy.x + 80, copy.y + 55));
+      await rightClick(await on(copy.x + 80, copy.y + 55));
       await chooseFrom('Cut');
       assert.equal((await items()).length, 1);
       await edit('paste');
-      await until(all => all.length === 2 && all[1].width === 160, 'what was cut is on the clipboard');
-      await right(await on(3600, 2600));
+      await until(all => all.length === 2 && all[1].width === 160, 'the pasted shape');
+      await rightClick(await on(3600, 2600));
       assert.deepEqual(await choices(), ['Paste', 'Select all', 'Show everything']);
       await chooseFrom('Paste');
       assert.equal(await sent('paste'), 1);
       await key('Escape');
     },
 
-    async 'a picture of the board has the lines that are on the board'() {
+    async 'exported text has the same lines as on the board'() {
       await open([
         words('t', 3700, 2800, 'abc\tx\na\tx'),
         words('r', 3700, 2900, 'שלום עולם וכל השאר', {width: 90, hug: undefined}),
@@ -1038,7 +1089,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
         return Array.from(svg.matchAll(/<text x="([\\d.]+)".*?<\\/text>/g), ([text, x]) =>
           ({x: Number(x), lines: Array.from(text.matchAll(/>([^<>]+)<\\/tspan>/g), ([, line]) => line)}));
       })`);
-      // A drawing has no tabs. With spaces for them what is below each other stays so.
+      // SVG has no tab stops. Spaces keep the columns aligned.
       const [first, second] = texts[0].lines.map(line => line.match(/^\w+( +)x$/)[1].length);
       assert.ok(second > first, first + ' and ' + second);
       const shown = await evaluate('Array.from(document.querySelectorAll(".wb-text"), text => Math.round(text.offsetHeight / 25.2))');
@@ -1047,7 +1098,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.deepEqual(texts.map(({x}) => x), [32, 122, 32]);
     },
 
-    async 'the look of things is changed'() {
+    async 'the style of items is changed'() {
       await open([box('a', 3900, 2900, 160, 110), note('n', 3600, 2900, {text: 'Note'})]);
       await click(await on(3980, 2955));
       await press('Red');
@@ -1058,7 +1109,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       await press('Blue');
       await press('Large text');
       assert.partialDeepStrictEqual(await item('n'), {color: '#5aa9ff', scale: 'l'});
-      // The next shape looks like the last, and the next note like the last note.
+      // New shapes take the last style, and new notes that of the last note.
       await key('o');
       await click(await on(4000, 3200));
       await key('n');
@@ -1068,7 +1119,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       const [, , ellipse, second] = await until(all => all.length === 4, 'two more');
       assert.partialDeepStrictEqual(ellipse, {kind: 'ellipse', color: '#ff6b6b', fill: 'solid', size: 8});
       assert.partialDeepStrictEqual(second, {kind: 'note', color: '#5aa9ff'});
-      // While something is typed as well, and typing goes on.
+      // The style can be changed during typing.
       await twice(await on(4000, 3200));
       await type('Round');
       await press('Small text');
@@ -1077,10 +1128,29 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.partialDeepStrictEqual((await items())[2], {text: 'Round one', scale: 's'});
     },
 
-    async 'a board in a tab that was not in front yet is seen as a whole'() {
+    async 'closed boards are freed from memory'() {
+      await open([box('a', 3900, 2900, 160, 110)], []);
+      for (let i = 0; i < 3; ++i) {
+        await press('Board 1');
+        await click(await on(3980, 2955));
+        await key('ArrowRight');
+        await rightClick(await on(3980, 2955));
+        await key('Escape');
+        await press('Board 2');
+      }
+      await tab('HeapProfiler.collectGarbage');
+      const {result: {objectId: prototypeObjectId}} = await tab('Runtime.evaluate',
+          {expression: `import('./board_view.js').then(({BoardView}) => BoardView.prototype)`, awaitPromise: true});
+      const {objects: {objectId}} = await tab('Runtime.queryObjects', {prototypeObjectId});
+      const {result: {value}} = await tab('Runtime.callFunctionOn',
+          {objectId, functionDeclaration: 'function() { return this.length; }', returnByValue: true});
+      assert.equal(value, 1);
+    },
+
+    async 'a board opened in a background tab is fitted to the view later'() {
       await open([box('a', 3900, 2900, 160, 110)], []);
       const page = display => evaluate(`document.querySelector('.wb-page').style.display = '${display}'`);
-      // Such a tab has no size.
+      // A tab that was never in front has no size.
       await page('none');
       await press('Board 1');
       await page('');
@@ -1093,10 +1163,10 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.equal(await hidden('.wb-lost'), true);
     },
 
-    async 'the bars fit in a narrow window'() {
+    async 'the toolbars fit into a narrow window'() {
       await open([box('a', 3900, 2900, 160, 110, {text: 'Label'})]);
       for (const width of [700, 390]) {
-        await tab('Emulation.setDeviceMetricsOverride', {width, height: 700, deviceScaleFactor: 1, mobile: false});
+        await size(width, 700);
         await press('Show everything');
         await key('a', META);
         await wait('document.documentElement.scrollWidth <= innerWidth');
@@ -1106,8 +1176,8 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
         }).map(button => button.title || button.textContent)`);
         assert.deepEqual(outside, [], 'in a window ' + width + ' wide');
       }
-      // With less room than that the tools are scrolled, and the board is not.
-      await tab('Emulation.setDeviceMetricsOverride', {width: 260, height: 700, deviceScaleFactor: 1, mobile: false});
+      // In an even narrower window the tools scroll, and the board does not.
+      await size(260, 700);
       await settle();
       const [bar, before] = [await rect('.wb-tools'), await on(3900, 2900)];
       await wheel([bar.x + bar.width / 2, bar.y + bar.height / 2], 80, 0);
@@ -1117,24 +1187,22 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   };
 
   await tab('Runtime.enable');
-  // How high the tabs are depends on the font. With an even height the middle
-  // of the view is on a whole point of the board.
-  let height = 820;
-  const size = () => tab('Emulation.setDeviceMetricsOverride', {width: 1280, height, deviceScaleFactor: 1, mobile: false});
+  // The height of the tabs depends on the font. Make that of the view even, so
+  // that its centre is on a whole point of the board.
   await size();
   await open([]);
   height += await evaluate('document.querySelector(".wb-view").clientHeight % 2');
   const only = new RegExp(process.argv[2] ?? '');
   let done = 0;
   const times = [];
-  for (const [name, run] of Object.entries(parts)) {
+  for (const [name, run] of Object.entries(tests)) {
     if (!only.test(name)) continue;
     await size();
     const from = performance.now();
     try {
       await run();
       assert.deepEqual(errors, []);
-      // What the page has written is read again just as it is.
+      // Reading a stored board must not change it.
       const written = await evaluate(`import('./whiteboard.js').then(({readWhiteboard}) => JSON.parse(localStorage.boards ?? '[]')
         .map(text => JSON.parse(text)).filter(({updatedAt}) => updatedAt > 1e6).map(board => [readWhiteboard(board), board]))`);
       for (const [again, board] of written) assert.deepEqual(again, board);
@@ -1143,12 +1211,12 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
     } catch (error) {
       error.message = name + ': ' + error.message;
       if (!process.env.YOZORA_ALL) throw error;
-      // To see all that is wrong at once.
+      // Report every failure instead of stopping at the first one.
       console.log('FAILED ' + error.message.slice(0, 900) + '\n  ' + error.stack.split('\n').filter(at => at.includes('whiteboards.mjs')).slice(0, 2).join('\n  '));
       errors.length = 0;
       process.exitCode = 1;
     }
   }
   if (process.env.YOZORA_ALL) console.log(times.join('\n'));
-  console.log('Passed ' + done + ' parts of drawing, typing and dragging on whiteboards.');
+  console.log('Passed ' + done + ' whiteboard tests.');
 });

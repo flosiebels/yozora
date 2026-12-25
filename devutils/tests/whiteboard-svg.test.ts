@@ -25,7 +25,7 @@ describe('shapes that need computing', () => {
     assert.equal(shapePath('diamond', { x: 0, y: 0, width: 100, height: 60 }), 'M50 0L100 30L50 60L0 30Z');
   });
 
-  it('rounds the corners of a rectangle, no further than there is room', () => {
+  it('limits the corner radius of a rectangle to half of its shorter side', () => {
     assert.match(shapePath('rect', { x: 0, y: 0, width: 100, height: 60 }), /^M8 0H92A8 8 0 0 1 100 8V52A.*Z$/);
     assert.match(shapePath('rect', { x: 0, y: 0, width: 100, height: 6 }), /^M3 0H97A3 3 /);
   });
@@ -149,11 +149,11 @@ describe('board as an image', () => {
     assert.ok(made.includes('href="data:image/png;base64,AAAA"'));
   });
 
-  it('sets the text of a shape in its middle, in letters that can be read on it', () => {
+  it('centres the text of a shape, in a colour that is readable on its fill', () => {
     const shape = { id: 'r', kind: 'rect', x: 0, y: 0, width: 200, height: 100, color: '#5aa9ff', size: 4, text: 'Label' };
     const lettering = (more: object) =>
       picture([{ ...shape, ...more } as BoardItem])?.svg.match(/<text .*?>/)?.[0] ?? '';
-    // Moved by the margin of 32 points.
+    // Moved by the margin of 32.
     assert.match(lettering({ fill: 'none' }), /x="132" .* fill="#111111" text-anchor="middle"/);
     assert.match(lettering({ fill: 'solid' }), /fill="#1d1d1f"/);
     assert.match(lettering({ fill: 'solid', color: 'ink' }), /fill="#ffffff"/);
@@ -161,7 +161,7 @@ describe('board as an image', () => {
     assert.equal(lettering({ fill: 'none', text: undefined }), '');
   });
 
-  it('begins lines that are read from the right on the right', () => {
+  it('starts right-to-left paragraphs on the right', () => {
     const made = picture([
       {
         id: 't',
@@ -180,7 +180,7 @@ describe('board as an image', () => {
         [['232', '51.4', true, 1], ['32', '76.6', false, 2], ['232', '127', true, 1]]);
   });
 
-  it('shows that a title goes on where its card ends', () => {
+  it('ends a title that is too long for its card with an ellipsis', () => {
     const card = { id: 'k', kind: 'link', x: 0, y: 0, width: 280, url: 'https://example.com/' } as const;
     const title = (words: string) => picture([{ ...card, title: words }])?.svg.match(/>([^<]*)<\/tspan>/)?.[1];
     assert.equal(title('A title of more than twenty letters'), 'A title of more than…');
@@ -265,8 +265,8 @@ describe('board as an image', () => {
   });
 });
 
-describe('letters', () => {
-  it('are whole however many characters make one: a family emoji, a flag, a letter with its accent', () => {
+describe('splitting text', () => {
+  it('treats a grapheme as one character: a family emoji, a flag, a letter with its accent', () => {
     assert.deepEqual(lettersOf('a👨‍👩‍👧🇩🇪e\u0301'), ['a', '👨‍👩‍👧', '🇩🇪', 'e\u0301']);
     assert.deepEqual(lettersOf(''), []);
   });

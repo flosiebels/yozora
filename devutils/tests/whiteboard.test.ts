@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
 import {
+  addedSince,
   allowedMove,
   BOARD_COLORS,
   type BoardItem,
@@ -12,19 +13,18 @@ import {
   boundsOf,
   boundsOfAll,
   broughtIn,
-  captureRect,
   copiesOf,
   cut,
   dragHandle,
   FARTHEST,
   fontOf,
   handlesOf,
+  imageAddress,
   MAX_ITEMS,
   MAX_PLACES,
   MIDDLE,
   moved,
   NOTE_COLOR,
-  nextFreeSpot,
   onBoard,
   overlaps,
   readItems,
@@ -34,6 +34,7 @@ import {
   roomIn,
   type ShapeItem,
   scaled,
+  siteOf,
   zoomStep,
   zoomToFit,
 } from '../../chromium/chrome/browser/resources/yozora_shell/whiteboard.ts';
@@ -125,7 +126,7 @@ describe('items from a page or file', () => {
         url: 'https://example.com/a',
         title: 'A',
       },
-      // One that was pasted is of no page.
+      // A pasted picture has no address or title.
       { id: 'c2', kind: 'capture', x: 1, y: 2, width: 40, height: 30, image: 'c2.png', url: '', title: '' },
     ];
     assert.deepEqual(readItems(items), items);
@@ -146,7 +147,7 @@ describe('items from a page or file', () => {
     assert.deepEqual(readItems('nothing'), []);
   });
 
-  it('drops what is wrong with an item and keeps the item', () => {
+  it('drops invalid properties and keeps the item', () => {
     const stroke = { id: 's', kind: 'stroke', points: [1, 2, 3, 4], color: 'ink', size: 4 };
     assert.deepEqual(readItems([{ ...stroke, widths: [1] }]), [stroke]);
     assert.deepEqual(readItems([{ ...stroke, widths: 'thick' }]), [stroke]);
@@ -160,7 +161,7 @@ describe('items from a page or file', () => {
     assert.partialDeepStrictEqual(readItems([text('t', { font: 1e9 })])[0], { font: 400 });
   });
 
-  it('makes texts from before 0.2.4 as wide as their words, unless they were given a width', () => {
+  it('fits texts from before 0.2.4 to their lines unless their width was changed', () => {
     assert.deepEqual(readItems([text('t', { width: 260 })]), [text('t', { width: 260, hug: 260 })]);
     assert.deepEqual(readItems([text('t', { width: 180 })]), [text('t', { width: 180 })]);
   });
@@ -203,15 +204,15 @@ describe('items from a page or file', () => {
     assert.partialDeepStrictEqual(note, { color: NOTE_COLOR, width: 200, height: 160 });
   });
 
-  it('keeps one item per id, and no more than a board can come to have', () => {
+  it('keeps one item per id and at most twice as many items as fit on a board', () => {
     assert.equal(readItems([text('same'), text('same', { text: 'again' })]).length, 1);
     const many = Array.from({ length: 2 * MAX_ITEMS + 50 }, (_, index) => text(`t${index}`));
     assert.equal(readItems(many).length, 2 * MAX_ITEMS);
   });
 });
 
-describe('what a file cannot hold', () => {
-  it('is no half of a letter, wherever a text was cut', () => {
+describe('limits of a file', () => {
+  it('removes unpaired surrogates from text', () => {
     assert.equal(cut('ab😀', 3), 'ab');
     assert.equal(cut('ab😀', 4), 'ab😀');
     assert.equal(cut('a\uD83Db\uDE00c', 10), 'abc');
@@ -220,7 +221,7 @@ describe('what a file cannot hold', () => {
     assert.equal(boardName('n'.repeat(79) + '😀'), 'n'.repeat(79));
   });
 
-  it('is no line of more places than are read', () => {
+  it('cuts off a stroke with too many points', () => {
     const points = Array.from({ length: 2 * MAX_PLACES + 20 }, (_, index) => index % 100);
     const stroke = { id: 's', kind: 'stroke', color: 'ink', size: 4 };
     const [long] = readItems([{ ...stroke, points, widths: points.slice(0, points.length / 2).map(() => 1) }]);
@@ -228,7 +229,7 @@ describe('what a file cannot hold', () => {
     assert.equal(long?.kind === 'stroke' && long.widths?.length, MAX_PLACES);
   });
 
-  it('is nothing beyond the end of the board: that is brought in as it is', () => {
+  it('moves points and items from beyond the edge back onto the board', () => {
     const [right, top] = [MIDDLE.x + FARTHEST, MIDDLE.y - FARTHEST];
     assert.deepEqual(onBoard({ x: 1e6, y: -1e6 }), { x: right, y: top });
     assert.deepEqual(onBoard({ x: 5, y: 6 }), { x: 5, y: 6 });
@@ -263,6 +264,48 @@ describe('whiteboard from its file', () => {
     assert.equal(boardName('   '), 'Untitled Whiteboard');
     assert.equal(boardName(7, 'Mine'), 'Mine');
     assert.equal(boardName('x'.repeat(200)).length, 80);
+  });
+});
+
+describe('items added by a newer version', () => {
+  const before = readItems([text('a'), rect('b')]);
+
+  it('are those after the known items', () => {
+    const [added] = readItems([rect('c')]);
+    assert.deepEqual(addedSince(before, [...before, added!]), [added]);
+    assert.deepEqual(addedSince(before, before), []);
+    assert.deepEqual(addedSince([], before), before);
+  });
+
+  it('are found when the known items were not read from a file', () => {
+    // The keys of an item from the editor can have another order, and its numbers
+    // more decimals.
+    const [{ id, ...rest }] = [rect('b', { x: 100.001 })];
+    const made = { ...rest, id } as BoardItem;
+    const now = readItems(JSON.parse(JSON.stringify([made, rect('c')])));
+    assert.deepEqual(addedSince([made], now)?.map((item) => item.id), ['c']);
+  });
+
+  it('are not reported if a known item was changed, moved or removed', () => {
+    const [a, b] = before as [BoardItem, BoardItem];
+    const [added] = readItems([rect('c')]);
+    assert.equal(addedSince(before, [a, { ...b, x: 1 } as BoardItem, added!]), null);
+    assert.equal(addedSince(before, [b, a, added!]), null);
+    assert.equal(addedSince(before, [a, added!]), null);
+    assert.equal(addedSince(before, []), null);
+  });
+});
+
+describe('addresses', () => {
+  it('of a page are shortened to the host without www.', () => {
+    assert.equal(siteOf('https://www.example.com/a?b=c'), 'example.com');
+    assert.equal(siteOf('https://docs.example.com:8080/'), 'docs.example.com:8080');
+    assert.equal(siteOf('not an address'), 'not an address');
+  });
+
+  it('of a picture consist of its board and file name', () => {
+    const [capture] = readItems([{ id: 'c', kind: 'capture', x: 0, y: 0, width: 10, height: 10, image: 'p.png', url: '' }]);
+    assert.equal(imageAddress('board', capture as never), 'whiteboard-image/board/p.png');
   });
 });
 
@@ -314,12 +357,12 @@ describe('moving', () => {
         .points, [11, 22, 13, 24]);
   });
 
-  it('stops items moved together where a board ends, together', () => {
+  it('stops items moved together at the board edge, together', () => {
     const [left, top] = [MIDDLE.x - FARTHEST, MIDDLE.y - FARTHEST];
     const pair = [rect('a', { x: left + 10, y: top + 10 }), rect('b', { x: left + 300, y: top + 10 })];
     assert.deepEqual(allowedMove(pair, -50, -50), { dx: -10, dy: -10 });
     assert.equal(allowedMove(pair, 1e9, 0).dx, FARTHEST * 2 - 500);
-    // Where they were before 0.2.4, a board went no farther than this.
+    // Before 0.2.4 the board ended at 0.
     assert.deepEqual(allowedMove([rect('a', { x: 0, y: 0 })], -500, -500), { dx: -500, dy: -500 });
     assert.deepEqual(allowedMove([], 5, 5), { dx: 0, dy: 0 });
   });
@@ -332,7 +375,7 @@ describe('moving', () => {
     assert.partialDeepStrictEqual(copies[1], { x1: 34, y1: 34 });
   });
 
-  it('has copied arrows hold on to the copies, and to nothing that was not copied', () => {
+  it('keeps copied arrows attached only to items that were copied with them', () => {
     const ids = ['new1', 'new2'];
     const arrow = line('l', { from: { id: 'a', x: 1, y: 0.5 }, to: { id: 'b', x: 0, y: 0.5 } });
     const copy = copiesOf([rect('a'), arrow], () => ids.shift() as string)[1];
@@ -359,7 +402,7 @@ describe('resizing', () => {
     assert.partialDeepStrictEqual(to, { x: 100, y: 100, width: 400 });
   });
 
-  it('goes both ways from the middle when asked to', () => {
+  it('resizes around the centre on request', () => {
     assert.deepEqual(dragHandle(from, 'e', 350, 0, false, true), { x: 50, y: 100, width: 300, height: 100 });
     assert.deepEqual(dragHandle(from, 'nw', 50, 50, false, true), { x: 50, y: 50, width: 300, height: 200 });
     assert.deepEqual(dragHandle(from, 'se', 400, 200, true, true), { x: 0, y: 50, width: 400, height: 200 });
@@ -394,12 +437,12 @@ describe('resizing', () => {
     assert.deepEqual(handlesOf(line('l')), []);
   });
 
-  it('gives a text a width of its own, which it had none of while it was as wide as its words', () => {
+  it('fixes the width of a text that was as wide as its longest line', () => {
     const hugging = text('t', { x: 100, y: 100, width: 200, height: 100, hug: 600 }) as BoardItem;
     assert.equal('hug' in resized(hugging, from, { ...from, width: 150 }), false);
   });
 
-  it('makes things larger as a whole, letters and all', () => {
+  it('scales items together with their font size', () => {
     const to = { x: 100, y: 100, width: 300, height: 150 };
     const note = readItems([{ id: 'n', kind: 'note', x: 200, y: 100, width: 100, height: 100, text: 'x' }])[0];
     assert.partialDeepStrictEqual(scaled(note as BoardItem, from, to),
@@ -409,11 +452,11 @@ describe('resizing', () => {
         { x: 100, y: 175, width: 150, height: 37.5, hug: 600, font: 27 });
     assert.equal(scaled(rect('r', { text: 'x', size: 8 }), from, to).size, 8);
     assert.equal('font' in scaled(rect('r'), from, to), false);
-    // It is a size a text can have, however far a corner is dragged.
+    // The font size stays within its limits.
     assert.equal(fontOf(scaled(words, from, { ...from, width: 1, height: 1 }) as ShapeItem), 6);
   });
 
-  it('makes nothing smaller or larger than it is when it is read again', () => {
+  it('keeps items within the limits that apply when they are read', () => {
     const items = readItems([
       rect('r'), text('t', { hug: 400 }), { ...rect('n'), kind: 'note', text: 'x' },
       { id: 'k', kind: 'link', x: 0, y: 0, width: 280, url: 'https://example.com/', title: 'x' },
@@ -430,16 +473,16 @@ describe('resizing', () => {
   });
 });
 
-describe('room for text in a shape', () => {
+describe('the rectangle for text in a shape', () => {
   const shape = { x: 100, y: 100, width: 200, height: 100 };
 
-  it('is in its middle, and less in an ellipse and in a diamond the higher the text is', () => {
+  it('is centred, and narrower for taller text in an ellipse and a diamond', () => {
     for (const kind of ['rect', 'ellipse', 'diamond']) {
       const item = rect('r', { ...shape, kind }) as ShapeItem;
       const [low, high] = [roomIn(item, 20), roomIn(item, 60)];
       for (const room of [low, high]) {
         assert.ok(Math.abs(room.x + room.width / 2 - 200) < 1e-9 && Math.abs(room.y + room.height / 2 - 150) < 1e-9);
-        // Its corners are within the shape.
+        // Its corners are inside the shape.
         const [dx, dy] = [room.width / shape.width, room.height / shape.height];
         assert.ok(kind === 'rect' ? dx < 1 : kind === 'ellipse' ? dx * dx + dy * dy < 1 : dx + dy < 1);
       }
@@ -447,42 +490,8 @@ describe('room for text in a shape', () => {
     }
   });
 
-  it('is never less than nothing', () => {
+  it('always has a positive width', () => {
     assert.equal(roomIn(rect('r', { ...shape, kind: 'diamond' }) as ShapeItem, 500).width, 1);
-  });
-});
-
-describe('where items added from outside go', () => {
-  it('in the middle of an empty board, where an empty board is viewed', () => {
-    const spot = nextFreeSpot([]);
-    assert.ok(spot.x < MIDDLE.x && spot.x > MIDDLE.x - 500);
-    assert.ok(spot.y < MIDDLE.y && spot.y > MIDDLE.y - 400);
-  });
-
-  it('below all existing items, at their left', () => {
-    assert.deepEqual(nextFreeSpot([rect('a'), rect('b', { x: 400, y: 800 })]), { x: 100, y: 932 });
-  });
-
-  it('stays on the board however full it is', () => {
-    assert.equal(nextFreeSpot([rect('a', { y: MIDDLE.y + FARTHEST - 100 })]).y, MIDDLE.y + FARTHEST - 6000);
-  });
-});
-
-describe('the part of a page to screenshot', () => {
-  it('is a rectangle in whole numbers', () => {
-    assert.deepEqual(captureRect({ x: 10.4, y: 20.6, width: 300.2, height: 200 }), {
-      x: 10,
-      y: 21,
-      width: 300,
-      height: 200,
-    });
-  });
-
-  it('is none when too small to be intended, or not a rectangle at all', () => {
-    assert.equal(captureRect({ x: 0, y: 0, width: 5, height: 500 }), null);
-    assert.equal(captureRect({ x: -1, y: 0, width: 50, height: 50 }), null);
-    assert.equal(captureRect({ x: 0, y: 0, width: Number.POSITIVE_INFINITY, height: 50 }), null);
-    assert.equal(captureRect('all'), null);
   });
 });
 

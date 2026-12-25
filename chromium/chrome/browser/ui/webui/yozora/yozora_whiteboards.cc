@@ -219,6 +219,18 @@ std::optional<std::vector<uint8_t>> ReadWhiteboardImage(
   return base::ReadFileToBytes(path);
 }
 
+std::optional<bool> CopyWhiteboardImage(const base::FilePath& dir,
+                                        const std::string& from,
+                                        const std::string& name,
+                                        const std::string& to,
+                                        const std::string& new_name) {
+  const auto png = ReadWhiteboardImage(dir, from, name);
+  if (!png) {
+    return std::nullopt;
+  }
+  return WriteWhiteboardImage(dir, to, new_name, *png);
+}
+
 std::string AddToWhiteboard(const base::FilePath& dir,
                             const std::string& profile,
                             const std::string& url,
@@ -261,8 +273,8 @@ std::string AddToWhiteboard(const base::FilePath& dir,
   if (items->size() >= 2000)
     return Say("“{whiteboard}” is full. Nothing more fits on it.",
                {{"whiteboard", shown}});
-  // Below everything that is on it, but not beyond where a board ends: see
-  // FARTHEST in whiteboard.ts. The highest picture still fits there.
+  // New items go below all others. The board ends at y = 53000 (MIDDLE.y +
+  // FARTHEST in whiteboard.ts) and captures are at most 6000 high.
   constexpr double kLowest = 47000;
   double left = std::numeric_limits<double>::infinity();
   double bottom = -left;

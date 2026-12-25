@@ -2,48 +2,46 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 /**
- * Lines drawn by hand: how the places a pointer was at become a line that
- * looks drawn, and how such a line is painted.
+ * Freehand strokes: converts pointer samples to a smooth line of varying
+ * thickness and builds the path to draw it with.
  *
- * A pointer is only asked where it is so many times a second, and answers in
- * whole points or halves of them. Joined up as they are, the answers make a
- * quick loop a polygon and small handwriting a row of steps. So the places are
- * evened out a little, a curve is laid through them, and the line gets thinner
- * where the hand was quick, as ink does.
+ * Pointer positions are sampled at a limited rate and rounded to whole or half
+ * pixels. Connected by straight lines, fast curves would look angular and small
+ * handwriting jagged. The samples are therefore smoothed and connected by
+ * curves, and the line gets thinner where the pointer moved fast, like ink.
  *
- * The end of the line is where the pointer is at every moment. Nothing here
- * waits for later places to come, and the line that is kept is the one that
- * was seen while it was drawn.
+ * The line always ends at the pointer and does not wait for later samples. The
+ * stored stroke is the one that was shown while drawing.
  */
 
 import type {StrokeItem} from './whiteboard.js';
-import {fine} from './whiteboard.js';
+import {between, fine} from './whiteboard.js';
 
-/** Where the pointer was, on the board, and when, in milliseconds. */
+/** A pointer position on the board and its time in milliseconds. */
 export interface Sample {
   x: number;
   y: number;
   time: number;
-  /** How hard a pen was pressed, up to 1; 0 for a pointer that cannot tell. */
+  /** The pressure of a pen, up to 1; 0 for a pointer that does not report it. */
   force: number;
 }
 
-// Distances in what follows are as they are seen, in points of the screen, so
-// that drawing feels the same however near the board is looked at.
+// These distances are in screen pixels, so that a stroke looks the same at
+// every zoom level.
 
-/** Places nearer to each other than this are one place. */
+/** Samples that are closer together than this are merged. */
 const NEAREST = 0.75;
-/** Places are evened out with what lies this far to either side. */
+/** The radius for smoothing the positions. */
 const EVEN = 4;
-/** The same for how thick the line is, which must not change of a sudden. */
+/** The radius for smoothing the thickness. */
 const EVEN_WIDTH = 14;
-/** At this many points a millisecond the line is as thin as it gets. */
+/** The speed in pixels per millisecond at which a line is thinnest, and its thickness there. */
 const QUICK = 3;
 const THINNEST = 0.7;
-/** A line that ends in a quick movement comes to a point over this length. */
+/** A line that ends in a fast movement tapers off over this length. */
 const FLICK = 12;
 
-/** How far along a line each of its points is. */
+/** The distance of each point from the start of a line, measured along the line. */
 function lengthsOf(x: readonly number[], y: readonly number[]): number[] {
   const lengths = [0];
   for (let index = 1; index < x.length; index += 1) {
@@ -55,10 +53,10 @@ function lengthsOf(x: readonly number[], y: readonly number[]): number[] {
 }
 
 /**
- * Values along a line, each replaced by the average of the line as far as
- * `reach` to either side of it. By length and not by the number of points, so
- * that it does not matter how closely they follow each other. With `ends` the
- * first and the last value stay as they are, and those near them nearly so.
+ * Replaces each value along a line by the average of the values within `reach`
+ * on both sides. Values are weighted by length, so that the density of the
+ * points does not matter. With `ends` the radius shrinks to 0 towards the ends,
+ * which keeps the first and the last value.
  */
 function averaged(
   lengths: readonly number[], values: readonly number[], reach: number, ends: boolean): number[] {
@@ -67,8 +65,8 @@ function averaged(
   const at = (index: number) => lengths[index] as number;
   const value = (index: number) => values[index] as number;
   const total = at(count - 1);
-  // The area under the values up to each point: an average is the difference
-  // of two areas over the length between them.
+  // The integral of the values up to each point. An average is the difference
+  // of two integrals, divided by the length between them.
   const areas = [0];
   for (let index = 1; index < count; index += 1) {
     areas.push((areas[index - 1] as number) +
@@ -94,7 +92,7 @@ function averaged(
   });
 }
 
-/** Evens out the steps in a line. Twice over a short way is softer than once over a longer one. */
+/** Smooths a line. Two passes with a small radius give a smoother result than one with a larger radius. */
 function evened(x: number[], y: number[], reach: number): [number[], number[]] {
   for (let pass = 0; pass < 2; pass += 1) {
     const lengths = lengthsOf(x, y);
@@ -103,13 +101,7 @@ function evened(x: number[], y: number[], reach: number): [number[], number[]] {
   return [x, y];
 }
 
-const between = (value: number, least: number, most: number) =>
-  Math.min(Math.max(value, least), most);
-
-/**
- * The line through the places a pointer was at. `zoom` is how near the board
- * is looked at.
- */
+/** Converts pointer samples to the points and widths of a stroke. */
 export function inkOf(
   samples: readonly Sample[], zoom: number): Required<Pick<StrokeItem, 'points' | 'widths'>> {
   const kept: Sample[] = [];
@@ -118,7 +110,7 @@ export function inkOf(
     if (!last || Math.hypot(sample.x - last.x, sample.y - last.y) * zoom >= NEAREST) {
       kept.push(sample);
     } else if (index === samples.length - 1 && kept.length > 1) {
-      // The line ends where the pointer is, however little it has moved.
+      // Always end at the last sample, however close it is to the previous one.
       kept[kept.length - 1] = sample;
     }
   }
@@ -147,8 +139,8 @@ export function inkOf(
     return width * (1 - flick * (1 - Math.sin(left * Math.PI / 2)));
   });
 
-  // Of all the places only those are kept that say something: where the line
-  // bends or gets thicker, and some on the way.
+  // Only keep points where the direction or the thickness changes, and some in
+  // between.
   const line = { points: [fine(x[0] as number), fine(y[0] as number)], widths: [fine(widths[0] as number)] };
   let last = 0;
   let turned = 0;
@@ -173,9 +165,9 @@ export function inkOf(
   return line;
 }
 
-// ─── Painting ────────────────────────────────────────────────────────────────
+// ─── Paths ───────────────────────────────────────────────────────────────────
 
-/** A curve from a point to the next, with the two points that pull on it. */
+/** A cubic Bézier curve from (x1, y1) to (x2, y2) with the control points a and b. */
 interface Curve {
   x1: number; y1: number;
   ax: number; ay: number;
@@ -184,9 +176,8 @@ interface Curve {
 }
 
 /**
- * The curves of a smooth line through all of a line's points (a centripetal
- * Catmull-Rom spline, which neither loops nor swings out where points are
- * unevenly spaced).
+ * Connects points by a centripetal Catmull-Rom spline, which does not loop or
+ * overshoot where the points are unevenly spaced.
  */
 function curvesOf(points: readonly number[]): Curve[] {
   const count = points.length / 2;
@@ -217,14 +208,14 @@ function curvesOf(points: readonly number[]): Curve[] {
   return curves;
 }
 
-/** A place on a line, the direction it has there, and half its thickness. */
+/** A position on a line, with its direction and half its thickness there. */
 interface Spot { x: number; y: number; dx: number; dy: number; half: number; }
 
 /** The angle between two directions. */
 const turnOf = (ax: number, ay: number, bx: number, by: number) =>
   Math.acos(between(ax * bx + ay * by, -1, 1));
 
-/** A line as spots, so close to each other that it hardly turns from one to the next. */
+/** Divides a line into spots, close enough together that the direction hardly changes between them. */
 function spotsOf(points: readonly number[], widths: readonly number[], size: number): Spot[] {
   const spots: Spot[] = [];
   for (const [index, curve] of curvesOf(points).entries()) {
@@ -232,12 +223,13 @@ function spotsOf(points: readonly number[], widths: readonly number[], size: num
     const over = Math.hypot(x2 - x1, y2 - y1) || 1;
     const at = (t: number): Spot => {
       const u = 1 - t;
-      // At an end that nothing pulls on, the line goes straight to the other.
       let dx = t === 0 ? ax - x1 : t === 1 ? x2 - bx :
         u * u * (ax - x1) + 2 * u * t * (bx - ax) + t * t * (x2 - bx);
       let dy = t === 0 ? ay - y1 : t === 1 ? y2 - by :
         u * u * (ay - y1) + 2 * u * t * (by - ay) + t * t * (y2 - by);
       let way = Math.hypot(dx, dy);
+      // If a control point coincides with its end, use the direction to the
+      // other end.
       if (way < 1e-6) [dx, dy, way] = [x2 - x1, y2 - y1, over];
       return {
         x: u * u * u * x1 + 3 * u * u * t * ax + 3 * u * t * t * bx + t * t * t * x2,
@@ -247,9 +239,8 @@ function spotsOf(points: readonly number[], widths: readonly number[], size: num
         half: ((widths[index] as number) * u + (widths[index + 1] as number) * t) * size / 2,
       };
     };
-    // Halved until each part is nearly straight. Measured against the way from
-    // its start to its end: a part that bends one way and back again would
-    // otherwise seem not to turn at all.
+    // Split until each part is nearly straight. Compare the directions at both
+    // ends with that of the chord, because in an S-curve they can be the same.
     const add = (from: Spot, to: Spot, start: number, end: number, depth: number) => {
       const way = Math.hypot(to.x - from.x, to.y - from.y);
       const [dx, dy] = way > 1e-6 ? [(to.x - from.x) / way, (to.y - from.y) / way] : [from.dx, from.dy];
@@ -269,7 +260,7 @@ function spotsOf(points: readonly number[], widths: readonly number[], size: num
   return spots;
 }
 
-/** One edge of a line: a smooth curve along spots moved to its side. */
+/** A point on the outline of a line, with the direction of the line there. */
 interface Edge { x: number; y: number; dx: number; dy: number; }
 
 function edgePath(edge: readonly Edge[]): string {
@@ -284,11 +275,11 @@ function edgePath(edge: readonly Edge[]): string {
   return path;
 }
 
-/** A spot moved to one side of the line, by half the line's thickness. */
+/** The point on the outline to one side of a spot. */
 const aside = ({ x, y, dx, dy, half }: Spot, sign: 1 | -1): Edge =>
   ({ x: x + sign * dy * half, y: y - sign * dx * half, dx, dy });
 
-/** A stretch of a line that has no tight bend, as an outline with round ends. */
+/** The outline, with round ends, of a part of a line that has no sharp bends. */
 function outline(spots: readonly Spot[]): string {
   const left = spots.map((spot) => aside(spot, 1));
   const right = spots.map((spot) => aside(spot, -1)).reverse()
@@ -301,7 +292,7 @@ function outline(spots: readonly Spot[]): string {
     `A${first} ${first} 0 0 1 ${fine(start.x)} ${fine(start.y)}Z`;
 }
 
-/** A line whose thickness changes, as the outline of the area it covers. */
+/** The outline of a line of varying thickness. */
 function outlinePath(points: readonly number[], widths: readonly number[], size: number): string {
   if (points.length === 2) {
     const [x, y] = points as [number, number];
@@ -310,10 +301,10 @@ function outlinePath(points: readonly number[], widths: readonly number[], size:
       `a${half} ${half} 0 1 1 ${-2 * half} 0Z`;
   }
   const spots = spotsOf(points, widths, size);
-  // Where a line bends more tightly than it is thick, its inner edge would run
-  // backwards and leave a hole. There one outline ends and another begins, and
-  // the step between them is an outline of its own. Their round ends lie over
-  // each other, which makes the bend as round as the line is thick.
+  // In a bend that is sharper than the line is thick, the inner edge would run
+  // backwards and leave a hole. End the outline there and start a new one, with
+  // a separate outline for the step between them. Their round ends overlap and
+  // form a round bend.
   let path = '';
   let stretch = [spots[0] as Spot];
   for (let index = 1; index < spots.length; index += 1) {
@@ -337,11 +328,12 @@ function outlinePath(points: readonly number[], widths: readonly number[], size:
   return stretch.length > 1 || !path ? path + outline(stretch) : path;
 }
 
-/** A line of one thickness, to be drawn along its middle. */
+/** The centre line of a line of constant thickness. */
 function middlePath(points: readonly number[]): string {
   const start = `M${fine(points[0] as number)} ${fine(points[1] as number)}`;
   if (points.length === 2) return `${start}h0`;
-  // Lines from before 0.2.4 are in whole points, which shows as steps.
+  // Strokes from before Yozora 0.2.4 have whole coordinates and look jagged
+  // without smoothing.
   const [x, y] = evened(
     points.filter((_, index) => index % 2 === 0), points.filter((_, index) => index % 2 === 1), 2);
   return start + curvesOf(x.flatMap((value, index) => [value, y[index] as number]))
@@ -351,9 +343,9 @@ function middlePath(points: readonly number[]): string {
 }
 
 /**
- * A line drawn by hand as a path, moved by a distance. With `filled` it is
- * the outline of an area to fill; without, a line to draw as thick as the
- * item says, with round ends.
+ * The path of a stroke, moved by a distance. If `filled` is true, it is an
+ * outline to fill. Otherwise it is a line to draw with the stroke's `size` and
+ * round ends.
  */
 export function strokePath(
   item: Pick<StrokeItem, 'points' | 'widths' | 'size'>, dx = 0, dy = 0): { path: string; filled: boolean } {

@@ -2,27 +2,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 /**
- * Where things are to each other: what a pointer is on, what a rectangle
- * drawn around things picks out, what an eraser crosses, where an arrow meets
- * the thing it points at, and what lines up with what.
+ * Geometry of whiteboard items: hit testing, selection rectangles, the eraser,
+ * attached arrows and snapping.
  *
- * All distances are in points of the board. One that is to feel the same
- * however near the board is looked at is divided by the zoom by who asks.
+ * All distances are in board coordinates. For a distance in screen pixels the
+ * caller divides by the zoom.
  */
 
-import type {BoardItem, Hold, LineItem, Point, Rect, ShapeItem, StrokeItem} from './whiteboard.js';
-import {boundsOf, fine, fontOf, isShape, LINE_HEIGHT, overlaps, roomIn, shareOf} from './whiteboard.js';
+import type {BoardItem, Hold, LineItem, Point, Rect, ShapeItem} from './whiteboard.js';
+import {between, boundsOf, fine, fontOf, heldBy, isLine, isShape, LINE_HEIGHT, moved, overlaps, roomIn, shareOf} from './whiteboard.js';
 
-const between = (value: number, least: number, most: number) =>
-  Math.min(Math.max(value, least), most);
-
-const grown = (box: Rect, by: number): Rect =>
+export const grown = (box: Rect, by: number): Rect =>
   ({ x: box.x - by, y: box.y - by, width: box.width + by * 2, height: box.height + by * 2 });
 
-const within = (box: Rect, x: number, y: number): boolean =>
+export const within = (box: Rect, x: number, y: number): boolean =>
   x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height;
 
-/** How far a point is from a straight line between two others. */
+/** The distance between a point and a line segment. */
 function awayFrom(x: number, y: number, ax: number, ay: number, bx: number, by: number): number {
   const [dx, dy] = [bx - ax, by - ay];
   const length = dx * dx + dy * dy;
@@ -30,7 +26,7 @@ function awayFrom(x: number, y: number, ax: number, ay: number, bx: number, by: 
   return Math.hypot(x - ax - dx * t, y - ay - dy * t);
 }
 
-/** How far two straight lines are from each other; 0 where they cross. */
+/** The distance between two line segments; 0 if they cross. */
 function apart(a: Point, b: Point, c: Point, d: Point): number {
   const side = (p: Point, q: Point, r: Point) =>
     Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
@@ -43,17 +39,14 @@ function apart(a: Point, b: Point, c: Point, d: Point): number {
   );
 }
 
-/**
- * What is drawn of an item as points joined by straight lines: a line itself,
- * and the outline of anything else.
- */
+/** The segments an item is drawn with: a stroke or a line itself, or the outline of any other item. */
 function traceOf(item: BoardItem): Point[] {
   if (item.kind === 'stroke') {
     const points: Point[] = [];
     for (let index = 0; index + 1 < item.points.length; index += 2) {
       points.push({ x: item.points[index] as number, y: item.points[index + 1] as number });
     }
-    // A dot is a line to itself.
+    // Turn a single point into a segment of length 0.
     return points.length === 1 ? [points[0] as Point, points[0] as Point] : points;
   }
   if (item.kind === 'line') return [{ x: item.x1, y: item.y1 }, { x: item.x2, y: item.y2 }];
@@ -71,7 +64,7 @@ function traceOf(item: BoardItem): Point[] {
   return [...corners, corners[0] as Point];
 }
 
-/** Whether a test holds for any of the straight lines an item is drawn with. */
+/** Whether any segment of an item passes a test. */
 function anyLine(item: BoardItem, test: (from: Point, to: Point) => boolean): boolean {
   const trace = traceOf(item);
   for (let index = 1; index < trace.length; index += 1) {
@@ -80,17 +73,13 @@ function anyLine(item: BoardItem, test: (from: Point, to: Point) => boolean): bo
   return false;
 }
 
-/** An item that is only a line, and so has nothing within it. */
-export const isLine = (item: BoardItem): item is StrokeItem | LineItem =>
-  item.kind === 'stroke' || item.kind === 'line';
+/** Half the line size of an item; 0 for items without a line. */
+export const halfOf = (item: BoardItem): number => (isLine(item) || isShape(item) ? item.size / 2 : 0);
 
-/** Half of how thick an item is drawn. */
-const halfOf = (item: BoardItem) => (isLine(item) || isShape(item) ? item.size / 2 : 0);
+/** Whether an item is a shape without a fill. Items behind it are visible and can be selected through it. */
+const isHollow = (item: BoardItem): item is ShapeItem => isShape(item) && item.fill === 'none';
 
-/** A shape that what lies beneath it is seen through, and picked out through. */
-export const isHollow = (item: BoardItem): item is ShapeItem => isShape(item) && item.fill === 'none';
-
-/** Whether a point is within the outline of an item. */
+/** Whether a point is inside the outline of an item. */
 export function inside(item: BoardItem, x: number, y: number): boolean {
   if (isLine(item)) return false;
   const box = boundsOf(item);
@@ -100,20 +89,19 @@ export function inside(item: BoardItem, x: number, y: number): boolean {
   return item.kind === 'ellipse' ? dx * dx + dy * dy <= 1 : Math.abs(dx) + Math.abs(dy) <= 1;
 }
 
-// ─── What a pointer is on ────────────────────────────────────────────────────
+// ─── Hit testing ─────────────────────────────────────────────────────────────
 
 /**
- * Whether a point is on what is seen of an item: on a line or within `reach`
- * of it, on the outline of a shape that is not filled or on its text, and
- * anywhere on everything else.
+ * Whether a point is on a visible part of an item. For strokes, lines and
+ * unfilled shapes, that is within `reach` of the line or on the text. All other
+ * items are hit anywhere inside their outline.
  */
 export function hits(item: BoardItem, x: number, y: number, reach: number): boolean {
   const near = reach + halfOf(item);
   if (!within(grown(boundsOf(item), near), x, y)) return false;
   if (!isLine(item) && !isHollow(item)) return inside(item, x, y) || (isShape(item) && onLine());
   if (isHollow(item) && item.text) {
-    // How many lines the text takes is only guessed at, which is near enough
-    // for a place to press on.
+    // Estimate the size of the text. That is accurate enough for a hit test.
     const font = fontOf(item);
     const room = roomIn(item, font * LINE_HEIGHT);
     const lengths = item.text.split('\n').map((line) => line.length * font * 0.5);
@@ -130,19 +118,19 @@ export function hits(item: BoardItem, x: number, y: number, reach: number): bool
   }
 }
 
-/** How much room an item takes up. */
+/** The area of an item's bounds. */
 export function areaOf(item: BoardItem): number {
   const box = boundsOf(item);
   return box.width * box.height;
 }
 
-/** What a point picks out, and whether it is on what is seen of that, or only within its outline. */
+/** The item at a point. `direct` is false if the point is only inside the outline of an unfilled shape. */
 export interface Pick { item?: BoardItem; direct: boolean; }
 
 /**
- * What a point picks out: the item on top of all that it is on, or else the
- * smallest of the shapes around it that are not filled. Such a shape also goes
- * before a larger thing that lies beneath it, and is seen through it.
+ * Finds the item at a point: the topmost item that is hit, or else the smallest
+ * unfilled shape around the point. Such a shape also takes precedence over a
+ * larger item behind it.
  */
 export function pickAt(items: readonly BoardItem[], x: number, y: number, reach: number): Pick {
   let around: ShapeItem | undefined;
@@ -157,20 +145,21 @@ export function pickAt(items: readonly BoardItem[], x: number, y: number, reach:
   return around ? { item: around, direct: false } : { direct: false };
 }
 
-/** Whether something lies in a shape: other items that are wholly within its bounds. */
-export function holdsOthers(shape: ShapeItem, items: readonly BoardItem[]): boolean {
+/** Whether any other item is completely inside the bounds of `frame`. */
+export function holdsOthers(frame: BoardItem, items: readonly BoardItem[]): boolean {
+  const area = boundsOf(frame);
   return items.some((item) => {
-    if (item === shape) return false;
+    if (item === frame) return false;
     const box = boundsOf(item);
-    return within(shape, box.x, box.y) && within(shape, box.x + box.width, box.y + box.height);
+    return within(area, box.x, box.y) && within(area, box.x + box.width, box.y + box.height);
   });
 }
 
-/** Whether a rectangle drawn around things picks an item out: whether it touches what is seen of it. */
+/** Whether a selection rectangle touches a visible part of an item. */
 export function touches(item: BoardItem, area: Rect): boolean {
   if (!overlaps(boundsOf(item), area)) return false;
   if (!isLine(item) && !isShape(item)) return true;
-  // One drawn within a filled shape is on it; within one that is not, it is not.
+  // Inside a filled shape the rectangle touches the fill.
   if (isShape(item) && item.fill !== 'none' && inside(item, area.x + area.width / 2, area.y + area.height / 2)) {
     return true;
   }
@@ -181,7 +170,7 @@ export function touches(item: BoardItem, area: Rect): boolean {
     apart(from, to, { x: corner.x, y: area.y }, { x: area.x, y: corner.y }) === 0);
 }
 
-/** Whether an eraser that went straight from one point to another went over an item. */
+/** Whether an eraser touches an item on its way from one point to another. */
 export function crosses(item: BoardItem, from: Point, to: Point, reach: number): boolean {
   const near = reach + halfOf(item);
   const way = {
@@ -195,29 +184,28 @@ export function crosses(item: BoardItem, from: Point, to: Point, reach: number):
   return anyLine(item, (a, b) => apart(a, b, from, to) <= near);
 }
 
-// ─── Arrows that hold on to things ───────────────────────────────────────────
+// ─── Attached arrows ─────────────────────────────────────────────────────────
 
-/** How far an arrow stays from the outline of what it points at. */
+/** The gap between an end of an arrow and the outline of the item it is attached to. */
 const GAP = 5;
 
 /**
- * The item an end of an arrow is held by when it is let go at a point: what
- * the point picks out, but never a line. A shape that things other than text
- * were put into is a frame around them, and only its outline holds an arrow.
+ * The item to which an arrow's end at a point is attached. Strokes and lines
+ * are ignored. A shape with other items than text inside is treated as a frame:
+ * arrows attach to its outline, but not to its interior.
  */
 export function holderAt(items: readonly BoardItem[], x: number, y: number, reach: number): BoardItem | undefined {
   const things = items.filter((item) => !isLine(item));
   const { item, direct } = pickAt(things, x, y, reach);
-  const frame = item && !direct && isShape(item) &&
-    holdsOthers(item, things.filter((thing) => thing.kind !== 'text'));
+  const frame = item && !direct && holdsOthers(item, things.filter((thing) => thing.kind !== 'text'));
   return frame ? undefined : item;
 }
 
 /**
- * Where on an item an end of an arrow is held. Near the middle of it, each way
- * for itself, it is the middle: a line from one thing straight to another is
- * what is nearly always meant. `reach` is how much of an item of ordinary size
- * counts as near.
+ * The attachment for an arrow's end at a point on an item. Close to the centre
+ * it snaps to the centre, separately along each axis, because most arrows are
+ * meant to connect centres. The snap distance is a quarter of the item's size,
+ * limited to between a third of `reach` and `reach`.
  */
 export function holdOn(item: BoardItem, x: number, y: number, reach: number): Hold {
   const box = boundsOf(item);
@@ -230,9 +218,8 @@ export function holdOn(item: BoardItem, x: number, y: number, reach: number): Ho
 }
 
 /**
- * How much of the way from one point to another lies before an item, as a share
- * from 0 to 1; `null` when the way starts within it or never comes to it.
- * `gap` is how far from the item it already ends.
+ * Where a segment first comes within `gap` of an item, as a fraction of the
+ * segment's length; `null` if it already starts there or never gets there.
  */
 function wayTo(item: BoardItem, from: Point, to: Point, gap: number): number | null {
   const box = boundsOf(item);
@@ -250,8 +237,8 @@ function wayTo(item: BoardItem, from: Point, to: Point, gap: number): number | n
     const share = (-q - Math.sqrt(root)) / p;
     return share >= 0 && share <= 1 ? share : null;
   }
-  // The others have straight sides: each is what lies on the inner side of
-  // four lines, `[u, v, w]` for all points with u·x + v·y ≤ w.
+  // All other items are the intersection of four half-planes: `[u, v, w]` is
+  // the set of points with u·x + v·y ≤ w.
   let sides: [number, number, number][];
   if (item.kind === 'diamond') {
     const larger = 1 + (gap * Math.hypot(a, b)) / (a * b);
@@ -275,8 +262,8 @@ function wayTo(item: BoardItem, from: Point, to: Point, gap: number): number | n
     }
   }
   if (!outside || enter > leave) return null;
-  // Where two of the lines meet is farther from the item than the gap, so there
-  // it is what is near enough to the corner that counts.
+  // Where two half-planes meet, the item is farther away than `gap`. Intersect
+  // the segment with a circle around the corner there.
   const at = { x: from.x + dx * enter, y: from.y + dy * enter };
   if (anyLine(item, (p, q) => awayFrom(at.x, at.y, p.x, p.y, q.x, q.y) <= gap + 0.01)) return enter;
   const away = (corner: Point) => Math.hypot(corner.x - at.x, corner.y - at.y);
@@ -289,41 +276,38 @@ function wayTo(item: BoardItem, from: Point, to: Point, gap: number): number | n
   return share <= 1 ? share : null;
 }
 
-/** The place on an item at which it holds an arrow. */
+/** The position of an attachment on the board. */
 export const pointOn = (item: BoardItem, hold: Hold): Point => {
   const box = boundsOf(item);
   return { x: box.x + box.width * hold.x, y: box.y + box.height * hold.y };
 };
 
-/** An arrow whose ends are where the items that hold them are now. */
+/** Moves the ends of an arrow to the items they are attached to. */
 function follow(line: LineItem, items: ReadonlyMap<string, BoardItem>): LineItem {
   const first = line.from && items.get(line.from.id);
   const second = line.to && items.get(line.to.id);
   const start = line.from && first ? pointOn(first, line.from) : { x: line.x1, y: line.y1 };
   const end = line.to && second ? pointOn(second, line.to) : { x: line.x2, y: line.y2 };
-  // It goes from one place to the other, and is seen between the two things.
+  // The arrow runs between the two attachments. Only draw the part between the
+  // items.
   const seen = (item: BoardItem | undefined, from: Point, to: Point) => {
     if (!item) return to;
     const share = wayTo(item, from, to, GAP + halfOf(item) + line.size / 2) ?? wayTo(item, from, to, 0) ?? 1;
     return { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share };
   };
   let [tail, tip] = [seen(first, end, start), seen(second, start, end)];
-  // Things that are too close leave no room for an arrow between them.
+  // If the items are too close to each other for that, draw all of it.
   if ((tip.x - tail.x) * (end.x - start.x) + (tip.y - tail.y) * (end.y - start.y) <= 0) {
     [tail, tip] = [start, end];
   }
   const [x1, y1, x2, y2] = [fine(tail.x), fine(tail.y), fine(tip.x), fine(tip.y)];
-  // What held an end is gone: the end stays where it was.
+  // If an item was deleted, detach the arrow and leave its end in place.
   const lost = (line.from && !first) || (line.to && !second);
   if (!lost && x1 === line.x1 && y1 === line.y1 && x2 === line.x2 && y2 === line.y2) return line;
-  const { from, to, ...rest } = line;
-  return { ...rest, x1, y1, x2, y2, ...(first && { from: from as Hold }), ...(second && { to: to as Hold }) };
+  return heldBy({ ...line, x1, y1, x2, y2 }, first && line.from, second && line.to);
 }
 
-/**
- * Items with every arrow that something holds where it belongs. The list that
- * was given if all of them are there already.
- */
+/** Moves all attached arrows to their items. Returns the same list if nothing changes. */
 export function attached(items: BoardItem[]): BoardItem[] {
   const held = (item: BoardItem): item is LineItem => item.kind === 'line' && Boolean(item.from || item.to);
   if (!items.some(held)) return items;
@@ -338,71 +322,85 @@ export function attached(items: BoardItem[]): BoardItem[] {
   return changed ? next : items;
 }
 
-/** An arrow that is held at an end only by what is among `ids`. */
+/** Detaches an arrow from all items that are not in `ids`. */
 export function loosened(line: LineItem, ids: ReadonlySet<string>): LineItem {
-  const { from, to, ...rest } = line;
-  if ((!from || ids.has(from.id)) && (!to || ids.has(to.id))) return line;
-  return { ...rest, ...(from && ids.has(from.id) && { from }), ...(to && ids.has(to.id) && { to }) };
+  const held = (hold?: Hold) => (hold && ids.has(hold.id) ? hold : undefined);
+  const [from, to] = [held(line.from), held(line.to)];
+  return from === line.from && to === line.to ? line : heldBy(line, from, to);
 }
 
-// ─── What lines up with what ─────────────────────────────────────────────────
+/** Moves the items in `ids`. Arrows among them are detached from items that are not moved. */
+export function shifted(items: BoardItem[], ids: ReadonlySet<string>, dx: number, dy: number): BoardItem[] {
+  if (!dx && !dy) return items;
+  return items.map((item) =>
+    ids.has(item.id) ? moved(item.kind === 'line' ? loosened(item, ids) : item, dx, dy) : item);
+}
 
-/** A line that shows what a thing lines up with. */
+// ─── Snapping ────────────────────────────────────────────────────────────────
+
+/** A line that shows which items are aligned. */
 export interface Guide { x1: number; y1: number; x2: number; y2: number; }
 
-/** Which parts of a rectangle may line up with another's: its start, middle and end, as 0, 0.5 and 1. */
+/** The parts of a rectangle that can snap along each axis: start, middle and end, as 0, 0.5 and 1. */
 export interface Edges { x: readonly number[]; y: readonly number[]; }
 export const ALL_EDGES: Edges = { x: [0, 0.5, 1], y: [0, 0.5, 1] };
 
+type Axis = 'x' | 'y';
+const SIZE = { x: 'width', y: 'height' } as const;
+
 /**
- * How far a rectangle has to be moved to line up with others that it is within
- * `reach` of lining up with, and lines that show it. An edge lines up with an
- * edge, a middle with a middle.
+ * Goes through the pairs of positions along an axis that can be aligned: each
+ * edge of the box with both edges of every other rectangle, and middles with
+ * middles.
  */
+function eachPair(
+  axis: Axis,
+  box: Rect,
+  others: readonly Rect[],
+  edges: Edges,
+  visit: (at: number, target: number, other: Rect) => void,
+) {
+  const positionOf = (rect: Rect, share: number) => rect[axis] + rect[SIZE[axis]] * share;
+  for (const share of edges[axis]) {
+    const at = positionOf(box, share);
+    for (const other of others) {
+      for (const part of share === 0.5 ? [0.5] : [0, 1]) visit(at, positionOf(other, part), other);
+    }
+  }
+}
+
+/** The distance to the nearest aligned position on each axis, or 0 where none is within `reach`. */
 export function linedUp(
   box: Rect,
   others: readonly Rect[],
   reach: number,
   edges: Edges = ALL_EDGES,
-): { dx: number; dy: number; guides: Guide[] } {
-  const nearest = (start: 'x' | 'y', length: 'width' | 'height') => {
-    let best = 0;
-    let distance = reach + 1e-6;
-    for (const share of edges[start]) {
-      const at = box[start] + box[length] * share;
-      for (const other of others) {
-        for (const place of share === 0.5 ? [0.5] : [0, 1]) {
-          const by = other[start] + other[length] * place - at;
-          if (Math.abs(by) < distance) [best, distance] = [by, Math.abs(by)];
-        }
-      }
-    }
-    return distance <= reach ? best : null;
+): { dx: number; dy: number } {
+  const nearest = (axis: Axis) => {
+    let best = Number.POSITIVE_INFINITY;
+    eachPair(axis, box, others, edges, (at, target) => {
+      if (Math.abs(target - at) < Math.abs(best)) best = target - at;
+    });
+    return Math.abs(best) <= reach ? best : 0;
   };
-  const [byX, byY] = [nearest('x', 'width'), nearest('y', 'height')];
-  const [dx, dy] = [byX ?? 0, byY ?? 0];
-  const lines = new Map<string, Guide>();
-  const show = (start: 'x' | 'y', length: 'width' | 'height', by: number) => {
-    const [cross, extent] = start === 'x' ? ['y', 'height'] as const : ['x', 'width'] as const;
-    const across = cross === 'x' ? dx : dy;
-    for (const share of edges[start]) {
-      const at = box[start] + box[length] * share + by;
-      for (const other of others) {
-        for (const place of share === 0.5 ? [0.5] : [0, 1]) {
-          if (Math.abs(other[start] + other[length] * place - at) > 0.01) continue;
-          const from = Math.min(box[cross] + across, other[cross]);
-          const to = Math.max(box[cross] + across + box[extent], other[cross] + other[extent]);
-          // Several things on one line make one long line.
-          const key = start + at.toFixed(2);
-          const line = lines.get(key);
-          const [least, most] = line ? (start === 'x' ? [line.y1, line.y2] : [line.x1, line.x2]) : [from, to];
-          const [low, high] = [Math.min(from, least), Math.max(to, most)];
-          lines.set(key, start === 'x' ? { x1: at, y1: low, x2: at, y2: high } : { x1: low, y1: at, x2: high, y2: at });
-        }
-      }
-    }
-  };
-  if (byX !== null) show('x', 'width', dx);
-  if (byY !== null) show('y', 'height', dy);
-  return { dx, dy, guides: [...lines.values()] };
+  return { dx: nearest('x'), dy: nearest('y') };
+}
+
+/** The guides for everything the box is aligned with where it is. */
+export function guidesOf(box: Rect, others: readonly Rect[], edges: Edges = ALL_EDGES): Guide[] {
+  const guides = new Map<string, Guide>();
+  for (const axis of ['x', 'y'] as const) {
+    const cross = axis === 'x' ? 'y' : 'x';
+    const endOf = (rect: Rect) => rect[cross] + rect[SIZE[cross]];
+    eachPair(axis, box, others, edges, (at, target, other) => {
+      if (Math.abs(target - at) > 0.01) return;
+      // Items aligned at the same position share one guide.
+      const key = axis + at.toFixed(2);
+      const guide = guides.get(key);
+      const low = Math.min(box[cross], other[cross], guide?.[`${cross}1`] ?? Number.POSITIVE_INFINITY);
+      const high = Math.max(endOf(box), endOf(other), guide?.[`${cross}2`] ?? Number.NEGATIVE_INFINITY);
+      guides.set(key, axis === 'x' ? { x1: at, y1: low, x2: at, y2: high } : { x1: low, y1: at, x2: high, y2: at });
+    });
+  }
+  return [...guides.values()];
 }

@@ -37,7 +37,7 @@ TEST(WhiteboardsTest, NativeCardsKeepPreviousContentAndChooseTheLatestBoard) {
       AddToWhiteboard(path, "default", url, "Empty", 400, 300, {}).empty());
 }
 
-TEST(WhiteboardsTest, NativeCardsGoBelowWhatIsFarOut) {
+TEST(WhiteboardsTest, NativeCardsGoBelowDistantItems) {
   struct {
     std::string item;
     double x, y;
@@ -101,6 +101,24 @@ TEST(WhiteboardsTest, ImagesStayWithinTheirBoard) {
   EXPECT_FALSE(WriteWhiteboardImage(path, "b", "test.png", data));
   EXPECT_FALSE(ReadWhiteboardImage(path, "other", "test.png"));
   EXPECT_EQ(data, ReadWhiteboardImage(path, "b", "test.png"));
+}
+
+TEST(WhiteboardsTest, CopiesImagesBetweenBoards) {
+  base::ScopedTempDir dir;
+  ASSERT_TRUE(dir.CreateUniqueTempDir());
+  const auto& path = dir.GetPath();
+  const std::vector<uint8_t> data{1, 2, 3};
+  ASSERT_TRUE(WriteWhiteboardImage(path, "a", "one.png", data));
+  EXPECT_EQ(true, CopyWhiteboardImage(path, "a", "one.png", "b", "two.png"));
+  EXPECT_EQ(data, ReadWhiteboardImage(path, "a", "one.png"));
+  EXPECT_EQ(data, ReadWhiteboardImage(path, "b", "two.png"));
+  // Existing pictures are never overwritten.
+  EXPECT_EQ(false, CopyWhiteboardImage(path, "a", "one.png", "b", "two.png"));
+  EXPECT_EQ(std::nullopt,
+            CopyWhiteboardImage(path, "a", "none.png", "b", "three.png"));
+  EXPECT_EQ(std::nullopt,
+            CopyWhiteboardImage(path, "a", "../a/one.png", "b", "three.png"));
+  EXPECT_EQ(false, CopyWhiteboardImage(path, "a", "one.png", "..", "x.png"));
 }
 
 }  // namespace

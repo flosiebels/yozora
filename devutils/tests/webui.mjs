@@ -35,6 +35,7 @@ const fixture = () => {
   };
   const writes = [];
   const prefs = {updates: !local, automaticUpdates: true};
+  const stored = () => JSON.parse(localStorage.getItem('boards') || '[]').map(one => JSON.parse(one));
   globalThis.testState = state;
   globalThis.testWrites = writes;
   globalThis.testBlocker = {known: !params.has('starting'), on: true};
@@ -68,11 +69,11 @@ const fixture = () => {
     },
     async writeWhiteboard(id, text, revision) {
       writes.push(['board', id, revision]);
-      // A test may have it take a moment, and say what comes of it.
+      // A test can delay this and choose the result.
       if (await globalThis.holdWrite === false) return {done: false};
-      const boards = JSON.parse(localStorage.getItem('boards') || '[]').map(one => JSON.parse(one));
-      // The browser never writes over a file that was changed since it was read,
-      // and takes none with half of a letter in it.
+      const boards = stored();
+      // Like the browser, reject text with half of a surrogate pair and writes
+      // that are based on an older version.
       const kept = boards.find(one => one.id === id)?.updatedAt ?? 0;
       let whole = true;
       const {updatedAt} = JSON.parse(text, (_, value) => {
@@ -85,7 +86,7 @@ const fixture = () => {
       return {done: true};
     },
     async deleteWhiteboard(id, revision) {
-      const boards = JSON.parse(localStorage.getItem('boards') || '[]').map(one => JSON.parse(one));
+      const boards = stored();
       if ((boards.find(one => one.id === id)?.updatedAt ?? 0) !== revision) return {done: false};
       localStorage.setItem('boards', JSON.stringify(boards.filter(one => one.id !== id).map(one => JSON.stringify(one))));
       return {done: true};
@@ -93,6 +94,12 @@ const fixture = () => {
     async writeWhiteboardImage(id, name, png) {
       writes.push(['picture', id, name]);
       return {done: (await fetch('whiteboard-image/' + id + '/' + name, {method: 'PUT', body: png})).ok};
+    },
+    async copyWhiteboardImage(from, name, to, newName) {
+      const picture = await fetch('whiteboard-image/' + from + '/' + name);
+      if (!picture.ok) return {done: null};
+      const bytes = new Uint8Array(await picture.arrayBuffer());
+      return this.writeWhiteboardImage(to, newName, btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join('')));
     },
     paste() {writes.push(['paste']);},
     watchDownloads(client) {
@@ -253,6 +260,8 @@ export async function browse(respond, check, flags = []) {
       if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description);
       return result.result.value;
     };
+    /** Waits until the page has drawn everything that was changed. */
+    const settle = () => evaluate('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
     const wait = async expression => {
       for (let i = 0; i < 80; ++i) {
         if (await evaluate(expression)) return;
@@ -264,8 +273,8 @@ export async function browse(respond, check, flags = []) {
     await tab('Page.bringToFront');
     await wait('location.href === ' + JSON.stringify(ready) +
         ' && document.readyState === "complete" && !document.hidden');
-    await evaluate('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
-    await check({origin, tab, evaluate, wait, errors});
+    await settle();
+    await check({origin, tab, evaluate, wait, settle, errors});
   } catch (error) {
     console.error(logs);
     throw error;

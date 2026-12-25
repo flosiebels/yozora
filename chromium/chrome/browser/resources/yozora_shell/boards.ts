@@ -1,29 +1,22 @@
 // Copyright 2026 The Yozora Authors
 // SPDX-License-Identifier: GPL-3.0-only
 
-import {pictureFrom} from './board_clipboard.js';
 import type {Editor} from './board_editor.js';
-import {editBoard, forget, takeIn} from './board_editor.js';
+import {editBoard, renew, takeIn} from './board_editor.js';
 import type {Choice} from './board_tools.js';
 import {button, hasMenu, openMenu} from './board_tools.js';
 import {box} from './board_view.js';
 import type {BoardItem, Whiteboard} from './whiteboard.js';
 import {text} from './language.js';
-import {boardName, cut, MAX_ITEMS, MAX_NAME, readWhiteboard} from './whiteboard.js';
+import {addedSince, boardName, cut, MAX_ITEMS, MAX_NAME, readWhiteboard} from './whiteboard.js';
 import type {PageHandlerInterface} from './yozora_page.mojom-webui.js';
 
-/** A whiteboard's file as it was last read or written here. */
-interface File { board: Whiteboard|null; json: string; updatedAt: number; }
-type Read = File & {board: Whiteboard};
-
 /**
- * What was put on a board since an earlier version of its file, if that is all
- * that happened to the things on it. `null` if some were changed or taken away.
+ * The version of a whiteboard's file that was last read or written here. The
+ * lists of items are never changed in place, so this shares them with the board.
  */
-function addedSince(before: Whiteboard, now: Whiteboard): BoardItem[]|null {
-  const count = before.items.length;
-  return JSON.stringify(now.items.slice(0, count)) === JSON.stringify(before.items) ? now.items.slice(count) : null;
-}
+type Stored = Pick<Whiteboard, 'name'|'items'|'updatedAt'>;
+const stored = ({name, items, updatedAt}: Whiteboard): Stored => ({name, items, updatedAt});
 
 export async function showBoards(handler: PageHandlerInterface, profile: string,
                                  main: HTMLElement, notify: (message: string) => void) {
@@ -32,35 +25,46 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
   tabs.role = 'tablist';
   tabs.setAttribute('aria-label', text('Whiteboards'));
   button(tabs, text('New whiteboard'), 'Plus', () => create(), 'wb-tab-new');
-  // Like the other bars this one does not take the keyboard from the board.
+  // Like the toolbars, do not take the focus from the board.
   tabs.addEventListener('mousedown', e => {
     if (e.target instanceof HTMLInputElement) return;
     e.preventDefault();
     tabs.querySelector<HTMLElement>('.wb-tab-name')?.blur();
   });
-  /** The tab of each board, by its id. */
+  // The tab, the board and the stored version by board id, and the boards
+  // whose last save failed.
   const rows = new Map<string, HTMLElement>();
-  const saved = new Map<string, File>();
   const boards = new Map<string, Whiteboard>();
+  const saved = new Map<string, Stored>();
   const failed = new Set<string>();
   let active: Whiteboard|null = null;
   let editor: Editor|null = null;
-  let pending = 0;
-  /** Whether what is on disk could not be looked at when it was to be. */
-  let due = false;
-  /** The boards that are to be written, and are not being written yet. */
-  const waiting = new Set<string>();
-  let writing = Promise.resolve();
 
-  const parsed = (json: string) => readWhiteboard(JSON.parse(json));
+  /** The boards with a save in the queue, and the number of saves that are not finished. */
+  const waiting = new Set<string>();
+  let pending = 0;
+  let queue: Promise<unknown> = Promise.resolve();
+
+  /**
+   * Runs reads, saves and deletions one after another, so that none of them
+   * works with a version of a file that another one is replacing. A task must
+   * not wait for another task, or the queue would stop.
+   */
+  function inTurn(task: () => Promise<void>): Promise<void> {
+    const done = queue.then(task);
+    queue = done.catch(console.error);
+    return done;
+  }
+
+  const gone = (board: Whiteboard) => boards.get(board.id) !== board;
 
   const read = async () => {
     const {texts} = await handler.readWhiteboards();
-    const result = new Map<string, Read>();
+    const result = new Map<string, Whiteboard>();
     for (const json of texts) {
       try {
-        const board = parsed(json);
-        if (board) result.set(board.id, {board, json, updatedAt: board.updatedAt});
+        const board = readWhiteboard(JSON.parse(json));
+        if (board) result.set(board.id, board);
       } catch {
         notify(text('A damaged board was left unchanged on disk.'));
       }
@@ -68,7 +72,7 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
     return result;
   };
 
-  /** In the order they were made in, so that each keeps its place. */
+  /** The boards in the order in which they were created. */
   function ordered() {
     return [...boards.values()].sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
   }
@@ -77,21 +81,20 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
     !best || board.updatedAt > best.updatedAt ? board : best, null);
 
   /**
-   * Takes in what was put on a board elsewhere, next to what was changed here.
-   * If something else was done to it there, or if there is no room for it,
-   * nothing is taken in, and that is given back.
+   * Merges a newer version of a board if it only adds items to the stored one.
+   * Otherwise, or if there are too many of them, returns false and changes
+   * nothing.
    */
-  function take(board: Whiteboard, newer: Read): boolean {
-    const previous = saved.get(board.id);
-    const before = previous && (previous.board ?? parsed(previous.json));
-    const added = before && addedSince(before, newer.board);
+  function take(board: Whiteboard, newer: Whiteboard): boolean {
+    const before = saved.get(board.id);
+    const added = before && addedSince(before.items, newer.items);
     if (!added || board.items.length + added.length > MAX_ITEMS) return false;
-    // From here on it is known, whether the board can be written after this or not.
-    saved.set(board.id, newer);
-    if (board.name === before.name) board.name = newer.board.name;
+    // Set this even though the merged board may fail to save. With the old
+    // version every later save would be rejected as well.
+    saved.set(board.id, stored(newer));
+    if (board.name === before.name) board.name = newer.name;
     board.updatedAt = Math.max(board.updatedAt, newer.updatedAt);
-    if (active === board) editor?.absorb(added);
-    else takeIn(board, added);
+    takeIn(board, added);
     return true;
   }
 
@@ -102,10 +105,9 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
     for (let attempt = 0; attempt < 2; ++attempt) {
       const known = saved.get(board.id)?.updatedAt ?? 0;
       board.updatedAt = Math.max(known + 1, board.updatedAt);
-      const {updatedAt} = board;
-      const json = JSON.stringify(board);
-      if ((await handler.writeWhiteboard(board.id, json, known)).done) {
-        saved.set(board.id, {board: null, json, updatedAt});
+      const written = stored(board);
+      if ((await handler.writeWhiteboard(board.id, JSON.stringify(board), known)).done) {
+        saved.set(board.id, written);
         return true;
       }
       const newer = attempt ? null : (await read()).get(board.id);
@@ -115,23 +117,20 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
   }
 
   function persist(board: Whiteboard) {
-    // One that was deleted is not to come back, not even while it waits here.
-    const gone = () => boards.get(board.id) !== board;
-    if (gone()) return;
+    if (gone(board)) return;
     board.updatedAt = Math.max(Date.now(), board.updatedAt + 1);
-    // What waits to be written is written as it is by then.
+    // A save that is still in the queue will include this change.
     if (waiting.has(board.id)) return;
     waiting.add(board.id);
     ++pending;
-    writing = writing.then(async () => {
+    void inTurn(async () => {
       waiting.delete(board.id);
-      const done = gone() || await save(board).catch(() => false) || gone();
+      // The board may have been deleted since. Saving would bring it back.
+      const done = gone(board) || await save(board).catch(() => false);
       --pending;
       if (!done) failed.add(board.id);
       if (!done || failed.delete(board.id)) refreshTabs();
-      if (due) void refresh();
-    // Whatever goes wrong with one, the next is written.
-    }).catch(console.error);
+    });
   }
 
   function refreshTabs() {
@@ -149,7 +148,8 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
     }
     for (const [id, row] of rows) {
       if (boards.has(id)) continue;
-      // In this order, for a name that is typed in it is left with that.
+      // Delete the entry first. Removing the row also closes an open name field,
+      // which calls this function again.
       rows.delete(id);
       row.remove();
     }
@@ -165,9 +165,8 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
   }
 
   /**
-   * Makes the tab of a board. It stays the same one for as long as there is
-   * the board: it may be pressed, have the keyboard, or have its menu open
-   * while something about the boards changes.
+   * Creates the tab of a board. It is kept until the board is deleted, so that
+   * updates do not interrupt a click, take away the focus or close its menu.
    */
   function tabFor(id: string): HTMLElement {
     const row = document.createElement('div');
@@ -182,7 +181,7 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
     pick.ondblclick = () => rename(id);
     const choices = (): Choice[][] => [
       [{label: text('Rename…'), run: () => rename(id)}, {label: text('Duplicate'), run: () => void duplicate(id)}],
-      [{label: text('Delete'), run: () => void remove(id)}],
+      [{label: text('Delete'), run: () => remove(id)}],
     ];
     const more = button(row, choices().flat().map(({label}) => label).join(', '), 'Ellipsis', () => {}, 'wb-tab-menu');
     hasMenu(more, page, () => {
@@ -197,56 +196,56 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
     return row;
   }
 
-  /** Has the name of a board typed in its tab. */
+  /** Opens a field in the tab of a board to change its name. */
   function rename(id: string) {
     const board = boards.get(id);
     if (!board) return;
+    const before = board.name;
     const name = document.createElement('input');
     name.className = 'wb-tab-name';
     name.maxLength = MAX_NAME;
     name.setAttribute('aria-label', text('Name of the whiteboard'));
-    name.value = board.name;
+    name.value = before;
     name.onkeydown = e => {
       if (e.isComposing) return;
-      if (e.key === 'Enter') name.blur();
-      if (e.key === 'Escape') {
-        name.value = board.name;
-        name.blur();
-      }
+      if (e.key === 'Escape') name.value = before;
+      if (e.key === 'Enter' || e.key === 'Escape') name.blur();
     };
     name.onblur = () => {
-      const value = boardName(name.value, board.name);
+      const value = boardName(name.value, before);
       name.remove();
-      if (value !== board.name) {
+      // Compare with the name the field had at first. The board may have been
+      // renamed in another window since, which is kept if nothing was typed.
+      if (value !== before) {
         board.name = value;
         persist(board);
       }
       refreshTabs();
-      if (due) void refresh();
     };
     rows.get(id)!.append(name);
     name.focus();
     name.select();
   }
 
-  async function remove(id: string) {
+  function remove(id: string) {
     const board = boards.get(id);
     if (!board) return;
     if (board.items.length && !confirm(text('Delete “{whiteboard}” and everything on it?', {whiteboard: board.name}))) return;
-    await writing;
-    // One that never could be written is only here.
-    const known = saved.get(id)?.updatedAt;
-    if (known !== undefined && !(await handler.deleteWhiteboard(id, known)).done) {
-      notify(text('Could not delete this whiteboard. It may have changed elsewhere.'));
-      void refresh();
-      return;
-    }
-    const place = ordered().indexOf(board);
-    boards.delete(board.id);
-    failed.delete(board.id);
-    saved.delete(board.id);
-    if (active === board) open(ordered()[place] ?? ordered()[place - 1] ?? null);
-    else refreshTabs();
+    void inTurn(async () => {
+      // A board that could never be saved has no file.
+      const known = saved.get(id)?.updatedAt;
+      if (known !== undefined && !(await handler.deleteWhiteboard(id, known)).done) {
+        notify(text('Could not delete this whiteboard. It may have changed elsewhere.'));
+        void refresh();
+        return;
+      }
+      const place = ordered().indexOf(board);
+      boards.delete(id);
+      failed.delete(id);
+      saved.delete(id);
+      if (active === board) open(ordered()[place] ?? ordered()[place - 1] ?? null);
+      else refreshTabs();
+    });
   }
 
   function make(name: string, items: BoardItem[] = []): Whiteboard {
@@ -274,22 +273,28 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
     let count = 2;
     while (names.has(plain + ' ' + count)) ++count;
     const copy = make(plain + ' ' + count, board.items);
-    // Its pictures are files of its own.
-    const done = new Set<string>();
-    for (const item of board.items) {
-      if (item.kind !== 'capture' || done.has(item.image)) continue;
-      const picture = await pictureFrom(board.id, item);
-      if (picture && !(await handler.writeWhiteboardImage(copy.id, item.image, picture.png)).done) {
+    // Every whiteboard has picture files of its own.
+    for (const image of new Set(copy.items.flatMap(item => item.kind === 'capture' ? item.image : []))) {
+      // `null` is for a picture that is missing on the original as well.
+      if ((await handler.copyWhiteboardImage(id, image, copy.id, image)).done === false) {
         notify(text('It could not be copied'));
         return;
       }
-      done.add(item.image);
     }
     start(copy);
   }
 
+  /** Adds a picture file to a board. Returns its name, or `null` if that failed. */
+  async function addPicture(board: Whiteboard, write: (name: string) => Promise<{done: boolean|null}>) {
+    // A deleted board must not leave files behind.
+    if (gone(board)) return null;
+    const name = crypto.randomUUID() + '.png';
+    const {done} = await write(name).catch(() => ({done: false}));
+    return done ? name : null;
+  }
+
   let timeout = 0;
-  /** Says something for a moment, on the board that is open by then. */
+  /** Shows a message for a short time, on the board that is open now. */
   function tell(message: string) {
     page.querySelector('.wb-said')?.remove();
     const said = document.createElement('output');
@@ -313,15 +318,8 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
     if (board) {
       editor = editBoard(box(page, 'wb'), board, {
         persist: () => persist(board), notify: tell, paste: () => handler.paste(),
-        keepPicture: async (name, png) => {
-          // Nothing is to be left behind of a board that was deleted meanwhile.
-          if (boards.get(board.id) !== board) return false;
-          try {
-            return (await handler.writeWhiteboardImage(board.id, name, png)).done;
-          } catch {
-            return false;
-          }
-        },
+        keepPicture: png => addPicture(board, name => handler.writeWhiteboardImage(board.id, name, png)),
+        copyPicture: (from, image) => addPicture(board, name => handler.copyWhiteboardImage(from, image, board.id, name)),
       });
     } else {
       const empty = box(page, 'wb-empty');
@@ -332,47 +330,36 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
     }
   }
 
-  const busy = () => pending > 0 || document.querySelector('.wb-tab-name') !== null;
-
-  /** Shows what is on disk, or does so as soon as nothing is in the way of it any more. */
-  async function refresh() {
-    due = busy();
-    if (due) return;
+  /** Reads the files again and shows what other windows or the browser changed. */
+  const refresh = () => inTurn(async () => {
     const files = await read();
-    due = busy();
-    if (due) return;
+    // Skip boards with unsaved changes. Their next save compares versions.
+    const unsaved = (id: string) => failed.has(id) || waiting.has(id);
     for (const [id, file] of files) {
-      if (failed.has(id) || (saved.get(id)?.updatedAt ?? -1) >= file.updatedAt) continue;
+      if (unsaved(id) || (saved.get(id)?.updatedAt ?? -1) >= file.updatedAt) continue;
       const board = boards.get(id);
       if (board && take(board, file)) continue;
-      saved.set(id, file);
-      const {name, items, updatedAt} = file.board;
-      if (board && active === board) {
-        // The board that is open stays open, and what is looked at does not change.
-        Object.assign(board, {name, updatedAt});
-        editor?.renew(items);
-      } else if (board) {
-        // The same board as before: a picture may still be on its way to it.
-        Object.assign(board, file.board);
-        forget(board);
+      saved.set(id, stored(file));
+      if (board) {
+        // Keep the object: the editor and pictures that are being read refer to it.
+        Object.assign(board, {name: file.name, updatedAt: file.updatedAt});
+        renew(board, file.items);
       } else {
-        // A copy, for what is saved is to be known as it was.
-        boards.set(id, {...file.board});
+        boards.set(id, file);
       }
     }
     for (const id of boards.keys()) {
-      if (!files.has(id) && !failed.has(id)) {
-        saved.delete(id);
-        boards.delete(id);
-      }
+      if (files.has(id) || unsaved(id)) continue;
+      saved.delete(id);
+      boards.delete(id);
     }
     const current = active && boards.has(active.id) ? active : boards.get(location.hash.slice(1)) ?? latest();
     if (current && current === active) refreshTabs();
     else open(current);
-  }
+  });
   await refresh();
 
-  /** The page is looked at again. Since it last was, there may be room on the disk, or something new on a board. */
+  /** Runs when the page is shown again: retries failed saves, then looks for changes. */
   function back() {
     for (const id of failed) {
       const board = boards.get(id);
@@ -389,6 +376,6 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
     editor?.keep();
     if (failed.size || pending) e.preventDefault();
   });
-  // A file dropped beside the board is not to be opened in its place.
+  // Do not open files that are dropped next to the board.
   for (const kind of ['dragover', 'drop'] as const) page.addEventListener(kind, e => e.preventDefault());
 }

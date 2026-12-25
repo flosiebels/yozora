@@ -2,21 +2,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 /**
- * How large text comes out on the board, and where its lines end. Only the
- * browser knows, so the text is set once more out of sight, by the same rules
- * (`.wb-set`), and looked at there.
+ * Measures text and finds its line breaks. The text is laid out in hidden
+ * elements that have the same style (`.wb-set`) as the text on the board.
  */
 
-import type {BoardItem, NoteItem, Rect, ShapeItem, TextItem} from './whiteboard.js';
-import {fine, fontOf, isShape, LINE_HEIGHT, marginsOf, NOTE_PADDING, roomIn} from './whiteboard.js';
+import type {BoardItem, NoteItem, Rect, ShapeItem, TextItem, Written} from './whiteboard.js';
+import {fine, fontOf, isShape, LINE_HEIGHT, marginsOf, NOTE, NOTE_PADDING, roomIn, SMALLEST} from './whiteboard.js';
 import {lettersOf} from './whiteboard_svg.js';
 
-/** A word is not broken, unless it is longer than this many times the size of its letters. */
+/** Only words that are longer than this are broken. A multiple of the font size. */
 const LONG_WORD = 20;
 
 let bench: HTMLElement|null = null;
 
-/** Sets text at a size of letters, in lines no longer than `width`. */
+/** Lays out text in a hidden element, in lines of at most `width`. The caller removes the element. */
 function set(text: string, font: number, width: number, bold = false): HTMLElement {
   if (!bench) {
     bench = document.createElement('div');
@@ -29,14 +28,13 @@ function set(text: string, font: number, width: number, bold = false): HTMLEleme
   el.style.fontSize = font + 'px';
   el.style.maxWidth = width + 'px';
   if (bold) el.style.fontWeight = '600';
-  // The line after a last line break is there while something is typed, and
-  // has to be seen here as well.
+  // An empty line at the end only has a height if there is a character in it.
   el.textContent = !text || text.endsWith('\n') ? text + '\u200b' : text;
   bench.append(el);
   return el;
 }
 
-/** The width of the longest line, which is less than that of the element once a line was broken. */
+/** The width of the longest line. The element itself is wider if a line was broken. */
 function longestLine(el: HTMLElement): number {
   const range = document.createRange();
   range.selectNodeContents(el);
@@ -46,7 +44,7 @@ function longestLine(el: HTMLElement): number {
   return width;
 }
 
-/** How wide lines have to be for no word of a text to be broken. */
+/** The line length that the longest word needs, up to LONG_WORD. */
 function wordOf(el: HTMLElement, font: number): number {
   const {maxWidth} = el.style;
   Object.assign(el.style, {width: 'min-content', maxWidth: 'none', overflowWrap: 'normal'});
@@ -57,14 +55,14 @@ function wordOf(el: HTMLElement, font: number): number {
 
 // ─── Text in shapes ──────────────────────────────────────────────────────────
 
-// An item is never changed, only replaced, so its room is looked for once.
+// Items are never modified in place, so the result can be cached.
 const rooms = new WeakMap<ShapeItem, Rect>();
 
 /**
- * The room for a shape's text, which is set in `el`, with as few lines as
- * there can be and none shorter than `least`; `null` if there is not enough.
- * The more lines there are the shorter they have to be, which may make them
- * more still: this goes on until they are as many as was allowed for.
+ * Finds the rectangle for a shape's text, which is laid out in `el`. Returns
+ * `null` if the text does not fit in lines of at least `least`. In an ellipse or
+ * a diamond more lines have less width, which can lead to even more lines, so
+ * this is repeated until the number of lines no longer changes.
  */
 function roomFound(item: ShapeItem, el: HTMLElement, least: number): Rect|null {
   const line = fontOf(item) * LINE_HEIGHT;
@@ -78,12 +76,12 @@ function roomFound(item: ShapeItem, el: HTMLElement, least: number): Rect|null {
   }
 }
 
-/** The part of a shape its text is set in. */
+/** The rectangle in which a shape's text is laid out. */
 export function roomOf(item: ShapeItem): Rect {
   let room = rooms.get(item);
   if (!room) {
     const font = fontOf(item);
-    // In a rectangle every line has as much room.
+    // In a rectangle the width does not depend on the number of lines.
     if (item.text && item.kind !== 'rect') {
       const el = set(item.text, font, 0);
       room = roomFound(item, el, font) ?? undefined;
@@ -95,7 +93,7 @@ export function roomOf(item: ShapeItem): Rect {
   return room;
 }
 
-/** The least whole number that is enough. It is found by trying: first ever more, then ever closer. */
+/** The smallest integer from 0 on that is enough: doubles it until it is, and then bisects. */
 function leastOf(enough: (by: number) => boolean): number {
   let [less, most] = [-1, 0];
   while (!enough(most)) [less, most] = [most, most * 2 + 8];
@@ -107,7 +105,7 @@ function leastOf(enough: (by: number) => boolean): number {
   return most;
 }
 
-/** A shape that is made larger around its middle, if there is not enough room in it for its text. */
+/** Enlarges a shape around its centre if its text does not fit. */
 function roomy(item: ShapeItem): ShapeItem {
   if (!item.text) return item;
   const font = fontOf(item);
@@ -122,8 +120,8 @@ function roomy(item: ShapeItem): ShapeItem {
     el.style.maxWidth = item.width + 2 * x - marginsOf(item) + 'px';
     shape = wider(x, short(item.height, el.getBoundingClientRect().height));
   } else {
-    // For a long word it gets wider, unless it is so low that little of its
-    // width can be used, and for many lines it gets larger on all sides.
+    // Make the shape wide enough for the longest word, unless it is so low that
+    // this has little effect. Then enlarge it on all sides until the lines fit.
     const line = font * LINE_HEIGHT;
     const low = item.height < 2 * (line + marginsOf(item));
     const x = low ? 0 : leastOf(by => roomIn(wider(by, 0), line).width >= word);
@@ -134,7 +132,7 @@ function roomy(item: ShapeItem): ShapeItem {
   return shape;
 }
 
-// ─── Items as large as their text ────────────────────────────────────────────
+// ─── Fitting items to their text ─────────────────────────────────────────────
 
 const isSlip = (item: BoardItem): item is TextItem | NoteItem => item.kind === 'text' || item.kind === 'note';
 
@@ -142,21 +140,20 @@ const setSlip = (item: TextItem | NoteItem) => set(item.text, fontOf(item),
     item.kind === 'note' ? Math.max(item.width - 2 * NOTE_PADDING, 1) : item.hug ?? item.width);
 
 /**
- * Items as large as their text needs them to be. A text is exactly as large as
- * its words. A shape and a note only get larger, a shape around its middle and
- * a note downwards; with `least` a note gets lower as well, down to that. An
- * item that is right already is given back as it is.
+ * Resizes items to fit their text. Text items get exactly the size of their
+ * text. Shapes and notes only grow: shapes around their centre, notes
+ * downwards. Items that already fit are returned unchanged.
  */
-export function fitted<T extends BoardItem>(items: readonly T[], least?: number): T[] {
+export function fitted<T extends BoardItem>(items: readonly T[]): T[] {
+  // Add all text before measuring any of it, so that the browser runs layout
+  // only once.
   const sets = items.map(item => isSlip(item) ? setSlip(item) : null);
-  // All are set before the first is looked at: the browser then does the work
-  // for all of them at once.
   const result = items.map((item: BoardItem, index) => {
     const el = sets[index];
     if (isShape(item)) return roomy(item);
     if (!el || !isSlip(item)) return item;
     const {height} = el.getBoundingClientRect();
-    if (item.kind === 'note') return resizedTo(item, item.width, Math.max(Math.ceil(height + 2 * NOTE_PADDING), least ?? item.height));
+    if (item.kind === 'note') return resizedTo(item, item.width, Math.max(Math.ceil(height + 2 * NOTE_PADDING), item.height));
     return resizedTo(item, item.hug ? Math.min(Math.ceil(longestLine(el)), item.hug) : item.width, fine(height));
   });
   for (const el of sets) el?.remove();
@@ -164,10 +161,24 @@ export function fitted<T extends BoardItem>(items: readonly T[], least?: number)
 }
 
 function resizedTo<T extends {width: number, height: number}>(item: T, width: number, height: number): T {
-  return item.width === width && item.height === height ? item : {...item, width: Math.max(width, 4), height};
+  return item.width === width && item.height === height ? item : {...item, width: Math.max(width, SMALLEST), height};
 }
 
-/** How narrow a text or a note can be made without a word of it being broken. */
+/** `fitted` for a single item. */
+export const fit = <T extends BoardItem>(item: T): T => fitted([item])[0]!;
+
+/**
+ * The item without the height that its text gave it, so that a note shrinks
+ * again when text is deleted. Notes that were made taller by hand stay as they
+ * are.
+ */
+export function ungrown(item: Written): Written {
+  if (item.kind !== 'note' || item.height <= NOTE.height) return item;
+  const low = {...item, height: NOTE.height};
+  return item.height <= fit(low).height ? low : item;
+}
+
+/** The minimum width of a text or a note, at which its longest word still fits. */
 export function narrowest(item: TextItem | NoteItem): number {
   const el = setSlip(item);
   const word = wordOf(el, fontOf(item));
@@ -175,22 +186,15 @@ export function narrowest(item: TextItem | NoteItem): number {
   return Math.ceil(item.kind === 'note' ? word + 2 * NOTE_PADDING : word);
 }
 
-/** The height a note has if it grew with its text. */
-export function noteHeight(item: NoteItem): number {
-  const el = setSlip(item);
-  const {height} = el.getBoundingClientRect();
-  el.remove();
-  return Math.ceil(height + 2 * NOTE_PADDING);
-}
-
 /**
- * The lines that each paragraph of a text has at a width, as they are on the
- * board. A tab is as many spaces as come nearest to it: a drawing has none.
+ * Splits each paragraph of a text into the same lines as on the board. Tabs are
+ * replaced by as many spaces as match their width best, because SVG has no tab
+ * stops.
  */
 export function linesOf(text: string, width: number, font: number, bold = false): string[][] {
   const el = set(text, font, width, bold);
   const paragraphs = text.split('\n');
-  // Text in which no line had to be broken needs no closer look.
+  // If no line was broken, the paragraphs are the lines.
   const whole = el.getBoundingClientRect().height < (paragraphs.length + 0.5) * font * LINE_HEIGHT;
   if ((whole && !text.includes('\t')) || !(el.firstChild instanceof Text)) {
     el.remove();
@@ -203,7 +207,7 @@ export function linesOf(text: string, width: number, font: number, bold = false)
   const found: string[][] = [];
   let lines: string[] = [];
   let line = '';
-  /** How much longer the line is with spaces for its tabs. */
+  /** How much wider the current line is with spaces than with its tabs. */
   let longer = 0;
   let top = Number.NEGATIVE_INFINITY;
   let at = 0;
