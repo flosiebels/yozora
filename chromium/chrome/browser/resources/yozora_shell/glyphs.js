@@ -22,6 +22,7 @@ const icons = {
   FolderOpen: ["lucide lucide-folder-open", [["path", {"d": "m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"}]]],
   Globe: ["lucide lucide-globe", [["circle", {"cx": "12", "cy": "12", "r": "10"}], ["path", {"d": "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"}], ["path", {"d": "M2 12h20"}]]],
   Insecure: ["", [["rect", {"width": "18", "height": "11", "x": "3", "y": "11", "rx": "2", "ry": "2"}], ["path", {"d": "M7 11V7a5 5 0 0 0-10 0v4"}]]],
+  Library: ["lucide lucide-library", [["path", {"d": "m16 6 4 14"}], ["path", {"d": "M12 6v14"}], ["path", {"d": "M8 8v12"}], ["path", {"d": "M4 4v16"}]]],
   Lock: ["lucide lucide-lock", [["rect", {"width": "18", "height": "11", "x": "3", "y": "11", "rx": "2", "ry": "2"}], ["path", {"d": "M7 11V7a5 5 0 0 1 10 0v4"}]]],
   Maximize2: ["lucide lucide-maximize-2", [["path", {"d": "M15 3h6v6"}], ["path", {"d": "m21 3-7 7"}], ["path", {"d": "m3 21 7-7"}], ["path", {"d": "M9 21H3v-6"}]]],
   Mic: ["lucide lucide-mic", [["path", {"d": "M12 19v3"}], ["path", {"d": "M19 10v2a7 7 0 0 1-14 0v-2"}], ["rect", {"x": "9", "y": "2", "width": "6", "height": "13", "rx": "3"}]]],
@@ -57,6 +58,20 @@ export function glyph(name, classes = '') {
     const svg = shape('svg', {viewBox: '0 0 30 30', class: classes, 'aria-hidden': true});
     shape('circle', {cx: 15, cy: 15, r: 13}, svg);
     shape('circle', {cx: 15, cy: 15, r: 13, 'stroke-dasharray': Math.PI * 26}, svg);
+    return svg;
+  }
+  // The arrow under the Library notice. The card covers its top edge.
+  if (name === 'Pointer') {
+    const svg = shape('svg', {viewBox: '0 -7 24 14', class: classes, 'aria-hidden': true});
+    shape('path', {d: 'M4 -5.35 11.63 4.96A1.7 1.7 0 0 0 14.37 4.96L17.14 1.21A3 3 0 0 1 19.55 0V-5.35z',
+      fill: 'currentColor'}, svg);
+    return svg;
+  }
+  if (name === 'Arrived') {
+    const svg = shape('svg', {viewBox: '0 0 16 16', class: classes, 'aria-hidden': true});
+    shape('path', {d: 'M8 4v7.6M4.7 8.5 8 11.8l3.3-3.3',
+      fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7,
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round'}, svg);
     return svg;
   }
   if (name === 'Return') {

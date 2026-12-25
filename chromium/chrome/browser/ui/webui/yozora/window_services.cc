@@ -51,6 +51,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
+#include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/ui/bubble_anchor_util.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
 #include "chrome/browser/ui/exclusive_access/fullscreen_controller.h"
@@ -350,6 +351,27 @@ WindowController* WindowController::LastUsed() {
         return !found;
       });
   return found;
+}
+
+// static
+void WindowController::Tell(Profile* profile, LibraryNews news) {
+  // Chromium's download bubble covers downloads in little windows.
+  BrowserWindowInterface* const used =
+      ProfileBrowserCollection::GetForProfile(profile)->GetLastActiveBrowser();
+  if (used && IsLittle(used)) {
+    return;
+  }
+  const auto it = Handlers().find(OrdinaryWindowOf(profile));
+  if (it != Handlers().end() && it->second->Connected()) {
+    it->second->AddNews(std::move(news));
+  }
+}
+
+// static
+bool WindowController::TellsOfDownloads(BrowserWindowInterface* browser) {
+  const auto it = Handlers().find(browser);
+  return it != Handlers().end() && it->second->Connected() &&
+         HasSidebar(browser);
 }
 
 // static
@@ -1418,69 +1440,6 @@ void WindowController::OnIsCapturingAudioChanged(
   Schedule();
 }
 
-void WindowController::CollectDownloads(FrameState& frame) {
-  if (!downloads_) {
-    downloads_ = std::make_unique<Downloads>(
-        browser_->GetProfile(),
-        base::BindRepeating(&WindowController::Schedule,
-                            weak_factory_.GetWeakPtr()));
-  }
-  frame.downloads = true;
-  frame.download_progress = downloads_->Progress();
-  auto& list = frame.download_list;
-  list.open = downloads_->shown();
-  if (!list.open) {
-    return;
-  }
-  list.ready = downloads_->ready();
-  list.allowed = downloads_->allowed();
-  for (auto& file : downloads_->InProgress()) {
-    list.running.push_back({.id = std::move(file.id),
-                            .name = std::move(file.name),
-                            .note = std::move(file.note),
-                            .icon = std::move(file.icon),
-                            .progress = file.progress,
-                            .blocked = file.blocked});
-  }
-  for (auto& file : downloads_->Files()) {
-    if (list.files.size() >= downloads_rows_) {
-      list.more = true;
-      break;
-    }
-    std::string note = std::move(file.when);
-    if (!file.size.empty()) {
-      note += (note.empty() ? "" : " · ") + file.size;
-    }
-    list.files.push_back({.id = file.name,
-                          .name = file.name,
-                          .note = std::move(note),
-                          .group = std::move(file.group),
-                          .icon = std::move(file.icon)});
-  }
-}
-
-void WindowController::ShowDownloads(bool on) {
-  downloads_rows_ = kDownloadRows;
-  if (downloads_) {
-    downloads_->Show(on);
-  }
-}
-
-void WindowController::ActOnDownload(const std::string& action,
-                                     const std::string& id) {
-  if (!downloads_) {
-    return;
-  }
-  downloads_->Act(action, id,
-                  base::BindOnce(
-                      [](base::WeakPtr<WindowController> self, bool done) {
-                        if (self && !done) {
-                          self->Toast(Say("That is not there any more"));
-                        }
-                      },
-                      weak_factory_.GetWeakPtr()));
-}
-
 void WindowController::Quit() {
   // Through the browser's own way out: what it asks before quitting
   // (downloads still going, pages that want to stay) it still asks. That
@@ -1545,9 +1504,6 @@ void WindowController::ObserveFullscreen() {
 }
 
 void WindowController::OnWindowStateChanged(BrowserWindowInterface* browser) {
-  // macOS tells nobody that access to the folder was given in its settings.
-  if (downloads_ && !downloads_->allowed())
-    downloads_->Refresh();
   Schedule();
 }
 

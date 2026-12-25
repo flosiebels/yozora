@@ -23,6 +23,8 @@
 #include "chrome/browser/download/download_prefs.h"
 #include "chrome/browser/platform_util.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/webui/yozora/yozora_library.h"
+#include "chrome/browser/ui/webui/yozora/yozora_pictures.h"
 #include "chrome/browser/ui/yozora/wording.h"
 #include "chrome/common/pref_names.h"
 #include "components/download/public/common/download_item.h"
@@ -40,15 +42,19 @@ std::vector<download::DownloadItem*> AllItems(Profile* profile) {
   return {all.begin(), all.end()};
 }
 
-// What is on its way, newest first. Not what the browser fetches for itself,
-// nor a download whose place on the disk is still being asked about.
-std::vector<download::DownloadItem*> RunningItems(Profile* profile) {
+bool IsRunning(const download::DownloadItem* item) {
+  return item->GetState() == download::DownloadItem::IN_PROGRESS;
+}
+
+// Running downloads, newest first. With `failed`, also those that were
+// interrupted since the browser started.
+std::vector<download::DownloadItem*> Unfinished(Profile* profile, bool failed) {
+  const Library* const library = failed ? Library::Of(profile) : nullptr;
   auto items = AllItems(profile);
-  std::erase_if(items, [](download::DownloadItem* item) {
-    return item->GetState() != download::DownloadItem::IN_PROGRESS ||
-           item->IsTransient() || item->IsTemporary() ||
-           !DownloadItemModel(item).ShouldShowInUi() ||
-           item->GetFileNameToReportUser().empty();
+  std::erase_if(items, [&](download::DownloadItem* item) {
+    return !(IsRunning(item) ||
+             (library && library->HasFailed(item->GetGuid()))) ||
+           !IsShownDownload(item);
   });
   std::ranges::sort(items, std::ranges::greater(),
                     &download::DownloadItem::GetStartTime);
@@ -70,6 +76,16 @@ std::string Format(base::Time time,
 
 base::FilePath DownloadsDir(Profile* profile) {
   return DownloadPrefs::FromBrowserContext(profile)->DownloadPath();
+}
+
+bool IsShownDownload(download::DownloadItem* item) {
+  return !item->IsTransient() && !item->IsTemporary() &&
+         DownloadItemModel(item).ShouldShowInUi() &&
+         !item->GetFileNameToReportUser().empty();
+}
+
+bool IsBlockedDownload(const download::DownloadItem* item) {
+  return item->IsDangerous() || item->IsInsecure();
 }
 
 // Lives where files may be read. One of the two watchers tells at once of
@@ -241,6 +257,10 @@ std::vector<Downloads::File> Downloads::Files() const {
     row.icon = IconUrl(
         file.name,
         base::NumberToString(file.added.InMillisecondsSinceUnixEpoch()));
+    if (file.size && IsPictureName(file.name)) {
+      // The size is part of the URL because an image can be edited in place.
+      row.icon += "-" + base::NumberToString(*file.size) + kPictureMark;
+    }
     files.push_back(std::move(row));
   }
   return files;
@@ -248,13 +268,16 @@ std::vector<Downloads::File> Downloads::Files() const {
 
 std::vector<Downloads::Running> Downloads::InProgress() const {
   std::vector<Running> running;
-  for (auto* item : RunningItems(profile_)) {
+  for (auto* item : Unfinished(profile_, /*failed=*/true)) {
     Running row;
     row.id = item->GetGuid();
     row.name = item->GetFileNameToReportUser().AsUTF8Unsafe();
     row.icon = IconUrl(row.name, row.id);
-    row.blocked = item->IsDangerous() || item->IsInsecure();
-    if (row.blocked) {
+    if (!IsRunning(item)) {
+      row.failed = item->CanResume();
+      row.note = row.failed ? Say("Failed. Click to try again") : Say("Failed");
+    } else if (IsBlockedDownload(item)) {
+      row.blocked = true;
       row.note = Say("Blocked. Click to review");
     } else {
       row.note =
@@ -276,7 +299,12 @@ std::vector<Downloads::Running> Downloads::InProgress() const {
 
 double Downloads::Progress() const {
   double received = 0, total = 0;
-  const auto items = RunningItems(profile_);
+  auto items = Unfinished(profile_, /*failed=*/false);
+  // Blocked downloads get a Library notice instead of progress. Private windows
+  // have no Library.
+  if (!profile_->IsOffTheRecord()) {
+    std::erase_if(items, &IsBlockedDownload);
+  }
   for (auto* item : items) {
     if (item->GetTotalBytes() > 0) {
       received += item->GetReceivedBytes();
@@ -292,15 +320,18 @@ double Downloads::Progress() const {
 void Downloads::Act(std::string_view action,
                     const std::string& id,
                     base::OnceCallback<void(bool)> done) {
-  if (action == "cancel") {
-    for (auto* item : RunningItems(profile_)) {
-      if (item->GetGuid() == id) {
-        item->Cancel(/*user_cancel=*/true);
-        std::move(done).Run(true);
-        return;
-      }
+  if (action == "cancel" || action == "retry") {
+    const auto items = Unfinished(profile_, /*failed=*/true);
+    const auto found =
+        std::ranges::find(items, id, &download::DownloadItem::GetGuid);
+    const bool there =
+        found != items.end() && (action == "cancel" || (*found)->CanResume());
+    if (there && action == "cancel") {
+      (*found)->Cancel(/*user_cancel=*/true);
+    } else if (there) {
+      (*found)->Resume(/*user_resume=*/true);
     }
-    std::move(done).Run(false);
+    std::move(done).Run(there);
     return;
   }
   if (action == "access") {

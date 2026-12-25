@@ -166,6 +166,14 @@ const pages = createServer((request, response) => {
     response.write(Buffer.alloc(1_000_000));
     return;
   }
+  if (name === 'quick') {
+    response.writeHead(200, {
+      'Content-Type': 'text/plain',
+      'Content-Disposition': 'attachment; filename="Arrived.txt"',
+    });
+    response.end('x'.repeat(2000));
+    return;
+  }
   response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
   // A page for trying the blocker's switch asks for nothing: with blocking
   // switched off for it, a request would be sent.
@@ -553,7 +561,7 @@ try {
       }
     }
     for (const [page, selector] of [
-      ['welcome', 'h1'], ['archive', '.archive-about'],
+      ['welcome', 'h1'], ['library', '.library-kinds'],
       ['whiteboards', '.wb-tabs'], ['changelog', '.changelog-version'],
     ]) {
       const url = YOZORA + 'tab.html?page=' + page;
@@ -570,63 +578,91 @@ try {
       await control.send('Target.closeTarget', {targetId: opened.targetId});
     }
 
-    // The sidebar and the page both show what is in the folder, whoever put
-    // it there, for as long as it is there.
+    // The Library lists what is in the Downloads folder on disk, including
+    // files that were not downloaded with Yozora.
     writeFileSync(join(downloads, 'Übersicht.pdf'), 'x'.repeat(2000));
     mkdirSync(join(downloads, 'Photos'));
     writeFileSync(join(downloads, 'Photos/one.png'), 'x');
-    const files = YOZORA + 'tab.html?page=downloads';
-    const names = address => evaluate(address,
+    const library = YOZORA + 'tab.html?page=library';
+    const names = () => evaluate(library,
         'Array.from(document.querySelectorAll(".downloads-name"), el => el.textContent.normalize())');
-    const lists = async (address, ...expected) => Boolean(await until(async () => {
-      const found = await names(address);
-      return JSON.stringify(found) === JSON.stringify(expected);
-    }));
-    await click(SHELL, '.downloads-button');
-    report(await lists(SHELL, 'Photos', 'Übersicht.pdf'),
-        'the downloads button shows the folder in the sidebar, newest first');
-    report(await testing(SHELL, `document.querySelector('.downloads-title')?.textContent === ${JSON.stringify(say('Today'))} &&
-        document.querySelectorAll('.downloads-note')[0].textContent.endsWith(${JSON.stringify(english ? ' · 1 item' : '')}) &&
-        document.querySelectorAll('.downloads-note')[1].textContent.endsWith(${JSON.stringify(english ? ' · 2 KB' : '')}) &&
-        [...document.querySelectorAll('.downloads-icon > *')]
-            .every(icon => icon.matches('img') && icon.naturalWidth === 64)`),
-        'with their sizes, times and Finder icons');
-    await capture(SHELL, 'downloads-sidebar');
-    await click(SHELL, '[data-action=downloads-page]');
-    report(await lists(files, 'Photos', 'Übersicht.pdf') &&
-        await testing(SHELL, '!document.querySelector(".downloads-card")'),
-        'the card opens the same list as a page, and closes');
-    await click(SHELL, '.downloads-button');
-    await lists(SHELL, 'Photos', 'Übersicht.pdf');
+    const lists = async (...expected) => Boolean(await until(async () =>
+        JSON.stringify(await names()) === JSON.stringify(expected)));
+    await click(SHELL, '.library-button');
+    report(await lists('Photos', 'Übersicht.pdf'),
+        'the Library button opens the page with the Downloads folder, newest first');
+    report(await testing(library, `(() => {
+      const [photos, overview] = document.querySelectorAll('.downloads-row');
+      const says = (row, name) => row.querySelector('.downloads-' + name).textContent;
+      return says(photos, 'when') && says(overview, 'when') &&
+          says(photos, 'size')${english ? " === '1 item'" : ''} &&
+          says(overview, 'size')${english ? " === '2 KB'" : ''} &&
+          [...document.querySelectorAll('.downloads-icon')]
+              .every(icon => icon.matches('img') && icon.naturalWidth === 64);
+    })()`), 'with their sizes, times and Finder icons');
     writeFileSync(join(downloads, 'new.txt'), 'x');
-    report(await lists(SHELL, 'new.txt', 'Photos', 'Übersicht.pdf') &&
-        await lists(files, 'new.txt', 'Photos', 'Übersicht.pdf'),
-        'a file another app adds appears in both');
+    report(await lists('new.txt', 'Photos', 'Übersicht.pdf'), 'a file another app adds appears there');
     const removed = Date.now();
     rmSync(join(downloads, 'Übersicht.pdf'));
-    report(await lists(SHELL, 'new.txt', 'Photos') && await lists(files, 'new.txt', 'Photos'),
-        'a file deleted on the Mac is gone from both', (Date.now() - removed) + ' ms');
+    report(await lists('new.txt', 'Photos'), 'a file deleted on the Mac is gone from there',
+        (Date.now() - removed) + ' ms');
     renameSync(join(downloads, 'new.txt'), join(downloads, 'renamed.txt'));
-    report(Boolean(await until(async () => (await names(SHELL)).includes('renamed.txt') &&
-        !(await names(SHELL)).includes('new.txt'))), 'a renamed file has its new name');
+    report(Boolean(await until(async () => {
+      const found = await names();
+      return found.includes('renamed.txt') && !found.includes('new.txt');
+    })), 'a renamed file has its new name');
+
+    const arriving = '.downloads-row:has([role=progressbar])';
     const slow = await control.send('Target.createTarget', {url: site + '/slow'});
-    const arriving = '.downloads-row[data-running]';
-    report(await testing(SHELL, `document.querySelector('${arriving} .downloads-note')
-        ?.textContent${english ? " === '50% · 1 of 2 MB'" : ".includes(' · ')"}`) && (await names(SHELL)).length === 3,
-        'a running download is at the top, once, with its progress');
-    await capture(SHELL, 'downloads-running');
-    await capture(files, 'downloads');
-    await click(SHELL, arriving + ' [data-action=download-cancel]');
-    report(await testing(SHELL, `!document.querySelector('${arriving}') &&
+    report(await testing(library, `document.querySelector('${arriving} .downloads-when')?.textContent.includes('50') &&
+        document.querySelector('.downloads-row').matches('${arriving}') &&
+        document.querySelectorAll('.downloads-row').length === 3`) &&
+        await testing(SHELL, '!!document.querySelector(".library-button .downloads-ring")'),
+        'a running download is listed once, at the top, and the button shows its progress');
+    await capture(SHELL, 'library-ring');
+    await capture(library, 'library-running');
+    await click(library, arriving + ' .downloads-act');
+    report(await testing(library, `!document.querySelector('${arriving}') &&
         document.querySelectorAll('.downloads-row').length === 2`) &&
-        await testing(files, 'document.querySelectorAll(".downloads-row").length === 2'),
+        await testing(SHELL, '!document.querySelector(".downloads-ring, .library-news, .library-dot")'),
         'a cancelled download leaves nothing behind');
     await control.send('Target.closeTarget', {targetId: slow.targetId}).catch(() => {});
-    await click(SHELL, '.downloads-button');
-    report(await testing(SHELL, '!document.querySelector(".downloads-card")'),
-        'the downloads button closes the list again');
-    const folder = await target(files);
-    if (folder) await control.send('Target.closeTarget', {targetId: folder.id});
+
+    // A download that finishes while another page is visible shows a notice,
+    // and then a dot on the button until the Library is opened.
+    const elsewhere = await control.send('Target.createTarget', {url: site + '/elsewhere'});
+    await until(() => target(site + '/elsewhere'));
+    const quick = await control.send('Target.createTarget', {url: site + '/quick', background: true});
+    report(await testing(SHELL, `(() => {
+      const notice = document.querySelector('.library-news:not([data-leaving])');
+      return notice?.querySelector('.library-news-name').textContent === 'Arrived.txt' &&
+          notice.querySelector('.library-news-note').textContent === ${JSON.stringify(say('Added to Library'))};
+    })()`), 'a finished download shows a notice at the Library button');
+    await wait(500);
+    await capture(SHELL, 'library-notice');
+    report(await testing(SHELL, '!document.querySelector(".library-news") && !!document.querySelector(".library-dot")'),
+        'the notice closes by itself and leaves a dot on the button');
+    await click(SHELL, '.library-button');
+    report(await testing(library, `document.querySelector('.downloads-row .downloads-name')?.textContent === 'Arrived.txt' &&
+        document.querySelectorAll('[data-new]').length === 1`) &&
+        await testing(SHELL, '!document.querySelector(".library-dot:not([data-leaving])")') &&
+        (await targets()).filter(item => item.url.startsWith(library)).length === 1,
+        'the button switches back to the open Library, where the new file is highlighted');
+    await capture(library, 'library-new');
+    for (const {targetId} of [quick, elsewhere]) {
+      await control.send('Target.closeTarget', {targetId}).catch(() => {});
+    }
+    const opened = await target(library);
+    if (opened) await control.send('Target.closeTarget', {targetId: opened.id});
+    // The former Downloads and Archive URLs redirect to the Library.
+    for (const part of ['archive', 'downloads']) {
+      const {targetId: old} = await control.send('Target.createTarget', {url: YOZORA + 'tab.html?page=' + part});
+      report(Boolean(await until(async () => (await targets()).some(item =>
+          item.id === old && item.url === library + '#' + part))) &&
+          await testing(library, '!!document.querySelector(".library-kind[aria-pressed=true]")'),
+          'the former URL of the ' + part + ' redirects to the Library');
+      await control.send('Target.closeTarget', {targetId: old});
+    }
 
     // A saved pre-migration URL should land in the same Settings tab as ⌘,.
     const settings = 'chrome://settings/';

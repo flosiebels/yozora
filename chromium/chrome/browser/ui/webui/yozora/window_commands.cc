@@ -22,8 +22,8 @@
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/browser/ui/webui/yozora/yozora_downloads.h"
 #include "chrome/browser/ui/webui/yozora/yozora_find_text.h"
+#include "chrome/browser/ui/webui/yozora/yozora_library.h"
 #include "chrome/browser/ui/webui/yozora/yozora_shell_host.h"
 #include "chrome/browser/ui/webui/yozora/yozora_updater.h"
 #include "chrome/browser/ui/yozora/address.h"
@@ -81,9 +81,7 @@ void WindowController::Dismiss() {
   } else if (!peek_.empty()) {
     EndPeek(false, false);
     return;
-  } else if (downloads_ && downloads_->shown())
-    ShowDownloads(false);
-  else
+  } else
     floating_ = false;
   Schedule();
 }
@@ -368,6 +366,11 @@ bool WindowController::Command(int code) {
     case IDC_YOZORA_WHITEBOARDS:
       workspace_.OpenPage("whiteboards");
       break;
+    case IDC_SHOW_DOWNLOADS:
+      if (!sidebar)
+        return false;
+      workspace_.OpenPage("downloads");
+      break;
     case IDC_YOZORA_ADD_PAGE:
     case IDC_YOZORA_CAPTURE:
       BeginBoardAction(selected_, code == IDC_YOZORA_CAPTURE);
@@ -510,6 +513,11 @@ void WindowController::Activate(mojom::GesturePtr e) {
     }
     return;
   }
+  // Hovering the notice only keeps it open and changes nothing else.
+  if (name == "library-hold") {
+    HoldNews(text == "true");
+    return;
+  }
   revealed_for_update_ = false;
   auto& saved = state.data();
   auto run = [this](int code) {
@@ -614,7 +622,6 @@ void WindowController::Activate(mojom::GesturePtr e) {
   } else if (name == "hide-floating") {
     floating_ = false;
     instant_ = false;
-    ShowDownloads(false);
   } else if (name == "resize" || name == "reset-width") {
     int width = 230;
     if (name == "resize" && !base::StringToInt(text, &width))
@@ -672,20 +679,16 @@ void WindowController::Activate(mojom::GesturePtr e) {
   else if (name == "add" || name == "space-menu" || name == "tab-menu" ||
            name == "folder-menu")
     PresentMenu(name, id);
-  else if (name == "downloads" && !workspace_.IsPrivate())
-    ShowDownloads(!downloads_ || !downloads_->shown());
-  else if (name == "downloads" || name == "downloads-page") {
-    // A private window has no sidebar to show them in.
-    ShowDownloads(false);
+  else if (name == "downloads")
     run(IDC_SHOW_DOWNLOADS);
-  } else if (name == "more-downloads") {
-    downloads_rows_ += kDownloadRows;
-  } else if (name == "review-download") {
-    workspace_.OpenPage("blocked-downloads");
-  } else if (name.starts_with("download-")) {
-    ActOnDownload(name.substr(9), id);
-    return;
-  }
+  else if (name == "library") {
+    const Library* const library = Library::Of(browser_->GetProfile());
+    workspace_.OpenPage(library && library->HasNews() ? "library-new"
+                                                      : "library");
+  } else if (name == "library-news")
+    OpenNews();
+  else if (name == "library-show")
+    ShowNewsInFinder();
   else if (name == "extensions")
     extensions_open_ = !extensions_open_;
   else if (name == "hide-extensions")

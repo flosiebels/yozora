@@ -49,12 +49,15 @@ bool IsDownloadName(std::string_view name);
 std::optional<std::vector<uint8_t>> ReadDownloadIcon(
     const base::FilePath& path);
 
+// The display name of a folder in Finder, which can be localized.
+std::string FolderName(const base::FilePath& dir);
+
 // Finder's Trash, from where it can be put back.
 bool MoveDownloadToTrash(const base::FilePath& path);
 
 // "2.4 MB", counted in thousands as Finder does.
 std::string DownloadSize(int64_t bytes);
-// "64% · 269 of 420 MB", or what has arrived if the whole is not known.
+// "269 of 420 MB", or only the received size if the total is unknown.
 std::string DownloadProgress(int64_t received, int64_t total);
 
 }  // namespace yozora

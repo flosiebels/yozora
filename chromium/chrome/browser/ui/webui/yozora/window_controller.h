@@ -104,6 +104,11 @@ class WindowController final
   // Brings a window with a sidebar forward and shows its update card. False
   // if none is open; the next one to open then shows it.
   static bool RevealUpdate();
+  // Shows a download notice in the last used window of `profile`.
+  static void Tell(Profile* profile, LibraryNews news);
+  // Whether `browser` shows download notices at its Library button. Chromium's
+  // download bubble does not open by itself there.
+  static bool TellsOfDownloads(BrowserWindowInterface* browser);
 
  private:
   void Watch(mojo::PendingRemote<mojom::SurfaceClient> client) override;
@@ -196,8 +201,17 @@ class WindowController final
   void CollectReader(content::WebContents* contents, FrameState& frame);
   void CollectIndicators(content::WebContents* contents, FrameState& frame);
   void CollectDownloads(FrameState& frame);
-  void ShowDownloads(bool on);
-  void ActOnDownload(const std::string& action, const std::string& id);
+  // The notice at the Library button for new downloads and captures.
+  void AddNews(LibraryNews news);
+  void OpenNews();
+  void ShowNewsInFinder();
+  // Keeps the notice open while it is hovered or focused.
+  void HoldNews(bool on);
+  void LeaveNews();
+  void EndNews();
+  void OnLibraryChanged();
+  // Whether the Library is visible in a section that lists items of `kind`.
+  bool LibraryShows(LibraryNews::Kind kind) const;
   void Quit();
   // AutocompleteController::Observer:
   void OnResultChanged(AutocompleteController* controller,
@@ -337,13 +351,17 @@ class WindowController final
   // of them time to catch up with what it is told of at the same time.
   base::OneShotTimer extension_buttons_changed_;
 
-  // The profile's downloads and, while the sidebar shows it, their folder.
-  // Made when first asked for them.
+  // Reports the download progress. Created on first use.
   std::unique_ptr<Downloads> downloads_;
-  // How many rows of the folder the sidebar has. The next ones follow when it
-  // is scrolled near the end: a folder can hold thousands.
-  static constexpr size_t kDownloadRows = 100;
-  size_t downloads_rows_ = kDownloadRows;
+  base::CallbackListSubscription library_changed_;
+  // The items of the current notice, all of one kind, and those that wait for
+  // the next one.
+  std::vector<LibraryNews> news_;
+  std::vector<LibraryNews> next_news_;
+  int news_id_ = 0;
+  bool news_held_ = false;
+  bool news_leaving_ = false;
+  base::OneShotTimer news_timer_;
 
   // Tells of a page being shown larger or smaller.
   base::CallbackListSubscription zoom_changed_;

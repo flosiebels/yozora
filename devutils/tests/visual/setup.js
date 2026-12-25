@@ -102,7 +102,8 @@ if (scene === 'extensions' || scene === 'installed') {
   }));
   state.settings.pinnedExtensions = ['a'];
 }
-if (scene === 'extensions' || scene === 'installed' || scene === 'privatedownload') {
+// Only private windows still have the downloads button of this version.
+if (scene === 'privatedownload') {
   state.downloads = {d: {id: 'd', filename: 'File', status: 'progressing',
     receivedBytes: 100, totalBytes: 200, canOpen: false}};
   state.downloadOrder = ['d'];

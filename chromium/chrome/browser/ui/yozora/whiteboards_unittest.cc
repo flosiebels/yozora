@@ -3,8 +3,11 @@
 
 #include "chrome/browser/ui/webui/yozora/yozora_whiteboards.h"
 
+#include "base/files/file_enumerator.h"
+#include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/json/json_reader.h"
+#include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace yozora {
@@ -15,14 +18,17 @@ TEST(WhiteboardsTest, NativeCardsKeepPreviousContentAndChooseTheLatestBoard) {
   ASSERT_TRUE(dir.CreateUniqueTempDir());
   const auto& path = dir.GetPath();
   const std::string url = "https://example.org/";
-  EXPECT_TRUE(AddToWhiteboard(path, "private", url, "Page", 0, 0, {}).empty());
+  EXPECT_TRUE(
+      AddToWhiteboard(path, "private", url, "Page", 0, 0, {}).message.empty());
   EXPECT_TRUE(
       AddToWhiteboard(path, "default", "file:///hidden", "Page", 0, 0, {})
-          .empty());
-  EXPECT_EQ(AddToWhiteboard(path, "default", url, "First", 0, 0, {}),
-            "Added to “Untitled Whiteboard”");
-  EXPECT_EQ(AddToWhiteboard(path, "default", url, "Second", 0, 0, {}),
-            "Added to “Untitled Whiteboard”");
+          .message.empty());
+  for (const auto* title : {"First", "Second"}) {
+    const auto card = AddToWhiteboard(path, "default", url, title, 0, 0, {});
+    EXPECT_EQ(card.message, "Added to “Untitled Whiteboard”");
+    EXPECT_EQ(card.whiteboard, "Untitled Whiteboard");
+    EXPECT_TRUE(card.image.empty());
+  }
   auto boards = ReadWhiteboards(path, false);
   ASSERT_EQ(boards.size(), 1u);
   EXPECT_TRUE(boards.front().contains("First"));
@@ -33,9 +39,39 @@ TEST(WhiteboardsTest, NativeCardsKeepPreviousContentAndChooseTheLatestBoard) {
   const auto& items = *value->FindList("items");
   ASSERT_EQ(items.size(), 2u);
   EXPECT_EQ(items.back().GetDict().FindDouble("y"), 2760 + 64 + 32);
-  EXPECT_TRUE(
-      AddToWhiteboard(path, "default", url, "Empty", 400, 300, {}).empty());
+  const auto empty =
+      AddToWhiteboard(path, "default", url, "Empty", 400, 300, {});
+  EXPECT_TRUE(empty.message.empty());
+  EXPECT_TRUE(empty.image.empty());
 }
+
+TEST(WhiteboardsTest, ReportsWhenACaptureWasAdded) {
+  base::ScopedTempDir dir;
+  ASSERT_TRUE(dir.CreateUniqueTempDir());
+  const auto& path = dir.GetPath();
+  EXPECT_TRUE(WhiteboardImageTimes(path).empty());
+  EXPECT_TRUE(WhiteboardImageTimes(path.Append("missing")).empty());
+  const auto card = AddToWhiteboard(path, "default", "https://example.org/",
+                                    "Page", 400, 300, {1, 2, 3});
+  ASSERT_TRUE(IsWhiteboardImage(card.image));
+  base::FileEnumerator folders(path, false, base::FileEnumerator::DIRECTORIES);
+  const auto folder = folders.Next();
+  ASSERT_FALSE(folder.empty());
+  const base::Time then = base::Time::FromMillisecondsSinceUnixEpoch(1712345678000);
+  ASSERT_TRUE(base::TouchFile(folder.Append(card.image), then, then));
+  ASSERT_TRUE(base::WriteFile(folder.Append("notes.txt"), "x"));
+  // Symbolic links to other folders are not followed.
+  base::ScopedTempDir other;
+  ASSERT_TRUE(other.CreateUniqueTempDir());
+  ASSERT_TRUE(base::WriteFile(other.GetPath().Append(card.image), "x"));
+  ASSERT_TRUE(base::CreateSymbolicLink(other.GetPath(), path.Append("link")));
+  const auto times = WhiteboardImageTimes(path);
+  ASSERT_EQ(times.size(), 1u);
+  EXPECT_EQ(times.begin()->first,
+            folder.BaseName().value() + "/" + card.image);
+  EXPECT_EQ(times.begin()->second, 1712345678000);
+}
+
 TEST(WhiteboardsTest, RejectsStaleWindowsAndCorruptUpdates) {
   base::ScopedTempDir dir;
   ASSERT_TRUE(dir.CreateUniqueTempDir());

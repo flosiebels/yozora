@@ -215,6 +215,14 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
     if (current && current === active) refreshTabs();
     else open(current);
   }
+  // The Library opens a whiteboard by putting its id into the fragment. The
+  // board may be new, so the list is read again first.
+  window.addEventListener('hashchange', async () => {
+    const id = location.hash.slice(1);
+    await refresh();
+    const board = boards.get(id);
+    if (board) open(board);
+  });
   await refresh();
   window.addEventListener('focus', refresh);
   document.addEventListener('visibilitychange', () => {

@@ -97,6 +97,31 @@ WindowLayout::WindowLayout(const WindowMetrics& m)
                      content.bottom() - 76, w, 48);
     }
   }
+  if (m.news && normal && m.compact && floating.IsEmpty() &&
+      !m.page_fullscreen) {
+    // In the corner on the sidebar's side, as wide as in a sidebar of default
+    // width. The height fits a note of two lines, which longer translations
+    // need.
+    news.set_size(gfx::Size(std::min(214, std::max(0, content.width() - 24)),
+                            63));
+    news.set_origin(
+        gfx::Point(right ? content.right() - 12 - news.width() : content.x() + 12,
+                   content.bottom() - 12 - news.height()));
+    // The overlay is a single rectangle that blocks clicks on the page. The
+    // notice joins the find bar and other notices at the top, so that the
+    // overlay does not span the whole page.
+    if (!notices.IsEmpty() || m.find) {
+      const gfx::Rect& above =
+          !toasts.IsEmpty() ? toasts : (!notices.IsEmpty() ? notices : find);
+      const int x = !notices.IsEmpty()
+                        ? notices.x() + Half(notices.width() - news.width())
+                    : right ? find.x()
+                            : find.right() - news.width();
+      news.set_origin(gfx::Point(x, above.bottom() + 10));
+    } else if (news.Intersects(toasts)) {
+      news.set_y(toasts.y() - 10 - news.height());
+    }
+  }
   if (m.modal) {
     overlay = window;
   } else {
@@ -104,6 +129,7 @@ WindowLayout::WindowLayout(const WindowMetrics& m)
     overlay.Union(find);
     overlay.Union(notices);
     overlay.Union(toasts);
+    overlay.Union(news);
     if (!overlay.IsEmpty()) {
       overlay.Outset(24);
       gfx::Rect available = window;

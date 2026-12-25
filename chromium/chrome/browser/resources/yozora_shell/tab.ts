@@ -4,8 +4,9 @@
 import {showBoards} from './boards.js';
 import {watchBlocker} from './blocker.js';
 import {releasesFor} from './changelog.js';
-import {showDownloads} from './downloads.js';
+import {element} from './element.js';
 import {counted, language, localize, text} from './language.js';
+import {showLibrary} from './library.js';
 import {applyTheme} from './theme.js';
 import type {BookmarkEntry, PageState} from './yozora_page.mojom-webui.js';
 import {PageHandler, SettingsHandler} from './yozora_page.mojom-webui.js';
@@ -13,19 +14,11 @@ import {PageHandler, SettingsHandler} from './yozora_page.mojom-webui.js';
 const handler = PageHandler.getRemote();
 const main = document.querySelector<HTMLElement>('#page')!;
 const titles = new Map([
-  ['archive', text('Archived Tabs')], ['changelog', text('What’s New')],
-  ['downloads', text('Downloads')], ['welcome', text('Welcome')],
+  ['changelog', text('What’s New')], ['downloads', text('Downloads')],
+  ['library', text('Library')], ['welcome', text('Welcome')],
   ['whiteboards', text('Whiteboards')],
 ]);
 const page = new URLSearchParams(location.search).get('page') || '';
-
-function element<K extends keyof HTMLElementTagNameMap>(
-    tag: K, style = '', content = ''): HTMLElementTagNameMap[K] {
-  const el = document.createElement(tag);
-  if (content) el.textContent = content;
-  if (style) el.className = style;
-  return el;
-}
 
 function template(id: string) {
   const source = document.querySelector<HTMLTemplateElement>('#' + id)!;
@@ -148,79 +141,6 @@ function changelog(version: string) {
   main.replaceChildren(column);
 }
 
-function dayOf(at: number) {
-  const day = (t: number) => new Date(t).setHours(0, 0, 0, 0);
-  const days = Math.round((day(Date.now()) - day(at)) / 86400000);
-  if (days <= 0) return text('Today');
-  if (days === 1) return text('Yesterday');
-  return new Date(at).toLocaleDateString(language, {
-    weekday: 'long', month: 'long', day: 'numeric',
-  });
-}
-
-function archive(state: PageState) {
-  main.replaceChildren(template('archive'));
-  const info = main.querySelector('.archive-about')!;
-  const hours = state.archiveHours;
-  info.prepend(hours >= 24 ?
-      counted(hours / 24,
-              'A tab you have not looked at for {count} day is closed and kept here. Pinned tabs and favorites are never closed.',
-              'A tab you have not looked at for {count} days is closed and kept here. Pinned tabs and favorites are never closed.') :
-      hours ?
-      counted(hours,
-              'A tab you have not looked at for {count} hour is closed and kept here. Pinned tabs and favorites are never closed.',
-              'A tab you have not looked at for {count} hours is closed and kept here. Pinned tabs and favorites are never closed.') :
-      text('Tabs are not closed for you. This can be changed in the settings.'), ' ');
-  info.querySelector('button')!.onclick = () => handler.openDestination('appearance');
-  const foot = main.querySelector('.own-page-foot')!;
-  if (!state.archived.length) {
-    foot.replaceWith(element('p', 'archive-empty', text('Nothing has been archived.')));
-    return;
-  }
-  const refresh = async () => archive((await handler.getPageState()).state);
-  const days = new Map<string, HTMLElement>();
-  for (const entry of state.archived) {
-    const day = dayOf(entry.archivedAt);
-    let list = days.get(day);
-    if (!list) {
-      list = element('div', 'own-page-card');
-      const section = element('section');
-      section.append(element('h2', '', day), list);
-      days.set(day, list);
-      foot.before(section);
-    }
-    const row = template('archive-item');
-    const open = row.querySelector<HTMLButtonElement>('.archive-open')!;
-    open.title = entry.url;
-    const site = URL.canParse(entry.url) ? new URL(entry.url).host.replace(/^www\./, '') : '';
-    const space = state.spaces.find(s => s.id === entry.spaceId);
-    row.querySelector('.archive-title')!.textContent = entry.title || site;
-    row.querySelector('.archive-site')!.replaceChildren(site, space ? ' · ' + space.name : '');
-    if (location.protocol === 'chrome:' && /^https?:/.test(entry.url)) {
-      const icon = element('img');
-      icon.alt = '';
-      icon.draggable = false;
-      icon.onload = () => row.querySelector('.favicon')!.replaceChildren(icon);
-      icon.src = 'chrome://favicon2/?size=16&scaleFactor=2x&pageUrl=' +
-          encodeURIComponent(entry.url) + '&allowGoogleServerFallback=0&forceEmptyDefaultFavicon=1';
-    }
-    open.onclick = async () => {
-      if ((await handler.restoreArchived(entry.id)).done) await refresh();
-    };
-    const remove = row.querySelector<HTMLButtonElement>('.archive-remove')!;
-    remove.setAttribute('aria-label', text('Remove {tab} from the archive', {tab: entry.title || entry.url}));
-    remove.onclick = () => {
-      handler.forgetArchived(entry.id);
-      void refresh();
-    };
-    list.append(row);
-  }
-  foot.querySelector('button')!.onclick = () => {
-    handler.clearArchive();
-    void refresh();
-  };
-}
-
 function pages(count: number) {
   return counted(count, '{count} page', '{count} pages');
 }
@@ -301,6 +221,15 @@ async function chooseBookmarks() {
 
 async function start() {
   const {state} = await handler.getPageState();
+  // Redirect the URLs of the former Downloads and Archive pages, which
+  // bookmarks and pinned tabs may still have. Private windows only get the
+  // downloads.
+  const moved = state.incognito ? {library: 'downloads', archive: 'downloads'}[page] :
+      {downloads: 'library#downloads', archive: 'library#archive'}[page];
+  if (moved) {
+    location.replace('?page=' + moved);
+    return;
+  }
   const title = titles.get(page);
   // Replace old settings bookmarks in place, except in private tabs where
   // Chromium needs to choose a regular window for Settings.
@@ -335,10 +264,8 @@ async function start() {
       return;
     }
     await showBoards(handler, state.profile, main, status);
-  } else if (page === 'downloads') {
-    showDownloads(handler, main, status);
-  } else if (page === 'archive') {
-    archive(state);
+  } else if (page === 'library' || page === 'downloads') {
+    await showLibrary(handler, state, main, status);
   } else if (page === 'changelog') {
     changelog(state.version);
   } else {

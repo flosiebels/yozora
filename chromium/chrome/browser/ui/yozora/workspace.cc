@@ -615,11 +615,24 @@ void Workspace::OpenPage(std::string_view page, bool foreground) {
   } else if (page == "blocked-downloads") {
     // Chromium's own page asks whether to keep what it blocked.
     OpenOnce(GURL("chrome://downloads/"), foreground);
-  } else if (page == "whiteboards" || page == "archive" || page == "welcome" ||
+  } else if (page == "downloads" || page == "archive") {
+    // Sections of the Library.
+    OpenOnce(GURL("chrome://yozora-shell/tab.html?page=library#" +
+                  std::string(page)),
+             foreground);
+  } else if (page == "library-new") {
+    // Scrolls to the first unseen item.
+    OpenOnce(GURL("chrome://yozora-shell/tab.html?page=library#new"),
+             foreground);
+  } else if (page == "library" || page == "whiteboards" || page == "welcome" ||
              page == "changelog") {
     OpenOnce(GURL("chrome://yozora-shell/tab.html?page=" + std::string(page)),
              foreground);
   }
+}
+
+void Workspace::OpenWhiteboard(const std::string& id) {
+  OpenOnce(GURL("chrome://yozora-shell/tab.html?page=whiteboards#" + id));
 }
 
 void Workspace::OpenChangelog() {

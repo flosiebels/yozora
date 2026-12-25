@@ -22,6 +22,7 @@ const binary = process.env.CHROME_BIN || (process.platform === 'darwin'
 const fixture = () => {
   const params = new URLSearchParams(location.search);
   const local = params.has('manual');
+  const empty = params.has('empty');
   const state = {
     theme: params.get('theme') ?? 'system', accent: '',
     incognito: location.search.includes('private=1'), profile: 'Default',
@@ -30,7 +31,7 @@ const fixture = () => {
       {id: 's_a', name: 'Personal', icon: '🌙'},
       {id: 's_b', name: 'Work', icon: '💼'},
     ],
-    archived: [{id: 't_a', title: 'Notebook', url: 'https://example.com/',
+    archived: empty ? [] : [{id: 't_a', title: 'Notebook', url: 'https://example.com/',
       spaceId: 's_a', archivedAt: 1712345678901}],
   };
   const writes = [];
@@ -60,12 +61,33 @@ const fixture = () => {
       return {done: true};
     },
     async readWhiteboards() {
-      if (new URLSearchParams(location.search).get('scene') === 'board') {
-        return {texts: [JSON.stringify({id: 'sample', profileId: 'default',
-          name: 'Untitled Whiteboard', items: [], createdAt: 1712345678901, updatedAt: 1712345678901})]};
+      if (empty) return {texts: []};
+      const at = 1712345678901;
+      const board = {id: 'sample', profileId: 'default', name: 'Untitled Whiteboard',
+        items: [], createdAt: at, updatedAt: at};
+      if (params.get('scene') === 'board') return {texts: [JSON.stringify(board)]};
+      if (params.get('scene') === 'boards') {
+        const capture = (id, image, title, url) => ({kind: 'capture', id, image, title, url,
+          x: 40, y: 40, width: 320, height: 200});
+        return {texts: [
+          JSON.stringify(board),
+          JSON.stringify({...board, id: 'trip', name: 'Trip to Málaga', updatedAt: at + 1000, items: [
+            {kind: 'text', id: 't1', x: 400, y: 60, text: 'Museum on Tuesday'},
+            capture('c1', 'one.png', 'Alcazaba', 'https://www.example.com/alcazaba'),
+            capture('c2', 'two.png', '', 'https://example.org/beach'),
+          ]}),
+          '{',
+        ]};
       }
       return {texts: JSON.parse(localStorage.getItem('boards') || '[]')};
     },
+    async getCaptureTimes() {return {times: {'trip/one.png': 1, 'trip/two.png': 2}};},
+    openWhiteboard(id) {writes.push(['whiteboard', id]);},
+    watchLibrary(client) {
+      globalThis.testAdd = (files, pictures = []) => client.listeners.forEach(run => run(files, pictures));
+      if (params.has('added')) globalThis.testAdd(params.get('added').split(','));
+    },
+    lookedAt(names) {writes.push(['seen', names]);},
     async writeWhiteboard(id, text, revision) {
       writes.push(['board', id, revision]);
       if (globalThis.rejectWrite) return {done: false};
@@ -75,12 +97,14 @@ const fixture = () => {
     watchDownloads(client) {
       const file = (name, group, when) => ({name, group, when, size: '2.4 MB', icon: 'file-icon/' + name});
       globalThis.testSend = value => client.listeners.forEach(run => run(value));
-      globalThis.testFiles = {allowed: !params.has('denied'), files: params.has('denied') ? [] : [
+      const none = empty || params.has('denied');
+      globalThis.testFiles = {allowed: !params.has('denied'), files: none ? [] : [
         file('Résumé.pdf', 'Today', '14:32'), file('archive.tar', 'Today', '09:10'),
         file('Photos', 'Yesterday', '18:05'), file('<b>bold</b>.txt', 'December', 'Dec 2'),
-      ], running: params.has('denied') ? [] : [
-        {id: 'r1', name: 'Installer.dmg', note: '64% · 269 of 420 MB', icon: 'file-icon/r', progress: 0.64, blocked: false},
-        {id: 'r2', name: 'setup.exe', note: 'Blocked. Click to review', icon: 'file-icon/b', progress: -1, blocked: true}]};
+      ], running: none ? [] : [
+        {id: 'r1', name: 'Installer.dmg', note: '269 of 420 MB', icon: 'file-icon/r', progress: 0.64, blocked: false, failed: false},
+        {id: 'r2', name: 'setup.exe', note: 'Blocked. Click to review', icon: 'file-icon/b', progress: -1, blocked: true, failed: false},
+        {id: 'r3', name: 'guide.pdf', note: 'Failed. Click to try again', icon: 'file-icon/g', progress: -1, blocked: false, failed: true}]};
       globalThis.testSend(globalThis.testFiles);
     },
     async actOnDownload(action, id) {
@@ -99,7 +123,8 @@ export const mock = 'const handler = (' + fixture.toString() + ')();' +
     'export const SettingsHandler = PageHandler;' +
     'export class DownloadsClientCallbackRouter {' +
     'constructor() {this.listeners = []; this.update = {addListener: run => this.listeners.push(run)};' +
-    'this.$ = {bindNewPipeAndPassRemote: () => this};}}';
+    'this.added = this.update; this.$ = {bindNewPipeAndPassRemote: () => this};}}' +
+    'export {DownloadsClientCallbackRouter as LibraryClientCallbackRouter};';
 
 // Pages are in English unless their address asks for another language, such as
 // lang=de. This fills in what the browser does.
@@ -117,6 +142,7 @@ export function resource(name, language = 'en') {
   if (name === 'yozora_page.mojom-webui.js') return ['text/javascript', mock];
   // A picture for every icon but the one that is to fall back.
   if (name.startsWith('file-icon/')) return name.endsWith('/b') ? null : ['image/png', readFileSync(join(root, 'yozora/icon/choices.png'))];
+  if (name.startsWith('whiteboard-image/')) return ['image/png', readFileSync(join(root, 'yozora/icon/choices.png'))];
   if (!/^[a-z_]+\.(js|html|png|css)$/.test(name)) return null;
   if (name.endsWith('.js')) {
     const script = join(src, dir, name);

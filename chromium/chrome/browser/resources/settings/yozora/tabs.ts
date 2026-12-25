@@ -42,7 +42,7 @@ export class SettingsYozoraTabsElement extends YozoraSectionElement {
   }
 
   protected onArchiveClick() {
-    window.open('chrome://yozora-shell/tab.html?page=archive');
+    window.open('chrome://yozora-shell/tab.html?page=library#archive');
   }
 
   protected async onHoursChange(event: Event) {

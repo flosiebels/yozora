@@ -27,8 +27,14 @@ namespace yozora {
 
 base::FilePath DownloadsDir(Profile* profile);
 
-// The Downloads folder as the sidebar and the page show it: what is in it on
-// the disk, never what was once downloaded, and what is on its way there.
+// Whether `item` is shown to the user. Excludes internal downloads and those
+// whose target path is still undecided.
+bool IsShownDownload(download::DownloadItem* item);
+// Whether `item` is dangerous or insecure and waits for the user to accept it.
+bool IsBlockedDownload(const download::DownloadItem* item);
+
+// The contents of the Downloads folder on disk, not the download history, and
+// the running downloads.
 class Downloads final : public download::AllDownloadItemNotifier::Observer {
  public:
   struct File {
@@ -39,7 +45,8 @@ class Downloads final : public download::AllDownloadItemNotifier::Observer {
     std::string when;
     // "Today", "Yesterday", or a month.
     std::string group;
-    // Changes with the file, so that its icon is asked for anew.
+    // The URL of the icon, or of a thumbnail for images: see yozora_pictures.h.
+    // It changes with the file, so that the icon is loaded again.
     std::string icon;
   };
   struct Running {
@@ -49,8 +56,9 @@ class Downloads final : public download::AllDownloadItemNotifier::Observer {
     std::string icon;
     // From 0 to 1, or below that if it is not known.
     double progress = -1;
-    // Waits for the user to say that the file is wanted all the same.
     bool blocked = false;
+    // Interrupted, and can be resumed.
+    bool failed = false;
   };
 
   // `changed` runs on this sequence, and never from within a call.
@@ -69,13 +77,16 @@ class Downloads final : public download::AllDownloadItemNotifier::Observer {
   bool ready() const { return ready_; }
   bool allowed() const { return listing_.allowed; }
   std::vector<File> Files() const;
+  // Includes downloads that failed since the browser started, until they are
+  // retried or removed.
   std::vector<Running> InProgress() const;
-  // Of everything on its way, from 0 to 1. Below that if nothing is.
+  // The combined progress of all running downloads from 0 to 1, or negative if
+  // there are none. Includes blocked downloads only in private windows.
   double Progress() const;
 
-  // "open", "show" and "trash" take a name in the list, "cancel" the id of a
-  // running download, and "folder" and "access" nothing. False, by way of
-  // `done`, if it could not be done.
+  // "open", "show" and "trash" take the name of a listed file, "cancel" and
+  // "retry" the id of an unfinished download, "folder" and "access" nothing.
+  // Runs `done` with false if the action failed.
   void Act(std::string_view action,
            const std::string& id,
            base::OnceCallback<void(bool)> done);

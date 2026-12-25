@@ -74,6 +74,8 @@ export function gestures(root, send) {
   let zone;
   let pinned;
   let returnFocus;
+  let notice;
+  let noticed = false;
   const rows = () => [...root.querySelectorAll('.command-bar-row')];
   const active = () => rows()[choice];
   const alternate = e => e.metaKey || e.ctrlKey;
@@ -133,6 +135,18 @@ export function gestures(root, send) {
   }
   root.addEventListener('animationstart', slideControls);
   root.addEventListener('transitionstart', slideControls);
+  // The Library notice stays open while it is hovered or focused.
+  function hold(on) {
+    if (on === noticed) return;
+    noticed = on;
+    send('library-hold', '', String(on));
+  }
+  const point = () => hold(!!notice?.matches(':hover,:focus-within'));
+  for (const type of ['pointerover', 'pointerout', 'focusin', 'focusout']) {
+    root.addEventListener(type, () => {
+      if (notice) queueMicrotask(point);
+    });
+  }
   window.addEventListener('blur', () => {
     if (!panelOpen && root.querySelector('.extension-menu')) send('hide-extensions');
   });
@@ -210,7 +224,7 @@ export function gestures(root, send) {
   root.addEventListener('pointercancel', release);
   root.addEventListener('pointerup', e => {
     release(e);
-    if (!e.target.closest('.sidebar,.tab-strip') ||
+    if (!e.target.closest('.sidebar,.tab-strip,.library-news') ||
         e.target.closest('.extension-button,.extensions,.inline-edit,.update-card')) return;
     clearTimeout(returnFocus);
     returnFocus = setTimeout(() => {
@@ -316,15 +330,6 @@ export function gestures(root, send) {
       askComposed();
     }, 50);
   });
-  // The rest of a long list comes as it is scrolled to, a part at a time.
-  const asked = new WeakMap();
-  root.addEventListener('scroll', e => {
-    const list = e.target;
-    if (!list.matches?.('.downloads-list[data-more]') || asked.get(list) === list.scrollHeight ||
-        list.scrollHeight - list.scrollTop - list.clientHeight > 600) return;
-    asked.set(list, list.scrollHeight);
-    send('more-downloads');
-  }, {capture: true, passive: true});
   window.addEventListener('keydown', e => {
     if (e.isComposing || e.defaultPrevented) return;
     askComposed();
@@ -424,6 +429,12 @@ export function gestures(root, send) {
         grid?.querySelector('.extension-menu') && !held && performance.now() - pressedAt >= 400) {
       clearTimeout(hideGrid);
       hideGrid = setTimeout(() => send('hide-extensions'), grid.matches(':hover') ? 350 : 90);
+    }
+    // Release the hold once the notice has been removed or is being dismissed.
+    const told = root.querySelector('.library-news:not([data-leaving])');
+    if (notice !== told) {
+      hold(false);
+      notice = told;
     }
     if (zone && (pinned || panelOpen)) stay();
     if (zone && (wasPinned || hadPanel) && !pinned && !panelOpen && !zone.matches(':hover')) leave();

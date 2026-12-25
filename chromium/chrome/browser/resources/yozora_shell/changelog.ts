@@ -21,6 +21,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.2.4',
+    date: '',
+    changes: [
+      text('Library: your downloads, whiteboards, captures and archived tabs in one place'),
+      text('A notice when a download is added to the Library'),
+    ],
+  },
+  {
     version: '0.2.3',
     date: '2026-12-24',
     changes: [

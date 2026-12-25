@@ -184,6 +184,13 @@ std::optional<std::vector<uint8_t>> ReadDownloadIcon(
   }
 }
 
+std::string FolderName(const base::FilePath& dir) {
+  @autoreleasepool {
+    return base::SysNSStringToUTF8([NSFileManager.defaultManager
+        displayNameAtPath:base::apple::FilePathToNSString(dir)]);
+  }
+}
+
 bool MoveDownloadToTrash(const base::FilePath& path) {
   @autoreleasepool {
     NSURL* url = base::apple::FilePathToNSURL(path);
@@ -203,11 +210,7 @@ std::string DownloadProgress(int64_t received, int64_t total) {
     return DownloadSize(received);
   }
   received = std::clamp<int64_t>(received, 0, total);
-  // Not done until the browser says so.
-  const int percent = static_cast<int>(
-      std::min(99.0, 100.0 * static_cast<double>(received) / total));
-  return Percent(percent) + " · " +
-         Say("{received} of {size}",
+  return Say("{received} of {size}",
              {{"received", In(received, UnitOf(total), false)},
               {"size", DownloadSize(total)}});
 }

@@ -92,10 +92,10 @@ TEST(Wording, TranslatedNamesKeepTheAddressesOfPages) {
   url::ScopedSchemeRegistryForTests schemes;
   url::AddStandardScheme("chrome", url::SCHEME_WITH_HOST);
   const Locale german("de");
-  const auto archive = ParseAddress("yozora://archive").url;
-  EXPECT_EQ(archive.spec(), "chrome://yozora-shell/tab.html?page=archive");
-  EXPECT_EQ(SidebarAddress(archive), "Archivierte Tabs");
-  EXPECT_EQ(EditUrl(archive), "yozora://archive");
+  const auto changelog = ParseAddress("yozora://changelog").url;
+  EXPECT_EQ(changelog.spec(), "chrome://yozora-shell/tab.html?page=changelog");
+  EXPECT_EQ(SidebarAddress(changelog), "Neu in Yozora");
+  EXPECT_EQ(EditUrl(changelog), "yozora://changelog");
   EXPECT_EQ(SidebarAddress(GURL("chrome://settings/")), "Einstellungen");
 }
 

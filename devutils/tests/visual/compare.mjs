@@ -32,7 +32,8 @@ const standard = [
   // Settings is a native Chromium page now. Its screenshot belongs to
   // yozora/check.mjs, separate from comparisons with the archived shell.
   // The themes with a colour are newer than that shell. See theme.test.ts.
-  ...['welcome', 'archive', 'whiteboards', 'board'].flatMap(scene =>
+  // So is the Library, which replaced the Archive page.
+  ...['welcome', 'whiteboards', 'board'].flatMap(scene =>
     [scene + '-page', scene + '-page-dark']),
   ...['rect', 'pen', 'text', 'shape', 'styled', 'export', 'zoom', 'note'].map(action =>
     'board-page-light-100-' + action),
@@ -87,7 +88,7 @@ const retina = [
   'welcome-page-light-0-toggle', 'welcome-page-light-45-toggle',
   'welcome-page-light-95-toggle', 'welcome-page-light-160-toggle',
   'welcome-page-dark-101', 'board-page-dark-101-shape', 'welcome-page-light-101',
-  'board-page-dark-101-pen', 'whiteboards-page-light-101', 'archive-page-dark-101',
+  'board-page-dark-101-pen', 'whiteboards-page-light-101',
 ];
 const small = [
   'icons-frame-light', 'stale-frame-dark',
@@ -96,7 +97,7 @@ const small = [
   'littleorigin-frame-dark', 'littleempty-overlay-light', 'little-frame-light', 'fullscreen-frame-light', 'floating-overlay-light', 'work-frame-light',
   'peek-scrim-light', 'newtab-overlay-light', 'find-overlay-dark',
   'quit-overlay-light', 'swipe-frame-light',
-  'board-page-dark', 'welcome-page-light', 'whiteboards-page-light', 'archive-page-dark',
+  'board-page-dark', 'welcome-page-light', 'whiteboards-page-light',
 ].map(scene => scene + '-109');
 
 async function boardAction({tab, wait, evaluate}, action) {

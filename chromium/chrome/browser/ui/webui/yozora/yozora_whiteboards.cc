@@ -218,13 +218,42 @@ std::optional<std::vector<uint8_t>> ReadWhiteboardImage(
   return base::ReadFileToBytes(path);
 }
 
-std::string AddToWhiteboard(const base::FilePath& dir,
-                            const std::string& profile,
-                            const std::string& url,
-                            const std::string& title,
-                            int width,
-                            int height,
-                            const std::vector<uint8_t>& png) {
+base::flat_map<std::string, double> WhiteboardImageTimes(
+    const base::FilePath& dir) {
+  std::vector<std::pair<std::string, double>> times;
+  base::FileEnumerator folders(dir, /*recursive=*/false,
+                               base::FileEnumerator::DIRECTORIES);
+  for (base::FilePath folder = folders.Next(); !folder.empty();
+       folder = folders.Next()) {
+    const std::string id = folder.BaseName().AsUTF8Unsafe();
+    if (!IsWhiteboardId(id) || base::IsLink(folder)) {
+      continue;
+    }
+    base::FileEnumerator images(folder, /*recursive=*/false,
+                                base::FileEnumerator::FILES,
+                                FILE_PATH_LITERAL("*.png"));
+    for (base::FilePath image = images.Next(); !image.empty();
+         image = images.Next()) {
+      const std::string name = image.BaseName().AsUTF8Unsafe();
+      if (IsWhiteboardImage(name)) {
+        // Images are never written again, so this is when they were added.
+        times.emplace_back(id + "/" + name,
+                           images.GetInfo()
+                               .GetLastModifiedTime()
+                               .InMillisecondsFSinceUnixEpoch());
+      }
+    }
+  }
+  return base::flat_map<std::string, double>(std::move(times));
+}
+
+WhiteboardCard AddToWhiteboard(const base::FilePath& dir,
+                               const std::string& profile,
+                               const std::string& url,
+                               const std::string& title,
+                               int width,
+                               int height,
+                               const std::vector<uint8_t>& png) {
   if (url.size() > 4000 || !GURL(url).SchemeIsHTTPOrHTTPS() ||
       profile.empty() || profile == "private")
     return {};
@@ -258,8 +287,8 @@ std::string AddToWhiteboard(const base::FilePath& dir,
   const std::string shown =
       name && !name->empty() ? *name : Say("Untitled Whiteboard");
   if (items->size() >= 2000)
-    return Say("“{whiteboard}” is full. Nothing more fits on it.",
-               {{"whiteboard", shown}});
+    return {.message = Say("“{whiteboard}” is full. Nothing more fits on it.",
+                           {{"whiteboard", shown}})};
   double left = 8000, bottom = 0;
   bool empty = true;
   auto include = [&](double x, double y) {
@@ -294,8 +323,9 @@ std::string AddToWhiteboard(const base::FilePath& dir,
   std::string label;
   base::TruncateUTF8ToByteSize(title, 300, &label);
   item.Set("title", label);
+  std::string image;
   if (width > 0 && height > 0) {
-    auto image = new_id() + ".png";
+    image = new_id() + ".png";
     if (png.empty() || !WriteWhiteboardImage(dir, id, image, png))
       return {};
     const double scale = std::min(1.0, 640.0 / width);
@@ -312,7 +342,9 @@ std::string AddToWhiteboard(const base::FilePath& dir,
   auto text = base::WriteJson(board);
   if (!text || !WriteWhiteboard(dir, id, *text, previous))
     return {};
-  return Say("Added to “{whiteboard}”", {{"whiteboard", shown}});
+  return {.message = Say("Added to “{whiteboard}”", {{"whiteboard", shown}}),
+          .whiteboard = shown,
+          .image = std::move(image)};
 }
 
 }  // namespace yozora

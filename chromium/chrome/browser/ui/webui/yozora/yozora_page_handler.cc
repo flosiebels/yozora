@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -27,6 +28,7 @@
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/browser/ui/webui/yozora/window_controller.h"
 #include "chrome/browser/ui/webui/yozora/yozora_downloads.h"
+#include "chrome/browser/ui/webui/yozora/yozora_library.h"
 #include "chrome/browser/ui/webui/yozora/yozora_profiles.h"
 #include "chrome/browser/ui/webui/yozora/yozora_version.h"
 #include "chrome/browser/ui/webui/yozora/yozora_whiteboards.h"
@@ -283,7 +285,7 @@ void PageHandler::SendDownloads() {
   for (auto& file : downloads_->InProgress()) {
     state->running.push_back(mojom::RunningDownload::New(
         std::move(file.id), std::move(file.name), std::move(file.note),
-        std::move(file.icon), file.progress, file.blocked));
+        std::move(file.icon), file.progress, file.blocked, file.failed));
   }
   downloads_client_->Update(std::move(state));
 }
@@ -303,6 +305,53 @@ void PageHandler::ActOnDownload(const std::string& action,
 void PageHandler::RefreshDownloads() {
   if (downloads_) {
     downloads_->Refresh();
+  }
+}
+
+void PageHandler::OpenWhiteboard(const std::string& id) {
+  if (auto* workspace = GetWorkspace(); workspace && IsWhiteboardId(id)) {
+    workspace->OpenWhiteboard(id);
+  }
+}
+
+void PageHandler::GetCaptureTimes(GetCaptureTimesCallback callback) {
+  Profile* const profile = profile_.get();
+  if (profile->IsOffTheRecord()) {
+    std::move(callback).Run({});
+    return;
+  }
+  WhiteboardFiles()->PostTaskAndReplyWithResult(
+      FROM_HERE,
+      base::BindOnce(&WhiteboardImageTimes, WhiteboardsDir(profile)),
+      mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+          std::move(callback), base::flat_map<std::string, double>()));
+}
+
+void PageHandler::WatchLibrary(
+    mojo::PendingRemote<mojom::LibraryClient> client) {
+  Library* const library = Library::Of(profile_);
+  if (!library) {
+    return;
+  }
+  library_client_.reset();
+  library_client_.Bind(std::move(client));
+  library_changed_ = library->Observe(
+      base::BindRepeating(&PageHandler::SendLibrary, base::Unretained(this)));
+  SendLibrary();
+}
+
+void PageHandler::SendLibrary() {
+  const Library* const library = Library::Of(profile_);
+  library_client_->Added(library->downloads(), library->captures());
+  // The list of downloads includes failed ones, which the Library tracks.
+  if (downloads_) {
+    SendDownloads();
+  }
+}
+
+void PageHandler::LookedAt(const std::vector<std::string>& names) {
+  if (Library* const library = Library::Of(profile_)) {
+    library->LookedAt(names);
   }
 }
 

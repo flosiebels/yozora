@@ -23,6 +23,7 @@
 #include "chrome/browser/ui/webui/yozora/window_controller.h"
 #include "chrome/browser/ui/webui/yozora/yozora_downloads.h"
 #include "chrome/browser/ui/webui/yozora/yozora_page_handler.h"
+#include "chrome/browser/ui/webui/yozora/yozora_pictures.h"
 #include "chrome/browser/ui/webui/yozora/yozora_settings_handler.h"
 #include "chrome/browser/ui/webui/yozora/yozora_whiteboards.h"
 #include "chrome/browser/ui/yozora/wording.h"
@@ -88,34 +89,32 @@ void SendImage(base::WeakPtr<content::BrowserContext> context,
                const std::string& path,
                content::WebUIDataSource::GotDataCallback got) {
   auto* const profile = Profile::FromBrowserContext(context.get());
-  base::OnceCallback<std::optional<std::vector<uint8_t>>()> read;
-  if (!profile) {
+  const auto file = DownloadIconOf(path);
+  const auto image = WhiteboardImageOf(path);
+  if (!profile || (!file && (!image || profile->IsOffTheRecord()))) {
     std::move(got).Run(nullptr);
     return;
   }
-  if (const auto icon = DownloadIconOf(path)) {
-    read = base::BindOnce(&ReadDownloadIcon,
-                          DownloadsDir(profile).Append(*icon));
-  } else if (const auto names = WhiteboardImageOf(path);
-             names && !profile->IsOffTheRecord()) {
-    read = base::BindOnce(&ReadWhiteboardImage, WhiteboardsDir(profile),
-                          names->first, names->second);
-  } else {
-    std::move(got).Run(nullptr);
+  auto send = base::BindOnce(
+      [](content::WebUIDataSource::GotDataCallback got,
+         std::optional<std::vector<uint8_t>> png) {
+        std::move(got).Run(png ? base::MakeRefCounted<base::RefCountedBytes>(
+                                     std::move(*png))
+                               : nullptr);
+      },
+      std::move(got));
+  if (file && path.ends_with(kPictureMark)) {
+    ReadPicture(DownloadsDir(profile).Append(*file), /*version=*/path,
+                /*first=*/false, std::move(send));
     return;
   }
   base::ThreadPool::PostTaskAndReplyWithResult(
       FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
-      std::move(read),
-      base::BindOnce(
-          [](content::WebUIDataSource::GotDataCallback got,
-             std::optional<std::vector<uint8_t>> png) {
-            std::move(got).Run(
-                png ? base::MakeRefCounted<base::RefCountedBytes>(
-                          std::move(*png))
-                    : nullptr);
-          },
-          std::move(got)));
+      file ? base::BindOnce(&ReadDownloadIcon,
+                            DownloadsDir(profile).Append(*file))
+           : base::BindOnce(&ReadWhiteboardImage, WhiteboardsDir(profile),
+                            image->first, image->second),
+      std::move(send));
 }
 
 }  // namespace
@@ -135,7 +134,8 @@ YozoraUI::YozoraUI(content::WebUI* web_ui)
       network::mojom::CSPDirectiveName::ImgSrc,
       "img-src 'self' data: chrome://favicon2;");
   Profile* const profile = Profile::FromWebUI(web_ui);
-  // The icons of what is in the Downloads folder, at file-icon/<name>.
+  // The icons and thumbnails of files in the Downloads folder, at
+  // file-icon/<name>.
   // The pictures of whiteboards, which are files in the profile's folder, at
   // whiteboard-image/<whiteboard>/<picture>.png. Only names of that shape are
   // looked for, and only in the whiteboards' own folder.

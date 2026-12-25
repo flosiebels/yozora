@@ -113,6 +113,8 @@ struct RunningDownload {
   // Below zero if it is not known.
   double progress;
   bool blocked;
+  // Interrupted, and can be resumed.
+  bool failed;
 };
 
 struct DownloadsState {
@@ -126,7 +128,13 @@ interface DownloadsClient {
   Update(DownloadsState state);
 };
 
-// Only the trusted archive, downloads, welcome and whiteboard pages.
+interface LibraryClient {
+  // Sends all unseen items whenever they change: the names of files and capture
+  // images. Blocked and failed downloads are listed by GUID.
+  Added(array<string> downloads, array<string> captures);
+};
+
+// Only the trusted Library, downloads, welcome and whiteboard pages.
 interface PageHandler {
   OpenDestination(string destination);
   GetPageState() => (PageState state);
@@ -142,9 +150,15 @@ interface PageHandler {
   WriteWhiteboard(string id, string text, double expected) => (bool done);
   DeleteWhiteboard(string id, double expected) => (bool done);
   WatchDownloads(pending_remote<DownloadsClient> client);
-  // "open", "show", "trash", "cancel", "folder" or "access".
+  // "open", "show", "trash", "cancel", "retry", "folder" or "access".
   ActOnDownload(string action, string id) => (bool done);
   RefreshDownloads();
+  OpenWhiteboard(string id);
+  // The creation times of capture images, by "<whiteboard>/<image>".
+  GetCaptureTimes() => (map<string, double> times);
+  WatchLibrary(pending_remote<LibraryClient> client);
+  // Marks items as seen, by the names sent to LibraryClient.
+  LookedAt(array<string> names);
 };
 
 // Browser-owned views only. Opening a URL in a tab never registers a surface.

@@ -25,6 +25,7 @@ constexpr BuiltInPage kPages[] = {
     {"yozora://changelog", "What’s New", "",
      "what's whats show changelog changes release notes"},
     {"yozora://welcome", "Welcome", "", "show page"},
+    {"yozora://library", "Library", "", "show files captures"},
     {"yozora://archive", "Archived Tabs", "", "show"},
     {"yozora://whiteboards", "Whiteboards", "⌥⌘E", "show boards"},
     {"yozora://history", "History", "⌘Y", "show"},
@@ -35,6 +36,8 @@ constexpr BuiltInPage kPages[] = {
 };
 
 std::string OwnTitle(std::string_view name) {
+  if (name == "library")
+    return Say("Library");
   if (name == "archive")
     return Say("Archived Tabs");
   if (name == "downloads")
@@ -262,6 +265,9 @@ Address ParseAddress(std::string_view raw) {
     auto page = base::ToLowerASCII(typed.substr(9));
     if (page.ends_with('/'))
       page.pop_back();
+    // Sections of the Library.
+    if (page == "archive" || page == "downloads")
+      return {GURL(std::string(kOwnPage) + "page=library#" + page), {}};
     if (!OwnTitle(page).empty())
       return {GURL(std::string(kOwnPage) + "page=" + page), {}};
     text.replace(0, 6, "chrome");
