@@ -98,6 +98,15 @@ std::optional<std::vector<uint8_t>> ReadWhiteboardImage(
 base::flat_map<std::string, double> WhiteboardImageTimes(
     const base::FilePath& dir);
 
+// Copies the picture `name` of the whiteboard `from` to the whiteboard `to` as
+// `new_name`. Returns nothing if there is no such picture, and otherwise
+// whether it was written.
+std::optional<bool> CopyWhiteboardImage(const base::FilePath& dir,
+                                        const std::string& from,
+                                        const std::string& name,
+                                        const std::string& to,
+                                        const std::string& new_name);
+
 }  // namespace yozora
 
 #endif  // CHROME_BROWSER_UI_WEBUI_YOZORA_YOZORA_WHITEBOARDS_H_

@@ -9,7 +9,7 @@ import {counted, language, text} from './language.js';
 import type {Capture} from './library_items.js';
 import {capturesOf, finder, siteOf, wordsOn} from './library_items.js';
 import type {Whiteboard} from './whiteboard.js';
-import {boardName, readWhiteboard} from './whiteboard.js';
+import {boardName, imageAddress, readWhiteboard} from './whiteboard.js';
 import type {SvgLook} from './whiteboard_svg.js';
 import type {ArchivedTab, DownloadsState, PageHandlerRemote, PageState} from './yozora_page.mojom-webui.js';
 import {DownloadsClientCallbackRouter, LibraryClientCallbackRouter} from './yozora_page.mojom-webui.js';
@@ -217,7 +217,7 @@ export async function showLibrary(
     const image = element('img');
     image.loading = 'lazy';
     image.onerror = () => image.remove();
-    image.src = `whiteboard-image/${board.id}/${item.image}`;
+    image.src = imageAddress(board.id, item);
     const site = siteOf(item.url);
     return tile(image, item.title || site, site, text('On “{whiteboard}”', {whiteboard: board.name}),
         () => handler.openWhiteboard(board.id));

@@ -72,6 +72,40 @@ TEST(WhiteboardsTest, ReportsWhenACaptureWasAdded) {
   EXPECT_EQ(times.begin()->second, 1712345678000);
 }
 
+TEST(WhiteboardsTest, NativeCardsGoBelowDistantItems) {
+  struct {
+    std::string item;
+    double x, y;
+  } const cases[] = {
+      {R"({"kind":"note","x":-900,"y":-2000,"height":160})", -900, -1808},
+      {R"({"kind":"line","x1":9000,"y1":7000,"x2":9500,"y2":8000})", 9000,
+       8032},
+      {R"({"kind":"stroke","points":[10,20,-30,40]})", -30, 72},
+      {R"({"kind":"note","x":0,"y":52000,"height":160})", 0, 47000},
+  };
+  for (const auto& [item, x, y] : cases) {
+    SCOPED_TRACE(item);
+    base::ScopedTempDir dir;
+    ASSERT_TRUE(dir.CreateUniqueTempDir());
+    const auto& path = dir.GetPath();
+    ASSERT_TRUE(WriteWhiteboard(
+        path, "b",
+        R"({"id":"b","profileId":"default","updatedAt":1,"items":[)" + item +
+            "]}",
+        0));
+    ASSERT_FALSE(AddToWhiteboard(path, "default", "https://example.org/",
+                                 "Page", 0, 0, {})
+                     .message.empty());
+    const auto boards = ReadWhiteboards(path, false);
+    ASSERT_EQ(boards.size(), 1u);
+    const auto board =
+        base::JSONReader::ReadDict(boards.front(), base::JSON_PARSE_RFC);
+    const auto& card = board->FindList("items")->back().GetDict();
+    EXPECT_EQ(card.FindDouble("x"), x);
+    EXPECT_EQ(card.FindDouble("y"), y);
+  }
+}
+
 TEST(WhiteboardsTest, RejectsStaleWindowsAndCorruptUpdates) {
   base::ScopedTempDir dir;
   ASSERT_TRUE(dir.CreateUniqueTempDir());
@@ -102,6 +136,24 @@ TEST(WhiteboardsTest, ImagesStayWithinTheirBoard) {
   EXPECT_FALSE(WriteWhiteboardImage(path, "b", "test.png", data));
   EXPECT_FALSE(ReadWhiteboardImage(path, "other", "test.png"));
   EXPECT_EQ(data, ReadWhiteboardImage(path, "b", "test.png"));
+}
+
+TEST(WhiteboardsTest, CopiesImagesBetweenBoards) {
+  base::ScopedTempDir dir;
+  ASSERT_TRUE(dir.CreateUniqueTempDir());
+  const auto& path = dir.GetPath();
+  const std::vector<uint8_t> data{1, 2, 3};
+  ASSERT_TRUE(WriteWhiteboardImage(path, "a", "one.png", data));
+  EXPECT_EQ(true, CopyWhiteboardImage(path, "a", "one.png", "b", "two.png"));
+  EXPECT_EQ(data, ReadWhiteboardImage(path, "a", "one.png"));
+  EXPECT_EQ(data, ReadWhiteboardImage(path, "b", "two.png"));
+  // Existing pictures are never overwritten.
+  EXPECT_EQ(false, CopyWhiteboardImage(path, "a", "one.png", "b", "two.png"));
+  EXPECT_EQ(std::nullopt,
+            CopyWhiteboardImage(path, "a", "none.png", "b", "three.png"));
+  EXPECT_EQ(std::nullopt,
+            CopyWhiteboardImage(path, "a", "../a/one.png", "b", "three.png"));
+  EXPECT_EQ(false, CopyWhiteboardImage(path, "a", "one.png", "..", "x.png"));
 }
 
 }  // namespace

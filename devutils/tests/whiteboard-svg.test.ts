@@ -3,31 +3,31 @@
 
 import assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
-import type { BoardItem } from '../../chromium/chrome/browser/resources/yozora_shell/whiteboard.ts';
+import { type BoardItem, roomIn } from '../../chromium/chrome/browser/resources/yozora_shell/whiteboard.ts';
 import {
   arrowHead,
   boardSvg,
   diamondPoints,
   lettersOf,
-  strokePath,
-  wrapLines,
+  shapePath,
 } from '../../chromium/chrome/browser/resources/yozora_shell/whiteboard_svg.ts';
 
 const look = { ink: '#111111', page: '#ffffff', card: '#fafafa', muted: '#888888' };
 /** Lines of at most twenty letters, as a stand-in for measuring them. */
-const wrap = (text: string) => text.split('\n').flatMap((line) => line.match(/.{1,20}/g) ?? ['']);
+const wrap = (text: string) => text.split('\n').map((line) => line.match(/.{1,20}/g) ?? ['']);
+const room = (item: Parameters<typeof roomIn>[0]) => roomIn(item, 25);
 const picture = (items: BoardItem[], images: Record<string, string> = {}) =>
-  boardSvg(items, { look, images, wrap });
+  boardSvg(items, { look, images, wrap, room });
 
 describe('shapes that need computing', () => {
-  it('draws a freehand line through its points, and a single point as a dot', () => {
-    assert.equal(strokePath([1, 2, 3, 4, 5, 6]), 'M1 2L3 4L5 6');
-    assert.equal(strokePath([1, 2, 3, 4], 10, 20), 'M11 22L13 24');
-    assert.equal(strokePath([7, 8]), 'M7 8L7 8');
-  });
-
   it("puts the diamond's corners at the middle of each side", () => {
     assert.equal(diamondPoints({ x: 0, y: 0, width: 100, height: 60 }), '50,0 100,30 50,60 0,30');
+    assert.equal(shapePath('diamond', { x: 0, y: 0, width: 100, height: 60 }), 'M50 0L100 30L50 60L0 30Z');
+  });
+
+  it('limits the corner radius of a rectangle to half of its shorter side', () => {
+    assert.match(shapePath('rect', { x: 0, y: 0, width: 100, height: 60 }), /^M8 0H92A8 8 0 0 1 100 8V52A.*Z$/);
+    assert.match(shapePath('rect', { x: 0, y: 0, width: 100, height: 6 }), /^M3 0H97A3 3 /);
   });
 
   it('gives an arrow a head at its end, and none to a zero-length line', () => {
@@ -149,6 +149,44 @@ describe('board as an image', () => {
     assert.ok(made.includes('href="data:image/png;base64,AAAA"'));
   });
 
+  it('centres the text of a shape, in a colour that is readable on its fill', () => {
+    const shape = { id: 'r', kind: 'rect', x: 0, y: 0, width: 200, height: 100, color: '#5aa9ff', size: 4, text: 'Label' };
+    const lettering = (more: object) =>
+      picture([{ ...shape, ...more } as BoardItem])?.svg.match(/<text .*?>/)?.[0] ?? '';
+    // Moved by the margin of 32.
+    assert.match(lettering({ fill: 'none' }), /x="132" .* fill="#111111" text-anchor="middle"/);
+    assert.match(lettering({ fill: 'solid' }), /fill="#1d1d1f"/);
+    assert.match(lettering({ fill: 'solid', color: 'ink' }), /fill="#ffffff"/);
+    assert.match(lettering({ fill: 'none', font: 40 }), /font-size="40"/);
+    assert.equal(lettering({ fill: 'none', text: undefined }), '');
+  });
+
+  it('starts right-to-left paragraphs on the right', () => {
+    const made = picture([
+      {
+        id: 't',
+        kind: 'text',
+        x: 0,
+        y: 0,
+        width: 200,
+        height: 100,
+        text: 'שלום\nwith שלום\nand more\n(1) مرحبا',
+        color: 'ink',
+        scale: 'm',
+      },
+    ])?.svg;
+    const texts = [...made.matchAll(/<text x="(\d+)" y="([\d.]+)"[^>]*?( direction="rtl")? xml:space="preserve">(.*?)<\/text>/g)];
+    assert.deepEqual(texts.map(([, x, y, right, spans]) => [x, y, Boolean(right), spans?.match(/<tspan/g)?.length]),
+        [['232', '51.4', true, 1], ['32', '76.6', false, 2], ['232', '127', true, 1]]);
+  });
+
+  it('ends a title that is too long for its card with an ellipsis', () => {
+    const card = { id: 'k', kind: 'link', x: 0, y: 0, width: 280, url: 'https://example.com/' } as const;
+    const title = (words: string) => picture([{ ...card, title: words }])?.svg.match(/>([^<]*)<\/tspan>/)?.[1];
+    assert.equal(title('A title of more than twenty letters'), 'A title of more than…');
+    assert.equal(title('No longer\nthan that'), 'No longer than that');
+  });
+
   it('writes text as text, whatever it contains', () => {
     const made = picture([
       {
@@ -221,36 +259,13 @@ describe('board as an image', () => {
   it('leaves out the background on request', () => {
     const made = boardSvg(
       [{ id: 's', kind: 'stroke', points: [0, 0, 10, 10], color: 'ink', size: 4 }],
-      { look, images: {}, wrap, background: false },
+      { look, images: {}, wrap, room, background: false },
     )?.svg;
     assert.ok(!made.includes('fill="#ffffff"'));
   });
 });
 
-describe('text line breaking', () => {
-  /** Every unit of a text ten wide: what a line holds is then easy to count. */
-  const measure = (part: string) => part.length * 10;
-
-  it('breaks at spaces and drops the trailing space of a line', () => {
-    assert.deepEqual(wrapLines('one two three', 80, measure), ['one two', 'three']);
-    assert.deepEqual(wrapLines('one\ntwo', 200, measure), ['one', 'two']);
-  });
-
-  it("breaks a word wider than the line at the line's end", () => {
-    assert.deepEqual(wrapLines('abcdefghij', 40, measure), ['abcd', 'efgh', 'ij']);
-  });
-
-  it('never breaks inside a character made of several code points', () => {
-    // Each face is two units, so a line of fifty holds two of them and half
-    // of a third: the half goes to the next line with the rest of it.
-    const lines = wrapLines('😀😀😀😀😀', 50, measure);
-    assert.deepEqual(lines, ['😀😀', '😀😀', '😀']);
-    assert.equal(lines.join(''), '😀😀😀😀😀');
-    for (const line of lines) assert.doesNotThrow(() => encodeURIComponent(line));
-    // One that is wider than the line by itself is a line by itself.
-    assert.deepEqual(wrapLines('😀😀', 10, measure), ['😀', '😀']);
-  });
-
+describe('splitting text', () => {
   it('treats a grapheme as one character: a family emoji, a flag, a letter with its accent', () => {
     assert.deepEqual(lettersOf('a👨‍👩‍👧🇩🇪e\u0301'), ['a', '👨‍👩‍👧', '🇩🇪', 'e\u0301']);
     assert.deepEqual(lettersOf(''), []);

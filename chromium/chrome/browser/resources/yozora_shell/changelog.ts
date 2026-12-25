@@ -26,6 +26,13 @@ export const RELEASES: Release[] = [
     changes: [
       text('Library: your downloads, whiteboards, captures and archived tabs in one place'),
       text('A notice when a download is added to the Library'),
+      text('Whiteboards: smoother pen'),
+      text('Whiteboards: text inside shapes'),
+      text('Whiteboards: arrows stay attached to what they point at'),
+      text('Whiteboards: things line up while you move them'),
+      text('Whiteboards: paste or drop pictures, text and links'),
+      text('Fixed: text boxes on whiteboards were far larger than the text'),
+      text('Fixed: selected shapes on whiteboards moved only by their outline'),
     ],
   },
   {
