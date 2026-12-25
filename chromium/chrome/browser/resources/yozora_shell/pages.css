@@ -433,6 +433,7 @@
 /* The whiteboards fill their tab: the boards as tabs along the top, and the
    board that is shown beneath, with its tools floating over it. */
 .wb-page {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -488,39 +489,45 @@
   white-space: nowrap;
 }
 
-/* The way to delete a board shows on the board it would delete, when the
-   pointer is there. */
-.wb-page button.wb-tab-close {
+/* The menu button of a tab is visible while the pointer is on the tab or the
+   menu is open. */
+.wb-page button.wb-tab-menu {
   display: grid;
   flex: none;
   place-items: center;
   width: 20px;
   height: 20px;
-  margin-right: 4px;
+  margin-right: 5px;
   border-radius: 5px;
   opacity: 0;
 }
 
-.wb-tab:hover .wb-tab-close,
-.wb-tab-close:focus-visible {
+.wb-tab:hover .wb-tab-menu,
+.wb-tab-menu:focus-visible,
+.wb-tab-menu[aria-expanded='true'] {
   opacity: 0.7;
 }
 
-.wb-page button.wb-tab-close:hover {
+.wb-page button.wb-tab-menu:hover,
+.wb-page button.wb-tab-menu[aria-expanded='true'] {
   background: var(--yz-element-hover);
   opacity: 1;
 }
 
-.wb-tab-close svg {
-  width: 12px;
-  height: 12px;
+.wb-tab-menu svg {
+  width: 14px;
+  height: 14px;
 }
 
+/* The name field is as wide as the tab would be with that name, so that the
+   other tabs do not move when it opens or closes. */
 .wb-tab-name {
-  flex: none;
-  width: 180px;
+  box-sizing: border-box;
+  field-sizing: content;
+  min-width: 60px;
+  max-width: 100%;
   height: 28px;
-  padding: 0 10px;
+  padding: 0 29px 0 12px;
   border: none;
   border-radius: var(--yz-radius-control);
   outline: 2px solid var(--yz-accent);
@@ -529,6 +536,10 @@
   font: inherit;
   font-size: 13px;
   font-weight: 550;
+}
+
+.wb-page .wb-tab:has(.wb-tab-name) button {
+  display: none;
 }
 
 .wb-page button.wb-tab-new {
@@ -571,6 +582,7 @@
 /* ── The board ── */
 
 .wb {
+  container-type: inline-size;
   position: relative;
   flex: 1;
   min-height: 0;
@@ -580,41 +592,38 @@
   box-shadow: inset 0 0 0 1px var(--yz-element-hover);
 }
 
+/* Receives all pointer events. The item under the pointer is determined in
+   whiteboard_geometry.ts, so only a text field inside receives any. */
 .wb-view {
+  position: relative;
   width: 100%;
   height: 100%;
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-}
-
-/* Dots to place things by, a hand's width apart. */
-.wb-board {
-  position: relative;
-  transform-origin: 0 0;
-  background-color: var(--yz-page);
-  background-image: radial-gradient(
-    color-mix(in srgb, currentColor 14%, transparent) 1px,
-    transparent 1.6px
-  );
-  background-size: 32px 32px;
+  overflow: hidden;
+  background: var(--yz-page);
+  /* The text colour of the page, but opaque. Otherwise lines would be darker
+     where they cross. */
+  color: color-mix(in srgb, rgb(from var(--yz-text) r g b / 100%) 90%, var(--yz-page));
   cursor: default;
   touch-action: none;
 }
 
-.wb-board[data-tool='hand'] {
+.wb-view * {
+  pointer-events: none;
+}
+
+.wb-view[data-tool='hand'] {
   cursor: grab;
 }
 
-.wb-board[data-held] {
+.wb-view[data-held] {
   cursor: grabbing;
 }
 
-.wb-board[data-tool='text'] {
+.wb-view[data-tool='text'] {
   cursor: text;
 }
 
-.wb-board:is(
+.wb-view:is(
   [data-tool='pen'],
   [data-tool='rect'],
   [data-tool='ellipse'],
@@ -626,8 +635,40 @@
   cursor: crosshair;
 }
 
-.wb-board[data-tool='eraser'] {
-  cursor: cell;
+/* A circle with the radius of the eraser. */
+.wb-view[data-tool='eraser'] {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%23fff' fill-opacity='.6' stroke='%23333' stroke-width='1.25'/%3E%3C/svg%3E")
+      8 8,
+    cell;
+}
+
+/* The dots in the background. The grid extends beyond the view, because it is
+   moved by up to the distance between two dots. */
+.wb-grid {
+  position: absolute;
+  inset: -64px;
+  background-image: radial-gradient(
+    color-mix(in srgb, currentColor 16%, transparent) 1px,
+    transparent 1.5px
+  );
+}
+
+/* The camera moves this element and scales the board inside it. `will-change` on
+   the scaled element would keep its text at the original resolution, which looks
+   blurred when zoomed in. */
+.wb-camera {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+
+.wb-board {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
 }
 
 .wb-item {
@@ -635,51 +676,81 @@
   margin: 0;
 }
 
-/* Only with the tool that picks things out do things take the pointer: a
-   shape is drawn over what is there, not caught by it. The eraser finds
-   things by where the pointer is. */
-.wb-board:not([data-tool='select'], [data-tool='eraser']) .wb-item {
-  pointer-events: none;
-}
-
 .wb-item[data-fading] {
   opacity: 0.25;
 }
 
-/* A drawn thing is an area larger than what is seen of it; only what is
-   drawn takes the pointer. */
+/* During typing the text field shows the text instead. */
+.wb-text[data-typing],
+.wb-shape[data-typing] .wb-label {
+  visibility: hidden;
+}
+
 .wb-drawn {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
   overflow: visible;
-  pointer-events: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.wb-drawn > * {
-  pointer-events: stroke;
-}
-
-.wb-board:not([data-tool='select'], [data-tool='eraser']) .wb-drawn > * {
-  pointer-events: none;
-}
-
-.wb-text {
+/* The text style of items, of the text field, and of the hidden elements that
+   measure text. Any difference between them would change the line breaks. */
+.wb-set {
+  box-sizing: border-box;
+  width: max-content;
+  margin: 0;
   padding: 0;
   font-family: inherit;
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: normal;
+  text-align: start;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
 }
 
-.wb-note {
-  box-sizing: border-box;
-  padding: 12px;
+.wb-bench {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
   overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+.wb-note.wb-set {
+  padding: 12px;
   border-radius: 4px;
+  color: var(--wb-lettering);
   box-shadow:
     0 1px 2px rgb(0 0 0 / 14%),
     0 6px 14px rgb(0 0 0 / 10%);
-  font-size: 15px;
-  line-height: 1.4;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+}
+
+.wb-note.wb-set[data-typing] {
+  color: transparent;
+}
+
+/* The centred text of a shape. */
+.wb-label {
+  position: absolute;
+  display: grid;
+  grid-template-columns: 100%;
+  grid-auto-rows: max-content;
+  align-content: center;
+}
+
+.wb-label .wb-set {
+  width: 100%;
+  text-align: center;
 }
 
 .wb-card {
@@ -724,125 +795,128 @@
   object-fit: fill;
 }
 
-/* The field something is typed in stands where the thing is, set like it. */
+/* The text field has the position and style of the text that it replaces, and
+   grows with it. */
 textarea.wb-field {
   position: absolute;
-  box-sizing: border-box;
-  margin: 0;
+  z-index: 1;
+  min-width: 1px;
   border: none;
-  outline: calc(2 * var(--wb-unit)) solid var(--yz-accent);
-  outline-offset: calc(3 * var(--wb-unit));
+  outline: none;
   overflow: hidden;
-  font-family: inherit;
+  background: transparent;
+  color: inherit;
+  caret-color: currentColor;
+  field-sizing: content;
   resize: none;
   user-select: text;
+  pointer-events: auto;
+  cursor: text;
 }
 
-textarea.wb-field.wb-text {
-  min-height: 1.4em;
-  padding: 0;
-  background: transparent;
+.wb-label textarea.wb-field {
+  position: static;
 }
 
-textarea.wb-field.wb-note {
-  color: #1d1d1f;
-  line-height: 1.4;
+/* ── Selection ── */
+
+/* The outlines and guides on top of the board. Their line width does not depend
+   on the zoom. */
+.wb-marks {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
 }
 
-/* ── What is picked out ── */
+.wb-marks path {
+  fill: none;
+  stroke: var(--yz-accent);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+/* The item that a click selects, and the items in a selection of several. */
+.wb-near,
+.wb-picked {
+  opacity: 0.6;
+}
+
+.wb-marks .wb-holder {
+  stroke-width: 3px;
+}
+
+.wb-marks .wb-guide {
+  stroke: #ff4d8d;
+  stroke-width: 1px;
+}
 
 .wb-frame {
   position: absolute;
-  outline: calc(1.5 * var(--wb-unit)) solid var(--yz-accent);
-  outline-offset: calc(4 * var(--wb-unit));
-  pointer-events: none;
+  box-sizing: border-box;
+  border: 1.5px solid var(--yz-accent);
+  border-radius: 3px;
 }
 
 /* A line has no frame, only its two ends. */
 .wb-frame[data-line] {
-  outline: none;
+  border: none;
 }
 
+/* A handle at a corner, at a side of a card or at an end of a line. */
 .wb-handle {
   position: absolute;
-  width: calc(10 * var(--wb-unit));
-  height: calc(10 * var(--wb-unit));
-  margin: calc(-5 * var(--wb-unit));
-  border: calc(1.5 * var(--wb-unit)) solid var(--yz-accent);
-  border-radius: calc(3 * var(--wb-unit));
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  margin: -5px;
+  border: 1.5px solid var(--yz-accent);
+  border-radius: 3px;
   background: var(--yz-page);
-  pointer-events: auto;
 }
 
 .wb-frame[data-line] .wb-handle {
+  width: 12px;
+  height: 12px;
+  margin: -6px;
   border-radius: 50%;
-  cursor: move;
 }
 
-/* Each handle on its corner or side, just outside the frame. */
-.wb-handle[data-handle='nw'] {
-  top: calc(-4 * var(--wb-unit));
-  left: calc(-4 * var(--wb-unit));
-  cursor: nwse-resize;
+.wb-handle:is([data-handle='nw'], [data-handle='ne']) {
+  top: -0.75px;
 }
 
-.wb-handle[data-handle='n'] {
-  top: calc(-4 * var(--wb-unit));
-  left: 50%;
-  cursor: ns-resize;
+.wb-handle:is([data-handle='sw'], [data-handle='se']) {
+  top: calc(100% + 0.75px);
 }
 
-.wb-handle[data-handle='ne'] {
-  top: calc(-4 * var(--wb-unit));
-  left: calc(100% + 4 * var(--wb-unit));
-  cursor: nesw-resize;
+.wb-handle:is([data-handle='nw'], [data-handle='sw'], [data-handle='w']) {
+  left: -0.75px;
 }
 
-.wb-handle[data-handle='e'] {
+.wb-handle:is([data-handle='ne'], [data-handle='se'], [data-handle='e']) {
+  left: calc(100% + 0.75px);
+}
+
+.wb-handle:is([data-handle='e'], [data-handle='w']) {
   top: 50%;
-  left: calc(100% + 4 * var(--wb-unit));
-  cursor: ew-resize;
-}
-
-.wb-handle[data-handle='se'] {
-  top: calc(100% + 4 * var(--wb-unit));
-  left: calc(100% + 4 * var(--wb-unit));
-  cursor: nwse-resize;
-}
-
-.wb-handle[data-handle='s'] {
-  top: calc(100% + 4 * var(--wb-unit));
-  left: 50%;
-  cursor: ns-resize;
-}
-
-.wb-handle[data-handle='sw'] {
-  top: calc(100% + 4 * var(--wb-unit));
-  left: calc(-4 * var(--wb-unit));
-  cursor: nesw-resize;
-}
-
-.wb-handle[data-handle='w'] {
-  top: 50%;
-  left: calc(-4 * var(--wb-unit));
-  cursor: ew-resize;
 }
 
 .wb-marquee {
   position: absolute;
-  border: calc(1 * var(--wb-unit)) solid var(--yz-accent);
-  background: color-mix(in srgb, var(--yz-accent) 12%, transparent);
-  pointer-events: none;
+  box-sizing: border-box;
+  border: 1px solid var(--yz-accent);
+  background: color-mix(in srgb, var(--yz-accent) 10%, transparent);
 }
 
 /* ── The bars that float over the board ── */
 
 .wb-bar {
-  position: absolute;
-  z-index: 2;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 13px;
   padding: 5px;
   border-radius: 13px;
   background: light-dark(rgb(255 255 255 / 92%), rgb(44 44 46 / 92%));
@@ -852,25 +926,57 @@ textarea.wb-field.wb-note {
   backdrop-filter: blur(12px);
 }
 
-/* The tools along the bottom, in the middle. In a narrow window the bar is
-   as wide as the board and scrolled. */
-.wb-tools {
+/* The tools at the bottom, and the style toolbar above them. The space around
+   the toolbars belongs to the board. */
+.wb-dock {
+  position: absolute;
   bottom: 14px;
-  left: 50%;
-  max-width: calc(100% - 24px);
+  left: 12px;
+  right: 12px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.wb-dock > .wb-bar {
+  max-width: 100%;
+  pointer-events: auto;
+}
+
+.wb-bar[hidden] {
+  display: none;
+}
+
+/* The tools scroll if they do not fit into the window. */
+.wb-tools {
   overflow-x: auto;
-  translate: -50% 0;
   scrollbar-width: none;
 }
 
-/* How things look: a small panel at the top left, a row for each kind of
-   choice, so that it is the same shape however wide the window is. */
+/* In a narrow window the style toolbar wraps. The divider at the start of a row
+   is clipped. */
 .wb-style {
-  top: 12px;
-  left: 12px;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 5px;
+  flex-wrap: wrap;
+  row-gap: 4px;
+  overflow: clip;
+  overflow-clip-margin: content-box 3px;
+}
+
+/* Shown while no item is in view. */
+.wb button.wb-lost {
+  gap: 8px;
+  padding: 8px 14px 8px 11px;
+  color: var(--yz-text);
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.wb-lost svg {
+  width: 15px;
+  height: 15px;
 }
 
 /* At the top right: going back and forth, how near the board is looked at,
@@ -885,28 +991,21 @@ textarea.wb-field.wb-note {
   gap: 8px;
 }
 
-.wb-corner .wb-bar {
-  position: relative;
-}
-
 .wb-group {
+  position: relative;
   display: flex;
+  flex: none;
   align-items: center;
   gap: 2px;
 }
 
 /* A thin rule between one group and the next. */
-.wb-group + .wb-group {
-  padding-left: 6px;
-  border-left: 1px solid var(--yz-element-hover);
-}
-
-/* In the panel of looks the groups are rows, and the rule lies between them. */
-.wb-style .wb-group + .wb-group {
-  padding-top: 5px;
-  padding-left: 0;
-  border-top: 1px solid var(--yz-element-hover);
-  border-left: none;
+.wb-group + .wb-group::before {
+  position: absolute;
+  inset: 0 auto 0 -7px;
+  width: 1px;
+  background: var(--yz-element-hover);
+  content: '';
 }
 
 .wb button.wb-button {
@@ -942,6 +1041,26 @@ textarea.wb-field.wb-note {
   min-width: 52px;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+
+/* Make all tools fit into one half of a split view. */
+@container (width < 480px) {
+  .wb-bar {
+    gap: 9px;
+  }
+
+  .wb-group {
+    gap: 1px;
+  }
+
+  .wb-group + .wb-group::before {
+    left: -5px;
+  }
+
+  .wb button.wb-button {
+    min-width: 27px;
+    height: 30px;
+  }
 }
 
 /* A colour is a dot of itself; the one in use has a ring. */
@@ -1015,10 +1134,8 @@ textarea.wb-field.wb-note {
 
 .wb-menu {
   position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  display: grid;
-  min-width: 230px;
+  z-index: 3;
+  min-width: 190px;
   padding: 5px;
   border-radius: 12px;
   background: light-dark(#fff, #2c2c2e);
@@ -1027,8 +1144,16 @@ textarea.wb-field.wb-note {
     0 10px 30px rgb(0 0 0 / 22%);
 }
 
-.wb .wb-menu button {
+/* The divider between two groups in a menu. */
+.wb-menu-part + .wb-menu-part {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--yz-element-hover);
+}
+
+.wb-page .wb-menu button {
   display: flex;
+  width: 100%;
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
@@ -1037,7 +1162,8 @@ textarea.wb-field.wb-note {
   text-align: left;
 }
 
-.wb .wb-menu button:hover {
+.wb-page .wb-menu button:is(:hover, :focus-visible) {
+  outline: none;
   background: var(--yz-accent);
   color: #fff;
 }

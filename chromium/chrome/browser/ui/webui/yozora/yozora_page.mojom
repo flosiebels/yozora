@@ -141,6 +141,15 @@ interface PageHandler {
   ReadWhiteboards() => (array<string> texts);
   WriteWhiteboard(string id, string text, double expected) => (bool done);
   DeleteWhiteboard(string id, double expected) => (bool done);
+  // Stores a pasted or dropped picture in the whiteboard's folder. `png` is
+  // Base64.
+  WriteWhiteboardImage(string id, string name, string png) => (bool done);
+  // Copies a picture from one whiteboard to another. `done` is null if `from`
+  // has no such picture.
+  CopyWhiteboardImage(string from, string name, string to, string new_name)
+      => (bool? done);
+  // Runs the Paste command of the Edit menu on the page.
+  Paste();
   WatchDownloads(pending_remote<DownloadsClient> client);
   // "open", "show", "trash", "cancel", "folder" or "access".
   ActOnDownload(string action, string id) => (bool done);

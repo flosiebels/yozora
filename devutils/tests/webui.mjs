@@ -35,6 +35,7 @@ const fixture = () => {
   };
   const writes = [];
   const prefs = {updates: !local, automaticUpdates: true};
+  const stored = () => JSON.parse(localStorage.getItem('boards') || '[]').map(one => JSON.parse(one));
   globalThis.testState = state;
   globalThis.testWrites = writes;
   globalThis.testBlocker = {known: !params.has('starting'), on: true};
@@ -68,10 +69,39 @@ const fixture = () => {
     },
     async writeWhiteboard(id, text, revision) {
       writes.push(['board', id, revision]);
-      if (globalThis.rejectWrite) return {done: false};
-      localStorage.setItem('boards', JSON.stringify([text]));
+      // A test can delay this and choose the result.
+      if (await globalThis.holdWrite === false) return {done: false};
+      const boards = stored();
+      // Like the browser, reject text with half of a surrogate pair and writes
+      // that are based on an older version.
+      const kept = boards.find(one => one.id === id)?.updatedAt ?? 0;
+      let whole = true;
+      const {updatedAt} = JSON.parse(text, (_, value) => {
+        if (typeof value === 'string' && !value.isWellFormed()) whole = false;
+        return value;
+      });
+      if (globalThis.rejectWrite || !whole || kept !== revision || updatedAt <= revision) return {done: false};
+      const others = boards.filter(one => one.id !== id).map(one => JSON.stringify(one));
+      localStorage.setItem('boards', JSON.stringify([...others, text]));
       return {done: true};
     },
+    async deleteWhiteboard(id, revision) {
+      const boards = stored();
+      if ((boards.find(one => one.id === id)?.updatedAt ?? 0) !== revision) return {done: false};
+      localStorage.setItem('boards', JSON.stringify(boards.filter(one => one.id !== id).map(one => JSON.stringify(one))));
+      return {done: true};
+    },
+    async writeWhiteboardImage(id, name, png) {
+      writes.push(['picture', id, name]);
+      return {done: (await fetch('whiteboard-image/' + id + '/' + name, {method: 'PUT', body: png})).ok};
+    },
+    async copyWhiteboardImage(from, name, to, newName) {
+      const picture = await fetch('whiteboard-image/' + from + '/' + name);
+      if (!picture.ok) return {done: null};
+      const bytes = new Uint8Array(await picture.arrayBuffer());
+      return this.writeWhiteboardImage(to, newName, btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join('')));
+    },
+    paste() {writes.push(['paste']);},
     watchDownloads(client) {
       const file = (name, group, when) => ({name, group, when, size: '2.4 MB', icon: 'file-icon/' + name});
       globalThis.testSend = value => client.listeners.forEach(run => run(value));
@@ -140,13 +170,22 @@ export function resource(name, language = 'en') {
 export async function browse(respond, check, flags = []) {
   const profile = mkdtempSync(join(tmpdir(), 'yozora-page-check-'));
   const errors = [];
-  const server = createServer((request, response) => {
+  const pictures = new Map();
+  const server = createServer(async (request, response) => {
     const {pathname, searchParams} = new URL(request.url, 'http://127.0.0.1');
     const path = pathname.slice(1);
     let item;
+    if (request.method === 'PUT') {
+      let png = '';
+      for await (const part of request) png += part;
+      pictures.set(path, Buffer.from(png, 'base64'));
+      response.writeHead(204).end();
+      return;
+    }
     try {
       item = path === 'ready.html'
           ? ['text/html', '<!doctype html><title>Test window</title>']
+          : pictures.has(path) ? ['image/png', pictures.get(path)]
           : respond(path, searchParams.get('lang') ?? undefined);
     } catch (error) {
       response.writeHead(500).end();
@@ -221,6 +260,8 @@ export async function browse(respond, check, flags = []) {
       if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description);
       return result.result.value;
     };
+    /** Waits until the page has drawn everything that was changed. */
+    const settle = () => evaluate('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
     const wait = async expression => {
       for (let i = 0; i < 80; ++i) {
         if (await evaluate(expression)) return;
@@ -232,8 +273,8 @@ export async function browse(respond, check, flags = []) {
     await tab('Page.bringToFront');
     await wait('location.href === ' + JSON.stringify(ready) +
         ' && document.readyState === "complete" && !document.hidden');
-    await evaluate('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
-    await check({origin, tab, evaluate, wait, errors});
+    await settle();
+    await check({origin, tab, evaluate, wait, settle, errors});
   } catch (error) {
     console.error(logs);
     throw error;

@@ -12,32 +12,43 @@
  * and for the picture alike, so that the two cannot drift apart.
  */
 
-import type {BoardItem, Fill, LineItem, Rect} from './whiteboard.js';
+import type {BoardItem, Fill, LineItem, NoteItem, Rect, ShapeItem} from './whiteboard.js';
 import {
   boundsOfAll,
   CARD_HEIGHT,
+  fine,
+  fontOf,
+  isShape,
   LINE_HEIGHT,
-  TEXT_SIZES,
+  NOTE_PADDING,
+  siteOf,
 } from './whiteboard.js';
+import {strokePath} from './whiteboard_ink.js';
 
-/** The path of a line drawn by hand, moved by a distance: `M x y L x y …`. */
-export function strokePath(points: readonly number[], dx = 0, dy = 0): string {
-  let path = '';
-  for (let index = 0; index + 1 < points.length; index += 2) {
-    const x = (points[index] as number) + dx;
-    const y = (points[index + 1] as number) + dy;
-    path += `${index === 0 ? 'M' : 'L'}${x} ${y}`;
+/** The corner radius of a rectangle. */
+const cornerOf = ({ width, height }: Rect) => Math.min(8, width / 2, height / 2);
+
+/** The outline of a shape with the given bounds, as a path. */
+export function shapePath(kind: ShapeItem['kind'], box: Rect): string {
+  const { x, y, width, height } = box;
+  const [right, bottom] = [fine(x + width), fine(y + height)];
+  if (kind === 'ellipse') {
+    const [a, b, middle] = [fine(width / 2), fine(height / 2), fine(y + height / 2)];
+    return `M${fine(x)} ${middle}A${a} ${b} 0 1 1 ${right} ${middle}A${a} ${b} 0 1 1 ${fine(x)} ${middle}Z`;
   }
-  // A single point is a dot: a line to itself, which a round end makes one.
-  return points.length === 2
-    ? `${path}L${(points[0] as number) + dx} ${(points[1] as number) + dy}`
-    : path;
+  if (kind === 'diamond') return `M${diamondPoints(box).replaceAll(' ', 'L').replaceAll(',', ' ')}Z`;
+  const corner = fine(cornerOf(box));
+  const turn = (toX: number, toY: number) => `A${corner} ${corner} 0 0 1 ${fine(toX)} ${fine(toY)}`;
+  return `M${fine(x + corner)} ${fine(y)}H${fine(right - corner)}${turn(right, y + corner)}` +
+    `V${fine(bottom - corner)}${turn(right - corner, bottom)}H${fine(x + corner)}${turn(x, bottom - corner)}` +
+    `V${fine(y + corner)}${turn(x + corner, y)}Z`;
 }
 
 /** The four corners of a diamond in a rectangle, as `x,y x,y …`. */
 export function diamondPoints(box: Rect): string {
   const { x, y, width, height } = box;
-  return `${x + width / 2},${y} ${x + width},${y + height / 2} ${x + width / 2},${y + height} ${x},${y + height / 2}`;
+  const [middleX, middleY] = [fine(x + width / 2), fine(y + height / 2)];
+  return `${middleX},${fine(y)} ${fine(x + width)},${middleY} ${middleX},${fine(y + height)} ${fine(x)},${middleY}`;
 }
 
 /**
@@ -59,17 +70,12 @@ export function arrowHead(
     const y = line.y2 + dy - reach * Math.sin(angle + turn);
     return `${Math.round(x * 10) / 10} ${Math.round(y * 10) / 10}`;
   };
-  return `M${wing(0.5)}L${line.x2 + dx} ${line.y2 + dy}L${wing(-0.5)}`;
+  return `M${wing(0.5)}L${fine(line.x2 + dx)} ${fine(line.y2 + dy)}L${wing(-0.5)}`;
 }
 
-/** The site of an address, as a card shows it: its host, without `www.`. */
-function siteOf(address: string): string {
-  try {
-    return new URL(address).host.replace(/^www\./, '');
-  } catch {
-    return address;
-  }
-}
+/** A straight line as a path, moved by a distance. */
+export const linePath = ({ x1, y1, x2, y2 }: Pick<LineItem, 'x1' | 'y1' | 'x2' | 'y2'>, dx = 0, dy = 0): string =>
+  `M${fine(x1 + dx)} ${fine(y1 + dy)}L${fine(x2 + dx)} ${fine(y2 + dy)}`;
 
 const segmenter =
   typeof Intl !== 'undefined' && 'Segmenter' in Intl
@@ -86,48 +92,6 @@ export function lettersOf(text: string): string[] {
   return segmenter
     ? Array.from(segmenter.segment(text), (piece) => piece.segment)
     : Array.from(text);
-}
-
-/**
- * Breaks text into the lines it takes at a width, as the board breaks it: at
- * spaces, and inside a word that is too long, between two of its letters.
- * `measure` says how wide a piece of text is.
- */
-export function wrapLines(
-  text: string,
-  width: number,
-  measure: (part: string) => number,
-): string[] {
-  const lines: string[] = [];
-  for (const paragraph of text.split('\n')) {
-    let line = '';
-    for (const word of paragraph.split(/(?<=\s)/)) {
-      if (measure(line + word) <= width || line === '') {
-        line += word;
-      } else {
-        lines.push(line.trimEnd());
-        line = word;
-      }
-      // A word wider than the line is broken where the line ends: as many
-      // of its letters as fit, and one at least.
-      if (measure(line) > width) {
-        let letters = lettersOf(line);
-        while (letters.length > 1 && measure(letters.join('')) > width) {
-          let head = letters[0] as string;
-          let fits = 1;
-          while (fits < letters.length - 1 && measure(head + letters[fits]) <= width) {
-            head += letters[fits];
-            fits += 1;
-          }
-          lines.push(head);
-          letters = letters.slice(fits);
-        }
-        line = letters.join('');
-      }
-    }
-    lines.push(line.trimEnd());
-  }
-  return lines;
 }
 
 /** How strongly a light fill shows its colour. */
@@ -149,8 +113,10 @@ export interface SvgOptions {
   look: SvgLook;
   /** The pictures on the board, by file name, each as a `data:` address. */
   images: Readonly<Record<string, string>>;
-  /** Breaks text into the lines it takes at a width and a size of letters. */
-  wrap(text: string, width: number, fontSize: number, bold?: boolean): string[];
+  /** Splits each paragraph of a text into lines of at most `width`. */
+  wrap(text: string, width: number, fontSize: number, bold?: boolean): string[][];
+  /** The rectangle in which a shape's text is laid out. */
+  room(item: ShapeItem): Rect;
   /** Room left around what is drawn. */
   padding?: number;
   /** Whether the board's ground is painted, or left see-through. */
@@ -174,34 +140,62 @@ const xml = (text: string) =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;');
 
-const FONT = '-apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif';
-/** The text of a sticky note is always dark: the note is a light slip of paper. */
-export const NOTE_INK = '#1d1d1f';
-export const NOTE_PADDING = 12;
-export const NOTE_TEXT_SIZE = 15;
+/** The same fonts as in common.css, so that every script looks as it does on the board. */
+const FONT = 'system-ui, sans-serif, "Apple Color Emoji"';
+const DARK = '#1d1d1f';
+
+/**
+ * The text colour of a note or a shape; `plain` for a shape without a solid
+ * fill. All board colours are light and need dark text, except for ink, on
+ * which the text has the colour of the page.
+ */
+export const letteringIn = (item: NoteItem | ShapeItem, page: string, plain: string): string =>
+  isShape(item) && item.fill !== 'solid' ? plain : item.color === 'ink' ? page : DARK;
 
 function fillOf(fill: Fill, color: string): string {
   if (fill === 'none') return 'fill="none"';
   return `fill="${color}"${fill === 'tint' ? ` fill-opacity="${TINT}"` : ''}`;
 }
 
+/** Matches a right-to-left paragraph, which is one that begins with a letter of such a script. */
+const FROM_RIGHT =
+  /^[^\p{L}\u200E\u200F]*[\u200F\p{Script=Hebr}\p{Script=Arab}\p{Script=Syrc}\p{Script=Thaa}\p{Script=Nkoo}\p{Script=Adlm}]/u;
+
+/** The SVG elements for paragraphs in a column that starts at `left` and is `width` wide. */
 function textLines(
-  lines: readonly string[],
-  x: number,
+  paragraphs: readonly (readonly string[])[],
+  left: number,
+  width: number,
   y: number,
   fontSize: number,
   color: string,
   weight = 400,
+  anchor: 'start' | 'middle' = 'start',
 ): string {
   const step = Math.round(fontSize * LINE_HEIGHT * 10) / 10;
-  const spans = lines
-    .map(
-      (line, index) => `<tspan x="${x}" dy="${index === 0 ? 0 : step}">${xml(line) || ' '}</tspan>`,
-    )
+  // Combine consecutive paragraphs with the same direction into one element.
+  const texts: { right: boolean; above: number; lines: string[] }[] = [];
+  let count = 0;
+  for (const lines of paragraphs) {
+    const right = FROM_RIGHT.test(lines.join(''));
+    const last = texts.at(-1);
+    if (last?.right === right) last.lines.push(...lines);
+    else texts.push({ right, above: count, lines: [...lines] });
+    count += lines.length;
+  }
+  return texts
+    .map(({ right, above, lines }) => {
+      const x = fine(anchor === 'middle' ? left + width / 2 : right ? left + width : left);
+      const spans = lines
+        .map(
+          (line, index) => `<tspan x="${x}" dy="${index === 0 ? 0 : step}">${xml(line) || ' '}</tspan>`,
+        )
+        .join('');
+      // The first line's letters sit on a line a little below its top.
+      const baseline = Math.round((y + above * step + fontSize * 1.08) * 10) / 10;
+      return `<text x="${x}" y="${baseline}" font-family='${FONT}' font-size="${fontSize}" font-weight="${weight}" fill="${color}"${anchor === 'middle' ? ' text-anchor="middle"' : ''}${right ? ' direction="rtl"' : ''} xml:space="preserve">${spans}</text>`;
+    })
     .join('');
-  // The first line's letters sit on a line a little below its top.
-  const baseline = Math.round((y + fontSize * 1.08) * 10) / 10;
-  return `<text x="${x}" y="${baseline}" font-family='${FONT}' font-size="${fontSize}" font-weight="${weight}" fill="${color}" xml:space="preserve">${spans}</text>`;
 }
 
 /**
@@ -214,7 +208,7 @@ export function boardSvg(
 ): { svg: string; width: number; height: number } | null {
   const box = boundsOfAll(items);
   if (!box) return null;
-  const { look, images, wrap } = options;
+  const { look, images, wrap, room: roomOf } = options;
   const padding = options.padding ?? 32;
   const dx = padding - box.x;
   const dy = padding - box.y;
@@ -228,27 +222,29 @@ export function boardSvg(
   }
   for (const item of items) {
     if (item.kind === 'stroke') {
+      const { path, filled } = strokePath(item, dx, dy);
       parts.push(
-        `<path d="${strokePath(item.points, dx, dy)}" fill="none" stroke="${paint(item.color)}" stroke-width="${item.size}" stroke-linecap="round" stroke-linejoin="round"/>`,
+        filled
+          ? `<path d="${path}" fill="${paint(item.color)}"/>`
+          : `<path d="${path}" fill="none" stroke="${paint(item.color)}" stroke-width="${item.size}" stroke-linecap="round" stroke-linejoin="round"/>`,
       );
       continue;
     }
     if (item.kind === 'line') {
       const stroke = `fill="none" stroke="${paint(item.color)}" stroke-width="${item.size}" stroke-linecap="round" stroke-linejoin="round"`;
       parts.push(
-        `<path d="M${item.x1 + dx} ${item.y1 + dy}L${item.x2 + dx} ${item.y2 + dy}" ${stroke}/>`,
+        `<path d="${linePath(item, dx, dy)}" ${stroke}/>`,
       );
       if (item.arrow) parts.push(`<path d="${arrowHead(item, dx, dy)}" ${stroke}/>`);
       continue;
     }
-    const x = item.x + dx;
-    const y = item.y + dy;
-    if (item.kind === 'rect' || item.kind === 'ellipse' || item.kind === 'diamond') {
+    const x = fine(item.x + dx);
+    const y = fine(item.y + dy);
+    if (isShape(item)) {
       const style = `${fillOf(item.fill, paint(item.color))} stroke="${paint(item.color)}" stroke-width="${item.size}" stroke-linejoin="round"`;
       if (item.kind === 'rect') {
-        const corner = Math.min(8, item.width / 2, item.height / 2);
         parts.push(
-          `<rect x="${x}" y="${y}" width="${item.width}" height="${item.height}" rx="${corner}" ${style}/>`,
+          `<rect x="${x}" y="${y}" width="${item.width}" height="${item.height}" rx="${cornerOf(item)}" ${style}/>`,
         );
       } else if (item.kind === 'ellipse') {
         parts.push(
@@ -259,12 +255,20 @@ export function boardSvg(
           `<polygon points="${diamondPoints({ x, y, width: item.width, height: item.height })}" ${style}/>`,
         );
       }
+      if (item.text) {
+        const room = roomOf(item);
+        const fontSize = fontOf(item);
+        const lines = wrap(item.text, room.width, fontSize);
+        const top = room.y + dy + (room.height - lines.flat().length * fontSize * LINE_HEIGHT) / 2;
+        const color = letteringIn(item, look.page, look.ink);
+        parts.push(textLines(lines, room.x + dx, room.width, top, fontSize, color, 400, 'middle'));
+      }
       continue;
     }
     if (item.kind === 'text') {
-      const fontSize = TEXT_SIZES[item.scale];
+      const fontSize = fontOf(item);
       parts.push(
-        textLines(wrap(item.text, item.width, fontSize), x, y, fontSize, paint(item.color)),
+        textLines(wrap(item.text, item.hug ?? item.width, fontSize), x, item.width, y, fontSize, paint(item.color)),
       );
       continue;
     }
@@ -272,23 +276,29 @@ export function boardSvg(
       parts.push(
         `<rect x="${x}" y="${y}" width="${item.width}" height="${item.height}" rx="4" fill="${paint(item.color)}"/>`,
         textLines(
-          wrap(item.text, item.width - NOTE_PADDING * 2, NOTE_TEXT_SIZE),
+          wrap(item.text, item.width - NOTE_PADDING * 2, fontOf(item)),
           x + NOTE_PADDING,
+          item.width - NOTE_PADDING * 2,
           y + NOTE_PADDING,
-          NOTE_TEXT_SIZE,
-          NOTE_INK,
+          fontOf(item),
+          letteringIn(item, look.page, look.ink),
         ),
       );
       continue;
     }
     if (item.kind === 'link') {
       const inner = item.width - 28;
-      const title = wrap(item.title || item.url, inner, 13, true)[0] ?? '';
-      const site = wrap(siteOf(item.url), inner, 12)[0] ?? '';
+      // Only show the first line, with an ellipsis if there is more.
+      const start = (words: string, size: number, bold: boolean) => {
+        const line = (width: number) => wrap(words, width, size, bold).flat();
+        return line(inner).length > 1 ? `${line(inner - size)[0]}…` : words;
+      };
+      const title = start((item.title || item.url).replace(/\s+/g, ' '), 13, true);
+      const site = start(siteOf(item.url), 12, false);
       parts.push(
         `<rect x="${x}" y="${y}" width="${item.width}" height="${CARD_HEIGHT}" rx="8" fill="${look.card}" stroke="${look.muted}" stroke-opacity="0.35"/>`,
-        textLines([title], x + 14, y + 13, 13, look.ink, 600),
-        textLines([site], x + 14, y + 35, 12, look.muted),
+        textLines([[title]], x + 14, inner, y + 13, 13, look.ink, 600),
+        textLines([[site]], x + 14, inner, y + 35, 12, look.muted),
       );
       continue;
     }

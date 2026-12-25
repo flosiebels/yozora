@@ -21,6 +21,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.2.4',
+    date: '',
+    changes: [
+      text('Whiteboards: smoother pen'),
+      text('Whiteboards: text inside shapes'),
+      text('Whiteboards: arrows stay attached to what they point at'),
+      text('Whiteboards: things line up while you move them'),
+      text('Whiteboards: paste or drop pictures, text and links'),
+      text('Fixed: text boxes on whiteboards were far larger than the text'),
+      text('Fixed: selected shapes on whiteboards moved only by their outline'),
+    ],
+  },
+  {
     version: '0.2.3',
     date: '2026-12-24',
     changes: [

@@ -147,7 +147,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   await size(1140);
   await go('whiteboards', '.wb-tabs');
   await click('New Whiteboard');
-  await wait('document.querySelector(".wb-board")?.offsetWidth === 8000');
+  await wait('!!document.querySelector(".wb-board")');
   await pick('Rectangle');
   const {x, y} = await evaluate('document.querySelector(".wb-view").getBoundingClientRect().toJSON()');
   for (const [type, dx, dy] of [['mousePressed', 110, 150], ['mouseMoved', 320, 300], ['mouseReleased', 320, 300]]) {
@@ -155,7 +155,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1});
   }
   const length = 'JSON.parse(JSON.parse(localStorage.boards)[0]).items.length';
-  await wait(length + '=== 1 && document.querySelectorAll(".wb-handle").length === 8');
+  await wait(length + '=== 1 && document.querySelectorAll(".wb-handle").length === 4');
   // A failed save must leave the document editable and the warning
   // visible until a later write succeeds.
   await evaluate('window.rejectWrite = true');
@@ -193,7 +193,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
     'archive.tar', 'archive', '.tar', 'Photos', '<b>bold</b>.txt', '<b>bold</b>', '.txt', 'Today', 'Yesterday',
     'December', 'Dec 2', '2.4 MB', '64% · 269 of 420 MB', 'Blocked. Click to review'];
   const same = {
-    de: ['Whiteboards', 'Downloads', 'Ellipse', 'Ellipse (O)', 'Text', 'Text (T)'],
+    de: ['Whiteboards', 'Downloads', 'Ellipse', 'Ellipse (O)', 'Text', 'Text (T)', 'Orange'],
     ja: [],
   };
   const texts = () => evaluate(`(() => {
@@ -205,7 +205,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
         for (const name of ['aria-label', 'title', 'placeholder']) found.add(n.getAttribute(name) ?? '');
       }
     }
-    return [...found].filter(text => /[a-z]{2}/i.test(text) && !/^(Colour |Farbe )?#/.test(text));
+    return [...found].filter(text => /[a-z]{2}/i.test(text));
   })()`);
   const open = {
     'welcome': ['[data-item=pin]', async () => {
@@ -222,6 +222,8 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
     'whiteboards&scene=board': ['.wb-tools', async () => {
       await evaluate('document.querySelector("button[title$=\'(R)\']").click()');
       await wait('!!document.querySelector(".wb-style")');
+      await evaluate('document.querySelector(".wb-tab-menu").click()');
+      await wait('document.querySelectorAll(".wb-menu button").length === 3');
     }],
     'whiteboards': ['.wb-item', async () => {
       await evaluate('document.querySelector(".wb-export-button").click()');
