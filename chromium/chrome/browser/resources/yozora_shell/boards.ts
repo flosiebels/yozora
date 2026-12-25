@@ -3,7 +3,7 @@
 
 import {pictureFrom} from './board_clipboard.js';
 import type {Editor} from './board_editor.js';
-import {editBoard, takeIn} from './board_editor.js';
+import {editBoard, forget, takeIn} from './board_editor.js';
 import type {Choice} from './board_tools.js';
 import {button, hasMenu, openMenu} from './board_tools.js';
 import {box} from './board_view.js';
@@ -288,6 +288,19 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
     start(copy);
   }
 
+  let timeout = 0;
+  /** Says something for a moment, on the board that is open by then. */
+  function tell(message: string) {
+    page.querySelector('.wb-said')?.remove();
+    const said = document.createElement('output');
+    said.className = 'wb-said';
+    said.setAttribute('aria-live', 'polite');
+    said.textContent = message;
+    page.querySelector('.wb')?.append(said);
+    window.clearTimeout(timeout);
+    timeout = window.setTimeout(() => said.remove(), 2200);
+  }
+
   function open(board: Whiteboard|null) {
     if (board ? active === board : page.querySelector('.wb-empty')) return;
     editor?.dispose();
@@ -298,21 +311,11 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
     page.querySelector('.wb,.wb-empty')?.remove();
     history.replaceState(null, '', location.pathname + location.search + (board ? '#' + board.id : ''));
     if (board) {
-      const panel = box(page, 'wb');
-      let timeout = 0;
-      const tell = (message: string) => {
-        panel.querySelector('.wb-said')?.remove();
-        const said = document.createElement('output');
-        said.className = 'wb-said';
-        said.setAttribute('aria-live', 'polite');
-        said.textContent = message;
-        panel.append(said);
-        window.clearTimeout(timeout);
-        timeout = window.setTimeout(() => said.remove(), 2200);
-      };
-      editor = editBoard(panel, board, {
+      editor = editBoard(box(page, 'wb'), board, {
         persist: () => persist(board), notify: tell, paste: () => handler.paste(),
         keepPicture: async (name, png) => {
+          // Nothing is to be left behind of a board that was deleted meanwhile.
+          if (boards.get(board.id) !== board) return false;
           try {
             return (await handler.writeWhiteboardImage(board.id, name, png)).done;
           } catch {
@@ -348,6 +351,10 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
         // The board that is open stays open, and what is looked at does not change.
         Object.assign(board, {name, updatedAt});
         editor?.renew(items);
+      } else if (board) {
+        // The same board as before: a picture may still be on its way to it.
+        Object.assign(board, file.board);
+        forget(board);
       } else {
         // A copy, for what is saved is to be known as it was.
         boards.set(id, {...file.board});

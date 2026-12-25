@@ -45,11 +45,17 @@ const style: Style = {color: 'ink', note: NOTE_COLOR, size: 4, fill: 'none', sca
 interface Step { items: BoardItem[]; select: ReadonlySet<string>; }
 
 /** What is known of a board only as long as its page is open. */
-interface Session { camera: Camera|null; undo: Step[]; redo: Step[]; }
+interface Session {
+  camera: Camera|null;
+  undo: Step[];
+  redo: Step[];
+  /** Puts things on the board, in the editor that was opened for it last. */
+  add: (items: BoardItem[]) => void;
+}
 const sessions = new WeakMap<Whiteboard, Session>();
 
 function sessionOf(board: Whiteboard): Session {
-  const session = sessions.get(board) ?? {camera: null, undo: [], redo: []};
+  const session = sessions.get(board) ?? {camera: null, undo: [], redo: [], add: () => {}};
   sessions.set(board, session);
   return session;
 }
@@ -64,6 +70,12 @@ export function takeIn(board: Whiteboard, added: readonly BoardItem[], underWay:
   for (const holds of [board, ...undo, ...redo, ...underWay]) {
     holds.items = [...holds.items.filter(item => !names.has(item.id)), ...added];
   }
+}
+
+/** Forgets what was done to a board here, for it was changed elsewhere since. */
+export function forget(board: Whiteboard) {
+  const {undo, redo} = sessionOf(board);
+  undo.length = redo.length = 0;
 }
 
 /** What an editor needs of the page it is on. */
@@ -119,6 +131,7 @@ const CURSORS: Record<Handle|End, string> = {
 export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Editor {
   const session = sessionOf(board);
   const {undo, redo, camera} = session;
+  session.add = add;
   // How large text comes out is only known here, and a board may come from
   // another Mac, or from before texts were as wide as their words.
   board.items = attached(settled(board.items, fitted(board.items)));
@@ -1096,7 +1109,8 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     const over = () => items.every(item => taken.has(JSON.stringify(boundsOf(moved(item, dx, dy)))));
     while (over()) [dx, dy] = [dx + 24, dy + 24];
     ({dx, dy} = allowedMove(items, dx, dy));
-    add(items.map(item => moved(item, dx, dy)));
+    // A picture takes a moment, and the board may have been left and opened again.
+    session.add(items.map(item => moved(item, dx, dy)));
   }
 
   /** Things from this or another whiteboard. Their pictures are in its folder, and are copied into this one's. */
@@ -1173,7 +1187,7 @@ export function editBoard(panel: HTMLElement, board: Whiteboard, host: Host): Ed
     },
     renew: items => {
       cancel();
-      undo.length = redo.length = 0;
+      forget(board);
       const typedIn = (all: BoardItem[]) => all.find(({id}) => id === typing?.item.id) as Written|undefined;
       const [was, is] = [typedIn(board.items), typedIn(items)];
       board.items = attached(settled(items, fitted(items)));

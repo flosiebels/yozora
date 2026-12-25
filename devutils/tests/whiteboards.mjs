@@ -126,6 +126,21 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
     document.body.dispatchEvent(new ClipboardEvent('paste', {clipboardData: clip, bubbles: true, cancelable: true}));
   })()`).then(settle);
 
+  /** Pastes a picture that takes until `develop()` is called to be read. */
+  const slowly = async (fill = picture()) => {
+    await evaluate(`{
+      delete globalThis.develop;
+      const {decode} = HTMLImageElement.prototype;
+      HTMLImageElement.prototype.decode = function() {
+        HTMLImageElement.prototype.decode = decode;
+        return new Promise(done => { globalThis.develop = done; }).then(() => decode.call(this));
+      };
+    }`);
+    await mouse('mouseMoved', await on(4300, 3200));
+    await paste(fill);
+    await wait('!!globalThis.develop');
+  };
+
   /** Changes a board as another window does, and what puts something on it. */
   const changed = (change, id = 'b1') => `{
     const boards = JSON.parse(localStorage.boards).map(text => JSON.parse(text));
@@ -448,19 +463,6 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
 
     async 'a picture that takes a moment does not get in the way'() {
       await open([box('a', 3900, 2900, 160, 110)]);
-      const slowly = async () => {
-        await evaluate(`{
-          delete globalThis.develop;
-          const {decode} = HTMLImageElement.prototype;
-          HTMLImageElement.prototype.decode = function() {
-            HTMLImageElement.prototype.decode = decode;
-            return new Promise(done => { globalThis.develop = done; }).then(() => decode.call(this));
-          };
-        }`);
-        await mouse('mouseMoved', await on(4300, 3200));
-        await paste(picture());
-        await wait('!!globalThis.develop');
-      };
       const develop = async () => {
         await evaluate('develop()');
         await until(all => all.some(({kind}) => kind === 'capture'), 'the picture');
@@ -489,6 +491,75 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
       assert.partialDeepStrictEqual(await items(), [{x: 3900, y: 2900}, {kind: 'capture'}]);
       await key('z', META);
       assert.equal((await items()).length, 1);
+    },
+
+    async 'a picture that takes a moment gets onto its board, whatever is open by then'() {
+      await open([box('a', 3900, 2900, 160, 110)], []);
+      const go = async index => {
+        await click(await middle(index, '.wb-tab-button'));
+        await wait(`location.hash === '#b${index + 1}'`);
+      };
+      const arrived = async count => {
+        for (let tries = 0; tries < 80; ++tries) {
+          if ((await file()).items.filter(({kind}) => kind === 'capture').length === count) return settle();
+          await delay(25);
+        }
+        assert.fail('the picture is not on its board: ' + JSON.stringify((await file()).items));
+      };
+      // The board was left and opened again: the picture is seen at once, and can be undone.
+      await go(0);
+      await slowly();
+      await go(1);
+      await go(0);
+      await evaluate('develop()');
+      await arrived(1);
+      assert.equal(await count('.wb-picture'), 1);
+      assert.equal(await hidden('.wb-frame'), false);
+      await key('z', META);
+      assert.deepEqual([(await items()).length, await count('.wb-picture')], [1, 0]);
+      // The board is closed, and was changed in another window.
+      await slowly();
+      await go(1);
+      await elsewhere('board => { board.items[0].y = 2700; }');
+      await comeBack();
+      await evaluate('develop()');
+      await arrived(1);
+      assert.equal((await file()).items[0].y, 2700);
+      await go(0);
+      assert.equal(await count('.wb-picture'), 1);
+      // One that cannot be read: that is said where it can be seen.
+      await slowly(`clip.items.add(new File([new Uint8Array(8)], 'x.png', {type: 'image/png'}));`);
+      await go(1);
+      await evaluate('develop()');
+      await wait('document.querySelector(".wb-said")?.textContent === "It could not be copied"');
+      // The board is gone. Nothing is left behind of the picture either.
+      await go(0);
+      await slowly();
+      const before = await sent('picture');
+      await evaluate('window.confirm = () => true');
+      await choose(0, 'Delete');
+      await wait('document.querySelectorAll(".wb-tab").length === 1');
+      await evaluate('develop()');
+      await delay(150);
+      assert.equal(await sent('picture'), before);
+      assert.equal(await file(), null);
+    },
+
+    async 'a long picture is kept, and as sharp as there is room for'() {
+      const long = (width, height) => paste(`
+        const canvas = document.createElement('canvas');
+        [canvas.width, canvas.height] = [${width}, ${height}];
+        canvas.getContext('2d').fillRect(0, 0, ${width}, ${height});
+        const bytes = Uint8Array.from(atob(canvas.toDataURL().split(',')[1]), c => c.charCodeAt(0));
+        clip.items.add(new File([bytes], 'long.png', {type: 'image/png'}));`);
+      const sizes = 'JSON.stringify(Array.from(document.querySelectorAll(".wb-picture"), img => [img.naturalWidth, img.naturalHeight]))';
+      await open([]);
+      // A page from top to bottom: its words can still be read.
+      await long(1200, 8000);
+      await wait(sizes + ' === "[[1162,7746]]"');
+      await long(100, 60_000);
+      await wait(sizes + ' === "[[1162,7746],[27,16000]]"');
+      assert.equal(await count('.wb-said'), 0);
     },
 
     async 'every step is undone, and typing is one'() {

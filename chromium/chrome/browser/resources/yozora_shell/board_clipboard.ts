@@ -78,8 +78,13 @@ export function titleOf(address: string): string {
 
 // ─── Pictures ────────────────────────────────────────────────────────────────
 
-/** Neither side of a picture is larger, in points of the picture. */
-const LARGEST = 3000;
+/**
+ * A picture is kept with no more points than this. Its longer side is not what
+ * counts, or a page from top to bottom could not be read any more.
+ */
+const MOST_POINTS = 9_000_000;
+/** And with no longer side, for the sake of what draws it. */
+const LONGEST_SIDE = 16_000;
 /** Letters of Base64 for a picture the browser would still take: see WriteWhiteboardImage. */
 const LONGEST = 40_000_000;
 
@@ -96,11 +101,16 @@ async function loaded(address: string): Promise<Kept|null> {
   }
   const {naturalWidth: width, naturalHeight: height} = image;
   if (!width || !height) return null;
-  for (let scale = Math.min(1, LARGEST / Math.max(width, height)); scale > 0.05; scale /= 2) {
+  const most = Math.min(1, Math.sqrt(MOST_POINTS / (width * height)), LONGEST_SIDE / Math.max(width, height));
+  // Few pictures are too much for the browser at that size, and none at half of it.
+  for (const scale of [most, most / 2]) {
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(width * scale));
     canvas.height = Math.max(1, Math.round(height * scale));
-    canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const context = canvas.getContext('2d');
+    if (!context) return null;
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
     const png = canvas.toDataURL('image/png').split(',')[1] ?? '';
     if (png && png.length <= LONGEST) return {png, width, height};
   }
