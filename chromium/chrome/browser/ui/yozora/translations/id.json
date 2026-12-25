@@ -102,9 +102,6 @@
  "Failed. Click to try again": "Gagal. Klik untuk mencoba lagi",
  "Failed": "Gagal",
  "Paused": "Dijeda",
- "{count} items": {
-  "other": "{count} item"
- },
  "Untitled Whiteboard": "Papan Tulis Tanpa Judul",
  "“{whiteboard}” is full. Nothing more fits on it.": "“{whiteboard}” penuh. Tidak ada lagi yang muat di dalamnya.",
  "Added to “{whiteboard}”": "Ditambahkan ke “{whiteboard}”",
@@ -207,7 +204,6 @@
  "Show in Finder": "Tampilkan di Penemu",
  "Library": "Perpustakaan",
  "Added to Library": "Ditambahkan ke Perpustakaan",
- "Saved in “{folder}”": "Disimpan di “{folder}”",
  "Open in the Library": "Buka di Perpustakaan",
  "Review this download": "Tinjau download ini",
  "Try again": "Coba lagi",
@@ -217,8 +213,6 @@
  "{count} files": {
   "other": "{count} file"
  },
- "Yozora can’t see your Downloads folder.": "Yozora tidak dapat melihat folder Unduhan Anda.",
- "Allow in System Settings": "Izinkan di Pengaturan Sistem",
  "No downloads.": "Tidak ada download.",
  "Spaces": "Ruang",
  "New…": "Baru…",
@@ -337,7 +331,7 @@
  "Your language": "Bahasa Anda",
  "Save files to": "Simpan file ke",
  "Ask where to save each file": "Tanyakan tempat menyimpan setiap file",
- "Show downloads when they’re done": "Tampilkan download setelah selesai",
+ "Show downloads when they start and finish": "Tampilkan download saat dimulai dan selesai",
  "Caption style": "Gaya teks",
  "Opens your Mac’s caption settings.": "Membuka setelan teks di Mac Anda.",
  "Briefly highlight the focused item": "Sorot sebentar item yang difokuskan",
@@ -477,8 +471,6 @@
  "Your downloads, whiteboards and captures are kept here.": "Download, papan tulis, dan tangkapan Anda disimpan di sini.",
  "Press ⇧⌘2 to capture part of a page.": "Tekan ⇧⌘2 untuk mengambil gambar sebagian halaman.",
  "Open in Finder": "Buka di Finder",
- "Move to Trash": "Pindahkan ke Tong Sampah",
- "This could not be moved to the Trash": "Tidak dapat dipindahkan ke Tong Sampah",
  "Nothing found.": "Tidak ada yang ditemukan.",
  "Drop here to add to Favorites": "Lepaskan di sini untuk menambahkan ke Favorit",
  "What you type in the command bar is sent to your search engine as you type it, so that it can suggest searches.": "Apa yang Anda ketik di bilah perintah dikirim ke mesin telusur selagi Anda mengetik, sehingga mesin telusur dapat menyarankan penelusuran.",
@@ -548,6 +540,7 @@
  "Empty the Archive": "Kosongkan Arsip",
  "Keep the block lists up to date": "Selalu perbarui daftar blokir",
  "Keep Yozora up to date": "Selalu update Yozora",
+ "Remove from list": "Hapus dari daftar",
  "Remove from the archive": "Hapus dari arsip",
  "Open Link in Peek": "Buka Link di Intipan",
  "Change Space Icon...": "Ubah Ikon Ruang...",

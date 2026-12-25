@@ -85,13 +85,12 @@ struct Suggestion {
   std::string key;
 };
 
-// An item of the Library notice: a new file or capture, or a download that was
-// blocked or failed.
+// An item of the Library notice: a new file or capture, or a download that
+// started, was blocked or failed.
 struct LibraryNews {
   enum class Kind {
+    kStarted,
     kDownload,
-    // A file saved outside the Downloads folder. The Library does not list it.
-    kSaved,
     kCapture,
     kBlocked,
     kFailed,
@@ -102,7 +101,7 @@ struct LibraryNews {
   std::string id;
   // The file name, or the title of the captured page.
   std::string name;
-  // The name of the whiteboard, or of the folder for kSaved.
+  // The name of the whiteboard a capture is on.
   std::string place;
   // A data: URL of the thumbnail or, unless `is_image`, of the Finder icon.
   std::string picture;

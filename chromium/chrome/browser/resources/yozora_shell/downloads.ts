@@ -25,9 +25,9 @@ export function splitName(name: string): [string, string] {
 export function downloadRows(handler: PageHandlerRemote, status: (message: string) => void) {
   const keep = keeper();
 
-  async function act(action: string, id = '', problem = text('That is not there any more')) {
+  async function act(action: string, id = '') {
     const {done} = await handler.actOnDownload(action, id);
-    if (!done) status(problem);
+    if (!done) status(text('That is not there any more'));
   }
 
   function action(icon: string, label: string, run: () => void) {
@@ -60,7 +60,9 @@ export function downloadRows(handler: PageHandlerRemote, status: (message: strin
     const [stem, ending] = splitName(file.name);
     name.append(element('span', '', stem), element('span', '', ending));
     copy.append(name);
-    open.title = file.name;
+    const missing = 'missing' in file && file.missing;
+    el.toggleAttribute('data-missing', missing);
+    open.title = missing ? text('That is not there any more') : file.name;
     open.append(icon, copy);
     const end = element('div', 'downloads-end');
     const acts = element('div', 'downloads-acts');
@@ -71,11 +73,10 @@ export function downloadRows(handler: PageHandlerRemote, status: (message: strin
   }
 
   function finished(file: DownloadedFile, when = file.when) {
-    return keep('file ' + file.name, JSON.stringify([file, when]), () =>
-        row(file, button('downloads-open', () => void act('open', file.name)), when, [
-          action('Folder', text('Show in Finder'), () => void act('show', file.name)),
-          action('Trash2', text('Move to Trash'), () => void act('trash', file.name,
-              text('This could not be moved to the Trash'))),
+    return keep('file ' + file.id, JSON.stringify([file, when]), () =>
+        row(file, button('downloads-open', () => void act('open', file.id)), when, [
+          ...(file.missing ? [] : [action('Folder', text('Show in Finder'), () => void act('show', file.id))]),
+          action('X', text('Remove from list'), () => void act('remove', file.id)),
         ]));
   }
 

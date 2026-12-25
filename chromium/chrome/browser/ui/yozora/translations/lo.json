@@ -102,9 +102,6 @@
  "Failed. Click to try again": "ບໍ່ສຳເລັດ. ຄລິກເພື່ອລອງໃໝ່",
  "Failed": "ບໍ່ສຳເລັດ",
  "Paused": "ຢຸດໄວ້ຊົ່ວຄາວ",
- "{count} items": {
-  "other": "{count} ລາຍການ"
- },
  "Untitled Whiteboard": "ກະດານຂາວບໍ່ມີຊື່",
  "“{whiteboard}” is full. Nothing more fits on it.": "“{whiteboard}” ເຕັມແລ້ວ. ໃສ່ຫຍັງເພີ່ມບໍ່ໄດ້ອີກ.",
  "Added to “{whiteboard}”": "ເພີ່ມໃສ່ “{whiteboard}” ແລ້ວ",
@@ -207,7 +204,6 @@
  "Show in Finder": "ສະແດງຢູ່ໃນຕົວຊອກ​ຫາ",
  "Library": "ຄັງ",
  "Added to Library": "ເພີ່ມໃສ່ຄັງແລ້ວ",
- "Saved in “{folder}”": "ບັນທຶກໃສ່ “{folder}” ແລ້ວ",
  "Open in the Library": "ເປີດໃນຄັງ",
  "Review this download": "ກວດສອບການດາວໂຫຼດນີ້",
  "Try again": "ລອງໃໝ່",
@@ -217,8 +213,6 @@
  "{count} files": {
   "other": "{count} ໄຟລ໌"
  },
- "Yozora can’t see your Downloads folder.": "Yozora ບໍ່ສາມາດເບິ່ງເຫັນໂຟລເດີ Downloads ຂອງທ່ານ.",
- "Allow in System Settings": "ອະນຸຍາດໃນ System Settings",
  "No downloads.": "ບໍ່ມີການດາວໂຫຼດ.",
  "Spaces": "ພື້ນທີ່ເຮັດວຽກ",
  "New…": "ໃໝ່…",
@@ -337,7 +331,7 @@
  "Your language": "ພາສາຂອງທ່ານ",
  "Save files to": "ບັນທຶກໄຟລ໌ໄວ້ທີ່",
  "Ask where to save each file": "ຖາມບ່ອນບັນທຶກແຕ່ລະໄຟລ໌",
- "Show downloads when they’re done": "ສະແດງການດາວໂຫຼດເມື່ອສຳເລັດແລ້ວ",
+ "Show downloads when they start and finish": "ສະແດງການດາວໂຫຼດເມື່ອເລີ່ມ ແລະ ເມື່ອສຳເລັດແລ້ວ",
  "Caption style": "ຮູບແບບຄຳບັນຍາຍ",
  "Opens your Mac’s caption settings.": "ເປີດການຕັ້ງຄ່າຄຳບັນຍາຍຂອງ Mac ທ່ານ.",
  "Briefly highlight the focused item": "ໄຮໄລ້ລາຍການທີ່ໂຟກັສໄລຍະສັ້ນໆ",
@@ -477,8 +471,6 @@
  "Your downloads, whiteboards and captures are kept here.": "ດາວໂຫຼດ, ກະດານຂາວ ແລະ ຮູບໜ້າເວັບຂອງທ່ານເກັບໄວ້ບ່ອນນີ້.",
  "Press ⇧⌘2 to capture part of a page.": "ກົດ ⇧⌘2 ເພື່ອຖ່າຍຮູບບາງສ່ວນຂອງໜ້າເວັບ.",
  "Open in Finder": "ເປີດໃນ Finder",
- "Move to Trash": "ຍ້າຍໄປຖັງຂີ້ເຫຍື້ອ",
- "This could not be moved to the Trash": "ຍ້າຍໄປຖັງຂີ້ເຫຍື້ອບໍ່ໄດ້",
  "Nothing found.": "ບໍ່ພົບຫຍັງ.",
  "Drop here to add to Favorites": "ວາງບ່ອນນີ້ເພື່ອເພີ່ມໃສ່ລາຍການໂປດ",
  "What you type in the command bar is sent to your search engine as you type it, so that it can suggest searches.": "ສິ່ງທີ່ທ່ານພິມໃນແຖບຄຳສັ່ງຈະຖືກສົ່ງໄປຫາໂປຣແກຣມຊອກຫາຂອງທ່ານໃນຂະນະທີ່ພິມ ເພື່ອໃຫ້ມັນແນະນຳການຊອກຫາໄດ້.",
@@ -548,6 +540,7 @@
  "Empty the Archive": "ລຶບລ້າງແຟ້ມຈັດເກັບ",
  "Keep the block lists up to date": "ອັບເດດລາຍການບລັອກຢູ່ສະເໝີ",
  "Keep Yozora up to date": "ອັບເດດ Yozora ຢູ່ສະເໝີ",
+ "Remove from list": "ເອົາ​ອອກ​ຈາກລາຍການ",
  "Remove from the archive": "ລຶບອອກຈາກແຟ້ມຈັດເກັບ",
  "Open Link in Peek": "ເປີດລິ້ງໃນຕົວຢ່າງ",
  "Change Space Icon...": "ປ່ຽນໄອຄອນພື້ນທີ່ເຮັດວຽກ...",

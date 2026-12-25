@@ -27,10 +27,10 @@ void FileName(Control& parent, std::string_view name) {
 
 std::string NoteOf(const LibraryNews& news, bool several) {
   switch (news.kind) {
+    case Kind::kStarted:
+      return Say("Downloading…");
     case Kind::kDownload:
       return Say("Added to Library");
-    case Kind::kSaved:
-      return Say("Saved in “{folder}”", {{"folder", news.place}});
     case Kind::kCapture:
       return Say("Added to “{whiteboard}”", {{"whiteboard", news.place}});
     case Kind::kBlocked:
@@ -43,11 +43,10 @@ std::string NoteOf(const LibraryNews& news, bool several) {
 
 std::string TooltipOf(const LibraryNews& news, bool several) {
   switch (news.kind) {
+    case Kind::kStarted:
     case Kind::kDownload:
     case Kind::kCapture:
       return Say("Open in the Library");
-    case Kind::kSaved:
-      return Say("Show in Finder");
     case Kind::kBlocked:
       return Say("Review this download");
     case Kind::kFailed:
@@ -63,12 +62,12 @@ void AddLibrary(Control& parent, const FrameState& s) {
   const bool running = s.download_progress >= 0;
   std::string label = Say("Library");
   if (running) {
-    label = Say("Library, {percent} downloaded",
-                {{"percent", Percent(static_cast<int>(
-                                 std::round(s.download_progress * 100)))}});
+    label = Say(
+        "Library, {percent} downloaded",
+        {{"percent",
+          Percent(static_cast<int>(std::round(s.download_progress * 100)))}});
   } else if (s.unseen > 0) {
-    label =
-        Say("Library, {count} new", {{"count", NumberToString(s.unseen)}});
+    label = Say("Library, {count} new", {{"count", NumberToString(s.unseen)}});
   }
   auto& button =
       parent.Button("downloads-button library-button no-drag", label, "library")
@@ -126,8 +125,8 @@ void AddLibraryNews(Control& parent, const FrameState& s, bool docked) {
   }
   auto& copy = open.Span("library-news-copy");
   if (several) {
-    copy.Span("library-news-name", SayCount("{count} file", "{count} files",
-                                            count));
+    copy.Span("library-news-name",
+              SayCount("{count} file", "{count} files", count));
   } else if (latest.kind == Kind::kCapture) {
     copy.Span("library-news-name", latest.name).Attr("dir", "auto");
   } else {

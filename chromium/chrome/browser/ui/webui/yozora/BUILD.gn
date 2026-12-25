@@ -195,8 +195,7 @@ source_set("impl") {
   ]
 }
 
-# What is in the Downloads folder. By itself, so that it can be tested without
-# a browser.
+# Reads downloaded files. By itself, so that it can be tested without a browser.
 source_set("download_files") {
   sources = [
     "yozora_download_files.h",

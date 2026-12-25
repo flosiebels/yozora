@@ -4,8 +4,6 @@
  "Add to or Remove from Favorites": "Add to or Remove from Favourites",
  "Pinned tabs, favorites and tabs playing media stay open.": "Pinned tabs, favourites and tabs playing media stay open.",
  "Spaces, pinned tabs and favorites": "Spaces, pinned tabs and favourites",
- "Move to Trash": "Move to Bin",
- "This could not be moved to the Trash": "This could not be moved to the Bin",
  "Drop here to add to Favorites": "Drop here to add to Favourites",
  "A tab you have not looked at for {count} days is closed and kept here. Pinned tabs and favorites are never closed.": {
   "one": "A tab you have not looked at for {count} day is closed and kept here. Pinned tabs and favourites are never closed.",

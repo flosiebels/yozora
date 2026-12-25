@@ -102,9 +102,6 @@
  "Failed. Click to try again": "မအောင်မြင်ပါ။ ထပ်စမ်းရန် နှိပ်ပါ",
  "Failed": "မအောင်မြင်ပါ",
  "Paused": "ခေတ္တရပ်ထားသည်",
- "{count} items": {
-  "other": "{count} ခု"
- },
  "Untitled Whiteboard": "အမည်မဲ့ ဝှိုက်ဘုတ်",
  "“{whiteboard}” is full. Nothing more fits on it.": "“{whiteboard}” ပြည့်သွားပါပြီ။ ၎င်းပေါ်တွင် ထပ်မဆံ့တော့ပါ။",
  "Added to “{whiteboard}”": "“{whiteboard}” သို့ ထည့်ပြီးပါပြီ",
@@ -207,7 +204,6 @@
  "Show in Finder": "တွေ့ရှိချက် ထဲမှာ ပြရန်",
  "Library": "စာကြည့်တိုက်",
  "Added to Library": "စာကြည့်တိုက်သို့ ထည့်ပြီးပါပြီ",
- "Saved in “{folder}”": "“{folder}” တွင် သိမ်းပြီးပါပြီ",
  "Open in the Library": "စာကြည့်တိုက်တွင် ဖွင့်ရန်",
  "Review this download": "ဤဒေါင်းလုဒ်ကို စစ်ဆေးရန်",
  "Try again": "ထပ်စမ်းရန်",
@@ -217,8 +213,6 @@
  "{count} files": {
   "other": "ဖိုင် {count} ခု"
  },
- "Yozora can’t see your Downloads folder.": "Yozora က သင့် Downloads ဖိုလ်ဒါကို မမြင်ရပါ။",
- "Allow in System Settings": "System Settings တွင် ခွင့်ပြုရန်",
  "No downloads.": "ဒေါင်းလုဒ် မရှိပါ။",
  "Spaces": "စပေ့စ်များ",
  "New…": "အသစ်…",
@@ -337,7 +331,7 @@
  "Your language": "သင့်ဘာသာစကား",
  "Save files to": "ဖိုင်များ သိမ်းမည့်နေရာ",
  "Ask where to save each file": "ဖိုင်တစ်ခုစီကို မည်သည့်နေရာတွင် သိမ်းမည်ကို မေးရန်",
- "Show downloads when they’re done": "ဒေါင်းလုဒ်များ ပြီးသည့်အခါ ပြရန်",
+ "Show downloads when they start and finish": "ဒေါင်းလုဒ်များ စတင်ချိန်နှင့် ပြီးသည့်အခါ ပြရန်",
  "Caption style": "စာတန်းပုံစံ",
  "Opens your Mac’s caption settings.": "သင့် Mac ၏ စာတန်းဆက်တင်များကို ဖွင့်သည်။",
  "Briefly highlight the focused item": "အာရုံစိုက်ထားသည့်အရာကို ခဏ မီးမောင်းထိုးပြရန်",
@@ -477,8 +471,6 @@
  "Your downloads, whiteboards and captures are kept here.": "သင့်ဒေါင်းလုဒ်များ၊ ဝှိုက်ဘုတ်များနှင့် စာမျက်နှာပုံများကို ဤနေရာတွင် သိမ်းထားသည်။",
  "Press ⇧⌘2 to capture part of a page.": "စာမျက်နှာ၏ အစိတ်အပိုင်းကို ပုံရိုက်ရန် ⇧⌘2 ကို နှိပ်ပါ။",
  "Open in Finder": "Finder တွင် ဖွင့်ရန်",
- "Move to Trash": "အမှိုက်ပုံးသို့ ရွှေ့ရန်",
- "This could not be moved to the Trash": "အမှိုက်ပုံးသို့ ရွှေ့၍မရခဲ့ပါ",
  "Nothing found.": "ဘာမျှ မတွေ့ပါ။",
  "Drop here to add to Favorites": "အနှစ်သက်ဆုံးများသို့ ထည့်ရန် ဤနေရာတွင် ချပါ",
  "What you type in the command bar is sent to your search engine as you type it, so that it can suggest searches.": "ရှာဖွေမှုများ အကြံပြုနိုင်ရန် ညွှန်ကြားချက်ဘားတွင် သင်ရိုက်သည်များကို ရိုက်နေစဉ်မှာပင် သင့်ရှာဖွေရေးအင်ဂျင်သို့ ပို့သည်။",
@@ -548,6 +540,7 @@
  "Empty the Archive": "သိမ်းဆည်းထားသည်များကို ရှင်းလင်းရန်",
  "Keep the block lists up to date": "ပိတ်ဆို့မှုစာရင်းများကို အပ်ဒိတ်လုပ်ထားရန်",
  "Keep Yozora up to date": "Yozora ကို အပ်ဒိတ်လုပ်ထားရန်",
+ "Remove from list": "စာရင်းထဲမှ ဖယ်ပစ်ရန်",
  "Remove from the archive": "သိမ်းဆည်းရာမှ ဖယ်ရှားရန်",
  "Open Link in Peek": "လင့်ခ်ကို အစမ်းကြည့်ကွက်တွင် ဖွင့်ရန်",
  "Change Space Icon...": "စပေ့စ်သင်္ကေတ ပြောင်းရန်...",

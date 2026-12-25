@@ -203,6 +203,7 @@ class WindowController final
   void CollectDownloads(FrameState& frame);
   // The notice at the Library button for new downloads and captures.
   void AddNews(LibraryNews news);
+  void ShowNews();
   void OpenNews();
   void ShowNewsInFinder();
   // Keeps the notice open while it is hovered or focused.

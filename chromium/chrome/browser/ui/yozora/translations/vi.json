@@ -102,9 +102,6 @@
  "Failed. Click to try again": "Không thành công. Nhấp để thử lại",
  "Failed": "Không thành công",
  "Paused": "Đã tạm dừng",
- "{count} items": {
-  "other": "{count} mục"
- },
  "Untitled Whiteboard": "Bảng trắng chưa đặt tên",
  "“{whiteboard}” is full. Nothing more fits on it.": "“{whiteboard}” đã đầy. Không thể thêm gì nữa.",
  "Added to “{whiteboard}”": "Đã thêm vào “{whiteboard}”",
@@ -207,7 +204,6 @@
  "Show in Finder": "Hiển thị trong Trình tìm kiếm",
  "Library": "Thư viện",
  "Added to Library": "Đã thêm vào Thư viện",
- "Saved in “{folder}”": "Đã lưu vào “{folder}”",
  "Open in the Library": "Mở trong Thư viện",
  "Review this download": "Xem lại tệp tải xuống này",
  "Try again": "Thử lại",
@@ -217,8 +213,6 @@
  "{count} files": {
   "other": "{count} tệp"
  },
- "Yozora can’t see your Downloads folder.": "Yozora không xem được thư mục Tải về của bạn.",
- "Allow in System Settings": "Cho phép trong Cài đặt hệ thống",
  "No downloads.": "Không có tệp nào đã tải xuống.",
  "Spaces": "Không gian",
  "New…": "Mới…",
@@ -337,7 +331,7 @@
  "Your language": "Ngôn ngữ của bạn",
  "Save files to": "Lưu tệp vào",
  "Ask where to save each file": "Hỏi vị trí lưu từng tệp",
- "Show downloads when they’re done": "Hiện tệp đã tải xuống khi hoàn tất",
+ "Show downloads when they start and finish": "Hiện tệp tải xuống khi bắt đầu và khi hoàn tất",
  "Caption style": "Kiểu phụ đề",
  "Opens your Mac’s caption settings.": "Mở phần cài đặt phụ đề của máy Mac.",
  "Briefly highlight the focused item": "Làm nổi bật nhanh mục đang được chọn",
@@ -477,8 +471,6 @@
  "Your downloads, whiteboards and captures are kept here.": "Tệp đã tải xuống, bảng trắng và ảnh chụp của bạn nằm ở đây.",
  "Press ⇧⌘2 to capture part of a page.": "Nhấn ⇧⌘2 để chụp một phần trang.",
  "Open in Finder": "Mở trong Finder",
- "Move to Trash": "Chuyển vào Thùng rác",
- "This could not be moved to the Trash": "Không chuyển vào Thùng rác được",
  "Nothing found.": "Không tìm thấy gì.",
  "Drop here to add to Favorites": "Thả vào đây để thêm vào Mục yêu thích",
  "What you type in the command bar is sent to your search engine as you type it, so that it can suggest searches.": "Nội dung bạn nhập trong thanh lệnh được gửi đến công cụ tìm kiếm của bạn ngay khi bạn nhập để công cụ đó có thể đề xuất cụm từ tìm kiếm.",
@@ -548,6 +540,7 @@
  "Empty the Archive": "Dọn sạch kho lưu trữ",
  "Keep the block lists up to date": "Luôn cập nhật danh sách chặn",
  "Keep Yozora up to date": "Luôn cập nhật Yozora",
+ "Remove from list": "Xóa khỏi danh sách",
  "Remove from the archive": "Xoá khỏi kho lưu trữ",
  "Open Link in Peek": "Mở đường liên kết trong bản xem nhanh",
  "Change Space Icon...": "Thay đổi biểu tượng không gian...",

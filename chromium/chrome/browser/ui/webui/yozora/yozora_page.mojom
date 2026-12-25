@@ -97,12 +97,16 @@ struct BrowserProfile {
 
 // All text is ready to be shown. See yozora_downloads.h.
 struct DownloadedFile {
+  // The GUID of the download.
+  string id;
   string name;
   string size;
   string when;
   string group;
   // Relative to the page.
   string icon;
+  // The file was deleted, moved or renamed.
+  bool missing;
 };
 
 struct RunningDownload {
@@ -118,8 +122,6 @@ struct RunningDownload {
 };
 
 struct DownloadsState {
-  // False if macOS does not let Yozora see the folder.
-  bool allowed;
   array<DownloadedFile> files;
   array<RunningDownload> running;
 };
@@ -129,8 +131,8 @@ interface DownloadsClient {
 };
 
 interface LibraryClient {
-  // Sends all unseen items whenever they change: the names of files and capture
-  // images. Blocked and failed downloads are listed by GUID.
+  // Sends all unseen items whenever they change: the GUIDs of downloads and the
+  // names of capture images.
   Added(array<string> downloads, array<string> captures);
 };
 
@@ -159,7 +161,8 @@ interface PageHandler {
   // Runs the Paste command of the Edit menu on the page.
   Paste();
   WatchDownloads(pending_remote<DownloadsClient> client);
-  // "open", "show", "trash", "cancel", "retry", "folder" or "access".
+  // "open", "show", "remove", "cancel", "retry" or "folder". "remove" takes a
+  // download off the list and leaves its file alone.
   ActOnDownload(string action, string id) => (bool done);
   RefreshDownloads();
   OpenWhiteboard(string id);

@@ -102,9 +102,6 @@
  "Failed. Click to try again": "ไม่สำเร็จ คลิกเพื่อลองอีกครั้ง",
  "Failed": "ไม่สำเร็จ",
  "Paused": "หยุดชั่วคราว",
- "{count} items": {
-  "other": "{count} รายการ"
- },
  "Untitled Whiteboard": "ไวท์บอร์ดไม่มีชื่อ",
  "“{whiteboard}” is full. Nothing more fits on it.": "“{whiteboard}” เต็มแล้ว ใส่อะไรเพิ่มไม่ได้อีก",
  "Added to “{whiteboard}”": "เพิ่มลงใน “{whiteboard}” แล้ว",
@@ -207,7 +204,6 @@
  "Show in Finder": "แสดงใน Finder",
  "Library": "คลัง",
  "Added to Library": "เพิ่มลงในคลังแล้ว",
- "Saved in “{folder}”": "บันทึกใน “{folder}” แล้ว",
  "Open in the Library": "เปิดในคลัง",
  "Review this download": "ตรวจสอบรายการดาวน์โหลดนี้",
  "Try again": "ลองอีกครั้ง",
@@ -217,8 +213,6 @@
  "{count} files": {
   "other": "{count} ไฟล์"
  },
- "Yozora can’t see your Downloads folder.": "Yozora มองไม่เห็นโฟลเดอร์รายการดาวน์โหลดของคุณ",
- "Allow in System Settings": "อนุญาตในการตั้งค่าระบบ",
  "No downloads.": "ไม่มีรายการดาวน์โหลด",
  "Spaces": "พื้นที่ทำงาน",
  "New…": "ใหม่…",
@@ -337,7 +331,7 @@
  "Your language": "ภาษาของคุณ",
  "Save files to": "บันทึกไฟล์ไปที่",
  "Ask where to save each file": "ถามตำแหน่งที่จะบันทึกแต่ละไฟล์",
- "Show downloads when they’re done": "แสดงรายการดาวน์โหลดเมื่อเสร็จแล้ว",
+ "Show downloads when they start and finish": "แสดงรายการดาวน์โหลดเมื่อเริ่มและเมื่อเสร็จแล้ว",
  "Caption style": "รูปแบบคำบรรยายแทนเสียง",
  "Opens your Mac’s caption settings.": "เปิดการตั้งค่าคำบรรยายแทนเสียงของ Mac",
  "Briefly highlight the focused item": "ไฮไลต์รายการที่โฟกัสชั่วครู่",
@@ -477,8 +471,6 @@
  "Your downloads, whiteboards and captures are kept here.": "รายการดาวน์โหลด ไวท์บอร์ด และภาพที่จับไว้ของคุณอยู่ที่นี่",
  "Press ⇧⌘2 to capture part of a page.": "กด ⇧⌘2 เพื่อจับภาพบางส่วนของหน้าเว็บ",
  "Open in Finder": "เปิดใน Finder",
- "Move to Trash": "ย้ายไปยังถังขยะ",
- "This could not be moved to the Trash": "ย้ายไปยังถังขยะไม่ได้",
  "Nothing found.": "ไม่พบรายการ",
  "Drop here to add to Favorites": "วางที่นี่เพื่อเพิ่มในรายการโปรด",
  "What you type in the command bar is sent to your search engine as you type it, so that it can suggest searches.": "สิ่งที่คุณพิมพ์ในแถบคำสั่งจะส่งไปยังเครื่องมือค้นหาของคุณขณะที่พิมพ์ เพื่อให้เครื่องมือค้นหาแนะนำคำค้นหาได้",
@@ -548,6 +540,7 @@
  "Empty the Archive": "ล้างที่เก็บถาวร",
  "Keep the block lists up to date": "อัปเดตรายการบล็อกอยู่เสมอ",
  "Keep Yozora up to date": "อัปเดต Yozora อยู่เสมอ",
+ "Remove from list": "ลบจากรายการ",
  "Remove from the archive": "นำออกจากที่เก็บถาวร",
  "Open Link in Peek": "เปิดลิงก์ในหน้าดูตัวอย่าง",
  "Change Space Icon...": "เปลี่ยนไอคอนพื้นที่ทำงาน...",

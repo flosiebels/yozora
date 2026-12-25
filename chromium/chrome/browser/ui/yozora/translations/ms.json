@@ -102,9 +102,6 @@
  "Failed. Click to try again": "Gagal. Klik untuk mencuba lagi",
  "Failed": "Gagal",
  "Paused": "Dijeda",
- "{count} items": {
-  "other": "{count} item"
- },
  "Untitled Whiteboard": "Papan Putih Tanpa Tajuk",
  "“{whiteboard}” is full. Nothing more fits on it.": "“{whiteboard}” penuh. Tiada apa-apa lagi yang muat di atasnya.",
  "Added to “{whiteboard}”": "Ditambahkan pada “{whiteboard}”",
@@ -207,7 +204,6 @@
  "Show in Finder": "Show in Finder",
  "Library": "Pustaka",
  "Added to Library": "Ditambahkan pada Pustaka",
- "Saved in “{folder}”": "Disimpan dalam “{folder}”",
  "Open in the Library": "Buka dalam Pustaka",
  "Review this download": "Semak muat turun ini",
  "Try again": "Cuba lagi",
@@ -217,8 +213,6 @@
  "{count} files": {
   "other": "{count} fail"
  },
- "Yozora can’t see your Downloads folder.": "Yozora tidak dapat melihat folder Muat Turun anda.",
- "Allow in System Settings": "Benarkan dalam Seting Sistem",
  "No downloads.": "Tiada muat turun.",
  "Spaces": "Ruang",
  "New…": "Baharu…",
@@ -337,7 +331,7 @@
  "Your language": "Bahasa anda",
  "Save files to": "Simpan fail ke",
  "Ask where to save each file": "Tanya tempat untuk menyimpan setiap fail",
- "Show downloads when they’re done": "Tunjukkan muat turun apabila selesai",
+ "Show downloads when they start and finish": "Tunjukkan muat turun apabila bermula dan selesai",
  "Caption style": "Gaya kapsyen",
  "Opens your Mac’s caption settings.": "Membuka tetapan kapsyen Mac anda.",
  "Briefly highlight the focused item": "Serlahkan item yang difokuskan seketika",
@@ -477,8 +471,6 @@
  "Your downloads, whiteboards and captures are kept here.": "Muat turun, papan putih dan tangkapan anda disimpan di sini.",
  "Press ⇧⌘2 to capture part of a page.": "Tekan ⇧⌘2 untuk menangkap sebahagian halaman.",
  "Open in Finder": "Buka dalam Finder",
- "Move to Trash": "Pindah ke Sampah",
- "This could not be moved to the Trash": "Tidak dapat dipindahkan ke Sampah",
  "Nothing found.": "Tiada apa-apa ditemukan.",
  "Drop here to add to Favorites": "Lepaskan di sini untuk menambahkan pada Kegemaran",
  "What you type in the command bar is sent to your search engine as you type it, so that it can suggest searches.": "Perkara yang anda taip dalam bar perintah dihantar kepada enjin carian anda semasa anda menaip, supaya enjin itu boleh mencadangkan carian.",
@@ -548,6 +540,7 @@
  "Empty the Archive": "Kosongkan Arkib",
  "Keep the block lists up to date": "Pastikan senarai sekatan sentiasa terkini",
  "Keep Yozora up to date": "Pastikan Yozora sentiasa terkini",
+ "Remove from list": "Buang dari senarai",
  "Remove from the archive": "Alih keluar daripada arkib",
  "Open Link in Peek": "Buka Pautan dalam Intaian",
  "Change Space Icon...": "Tukar Ikon Ruang...",

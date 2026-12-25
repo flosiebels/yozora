@@ -48,8 +48,8 @@ function whenOf(at: number): string {
 }
 
 /**
- * The Library page: the Downloads folder, whiteboards, captures and archived
- * tabs. Private windows only get the Downloads folder.
+ * The Library page: files downloaded with Yozora, whiteboards, captures and
+ * archived tabs. Private windows only get their own downloads.
  */
 export async function showLibrary(
     handler: PageHandlerRemote, state: PageState, main: HTMLElement,
@@ -70,7 +70,7 @@ export async function showLibrary(
   let downloads: DownloadsState|null = null;
   let boards: Whiteboard[] = [];
   let captures: Capture[] = [];
-  // Unseen items, by the names of files and capture images.
+  // Unseen items: the ids of downloads and the names of capture images.
   let added = {downloads: [] as string[], captures: [] as string[]};
   // Items that were unseen on this visit. They stay highlighted until the page
   // is left.
@@ -280,10 +280,6 @@ export async function showLibrary(
     void refresh();
   }, text('Empty the Archive')));
 
-  const unseen = element('div', 'downloads-unseen');
-  unseen.append(element('p', '', text('Yozora can’t see your Downloads folder.')),
-      button('own-page-button', () => void rows.act('access'), text('Allow in System Settings')));
-
   const nothing: Record<Kind, string> = {
     all: text('Your downloads, whiteboards and captures are kept here.'),
     downloads: text('No downloads.'),
@@ -296,25 +292,24 @@ export async function showLibrary(
 
   function shownDownloads(found: (text: string) => boolean, searching: boolean) {
     if (!downloads) return [];
-    const tint = (el: HTMLElement, name: string) => {
-      el.toggleAttribute('data-new', fresh.has(name));
+    const tint = (el: HTMLElement, id: string) => {
+      el.toggleAttribute('data-new', fresh.has(id));
       return el;
     };
     const running = downloads.running.filter(({name}) => found(name))
         .map(file => tint(rows.running(file), file.id));
     const files = downloads.files.filter(({name}) => found(name));
-    const blind = !downloads.allowed && !searching ? [unseen] : [];
     const [today, yesterday] = [text('Today'), text('Yesterday')];
     if (kind !== 'all') {
-      return [...blind, ...groups([
+      return groups([
         ...running.map((row): [string, HTMLElement] => [today, row]),
-        ...files.map((file): [string, HTMLElement] => [file.group, tint(rows.finished(file), file.name)]),
-      ])];
+        ...files.map((file): [string, HTMLElement] => [file.group, tint(rows.finished(file), file.id)]),
+      ]);
     }
     const newest = searching ? files :
-        files.filter(({name}, i) => i < FEW.downloads - running.length || fresh.has(name));
+        files.filter(({id}, i) => i < FEW.downloads - running.length || fresh.has(id));
     const list = [...running, ...newest.map(file =>
-        tint(rows.finished(file, file.group === yesterday ? yesterday : file.when), file.name)), ...blind];
+        tint(rows.finished(file, file.group === yesterday ? yesterday : file.when), file.id))];
     return list.length ? [overview('downloads', 'own-page-card', list)] : [];
   }
 
@@ -334,7 +329,7 @@ export async function showLibrary(
     const files = shows('downloads') ? downloads : null;
     const listed = new Set([
       ...(files?.running.map(({id}) => id) ?? []),
-      ...(files?.files.map(({name}) => name) ?? []),
+      ...(files?.files.map(({id}) => id) ?? []),
       ...(shows('captures') ? captures.map(({item}) => item.image) : []),
     ]);
     const seen = [...added.downloads, ...added.captures].filter(name => listed.has(name));
@@ -384,7 +379,7 @@ export async function showLibrary(
       parts.push(...shownArchive(few(state.archived.filter(({title, url}) =>
           found(title + ' ' + siteOf(url))), 'archive'), searching));
     }
-    // No empty state before the Downloads folder has been read.
+    // No empty state before the browser has sent the downloads.
     if (!parts.length && (searching || downloads || !shows('downloads'))) {
       const words = searching ? text('Nothing found.') : nothing[kind];
       parts.push(keep('nothing', words, () => element('p', 'library-empty', words)));
@@ -409,8 +404,6 @@ export async function showLibrary(
 
   // ── Data ──
 
-  // The first read of the Downloads folder can trigger a macOS permission
-  // prompt, so it waits until downloads are shown.
   let watching: Promise<void>|undefined;
   function watchDownloads() {
     if (watching) return;
@@ -468,8 +461,7 @@ export async function showLibrary(
   };
   window.addEventListener('hashchange', follow);
   window.addEventListener('focus', () => {
-    // No event reports a new day, or access to the folder granted in System
-    // Settings.
+    // No event reports a new day, or a file that was deleted in Finder.
     if (watching) handler.refreshDownloads();
     void refresh();
   });
@@ -496,8 +488,8 @@ export async function showLibrary(
   }
 
   follow();
-  // Render everything at once, but do not wait longer than 400 ms for the macOS
-  // permission prompt.
+  // Render everything at once, but do not wait longer than 400 ms for a file on
+  // a slow disk.
   await Promise.all([
     refresh(),
     watching && Promise.race([watching, new Promise(done => setTimeout(done, 400))]),

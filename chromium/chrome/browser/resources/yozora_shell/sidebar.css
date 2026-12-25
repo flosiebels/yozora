@@ -1287,32 +1287,33 @@
 
   .library-told {
     interpolate-size: allow-keywords;
-    transition: height 0.42s var(--yz-spring);
+    transition: height 0.24s var(--yz-spring);
   }
 
   .library-told:not(:has(> .library-news:not([data-leaving]))) {
     height: 0;
-    transition: height 0.3s ease-in-out;
+    transition: height 0.15s ease-in-out;
   }
 
-  /* Clicks in the first 0.3s were aimed at what was there before. */
+  /* Clicks in the first 0.2s were aimed at what was there before. This has to
+     end before the motion does, or a resting pointer does not count as hovering. */
   .library-news {
     transition:
-      scale 0.42s var(--yz-spring),
-      opacity 0.2s var(--yz-ease),
-      pointer-events 0s 0.3s allow-discrete;
+      scale 0.24s var(--yz-spring),
+      opacity 0.1s var(--yz-ease),
+      pointer-events 0s 0.2s allow-discrete;
   }
 
   .library-news[data-leaving] {
     opacity: 0;
     scale: 0.08;
     transition:
-      scale 0.3s ease-in,
-      opacity 0.06s 0.24s linear;
+      scale 0.15s ease-in,
+      opacity 0.04s 0.11s linear;
   }
 
   .library-dot {
-    transition: scale 0.42s var(--yz-spring);
+    transition: scale 0.24s var(--yz-spring);
   }
 
   .library-dot[data-leaving] {
@@ -1322,7 +1323,7 @@
 
   /* The icon pulses once when the dot appears. */
   .library-button:has(.library-dot[data-arriving]) > svg:last-child {
-    animation: library-nod 0.32s ease-out;
+    animation: library-nod 0.24s ease-out;
   }
 
   @starting-style {

@@ -458,8 +458,9 @@ TEST(WindowFrameTest, UpdateCardAnswersACheck) {
   EXPECT_TRUE(current.contains("Yozora 0.2.2"));
   EXPECT_FALSE(current.contains("progressbar"));
   EXPECT_FALSE(current.contains("update-cue"));
-  const auto offline = render(
-      {.stage = Stage::kFailed, .problem = "You are offline.", .can_act = true});
+  const auto offline = render({.stage = Stage::kFailed,
+                               .problem = "You are offline.",
+                               .can_act = true});
   EXPECT_TRUE(offline.contains("Couldn’t check"));
   EXPECT_TRUE(offline.contains("Click to try again"));
   EXPECT_TRUE(offline.contains("You are offline."));
@@ -606,13 +607,14 @@ TEST(WindowLayoutTest, LibraryNoticeShowsTheStateOfADownload) {
   // The file extension is a separate element, which is never truncated.
   EXPECT_TRUE(painted.contains("\"a.tar\""));
   EXPECT_TRUE(painted.contains("\".gz\""));
+  painted = told(Kind::kStarted);
+  EXPECT_TRUE(painted.contains("Downloading…"));
+  EXPECT_TRUE(painted.contains("\"Arrived\""));
+  EXPECT_FALSE(painted.contains("library-show"));
   painted = told(Kind::kCapture);
   EXPECT_TRUE(painted.contains("Added to “Notes”"));
   EXPECT_TRUE(painted.contains("\"a.tar.gz\""));
   EXPECT_FALSE(painted.contains("\"Arrived\""));
-  EXPECT_FALSE(painted.contains("library-show"));
-  painted = told(Kind::kSaved);
-  EXPECT_TRUE(painted.contains("Saved in “Notes”"));
   EXPECT_FALSE(painted.contains("library-show"));
   painted = told(Kind::kBlocked);
   EXPECT_TRUE(painted.contains("Blocked. Click to review"));
@@ -654,8 +656,7 @@ TEST(WindowLayoutTest, LibraryNoticeFloatsWhileTheSidebarIsHidden) {
   // The notice is docked in the floating sidebar while that is open.
   m.floating = true;
   EXPECT_TRUE(WindowLayout(m).news.IsEmpty());
-  EXPECT_TRUE(
-      Painted(Surface::kOverlay, s).contains("library-news-pointer"));
+  EXPECT_TRUE(Painted(Surface::kOverlay, s).contains("library-news-pointer"));
   m.floating = false;
   m.sidebar_right = true;
   EXPECT_EQ(WindowLayout(m).news.ToString(),

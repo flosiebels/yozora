@@ -102,9 +102,6 @@
  "Failed. Click to try again": "下載失敗。按一下即可重試",
  "Failed": "下載失敗",
  "Paused": "已暫停",
- "{count} items": {
-  "other": "{count} 個項目"
- },
  "Untitled Whiteboard": "未命名的白板",
  "“{whiteboard}” is full. Nothing more fits on it.": "「{whiteboard}」已滿，無法再加入任何內容。",
  "Added to “{whiteboard}”": "已加入「{whiteboard}」",
@@ -207,7 +204,6 @@
  "Show in Finder": "在 Finder 中顯示",
  "Library": "資料庫",
  "Added to Library": "已加入資料庫",
- "Saved in “{folder}”": "已儲存到「{folder}」",
  "Open in the Library": "在資料庫中開啟",
  "Review this download": "查看這個下載項目",
  "Try again": "重試",
@@ -217,8 +213,6 @@
  "{count} files": {
   "other": "{count} 個檔案"
  },
- "Yozora can’t see your Downloads folder.": "Yozora 無法查看您的「下載項目」檔案夾。",
- "Allow in System Settings": "在「系統設定」中允許",
  "No downloads.": "沒有下載項目。",
  "Spaces": "空間",
  "New…": "新增…",
@@ -337,7 +331,7 @@
  "Your language": "您的語言",
  "Save files to": "檔案儲存位置",
  "Ask where to save each file": "每次儲存檔案前都詢問位置",
- "Show downloads when they’re done": "下載完成後顯示下載項目",
+ "Show downloads when they start and finish": "下載開始和完成時顯示下載項目",
  "Caption style": "字幕樣式",
  "Opens your Mac’s caption settings.": "開啟 Mac 的字幕設定。",
  "Briefly highlight the focused item": "短暫醒目顯示聚焦的項目",
@@ -477,8 +471,6 @@
  "Your downloads, whiteboards and captures are kept here.": "您的下載項目、白板和擷圖都存放在這裡。",
  "Press ⇧⌘2 to capture part of a page.": "按 ⇧⌘2 可擷取部分網頁。",
  "Open in Finder": "在 Finder 中開啟",
- "Move to Trash": "丟到垃圾桶",
- "This could not be moved to the Trash": "無法丟到垃圾桶",
  "Nothing found.": "找不到任何項目。",
  "Drop here to add to Favorites": "拖放到這裡即可加入喜好項目",
  "What you type in the command bar is sent to your search engine as you type it, so that it can suggest searches.": "您在指令列中輸入的內容會在輸入時傳送給您的搜尋引擎，以便提供搜尋建議。",
@@ -548,6 +540,7 @@
  "Empty the Archive": "清空封存",
  "Keep the block lists up to date": "讓封鎖清單保持最新",
  "Keep Yozora up to date": "讓 Yozora 保持最新",
+ "Remove from list": "從清單中移除",
  "Remove from the archive": "從封存中移除",
  "Open Link in Peek": "在預覽中開啟連結",
  "Change Space Icon...": "變更空間圖示...",

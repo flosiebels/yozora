@@ -102,9 +102,6 @@
  "Failed. Click to try again": "失敗しました。クリックして再試行",
  "Failed": "失敗しました",
  "Paused": "一時停止中",
- "{count} items": {
-  "other": "{count}項目"
- },
  "Untitled Whiteboard": "無題のホワイトボード",
  "“{whiteboard}” is full. Nothing more fits on it.": "「{whiteboard}」はいっぱいです。これ以上追加できません。",
  "Added to “{whiteboard}”": "「{whiteboard}」に追加しました",
@@ -207,7 +204,6 @@
  "Show in Finder": "Finder で表示",
  "Library": "ライブラリ",
  "Added to Library": "ライブラリに追加しました",
- "Saved in “{folder}”": "「{folder}」に保存しました",
  "Open in the Library": "ライブラリで開く",
  "Review this download": "このダウンロードを確認",
  "Try again": "再試行",
@@ -217,8 +213,6 @@
  "{count} files": {
   "other": "{count}個のファイル"
  },
- "Yozora can’t see your Downloads folder.": "Yozora から“ダウンロード”フォルダを表示できません。",
- "Allow in System Settings": "システム設定で許可",
  "No downloads.": "ダウンロードはありません。",
  "Spaces": "スペース",
  "New…": "新規…",
@@ -337,7 +331,7 @@
  "Your language": "お使いの言語",
  "Save files to": "ファイルの保存先",
  "Ask where to save each file": "ファイルごとに保存場所を確認する",
- "Show downloads when they’re done": "ダウンロードが完了したら表示する",
+ "Show downloads when they start and finish": "ダウンロードの開始時と完了時に表示する",
  "Caption style": "字幕のスタイル",
  "Opens your Mac’s caption settings.": "Mac の字幕設定を開きます。",
  "Briefly highlight the focused item": "フォーカスのある項目を短時間ハイライト表示",
@@ -477,8 +471,6 @@
  "Your downloads, whiteboards and captures are kept here.": "ダウンロード、ホワイトボード、キャプチャはここに保管されます。",
  "Press ⇧⌘2 to capture part of a page.": "ページの一部をキャプチャするには ⇧⌘2 を押します。",
  "Open in Finder": "Finder で開く",
- "Move to Trash": "ゴミ箱に入れる",
- "This could not be moved to the Trash": "ゴミ箱に入れられませんでした",
  "Nothing found.": "見つかりませんでした。",
  "Drop here to add to Favorites": "ここにドロップしてお気に入りに追加",
  "What you type in the command bar is sent to your search engine as you type it, so that it can suggest searches.": "検索候補を表示できるように、コマンドバーに入力した内容は入力と同時に検索エンジンに送信されます。",
@@ -548,6 +540,7 @@
  "Empty the Archive": "アーカイブを空にする",
  "Keep the block lists up to date": "ブロックリストを最新の状態に保つ",
  "Keep Yozora up to date": "Yozora を最新の状態に保つ",
+ "Remove from list": "リストから削除",
  "Remove from the archive": "アーカイブから削除",
  "Open Link in Peek": "リンクをプレビューで開く",
  "Change Space Icon...": "スペースのアイコンを変更...",

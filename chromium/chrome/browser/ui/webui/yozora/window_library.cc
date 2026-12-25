@@ -30,7 +30,7 @@ constexpr base::TimeDelta kStays = base::Seconds(5);
 // After the notice is no longer hovered or focused.
 constexpr base::TimeDelta kLingers = base::Seconds(2);
 // The duration of the exit transition in sidebar.css.
-constexpr base::TimeDelta kLeaves = base::Milliseconds(300);
+constexpr base::TimeDelta kLeaves = base::Milliseconds(150);
 
 std::vector<std::string> IdsOf(const std::vector<LibraryNews>& news) {
   std::vector<std::string> ids;
@@ -74,9 +74,6 @@ void WindowController::CollectDownloads(FrameState& frame) {
 }
 
 bool WindowController::LibraryShows(Kind kind) const {
-  if (kind == Kind::kSaved) {
-    return false;
-  }
   const std::string_view part =
       kind == Kind::kCapture ? "captures" : "downloads";
   const GURL library("chrome://yozora-shell/tab.html?page=library");
@@ -93,9 +90,15 @@ void WindowController::AddNews(LibraryNews news) {
   if (WindowState()->page_fullscreen || LibraryShows(news.kind)) {
     return;
   }
-  if (!news_.empty() && (news_.front().kind != news.kind ||
-                         (news.kind == Kind::kSaved &&
-                          news_.front().place != news.place))) {
+  if (!news_.empty() && news_.front().kind == Kind::kStarted &&
+      news.kind != Kind::kStarted) {
+    // The notice of a running download turns into the next one.
+    news_.clear();
+    news_.push_back(std::move(news));
+    ShowNews();
+    return;
+  }
+  if (!news_.empty() && news_.front().kind != news.kind) {
     next_news_.push_back(std::move(news));
     return;
   }
@@ -107,11 +110,15 @@ void WindowController::AddNews(LibraryNews news) {
   }
   std::erase_if(news_, [&](const auto& item) { return item.id == news.id; });
   news_.push_back(std::move(news));
+  ShowNews();
+}
+
+void WindowController::ShowNews() {
   news_leaving_ = false;
   if (!news_held_) {
-    news_timer_.Start(FROM_HERE, kStays,
-                      base::BindOnce(&WindowController::LeaveNews,
-                                     base::Unretained(this)));
+    news_timer_.Start(
+        FROM_HERE, kStays,
+        base::BindOnce(&WindowController::LeaveNews, base::Unretained(this)));
   }
   Schedule();
 }
@@ -122,13 +129,11 @@ void WindowController::OpenNews() {
   }
   const LibraryNews& latest = news_.back();
   switch (latest.kind) {
+    case Kind::kStarted:
     case Kind::kDownload:
     case Kind::kCapture:
       workspace_.OpenPage("library-new");
       break;
-    case Kind::kSaved:
-      ShowNewsInFinder();
-      return;
     case Kind::kBlocked:
       workspace_.OpenPage("blocked-downloads");
       Library::Of(browser_->GetProfile())->LookedAt(IdsOf(news_));
@@ -152,8 +157,7 @@ void WindowController::OpenNews() {
 }
 
 void WindowController::ShowNewsInFinder() {
-  if (news_.empty() || (news_.front().kind != Kind::kDownload &&
-                        news_.front().kind != Kind::kSaved)) {
+  if (news_.empty() || news_.front().kind != Kind::kDownload) {
     return;
   }
   // Opens the folder with the latest file selected.
@@ -171,9 +175,9 @@ void WindowController::HoldNews(bool on) {
     news_leaving_ = false;
     news_timer_.Stop();
   } else {
-    news_timer_.Start(FROM_HERE, kLingers,
-                      base::BindOnce(&WindowController::LeaveNews,
-                                     base::Unretained(this)));
+    news_timer_.Start(
+        FROM_HERE, kLingers,
+        base::BindOnce(&WindowController::LeaveNews, base::Unretained(this)));
   }
   Schedule();
 }
@@ -201,11 +205,14 @@ void WindowController::EndNews() {
 
 void WindowController::OnLibraryChanged() {
   const Library* const library = Library::Of(browser_->GetProfile());
-  const auto seen = [&](const LibraryNews& news) {
-    return news.kind != Kind::kSaved && !library->IsNew(news.id);
+  const auto over = [&](const LibraryNews& news) {
+    // If the download failed, that notice is about to replace this one.
+    return news.kind == Kind::kStarted
+               ? !library->IsRunning(news.id) && !library->HasFailed(news.id)
+               : !library->IsNew(news.id);
   };
-  std::erase_if(next_news_, seen);
-  if (std::ranges::all_of(news_, seen)) {
+  std::erase_if(next_news_, over);
+  if (std::ranges::all_of(news_, over)) {
     LeaveNews();
   }
   Schedule();

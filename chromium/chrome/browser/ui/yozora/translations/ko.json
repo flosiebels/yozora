@@ -102,9 +102,6 @@
  "Failed. Click to try again": "실패. 클릭하여 다시 시도",
  "Failed": "실패",
  "Paused": "일시중지됨",
- "{count} items": {
-  "other": "{count}개의 항목"
- },
  "Untitled Whiteboard": "제목 없는 화이트보드",
  "“{whiteboard}” is full. Nothing more fits on it.": "“{whiteboard}” 화이트보드가 가득 찼습니다. 더 이상 추가할 수 없습니다.",
  "Added to “{whiteboard}”": "“{whiteboard}”에 추가됨",
@@ -207,7 +204,6 @@
  "Show in Finder": "Finder에서 보기",
  "Library": "라이브러리",
  "Added to Library": "라이브러리에 추가됨",
- "Saved in “{folder}”": "“{folder}”에 저장됨",
  "Open in the Library": "라이브러리에서 열기",
  "Review this download": "이 다운로드 검토",
  "Try again": "다시 시도",
@@ -217,8 +213,6 @@
  "{count} files": {
   "other": "파일 {count}개"
  },
- "Yozora can’t see your Downloads folder.": "Yozora에서 다운로드 폴더를 볼 수 없습니다.",
- "Allow in System Settings": "시스템 설정에서 허용",
  "No downloads.": "다운로드가 없습니다.",
  "Spaces": "스페이스",
  "New…": "새로 만들기…",
@@ -337,7 +331,7 @@
  "Your language": "내 언어",
  "Save files to": "파일 저장 위치",
  "Ask where to save each file": "파일마다 저장 위치 확인",
- "Show downloads when they’re done": "다운로드가 완료되면 표시",
+ "Show downloads when they start and finish": "다운로드가 시작되거나 완료되면 표시",
  "Caption style": "자막 스타일",
  "Opens your Mac’s caption settings.": "Mac의 자막 설정을 엽니다.",
  "Briefly highlight the focused item": "포커스가 있는 항목을 잠시 강조표시",
@@ -477,8 +471,6 @@
  "Your downloads, whiteboards and captures are kept here.": "다운로드, 화이트보드, 캡처가 여기에 보관됩니다.",
  "Press ⇧⌘2 to capture part of a page.": "페이지 일부를 캡처하려면 ⇧⌘2를 누르세요.",
  "Open in Finder": "Finder에서 열기",
- "Move to Trash": "휴지통으로 이동",
- "This could not be moved to the Trash": "휴지통으로 이동할 수 없습니다",
  "Nothing found.": "검색결과가 없습니다.",
  "Drop here to add to Favorites": "여기에 놓아 즐겨찾기에 추가",
  "What you type in the command bar is sent to your search engine as you type it, so that it can suggest searches.": "검색어를 추천할 수 있도록 명령 바에 입력하는 내용이 입력하는 즉시 검색엔진으로 전송됩니다.",
@@ -548,6 +540,7 @@
  "Empty the Archive": "보관함 비우기",
  "Keep the block lists up to date": "차단 목록을 최신 상태로 유지",
  "Keep Yozora up to date": "Yozora를 최신 상태로 유지",
+ "Remove from list": "목록에서 삭제",
  "Remove from the archive": "보관함에서 삭제",
  "Open Link in Peek": "미리보기로 링크 열기",
  "Change Space Icon...": "스페이스 아이콘 변경...",

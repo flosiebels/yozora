@@ -23,9 +23,9 @@ class Profile;
 
 namespace yozora {
 
-// Tracks which items in a profile's Library the user has not seen: files saved
-// to the Downloads folder, blocked and failed downloads, and captures. Also
-// shows the notices for downloads, in the last used window. Not persisted.
+// Tracks which items in a profile's Library the user has not seen: finished,
+// blocked and failed downloads, and captures. Also shows the notices for
+// downloads, in the last used window. Not persisted.
 class Library final : public base::SupportsUserData::Data,
                       public download::AllDownloadItemNotifier::Observer {
  public:
@@ -37,24 +37,24 @@ class Library final : public base::SupportsUserData::Data,
   Library& operator=(const Library&) = delete;
   ~Library() override;
 
-  // Runs `changed` whenever the set of unseen items changes.
+  // Runs `changed` whenever the set of unseen items changes, and when a
+  // download ends without a notice.
   [[nodiscard]] base::CallbackListSubscription Observe(
       base::RepeatingClosure changed);
 
-  // The unseen items, by the names of files and capture images. Blocked and
-  // failed downloads are listed by GUID.
+  // The unseen items: the GUIDs of downloads and the names of capture images.
   const std::vector<std::string>& downloads() const { return downloads_; }
   const std::vector<std::string>& captures() const { return captures_; }
   bool HasNews() const { return !downloads_.empty() || !captures_.empty(); }
   bool IsNew(const std::string& id) const;
-  // The names of unseen files in the Downloads folder.
-  std::vector<std::string> UnseenFiles() const;
   // Marks items as seen.
   void LookedAt(const std::vector<std::string>& ids);
 
   // Whether a download was interrupted since the browser started and has not
   // been resumed.
   bool HasFailed(const std::string& id) const { return failed_.contains(id); }
+
+  bool IsRunning(const std::string& id) const { return running_.contains(id); }
 
   // Adds a capture image. The window it was taken in shows the notice.
   void AddCapture(std::string id);
@@ -71,6 +71,7 @@ class Library final : public base::SupportsUserData::Data,
   void Look(download::DownloadItem* item);
   void Tell(download::DownloadItem* item, LibraryNews::Kind kind);
   void ReadPictureOf(LibraryNews news);
+  void ReadIconOf(LibraryNews news);
   void OnPictureRead(LibraryNews news,
                      std::optional<std::vector<uint8_t>> picture);
   void Add(LibraryNews news);
@@ -82,6 +83,8 @@ class Library final : public base::SupportsUserData::Data,
   // GUIDs of downloads. Only a download in `running_` can finish or fail: the
   // notifier also reports those from the history.
   base::flat_set<std::string> running_;
+  // The downloads in `running_` whose start was reported.
+  base::flat_set<std::string> started_;
   base::flat_set<std::string> blocked_;
   base::flat_set<std::string> failed_;
   base::RepeatingClosureList changed_;

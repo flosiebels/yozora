@@ -125,13 +125,13 @@ const fixture = () => {
     },
     paste() {writes.push(['paste']);},
     watchDownloads(client) {
-      const file = (name, group, when) => ({name, group, when, size: '2.4 MB', icon: 'file-icon/' + name});
+      const file = (id, name, group, when, missing = false) =>
+          ({id, name, group, when, missing, size: missing ? '' : '2.4 MB', icon: 'file-icon/' + id});
       globalThis.testSend = value => client.listeners.forEach(run => run(value));
-      const none = empty || params.has('denied');
-      globalThis.testFiles = {allowed: !params.has('denied'), files: none ? [] : [
-        file('Résumé.pdf', 'Today', '14:32'), file('archive.tar', 'Today', '09:10'),
-        file('Photos', 'Yesterday', '18:05'), file('<b>bold</b>.txt', 'December', 'Dec 2'),
-      ], running: none ? [] : [
+      globalThis.testFiles = {files: empty ? [] : [
+        file('d1', 'Résumé.pdf', 'Today', '14:32'), file('d2', 'archive.tar', 'Today', '09:10'),
+        file('d3', 'photos.zip', 'Yesterday', '18:05', true), file('d4', '<b>bold</b>.txt', 'December', 'Dec 2'),
+      ], running: empty ? [] : [
         {id: 'r1', name: 'Installer.dmg', note: '269 of 420 MB', icon: 'file-icon/r', progress: 0.64, blocked: false, failed: false},
         {id: 'r2', name: 'setup.exe', note: 'Blocked. Click to review', icon: 'file-icon/b', progress: -1, blocked: true, failed: false},
         {id: 'r3', name: 'guide.pdf', note: 'Failed. Click to try again', icon: 'file-icon/g', progress: -1, blocked: false, failed: true}]};

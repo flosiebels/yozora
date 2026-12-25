@@ -465,15 +465,9 @@
   color: color-mix(in srgb, var(--yz-text) 82%, transparent);
 }
 
-.downloads-unseen {
-  padding: 24px 16px;
-  color: var(--yz-text-muted);
-  font-size: 13.5px;
-  text-align: center;
-}
-
-.downloads-unseen p {
-  margin: 0 0 14px;
+/* The file was deleted, moved or renamed. */
+[data-missing] :is(.downloads-icon, .downloads-name) {
+  opacity: 0.45;
 }
 
 @media (width < 520px) {

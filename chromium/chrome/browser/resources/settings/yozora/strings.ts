@@ -128,7 +128,7 @@ export const labels = {
   // Downloads, accessibility, system and reset.
   saveTo: text('Save files to'),
   askWhere: text('Ask where to save each file'),
-  showDone: text('Show downloads when they’re done'),
+  showDone: text('Show downloads when they start and finish'),
   captions: text('Caption style'),
   captionsHint: text('Opens your Mac’s caption settings.'),
   focusItem: text('Briefly highlight the focused item'),

@@ -61,14 +61,6 @@ bool Library::IsNew(const std::string& id) const {
          std::ranges::contains(captures_, id);
 }
 
-std::vector<std::string> Library::UnseenFiles() const {
-  std::vector<std::string> files = downloads_;
-  std::erase_if(files, [&](const std::string& id) {
-    return blocked_.contains(id) || failed_.contains(id);
-  });
-  return files;
-}
-
 void Library::LookedAt(const std::vector<std::string>& ids) {
   const auto seen = [&](const std::string& id) {
     return std::ranges::contains(ids, id);
@@ -91,8 +83,9 @@ void Library::OnDownloadUpdated(content::DownloadManager* manager,
 void Library::OnDownloadRemoved(content::DownloadManager* manager,
                                 download::DownloadItem* item) {
   const std::string& id = item->GetGuid();
-  running_.erase(id);
-  if (blocked_.erase(id) + failed_.erase(id) > 0) {
+  started_.erase(id);
+  if (running_.erase(id) + blocked_.erase(id) + failed_.erase(id) > 0 ||
+      IsNew(id)) {
     Forget(id);
   }
 }
@@ -112,27 +105,37 @@ void Library::Look(download::DownloadItem* item) {
     if (settled) {
       Forget(id);
     }
+    // The file has no name until its folder has been chosen. An accepted
+    // download has had a notice already.
+    if (blocked_.contains(id)) {
+      started_.insert(id);
+    } else if (!item->GetTargetFilePath().empty() && IsShownDownload(item) &&
+               !DownloadItemModel(item).IsExtensionDownload() &&
+               started_.insert(id).second) {
+      Tell(item, Kind::kStarted);
+    }
     return;
   }
   const bool ran = running_.erase(id) > 0;
+  started_.erase(id);
   // Chromium only reports INTERRUPTED after its automatic retries.
   const bool stopped = state == download::DownloadItem::INTERRUPTED;
   if (blocked_.erase(id) + (stopped ? 0 : failed_.erase(id)) > 0) {
     Forget(id);
   }
-  if (!ran || !IsShownDownload(item)) {
+  if (!ran) {
+    return;
+  }
+  if (state == download::DownloadItem::CANCELLED || !IsShownDownload(item)) {
+    changed_.Notify();
     return;
   }
   if (stopped) {
     failed_.insert(id);
     changed_.Notify();
     Tell(item, Kind::kFailed);
-  } else if (state == download::DownloadItem::COMPLETE &&
-             !DownloadItemModel(item).IsExtensionDownload()) {
-    Tell(item, item->GetTargetFilePath().DirName() ==
-                       DownloadsDir(profile_).StripTrailingSeparators()
-                   ? Kind::kDownload
-                   : Kind::kSaved);
+  } else if (IsListedDownload(item)) {
+    Tell(item, Kind::kDownload);
   }
 }
 
@@ -141,25 +144,14 @@ void Library::Tell(download::DownloadItem* item, Kind kind) {
   news.kind = kind;
   news.path = item->GetTargetFilePath();
   news.name = item->GetFileNameToReportUser().AsUTF8Unsafe();
-  news.id = kind == Kind::kDownload ? news.path.BaseName().AsUTF8Unsafe()
-                                    : item->GetGuid();
+  news.id = item->GetGuid();
   news.can_retry = kind == Kind::kFailed && item->CanResume();
-  if (kind != Kind::kSaved) {
-    ReadPictureOf(std::move(news));
+  if (kind == Kind::kStarted) {
+    // The file is not complete, so it has no thumbnail.
+    ReadIconOf(std::move(news));
     return;
   }
-  const base::FilePath folder = news.path.DirName();
-  base::ThreadPool::PostTaskAndReplyWithResult(
-      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
-      base::BindOnce(&FolderName, folder),
-      base::BindOnce(
-          [](base::WeakPtr<Library> self, LibraryNews news, std::string name) {
-            if (self) {
-              news.place = std::move(name);
-              self->ReadPictureOf(std::move(news));
-            }
-          },
-          weak_factory_.GetWeakPtr(), std::move(news)));
+  ReadPictureOf(std::move(news));
 }
 
 void Library::ReadPictureOf(LibraryNews news) {
@@ -177,6 +169,10 @@ void Library::OnPictureRead(LibraryNews news,
     Add(std::move(news));
     return;
   }
+  ReadIconOf(std::move(news));
+}
+
+void Library::ReadIconOf(LibraryNews news) {
   const base::FilePath path = news.path;
   base::ThreadPool::PostTaskAndReplyWithResult(
       FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
@@ -194,15 +190,16 @@ void Library::OnPictureRead(LibraryNews news,
 
 void Library::Add(LibraryNews news) {
   // Resolved while the thumbnail was being read.
-  if ((news.kind == Kind::kBlocked && !blocked_.contains(news.id)) ||
+  if ((news.kind == Kind::kStarted && !running_.contains(news.id)) ||
+      (news.kind == Kind::kBlocked && !blocked_.contains(news.id)) ||
       (news.kind == Kind::kFailed && !failed_.contains(news.id))) {
     return;
   }
-  if (news.kind != Kind::kSaved) {
+  if (news.kind != Kind::kStarted) {
     std::erase(downloads_, news.id);
     downloads_.push_back(news.id);
   }
-  // Settings: "Show downloads when they’re done".
+  // Settings: "Show downloads when they start and finish".
   if (profile_->GetPrefs()->GetBoolean(
           prefs::kDownloadBubblePartialViewEnabled)) {
     WindowController::Tell(profile_, std::move(news));

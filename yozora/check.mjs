@@ -28,7 +28,6 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  renameSync,
   rmSync,
   utimesSync,
   writeFileSync,
@@ -590,52 +589,58 @@ try {
       await control.send('Target.closeTarget', {targetId: opened.targetId});
     }
 
-    // The Library lists what is in the Downloads folder on disk, including
-    // files that were not downloaded with Yozora.
+    // The Library lists what was downloaded with Yozora, not what else is in the
+    // Downloads folder. Removing a download from the list keeps its file.
     writeFileSync(join(downloads, 'Übersicht.pdf'), 'x'.repeat(2000));
-    mkdirSync(join(downloads, 'Photos'));
-    writeFileSync(join(downloads, 'Photos/one.png'), 'x');
     const library = YOZORA + 'tab.html?page=library';
     const names = () => evaluate(library,
         'Array.from(document.querySelectorAll(".downloads-name"), el => el.textContent.normalize())');
     const lists = async (...expected) => Boolean(await until(async () =>
         JSON.stringify(await names()) === JSON.stringify(expected)));
+    const fetchQuick = () => control.send('Target.createTarget', {url: site + '/quick', background: true});
     await click(SHELL, '.library-button');
-    report(await lists('Photos', 'Übersicht.pdf'),
-        'the Library button opens the page with the Downloads folder, newest first');
+    await testing(library, '!!document.querySelector(".library-body > *")');
+    const others = await names();
+    const fetched = [await fetchQuick()];
+    report(others.length === 0 && await lists('Arrived.txt'),
+        'the Library lists a download, but not a file that another app added', others.join(', '));
     report(await testing(library, `(() => {
-      const [photos, overview] = document.querySelectorAll('.downloads-row');
-      const says = (row, name) => row.querySelector('.downloads-' + name).textContent;
-      return says(photos, 'when') && says(overview, 'when') &&
-          says(photos, 'size')${english ? " === '1 item'" : ''} &&
-          says(overview, 'size')${english ? " === '2 KB'" : ''} &&
-          [...document.querySelectorAll('.downloads-icon')]
-              .every(icon => icon.matches('img') && icon.naturalWidth === 64);
-    })()`), 'with their sizes, times and Finder icons');
-    writeFileSync(join(downloads, 'new.txt'), 'x');
-    report(await lists('new.txt', 'Photos', 'Übersicht.pdf'), 'a file another app adds appears there');
-    const removed = Date.now();
-    rmSync(join(downloads, 'Übersicht.pdf'));
-    report(await lists('new.txt', 'Photos'), 'a file deleted on the Mac is gone from there',
-        (Date.now() - removed) + ' ms');
-    renameSync(join(downloads, 'new.txt'), join(downloads, 'renamed.txt'));
-    report(Boolean(await until(async () => {
-      const found = await names();
-      return found.includes('renamed.txt') && !found.includes('new.txt');
-    })), 'a renamed file has its new name');
+      const row = document.querySelector('.downloads-row');
+      const says = name => row.querySelector('.downloads-' + name).textContent;
+      const icon = row.querySelector('.downloads-icon');
+      return says('when') && says('size') && icon.matches('img') && icon.naturalWidth === 64;
+    })()`), 'with its size, time and Finder icon');
+    rmSync(join(downloads, 'Arrived.txt'));
+    await evaluate(library, 'void window.dispatchEvent(new Event("focus"))');
+    report(await testing(library, `(() => {
+      const row = document.querySelector('.downloads-row[data-missing]');
+      return row?.querySelectorAll('.downloads-act').length === 1 && !row.querySelector('.downloads-size').textContent;
+    })()`), 'a download whose file was deleted is marked');
+    const takeOff = () => click(library, '.downloads-row .downloads-act:last-child');
+    await takeOff();
+    const cleared = await lists();
+    fetched.push(await fetchQuick());
+    const again = await lists('Arrived.txt');
+    await takeOff();
+    const emptied = await lists();
+    await wait(300);
+    report(cleared && again && emptied && existsSync(join(downloads, 'Arrived.txt')),
+        'removing a download from the list keeps its file');
+    rmSync(join(downloads, 'Arrived.txt'), {force: true});
+    for (const {targetId} of fetched) await control.send('Target.closeTarget', {targetId}).catch(() => {});
 
     const arriving = '.downloads-row:has([role=progressbar])';
     const slow = await control.send('Target.createTarget', {url: site + '/slow'});
     report(await testing(library, `document.querySelector('${arriving} .downloads-when')?.textContent.includes('50') &&
         document.querySelector('.downloads-row').matches('${arriving}') &&
-        document.querySelectorAll('.downloads-row').length === 3`) &&
+        document.querySelectorAll('.downloads-row').length === 1`) &&
         await testing(SHELL, '!!document.querySelector(".library-button .downloads-ring")'),
         'a running download is listed once, at the top, and the button shows its progress');
     await capture(SHELL, 'library-ring');
     await capture(library, 'library-running');
     await click(library, arriving + ' .downloads-act');
     report(await testing(library, `!document.querySelector('${arriving}') &&
-        document.querySelectorAll('.downloads-row').length === 2`) &&
+        document.querySelectorAll('.downloads-row').length === 0`) &&
         await testing(SHELL, '!document.querySelector(".downloads-ring, .library-news, .library-dot")'),
         'a cancelled download leaves nothing behind');
     await control.send('Target.closeTarget', {targetId: slow.targetId}).catch(() => {});
@@ -644,6 +649,18 @@ try {
     // and then a dot on the button until the Library is opened.
     const elsewhere = await control.send('Target.createTarget', {url: site + '/elsewhere'});
     await until(() => target(site + '/elsewhere'));
+    // A download also shows a notice when it starts. Cancelling closes it.
+    const starting = await control.send('Target.createTarget', {url: site + '/slow', background: true});
+    report(await testing(SHELL,
+        `document.querySelector('.library-news:not([data-leaving]) .library-news-note')?.textContent === ${JSON.stringify(say('Downloading…'))}`),
+        'a download that starts shows a notice at the Library button');
+    await capture(SHELL, 'library-started');
+    await testing(library, `!!document.querySelector('${arriving} .downloads-act')`);
+    await click(library, arriving + ' .downloads-act');
+    const cancelled = Date.now();
+    report(await testing(SHELL, '!document.querySelector(".library-news, .downloads-ring, .library-dot")') &&
+        Date.now() - cancelled < 2000, 'its notice closes when it is cancelled', (Date.now() - cancelled) + ' ms');
+    await control.send('Target.closeTarget', {targetId: starting.targetId}).catch(() => {});
     const quick = await control.send('Target.createTarget', {url: site + '/quick', background: true});
     report(await testing(SHELL, `(() => {
       const notice = document.querySelector('.library-news:not([data-leaving])');
@@ -669,7 +686,7 @@ try {
       if (open) await control.send('Target.closeTarget', {targetId: open.id});
     };
     await closeLibrary();
-    // Six new files, one of which is deleted before the Library is opened. A
+    // Six downloads, one of whose files is deleted before the Library is opened. A
     // visible Library hides the dot, so another page is opened before checking.
     const several = [];
     for (let n = 0; n < 6; ++n) {
@@ -679,12 +696,13 @@ try {
     const counted = await until(async () => await label() === say('Library, {count} new', {count: 6}));
     rmSync(join(downloads, 'Arrived (1).txt'), {force: true});
     await click(SHELL, '.library-button');
-    const highlighted = await testing(library, 'document.querySelectorAll(".downloads-row[data-new]").length === 5');
+    const highlighted = await testing(library, 'document.querySelectorAll(".downloads-row[data-new]").length === 6 &&' +
+        ' document.querySelectorAll(".downloads-row[data-missing]").length === 1');
     several.push(await control.send('Target.createTarget', {url: site + '/elsewhere'}));
     await testing(library, 'document.hidden');
     await wait(500);
     report(Boolean(counted) && highlighted && await label() === say('Library'),
-        'the overview highlights all new files, and a deleted one does not keep the dot', await label());
+        'the overview highlights all new downloads, also one whose file was deleted', await label());
     for (const {targetId} of several) {
       await control.send('Target.closeTarget', {targetId}).catch(() => {});
     }

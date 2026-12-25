@@ -80,7 +80,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   assert.deepEqual(await text('h2'), ['Today', 'Yesterday', 'December']);
   // Names are text, whatever is in them.
   assert.deepEqual(await text('.downloads-name'), ['Installer.dmg', 'setup.exe', 'guide.pdf', 'Résumé.pdf',
-    'archive.tar', 'Photos', '<b>bold</b>.txt']);
+    'archive.tar', 'photos.zip', '<b>bold</b>.txt']);
   await wait('document.querySelectorAll("svg.downloads-icon").length === 1');
   await screenshot('downloads');
   const press = (n, selector) => evaluate('document.querySelectorAll(".downloads-row")[' + n +
@@ -94,20 +94,28 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   await press(2, '.downloads-open');
   assert.deepEqual(await evaluate('testWrites.at(-1)'), ['retry', 'r3']);
   await press(3, '.downloads-open');
-  assert.deepEqual(await evaluate('testWrites.at(-1)'), ['open', 'Résumé.pdf']);
+  assert.deepEqual(await evaluate('testWrites.at(-1)'), ['open', 'd1']);
   await press(3, '[aria-label="Show in Finder"]');
-  assert.deepEqual(await evaluate('testWrites.at(-1)'), ['show', 'Résumé.pdf']);
-  await evaluate('window.rejectAct = true');
-  await press(4, '[aria-label="Move to Trash"]');
-  assert.deepEqual(await evaluate('testWrites.at(-1)'), ['trash', 'archive.tar']);
-  await wait('document.querySelector("#status").textContent === "This could not be moved to the Trash"');
+  assert.deepEqual(await evaluate('testWrites.at(-1)'), ['show', 'd1']);
+  await evaluate('window.rejectAct = true; testWrites.length = 0');
+  await press(4, '.downloads-open');
+  await wait('document.querySelector("#status").textContent === "That is not there any more"');
+  await evaluate('window.rejectAct = false');
+  // Files can only be taken off the list, not deleted.
+  assert.equal(await evaluate('/trash|delete/i.test(document.querySelector(".library").innerHTML)'), false);
+  await press(4, '[aria-label="Remove from list"]');
+  assert.deepEqual(await evaluate('testWrites'), [['open', 'd2'], ['remove', 'd2']]);
+  // A file that is no longer on the disk stays in the list.
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("[data-missing]")).map(el =>' +
+      ' [el.querySelector(".downloads-name").textContent, el.querySelector(".downloads-open").title,' +
+      ' ...Array.from(el.querySelectorAll(".downloads-act")).map(act => act.title)])'),
+  [['photos.zip', 'That is not there any more', 'Remove from list']]);
   await click('Open in Finder');
   assert.deepEqual(await evaluate('testWrites.at(-1)'), ['folder', '']);
-  // What is gone from the folder is gone from the list. The rest keeps its
-  // place, and the keyboard.
+  // The other rows keep their place, and the keyboard focus.
   await evaluate('window.kept = document.querySelectorAll(".downloads-row")[5]; kept.querySelector("button").focus();' +
       'testFiles.files.splice(1, 1); testFiles.running = []; testSend(testFiles)');
-  assert.deepEqual(await text('.downloads-name'), ['Résumé.pdf', 'Photos', '<b>bold</b>.txt']);
+  assert.deepEqual(await text('.downloads-name'), ['Résumé.pdf', 'photos.zip', '<b>bold</b>.txt']);
   assert.equal(await evaluate('kept.isConnected && kept.contains(document.activeElement)'), true);
   const find = words => evaluate('(() => {const el = document.querySelector(".library-search input");' +
       'el.value = ' + JSON.stringify(words) + '; el.dispatchEvent(new Event("input"));})()');
@@ -116,13 +124,10 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   await find('nowhere');
   await wait('document.body.innerText.includes("Nothing found.")');
   await find('');
-  await evaluate('testSend({allowed: true, files: [], running: []})');
+  await evaluate('testSend({files: [], running: []})');
   await wait('document.body.innerText.includes("No downloads.")');
   await size(390);
   await wait('document.documentElement.scrollWidth <= innerWidth');
-  await go('library&denied&theme=dark-blue#downloads', '.downloads-unseen');
-  await click('Allow in System Settings');
-  assert.deepEqual(await evaluate('testWrites.at(-1)'), ['access', '']);
   // The overview shows the newest items of each kind, and the search covers all
   // of them.
   await size(1140);
@@ -169,7 +174,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   const tinted = () => evaluate('Array.from(document.querySelectorAll("[data-new]")).map(el => el.title ||' +
       ' el.querySelector("[title]").title)');
   const seen = () => evaluate('testWrites.filter(([name]) => name === "seen").map(([, names]) => names)');
-  await evaluate('testAdd(["Résumé.pdf"], ["one.png"])');
+  await evaluate('testAdd(["d1"], ["one.png"])');
   assert.deepEqual([await tinted(), await seen()], [[], []]);
   await click('Captures');
   assert.deepEqual([await tinted(), await seen()], [['On “Trip to Málaga”'], [['one.png']]]);
@@ -177,17 +182,17 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   await evaluate('location.hash = "#new"');
   await wait('document.querySelectorAll(".downloads-row").length === 4');
   assert.deepEqual([await tinted(), await seen()],
-      [['Résumé.pdf', 'On “Trip to Málaga”'], [['one.png'], ['Résumé.pdf']]]);
+      [['Résumé.pdf', 'On “Trip to Málaga”'], [['one.png'], ['d1']]]);
   assert.deepEqual(await shown(), ['', 'All', 4, 4]);
   // The overview shows every new item, even beyond its limit. A file is not
   // marked as seen before it is listed, and a deleted capture does not stay new.
   const added = () => text('.downloads-row[data-new] .downloads-name');
-  await evaluate('testAdd(["Photos", "later.txt", "<b>bold</b>.txt"], [])');
+  await evaluate('testAdd(["d3", "later", "d4"], [])');
   assert.deepEqual([await added(), (await seen()).at(-1)],
-      [['Résumé.pdf', 'Photos', '<b>bold</b>.txt'], ['Photos', '<b>bold</b>.txt']]);
-  await evaluate('testFiles.files.unshift({...testFiles.files[0], name: "later.txt"}); testSend(testFiles)');
+      [['Résumé.pdf', 'photos.zip', '<b>bold</b>.txt'], ['d3', 'd4']]);
+  await evaluate('testFiles.files.unshift({...testFiles.files[0], id: "later", name: "later.txt"}); testSend(testFiles)');
   assert.deepEqual([await added(), (await seen()).at(-1)],
-      [['later.txt', 'Résumé.pdf', 'Photos', '<b>bold</b>.txt'], ['later.txt']]);
+      [['later.txt', 'Résumé.pdf', 'photos.zip', '<b>bold</b>.txt'], ['later']]);
   await evaluate('testAdd([], ["gone.png"])');
   await wait('JSON.stringify(testWrites.at(-1)) === \'["seen",["gone.png"]]\'');
   await evaluate('testAdd([], []); Object.defineProperty(document, "hidden", {value: true, configurable: true});' +
@@ -197,7 +202,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   await click('New Whiteboard');
   await wait('testWrites.at(-1)[0] === "whiteboard" && testWrites.at(-2)[0] === "board" &&' +
       ' testWrites.at(-1)[1] === testWrites.at(-2)[1]');
-  // Six new captures, and a new file in a folder that has not been read yet.
+  // Six new captures, and a new download before the browser has sent the list.
   const items = ['1', '2', '3', '4', '5', '6'].map(id => ({kind: 'capture', id, image: id + '.png', title: id,
     url: 'https://example.org/', x: 0, y: 0, width: 320, height: 200}));
   const images = items.map(({image}) => image);
@@ -205,10 +210,10 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   await evaluate('localStorage.setItem("boards", ' + JSON.stringify(JSON.stringify([JSON.stringify(board)])) + ')');
   await go('library&reading', '.library-tile');
   assert.deepEqual([await shown(), await seen()], [['', 'All', 5, 0], []]);
-  await evaluate('testAdd(["Photos"], ' + JSON.stringify(images) + ')');
+  await evaluate('testAdd(["d3"], ' + JSON.stringify(images) + ')');
   assert.deepEqual([await shown(), await seen()], [['', 'All', 7, 0], [images]]);
   await evaluate('testSend(testFiles)');
-  assert.deepEqual([await shown(), (await seen()).at(-1)], [['', 'All', 7, 5], ['Photos']]);
+  assert.deepEqual([await shown(), (await seen()).at(-1)], [['', 'All', 7, 5], ['d3']]);
   await evaluate('localStorage.clear()');
   // The fragment selects a whiteboard, also when the page is already open.
   await go('whiteboards&scene=boards#sample', '.wb-board');
@@ -305,7 +310,7 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
     '⌘T', '⌘L', '⌘S', '⌘D', 'Untitled Whiteboard', 'A',
     // What the browser says about the files, which it does in the language itself.
     'Installer.dmg', 'Installer', '.dmg', 'setup.exe', 'setup', '.exe', 'Résumé.pdf', 'Résumé', '.pdf', 'guide.pdf', 'guide',
-    'archive.tar', 'archive', '.tar', 'Photos', '<b>bold</b>.txt', '<b>bold</b>', '.txt', 'Today', 'Yesterday',
+    'archive.tar', 'archive', '.tar', 'photos.zip', 'photos', '.zip', '<b>bold</b>.txt', '<b>bold</b>', '.txt', 'Today', 'Yesterday',
     'December', 'Dec 2', '2.4 MB', '269 of 420 MB', 'Blocked. Click to review', 'Failed. Click to try again',
     // Text from the fixture's whiteboards.
     'Trip to Málaga', 'Alcazaba', 'example.org'];
@@ -333,7 +338,6 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
     'library&scene=boards': ['.library-tile'],
     'library#archive': ['.archive-open'],
     'library#downloads': ['.downloads-row'],
-    'library&denied#downloads': ['.downloads-unseen'],
     'library&empty': ['.library-empty'],
     'library&empty#downloads': ['.library-empty'],
     'library&empty#whiteboards': ['.library-empty'],
