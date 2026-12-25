@@ -134,6 +134,14 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   // Only the whiteboard that is not empty gets a thumbnail.
   await wait('document.querySelectorAll(\'.library-tile img[src^="data:image/svg"]\').length === 1');
   await screenshot('library');
+  // Thumbnails have the colours of the page, also after the system switches to
+  // light or dark while the page is open.
+  for (const [scheme, page] of [['dark', '#202020'], ['light', '#ffffff'], ['dark', '#202020']]) {
+    await tab('Emulation.setEmulatedMedia', {features: [{name: 'prefers-color-scheme', value: scheme}]});
+    await wait('decodeURIComponent(document.querySelector(\'.library-tile img[src^="data:image/svg"]\').src)' +
+        '.includes(\'fill="' + page + '"/>\')');
+  }
+  await tab('Emulation.setEmulatedMedia', {features: []});
   for (const n of [0, 3]) {
     await evaluate('document.querySelectorAll(".library-tile")[' + n + '].click()');
     assert.deepEqual(await evaluate('testWrites.at(-1)'), ['whiteboard', 'trip']);

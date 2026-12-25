@@ -399,7 +399,7 @@ export async function showLibrary(
 
   /** The colours of a whiteboard in the current theme. */
   function boardLook(): SvgLook {
-    const board = element('div', 'wb-board');
+    const board = element('div', 'wb-view');
     board.hidden = true;
     body.append(board);
     const look = lookOf(board);
@@ -481,6 +481,9 @@ export async function showLibrary(
       void refresh();
     }
   });
+  // Thumbnails contain the colours of the theme. applyTheme() sets those on the
+  // root element, some time after the system switches to light or dark.
+  new MutationObserver(update).observe(document.documentElement, {attributeFilter: ['style']});
   if (!isPrivate) {
     const client = new LibraryClientCallbackRouter();
     client.added.addListener((files: string[], pictures: string[]) => {
