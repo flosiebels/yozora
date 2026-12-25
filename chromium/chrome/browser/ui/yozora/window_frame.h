@@ -9,6 +9,7 @@
 #include <string_view>
 #include <vector>
 
+#include "base/files/file_path.h"
 #include "base/values.h"
 #include "chrome/browser/ui/yozora/browser_update.h"
 #include "chrome/browser/ui/yozora/window_layout.h"
@@ -84,26 +85,30 @@ struct Suggestion {
   std::string key;
 };
 
-// A row of the downloads in the sidebar: a file, or one on its way.
-struct FrameDownload {
+// An item of the Library notice: a new file or capture, or a download that
+// started, was blocked or failed.
+struct LibraryNews {
+  enum class Kind {
+    kStarted,
+    kDownload,
+    kCapture,
+    kBlocked,
+    kFailed,
+  };
+  Kind kind = Kind::kDownload;
+  // The file name of a download or capture image. For the other kinds, the GUID
+  // of the download.
   std::string id;
+  // The file name, or the title of the captured page.
   std::string name;
-  std::string note;
-  std::string group;
-  std::string icon;
-  double progress = -1;
-  bool blocked = false;
-};
-
-struct FrameDownloads {
-  bool open = false;
-  // The folder has been read, and macOS lets Yozora see it.
-  bool ready = false;
-  bool allowed = true;
-  // There are more files than these.
-  bool more = false;
-  std::vector<FrameDownload> running;
-  std::vector<FrameDownload> files;
+  // The name of the whiteboard a capture is on.
+  std::string place;
+  // A data: URL of the thumbnail or, unless `is_image`, of the Finder icon.
+  std::string picture;
+  bool is_image = false;
+  base::FilePath path;
+  // Whether a failed download can be resumed.
+  bool can_retry = false;
 };
 
 struct FrameNotice {
@@ -165,7 +170,13 @@ struct FrameState {
   std::string icon_space;
   bool capture = false;
   bool downloads = false;
-  FrameDownloads download_list;
+  // The items of the current Library notice: all of one kind, newest last.
+  // `news_id` is different for each notice.
+  std::vector<LibraryNews> news;
+  int news_id = 0;
+  bool news_leaving = false;
+  // The number of Library items that the user has not seen.
+  int unseen = 0;
   bool instant = false;
   bool extensions_open = false;
   bool panel_closed_by_window = false;

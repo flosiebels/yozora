@@ -20,6 +20,11 @@
 namespace yozora {
 namespace {
 
+// One opaque blue pixel.
+constexpr char kPixel[] =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAf"
+    "FcSJAAAADUlEQVR4nGPQCXvxHwAEhgJqxWnx4QAAAABJRU5ErkJggg==";
+
 FrameState Scene(std::string_view scene, int width, int height) {
   FrameState state;
   auto& m = state.metrics;
@@ -186,33 +191,43 @@ FrameState Scene(std::string_view scene, int width, int height) {
     state.extensions.push_back({"b", "Notes", "", true, false, false});
     state.extensions_open = scene == "extensions";
   }
-  if (scene == "extensions" || scene == "installed" ||
-      scene == "privatedownload") {
+  if (scene == "privatedownload" || scene.starts_with("library")) {
     state.downloads = true;
-    state.download_progress = 0.5;
+    if (scene == "privatedownload" || scene == "libraryloading")
+      state.download_progress = 0.5;
   }
-  if (scene == "files" || scene == "unseen" || scene == "nofiles") {
-    state.downloads = true;
-    auto& list = state.download_list;
-    list.open = list.ready = true;
-    list.allowed = scene != "unseen";
-    if (scene == "files") {
-      state.download_progress = 0.64;
-      list.running = {{"r", "Sequoia Installer.dmg", "64% · 269 of 420 MB", "",
-                       "file-icon/a.dmg", 0.64},
-                      {"b", "setup.exe", "Blocked. Click to review", "",
-                       "file-icon/b.exe", -1, true}};
-      for (int i = 0; i < 12; ++i) {
-        const auto name = "A rather long name for a file " +
-                          base::NumberToString(i) + ".pdf";
-        list.files.push_back({name, name, "14:32 · 2.4 MB",
-                              i < 2   ? "Today"
-                              : i < 4 ? "Yesterday"
-                                      : "December",
-                              "file-icon/" + base::NumberToString(i)});
-      }
-      list.more = true;
+  if (scene == "librarynew" || scene == "libraryloading")
+    state.unseen = 2;
+  if (scene.starts_with("librarytold")) {
+    using Kind = LibraryNews::Kind;
+    LibraryNews news{.id = "a", .name = "A rather long name for a file.tar.gz"};
+    if (scene == "librarytoldcapture") {
+      news = {.kind = Kind::kCapture,
+              .id = "a",
+              .name = "A page with a rather long title",
+              .place = "Untitled Whiteboard",
+              .is_image = true};
+    } else if (scene == "librarytoldstarted") {
+      news.kind = Kind::kStarted;
+    } else if (scene == "librarytoldblocked") {
+      news.kind = Kind::kBlocked;
+    } else if (scene == "librarytoldfailed") {
+      news.kind = Kind::kFailed;
+      news.can_retry = true;
     }
+    news.picture = kPixel;
+    state.news.push_back(std::move(news));
+    if (scene == "librarytoldmany") {
+      state.news.push_back({.id = "b", .name = "b.zip", .picture = kPixel});
+      state.news.push_back(
+          {.id = "c", .name = "c.jpg", .picture = kPixel, .is_image = true});
+    }
+    state.news_id = 1;
+    state.news_leaving = scene == "librarytoldleaving";
+    state.unseen = 1;
+    m.news = true;
+    m.compact = scene.starts_with("librarytoldfloating");
+    m.sidebar_right = scene == "librarytoldfloatingright";
   }
   if (scene == "folder" || scene == "closed") {
     auto& pins = state.spaces.front().pinned;
@@ -268,10 +283,7 @@ FrameState Scene(std::string_view scene, int width, int height) {
     }
   }
   if (scene == "icons") {
-    // One opaque blue pixel for both the icon and the tile background.
-    constexpr char kPixel[] =
-        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAf"
-        "FcSJAAAADUlEQVR4nGPQCXvxHwAEhgJqxWnx4QAAAABJRU5ErkJggg==";
+    // For both the icon and the tile background.
     a.icon = kPixel;
     state.tabs["t_f0"].icon = kPixel;
     state.tabs["t_f0"].muted = true;
@@ -315,40 +327,82 @@ int main(int argc, char** argv) {
                     width > 16384 || height < 240 || height > 16384))
     return 1;
   base::DictValue output;
-  for (std::string_view name : {"default",        "tabs",
-                                "private",        "little",
-                                "split",          "loading",
-                                "fullscreen",     "work",
-                                "floating",       "peek",
-                                "newtab",         "quit",
-                                "find",           "toast",
-                                "spaceicon",      "extensions",
-                                "installed",      "notice",
-                                "folder",         "closed",
-                                "edit",           "busy",
-                                "capture",        "splitcommand",
-                                "detached",       "hovered",
-                                "privatefield",   "littlefield",
-                                "address",        "results",
+  for (std::string_view name : {"default",
+                                "tabs",
+                                "private",
+                                "little",
+                                "split",
+                                "loading",
+                                "fullscreen",
+                                "work",
+                                "floating",
+                                "peek",
+                                "newtab",
+                                "quit",
+                                "find",
+                                "toast",
+                                "spaceicon",
+                                "extensions",
+                                "installed",
+                                "notice",
+                                "folder",
+                                "closed",
+                                "edit",
+                                "busy",
+                                "capture",
+                                "splitcommand",
+                                "detached",
+                                "hovered",
+                                "privatefield",
+                                "littlefield",
+                                "address",
+                                "results",
                                 "pages",
-                                "media",          "paused",
-                                "combined",       "edge",
-                                "emptycompact",   "narrow",
-                                "wide",           "second",
-                                "icons",          "fresh",
-                                "aging",          "stale",
-                                "update",         "downloading",
-                                "unpacking",      "preparing",
-                                "ready",          "floatingupdate",
-                                "littleorigin",   "littleempty",
-                                "privatepath",    "privateempty",
-                                "privateopening", "privatedownload",
-                                "privatesplit",   "compact",
-                                "installing",     "checking",
-                                "current",        "failed",
-                                "uncheckable",    "right",
-                                "rightfloating",  "files",
-                                "unseen",         "nofiles"}) {
+                                "media",
+                                "paused",
+                                "combined",
+                                "edge",
+                                "emptycompact",
+                                "narrow",
+                                "wide",
+                                "second",
+                                "icons",
+                                "fresh",
+                                "aging",
+                                "stale",
+                                "update",
+                                "downloading",
+                                "unpacking",
+                                "preparing",
+                                "ready",
+                                "floatingupdate",
+                                "littleorigin",
+                                "littleempty",
+                                "privatepath",
+                                "privateempty",
+                                "privateopening",
+                                "privatedownload",
+                                "privatesplit",
+                                "compact",
+                                "installing",
+                                "checking",
+                                "current",
+                                "failed",
+                                "uncheckable",
+                                "right",
+                                "rightfloating",
+                                "library",
+                                "librarynew",
+                                "libraryloading",
+                                "librarytold",
+                                "librarytoldmany",
+                                "librarytoldcapture",
+                                "librarytoldblocked",
+                                "librarytoldfailed",
+                                "librarytoldsaved",
+                                "librarytoldleaving",
+                                "librarytoldfloating",
+                                "librarytoldfloatingright"}) {
     auto state = yozora::Scene(name, width, height);
     const yozora::WindowLayout layout(state.metrics);
     auto* entry = output.EnsureDict(name);

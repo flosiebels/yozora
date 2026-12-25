@@ -5,10 +5,52 @@
    }
  #endif
 -  ShowSingletonTabOverwritingNTP(browser, GURL(kChromeUIDownloadsURL));
-+  // Yozora's page of the Downloads folder. Chromium's own is still at its
++  // Yozora's own list of downloads. Chromium's page is still at its
 +  // address, for the downloads it blocked.
 +  ShowSingletonTabOverwritingNTP(
 +      browser, GURL("chrome://yozora-shell/tab.html?page=downloads"));
  }
  
  void ShowExtensions(BrowserWindowInterface* browser,
+--- a/chrome/browser/ui/views/download/BUILD.gn
++++ b/chrome/browser/ui/views/download/BUILD.gn
+@@ -96,6 +96,7 @@ source_set("download") {
+       "//chrome/browser/ui/tabs:tab_strip",
+       "//chrome/browser/ui/views/controls",
+       "//chrome/browser/ui/views/toolbar",
++      "//chrome/browser/ui/webui/yozora",
+       "//components/autofill/content/browser",
+       "//components/constrained_window",
+       "//components/feature_engagement/public:feature_constants",
+--- a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.cc
++++ b/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.cc
+@@ -39,6 +39,7 @@ DEFINE_USER_DATA(DownloadToolbarUIController);
+ #include "chrome/browser/ui/views/toolbar/download_button.h"
+ #include "chrome/browser/ui/views/toolbar/pinned_toolbar_actions.h"
+ #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
++#include "chrome/browser/ui/webui/yozora/window_controller.h"
+ #include "chrome/grit/generated_resources.h"
+ #include "components/autofill/content/browser/content_autofill_client.h"
+ #include "components/autofill/core/browser/suggestions/suggestion_hiding_reason.h"
+@@ -288,6 +289,10 @@ void DownloadToolbarUIController::ShowDetails() {
+   if (bubble_delegate_ || pending_bubble_) {
+     return;
+   }
++  // Yozora: this window shows download notices at its Library button.
++  if (yozora::WindowController::TellsOfDownloads(browser_view_->browser())) {
++    return;
++  }
+   base::TimeDelta delay = GetAutoCloseDelay();
+   if (use_auto_close_bubble_timer_ && !delay.is_max()) {
+     auto_close_bubble_timer_.Start(
+@@ -505,6 +510,10 @@ void DownloadToolbarUIController::ShowPendingDownloadStartedAnimation() {
+   if (!gfx::Animation::ShouldRenderRichAnimation()) {
+     return;
+   }
++  // Yozora: the arrow animation points to the bubble, which is not shown.
++  if (yozora::WindowController::TellsOfDownloads(browser_view_->browser())) {
++    return;
++  }
+   tabs::TabInterface* const tab =
+       browser_view_->browser()->GetActiveTabInterface();
+   content::WebContents* const web_contents = tab ? tab->GetContents() : nullptr;

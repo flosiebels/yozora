@@ -24,6 +24,8 @@ export const RELEASES: Release[] = [
     version: '0.2.4',
     date: '',
     changes: [
+      text('Library: your downloads, whiteboards, captures and archived tabs in one place'),
+      text('A notice when a download is added to the Library'),
       text('Whiteboards: smoother pen'),
       text('Whiteboards: text inside shapes'),
       text('Whiteboards: arrows stay attached to what they point at'),

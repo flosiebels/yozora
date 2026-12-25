@@ -326,5 +326,15 @@ void AddOverlay(Control& root,
         .Key(NumberToString(s.toast_id))
         .Text(s.toast);
   }
+  if (!layout.news.IsEmpty()) {
+    AddLibraryNews(stage.Add("library-told")
+                       .Attr("aria-live", "polite")
+                       .Attr("aria-atomic", "true")
+                       .Flag("data-right", layout.right)
+                       .Flag("data-below", !layout.notices.IsEmpty() ||
+                                               !layout.find.IsEmpty())
+                       .Bounds(layout.news),
+                   s, /*docked=*/false);
+  }
 }
 }  // namespace yozora

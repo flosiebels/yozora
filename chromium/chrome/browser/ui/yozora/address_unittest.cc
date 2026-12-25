@@ -70,6 +70,23 @@ TEST(Address, KeepsBoardUrlsShort) {
   EXPECT_EQ(EditUrl(changelog), "yozora://changelog");
 }
 
+TEST(Address, DownloadsAndArchiveOpenInTheLibrary) {
+  url::ScopedSchemeRegistryForTests schemes;
+  url::AddStandardScheme("chrome", url::SCHEME_WITH_HOST);
+  const std::string own = "chrome://yozora-shell/tab.html?page=";
+  const GURL library(own + "library");
+  EXPECT_EQ(ParseAddress("yozora://library").url, library);
+  for (const std::string part : {"downloads", "archive"}) {
+    const auto url = ParseAddress("yozora://" + part).url;
+    EXPECT_EQ(url.spec(), own + "library#" + part);
+    EXPECT_TRUE(IsSamePage(url, library));
+    EXPECT_EQ(SidebarAddress(url), "Library");
+    EXPECT_EQ(EditUrl(url), "yozora://library");
+  }
+  // The downloads page of private windows, which have no Library.
+  EXPECT_EQ(SidebarAddress(GURL(own + "downloads")), "Downloads");
+}
+
 TEST(Address, KnowsTheSameBuiltInPageInAllItsParts) {
   url::ScopedSchemeRegistryForTests schemes;
   url::AddStandardScheme("chrome", url::SCHEME_WITH_HOST);
@@ -165,11 +182,14 @@ TEST(Address, FindsBuiltInPages) {
   EXPECT_EQ(first({"c"}), "");
   EXPECT_EQ(first({"changelog", "react"}), "");
   EXPECT_EQ(first({}), "");
-  // Each one opens, and has the address it is shown with.
+  EXPECT_EQ(first({"library"}), "yozora://library");
+  EXPECT_EQ(first({"downloads"}), "yozora://downloads");
+  // Every page opens and shows its own address, or the Library's if it is a
+  // section of it.
   for (const auto& page : MatchingPages({"show"})) {
     const auto url = ParseAddress(page.address).url;
     EXPECT_TRUE(url.SchemeIs("chrome")) << page.address;
-    EXPECT_EQ(EditUrl(url), page.address);
+    EXPECT_EQ(EditUrl(url), url.has_ref() ? "yozora://library" : page.address);
   }
 }
 }  // namespace

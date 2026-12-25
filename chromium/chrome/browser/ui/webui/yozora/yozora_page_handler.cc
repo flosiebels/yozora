@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/base64.h"
+#include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
@@ -29,6 +30,7 @@
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/browser/ui/webui/yozora/window_controller.h"
 #include "chrome/browser/ui/webui/yozora/yozora_downloads.h"
+#include "chrome/browser/ui/webui/yozora/yozora_library.h"
 #include "chrome/browser/ui/webui/yozora/yozora_profiles.h"
 #include "chrome/browser/ui/webui/yozora/yozora_version.h"
 #include "chrome/browser/ui/webui/yozora/yozora_whiteboards.h"
@@ -95,7 +97,8 @@ Shortcut MakeShortcut(const mojom::BookmarkEntry& entry) {
   return item;
 }
 
-// Decodes on the file sequence because large pictures would block the UI thread.
+// Decodes on the file sequence because large pictures would block the UI
+// thread.
 bool WriteDecodedImage(const base::FilePath& dir,
                        const std::string& id,
                        const std::string& name,
@@ -280,8 +283,8 @@ void PageHandler::WriteWhiteboardImage(const std::string& id,
                                        const std::string& png,
                                        WriteWhiteboardImageCallback callback) {
   ChangeWhiteboards(profile_,
-                    base::BindOnce(&WriteDecodedImage,
-                                   WhiteboardsDir(profile_), id, name, png),
+                    base::BindOnce(&WriteDecodedImage, WhiteboardsDir(profile_),
+                                   id, name, png),
                     std::move(callback));
 }
 
@@ -307,9 +310,9 @@ void PageHandler::WatchDownloads(
   downloads_client_.Bind(std::move(client));
   // `downloads_` belongs to this handler, and calls nobody once it is gone.
   downloads_ = std::make_unique<Downloads>(
-      profile_, base::BindRepeating(&PageHandler::SendDownloads,
-                                    base::Unretained(this)));
-  downloads_->Show(true);
+      profile_,
+      base::BindRepeating(&PageHandler::SendDownloads, base::Unretained(this)));
+  downloads_->Show();
 }
 
 void PageHandler::SendDownloads() {
@@ -317,16 +320,16 @@ void PageHandler::SendDownloads() {
     return;
   }
   auto state = mojom::DownloadsState::New();
-  state->allowed = downloads_->allowed();
   for (auto& file : downloads_->Files()) {
     state->files.push_back(mojom::DownloadedFile::New(
-        std::move(file.name), std::move(file.size), std::move(file.when),
-        std::move(file.group), std::move(file.icon)));
+        std::move(file.id), std::move(file.name), std::move(file.size),
+        std::move(file.when), std::move(file.group), std::move(file.icon),
+        file.missing));
   }
   for (auto& file : downloads_->InProgress()) {
     state->running.push_back(mojom::RunningDownload::New(
         std::move(file.id), std::move(file.name), std::move(file.note),
-        std::move(file.icon), file.progress, file.blocked));
+        std::move(file.icon), file.progress, file.blocked, file.failed));
   }
   downloads_client_->Update(std::move(state));
 }
@@ -338,14 +341,60 @@ void PageHandler::ActOnDownload(const std::string& action,
     std::move(callback).Run(false);
     return;
   }
-  downloads_->Act(action, id,
-                  mojo::WrapCallbackWithDefaultInvokeIfNotRun(
-                      std::move(callback), false));
+  downloads_->Act(
+      action, id,
+      mojo::WrapCallbackWithDefaultInvokeIfNotRun(std::move(callback), false));
 }
 
 void PageHandler::RefreshDownloads() {
   if (downloads_) {
     downloads_->Refresh();
+  }
+}
+
+void PageHandler::OpenWhiteboard(const std::string& id) {
+  if (auto* workspace = GetWorkspace(); workspace && IsWhiteboardId(id)) {
+    workspace->OpenWhiteboard(id);
+  }
+}
+
+void PageHandler::GetCaptureTimes(GetCaptureTimesCallback callback) {
+  Profile* const profile = profile_.get();
+  if (profile->IsOffTheRecord()) {
+    std::move(callback).Run({});
+    return;
+  }
+  WhiteboardFiles()->PostTaskAndReplyWithResult(
+      FROM_HERE, base::BindOnce(&WhiteboardImageTimes, WhiteboardsDir(profile)),
+      mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+          std::move(callback), base::flat_map<std::string, double>()));
+}
+
+void PageHandler::WatchLibrary(
+    mojo::PendingRemote<mojom::LibraryClient> client) {
+  Library* const library = Library::Of(profile_);
+  if (!library) {
+    return;
+  }
+  library_client_.reset();
+  library_client_.Bind(std::move(client));
+  library_changed_ = library->Observe(
+      base::BindRepeating(&PageHandler::SendLibrary, base::Unretained(this)));
+  SendLibrary();
+}
+
+void PageHandler::SendLibrary() {
+  const Library* const library = Library::Of(profile_);
+  library_client_->Added(library->downloads(), library->captures());
+  // The list of downloads includes failed ones, which the Library tracks.
+  if (downloads_) {
+    SendDownloads();
+  }
+}
+
+void PageHandler::LookedAt(const std::vector<std::string>& names) {
+  if (Library* const library = Library::Of(profile_)) {
+    library->LookedAt(names);
   }
 }
 

@@ -458,8 +458,9 @@ TEST(WindowFrameTest, UpdateCardAnswersACheck) {
   EXPECT_TRUE(current.contains("Yozora 0.2.2"));
   EXPECT_FALSE(current.contains("progressbar"));
   EXPECT_FALSE(current.contains("update-cue"));
-  const auto offline = render(
-      {.stage = Stage::kFailed, .problem = "You are offline.", .can_act = true});
+  const auto offline = render({.stage = Stage::kFailed,
+                               .problem = "You are offline.",
+                               .can_act = true});
   EXPECT_TRUE(offline.contains("Couldn’t check"));
   EXPECT_TRUE(offline.contains("Click to try again"));
   EXPECT_TRUE(offline.contains("You are offline."));
@@ -548,39 +549,137 @@ TEST(WindowFrameTest, ClearTooltipSaysWhetherTheCurrentTabStays) {
   EXPECT_TRUE(says("Close all unpinned tabs"));
 }
 
-TEST(WindowLayoutTest, DownloadsShowTheFolderInTheSidebar) {
+std::string Painted(Surface surface, const FrameState& state) {
+  return base::WriteJson(
+             PaintWindow(surface, state, WindowLayout(state.metrics)))
+      .value_or("");
+}
+
+FrameState WithLibrary() {
   FrameState s;
   s.metrics.width = 1200;
   s.metrics.height = 800;
   s.downloads = true;
-  auto render = [&s] {
-    return base::WriteJson(PaintWindow(Surface::kFrame, s,
-                                       WindowLayout(s.metrics)))
-        .value_or("");
+  return s;
+}
+
+TEST(WindowLayoutTest, LibraryButtonShowsUnseenItems) {
+  auto s = WithLibrary();
+  auto painted = Painted(Surface::kFrame, s);
+  EXPECT_TRUE(painted.contains("library-button"));
+  EXPECT_FALSE(painted.contains("library-dot"));
+  EXPECT_FALSE(painted.contains("downloads-ring"));
+  s.unseen = 2;
+  painted = Painted(Surface::kFrame, s);
+  EXPECT_TRUE(painted.contains("library-dot"));
+  EXPECT_TRUE(painted.contains("Library, 2 new"));
+  s.download_progress = 0.64;
+  painted = Painted(Surface::kFrame, s);
+  EXPECT_TRUE(painted.contains("downloads-ring"));
+  EXPECT_TRUE(painted.contains("library-dot"));
+  EXPECT_TRUE(painted.contains("Library, 64% downloaded"));
+  // The dot appears once the notice is gone.
+  s.news = {{.id = "a.pdf", .name = "a.pdf"}};
+  EXPECT_FALSE(Painted(Surface::kFrame, s).contains("library-dot"));
+  // A private window has no Library.
+  s.news.clear();
+  s.metrics.kind = WindowKind::kPrivate;
+  painted = Painted(Surface::kFrame, s);
+  EXPECT_TRUE(painted.contains("downloads-button"));
+  EXPECT_FALSE(painted.contains("library"));
+}
+
+TEST(WindowLayoutTest, LibraryNoticeShowsTheStateOfADownload) {
+  using Kind = LibraryNews::Kind;
+  auto s = WithLibrary();
+  EXPECT_FALSE(Painted(Surface::kFrame, s).contains("library-news"));
+  s.news = {{.id = "a.tar.gz", .name = "a.tar.gz", .place = "Notes"}};
+  const auto told = [&](Kind kind) {
+    s.news.front().kind = kind;
+    return Painted(Surface::kFrame, s);
   };
-  EXPECT_FALSE(render().contains("downloads-card"));
-  auto& list = s.download_list;
-  list.open = true;
-  // Says nothing about the folder before it has been read.
-  EXPECT_TRUE(render().contains("downloads-card"));
-  EXPECT_FALSE(render().contains("No downloads."));
-  list.ready = true;
-  EXPECT_TRUE(render().contains("No downloads."));
-  list.files = {{"a.tar.gz", "a.tar.gz", "14:32 · 2 MB", "Today", "file-icon/a"}};
-  list.running = {{"r", "b.dmg", "1 MB", "", "file-icon/b"}};
-  const auto files = render();
-  EXPECT_FALSE(files.contains("No downloads."));
-  EXPECT_TRUE(files.contains("download-open"));
-  EXPECT_TRUE(files.contains("\"a.tar\""));
-  EXPECT_TRUE(files.contains("\".gz\""));
-  // What is still arriving can be cancelled, not opened.
-  EXPECT_TRUE(files.contains("download-cancel"));
-  EXPECT_FALSE(files.contains("review-download"));
-  list.running.front().blocked = true;
-  EXPECT_TRUE(render().contains("review-download"));
-  list.allowed = false;
-  EXPECT_TRUE(render().contains("download-access"));
-  EXPECT_FALSE(render().contains("download-open"));
+  auto painted = told(Kind::kDownload);
+  EXPECT_TRUE(painted.contains("Added to Library"));
+  EXPECT_TRUE(painted.contains("Open in the Library"));
+  EXPECT_TRUE(painted.contains("library-show"));
+  EXPECT_TRUE(painted.contains("\"Arrived\""));
+  EXPECT_TRUE(painted.contains("library-news-pointer"));
+  // The file extension is a separate element, which is never truncated.
+  EXPECT_TRUE(painted.contains("\"a.tar\""));
+  EXPECT_TRUE(painted.contains("\".gz\""));
+  painted = told(Kind::kStarted);
+  EXPECT_TRUE(painted.contains("Downloading…"));
+  EXPECT_TRUE(painted.contains("\"Arrived\""));
+  EXPECT_FALSE(painted.contains("library-show"));
+  painted = told(Kind::kCapture);
+  EXPECT_TRUE(painted.contains("Added to “Notes”"));
+  EXPECT_TRUE(painted.contains("\"a.tar.gz\""));
+  EXPECT_FALSE(painted.contains("\"Arrived\""));
+  EXPECT_FALSE(painted.contains("library-show"));
+  painted = told(Kind::kBlocked);
+  EXPECT_TRUE(painted.contains("Blocked. Click to review"));
+  EXPECT_FALSE(painted.contains("\"Arrived\""));
+  EXPECT_FALSE(painted.contains("library-show"));
+  EXPECT_FALSE(told(Kind::kFailed).contains("Click to try again"));
+  s.news.front().can_retry = true;
+  EXPECT_TRUE(told(Kind::kFailed).contains("Failed. Click to try again"));
+
+  // With several files, the notice shows the pictures of the newest two.
+  s.news = {{.id = "a", .name = "a", .picture = "data:a"},
+            {.id = "b", .name = "b", .picture = "data:b"},
+            {.id = "c", .name = "c", .picture = "data:c"}};
+  painted = Painted(Surface::kFrame, s);
+  EXPECT_TRUE(painted.contains("3 files"));
+  EXPECT_FALSE(painted.contains("data:a"));
+  EXPECT_TRUE(painted.contains("data:b"));
+  EXPECT_TRUE(painted.contains("data:c"));
+  EXPECT_FALSE(painted.contains("data-leaving"));
+  s.news_leaving = true;
+  EXPECT_TRUE(Painted(Surface::kFrame, s).contains("data-leaving"));
+}
+
+TEST(WindowLayoutTest, LibraryNoticeFloatsWhileTheSidebarIsHidden) {
+  auto s = WithLibrary();
+  s.news = {{.id = "a.pdf", .name = "a.pdf"}};
+  auto& m = s.metrics;
+  m.news = true;
+  EXPECT_TRUE(WindowLayout(m).news.IsEmpty());
+  EXPECT_FALSE(Painted(Surface::kOverlay, s).contains("library-news"));
+  m.compact = true;
+  const WindowLayout left(m);
+  EXPECT_EQ(left.news.ToString(), gfx::Rect(20, 717, 214, 63).ToString());
+  EXPECT_TRUE(left.overlay.Contains(left.news));
+  const auto painted = Painted(Surface::kOverlay, s);
+  EXPECT_TRUE(painted.contains("library-news"));
+  EXPECT_FALSE(painted.contains("library-news-pointer"));
+  EXPECT_FALSE(painted.contains("data-below"));
+  // The notice is docked in the floating sidebar while that is open.
+  m.floating = true;
+  EXPECT_TRUE(WindowLayout(m).news.IsEmpty());
+  EXPECT_TRUE(Painted(Surface::kOverlay, s).contains("library-news-pointer"));
+  m.floating = false;
+  m.sidebar_right = true;
+  EXPECT_EQ(WindowLayout(m).news.ToString(),
+            gfx::Rect(966, 717, 214, 63).ToString());
+  m.sidebar_right = false;
+
+  // The overlay is a single rectangle that blocks clicks on the page.
+  m.find = true;
+  const WindowLayout searching(m);
+  EXPECT_EQ(searching.news.ToString(), gfx::Rect(966, 74, 214, 63).ToString());
+  EXPECT_TRUE(Painted(Surface::kOverlay, s).contains("data-below"));
+  EXPECT_LT(searching.overlay.height(), 200);
+  m.toast = true;
+  const WindowLayout busy(m);
+  EXPECT_GE(busy.news.y(), busy.toasts.bottom());
+  EXPECT_LT(busy.overlay.height(), 260);
+  m.find = false;
+  m.width = 500;
+  const WindowLayout narrow(m);
+  EXPECT_FALSE(narrow.news.Intersects(narrow.toasts));
+  m.toast = false;
+  m.page_fullscreen = true;
+  EXPECT_TRUE(WindowLayout(m).news.IsEmpty());
 }
 }  // namespace
 }  // namespace yozora

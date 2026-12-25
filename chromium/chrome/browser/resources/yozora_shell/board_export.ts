@@ -23,13 +23,14 @@ export async function pictureAt(address: string): Promise<HTMLImageElement | nul
 }
 
 /** A picture the browser serves, as a `data:` address that a file can hold. */
-async function pictureData(address: string): Promise<string | null> {
+async function pictureData(address: string, longest = Infinity): Promise<string | null> {
   const image = await pictureAt(address);
   if (!image) return null;
   const canvas = document.createElement('canvas');
-  canvas.width = image.naturalWidth;
-  canvas.height = image.naturalHeight;
-  canvas.getContext('2d')?.drawImage(image, 0, 0);
+  const scale = Math.min(1, longest / Math.max(image.naturalWidth, image.naturalHeight));
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height);
   return canvas.toDataURL('image/png');
 }
 
@@ -73,16 +74,21 @@ export interface Picture {
   height: number;
 }
 
-/** The picture of some items of a board; `null` when there is nothing to draw. */
+/**
+ * The picture of some items of a board; `null` when there is nothing to draw.
+ * `longest` limits the longer side of embedded captures, in pixels: thumbnails
+ * do not need them in full size.
+ */
 export async function pictureOf(
   boardId: string,
   items: readonly BoardItem[],
   look: SvgLook,
+  longest?: number,
 ): Promise<Picture | null> {
   const images: Record<string, string> = {};
   for (const item of items) {
     if (item.kind !== 'capture' || images[item.image]) continue;
-    const data = await pictureData(imageAddress(boardId, item));
+    const data = await pictureData(imageAddress(boardId, item), longest);
     if (data) images[item.image] = data;
   }
   return boardSvg(items, { look, images, wrap: linesOf, room: roomOf });

@@ -958,207 +958,6 @@
   opacity: 0.7;
 }
 
-/* Downloads: what is in the folder, above the button that opens it. A row is
-   cut at the end of a long list, to show that there is more. */
-.downloads-card {
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  max-height: min(452px, 60vh);
-  margin: 2px 2px 6px;
-  overflow: hidden;
-  background: var(--yz-selected);
-  box-shadow: var(--yz-selected-shadow);
-}
-
-.downloads-header {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  height: 38px;
-  padding: 0 5px 0 11px;
-}
-
-.downloads-header h2 {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.downloads-header .icon-button svg {
-  width: 15px;
-  height: 15px;
-}
-
-.downloads-list {
-  min-height: 0;
-  padding: 0 4px 4px;
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-
-.downloads-title {
-  margin: 0;
-  padding: 7px 7px 4px;
-  color: var(--yz-text-muted);
-  font-size: 11.5px;
-  font-weight: 600;
-}
-
-.downloads-row {
-  display: flex;
-  align-items: center;
-  height: 44px;
-  border-radius: 10px;
-}
-
-.downloads-row:hover,
-.downloads-row:has(:focus-visible) {
-  background: var(--yz-hover);
-}
-
-.downloads-open {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-  height: 100%;
-  padding: 0 7px 0 5px;
-  border-radius: inherit;
-  color: inherit;
-  text-align: left;
-}
-
-.downloads-icon {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-}
-
-.downloads-icon > * {
-  width: 100%;
-  height: 100%;
-}
-
-.downloads-copy {
-  flex: 1;
-  min-width: 0;
-  font-size: 13px;
-  line-height: 16px;
-}
-
-/* The two parts are kept apart, so that no character in a name can make it
-   look as if it had another ending. */
-.downloads-name {
-  display: flex;
-  white-space: pre;
-}
-
-.downloads-name > span {
-  flex-shrink: 0;
-  unicode-bidi: isolate;
-}
-
-.downloads-name > span:first-child {
-  flex-shrink: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.downloads-note {
-  display: block;
-  overflow: hidden;
-  color: var(--yz-text-muted);
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
-  line-height: 15px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.downloads-bar {
-  display: block;
-  height: 3px;
-  margin: 4px 0 1px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: var(--yz-element);
-}
-
-.downloads-bar > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--yz-accent);
-}
-
-/* Out of the way of the name until the row is pointed at. It keeps its place
-   in the order of the keyboard. */
-.downloads-act {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 0;
-  height: 28px;
-  overflow: hidden;
-  border-radius: var(--yz-radius-control);
-  color: inherit;
-  opacity: 0;
-}
-
-.downloads-row:hover .downloads-act,
-.downloads-row:has(:focus-visible) .downloads-act {
-  width: 28px;
-  margin-right: 4px;
-  opacity: 1;
-}
-
-.downloads-act:hover {
-  background: var(--yz-active);
-}
-
-.downloads-act svg {
-  width: 15px;
-  height: 15px;
-  stroke-width: 1.8;
-  opacity: 0.8;
-}
-
-.downloads-empty {
-  padding: 4px 7px 8px;
-  color: var(--yz-text-muted);
-}
-
-.downloads-empty p {
-  margin: 0;
-  line-height: 1.45;
-}
-
-.downloads-access {
-  width: 100%;
-  min-height: 30px;
-  margin-top: 10px;
-  padding: 6px 4px;
-  border-radius: var(--yz-radius-control);
-  background: var(--yz-element);
-  color: var(--yz-text);
-  font-size: 12.5px;
-  font-weight: 500;
-  text-align: center;
-}
-
-.downloads-access:hover {
-  background: var(--yz-element-hover);
-}
-
 /* DownloadsButton */
 .downloads-button {
   position: relative;
@@ -1172,10 +971,6 @@
 
 .downloads-button:hover {
   background: var(--yz-hover);
-}
-
-.downloads-button[data-open] {
-  background: var(--yz-active);
 }
 
 .downloads-button > svg:last-child {
@@ -1208,6 +1003,346 @@
   stroke: var(--yz-accent);
   stroke-linecap: round;
   transition: stroke-dashoffset 0.3s linear;
+}
+
+/* Library */
+.library-button[data-running] > svg:last-child {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.2;
+}
+
+/* Shown while the Library has unseen items. */
+.library-dot {
+  position: absolute;
+  z-index: 1;
+  top: 3px;
+  right: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--yz-accent);
+}
+
+/* Cut a gap for the dot. The mask is rotated by -90deg with the ring. */
+.downloads-ring:has(+ .library-dot) {
+  mask: radial-gradient(circle 6px at 23px 22px, transparent 94%, black);
+}
+
+/* The space for the notice, which is aligned to its bottom edge. */
+.library-told {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  justify-content: flex-end;
+}
+
+/* The Library notice. It scales out of the Library button and back into it. */
+.library-news {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 4px;
+  isolation: isolate;
+  transform-origin: 0 100%;
+}
+
+.library-told[data-right] .library-news {
+  transform-origin: 100% 100%;
+}
+
+.library-news[data-docked] {
+  margin: 2px 2px 8px;
+  /* The center of the button's icon. */
+  transform-origin: 13px calc(100% + 23px);
+}
+
+.library-news-card,
+.library-news[data-docked] .library-news-card::before {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--yz-radius);
+  corner-shape: var(--yz-squircle);
+}
+
+.library-news-card {
+  z-index: -1;
+  background: light-dark(#fff, #2f3034);
+  box-shadow:
+    0 0 0 0.5px light-dark(rgb(0 0 0 / 12%), rgb(255 255 255 / 14%)),
+    0 6px 20px rgb(0 0 0 / 22%);
+}
+
+/* In the sidebar the card has the translucent background of a selected tab.
+   Card and arrow are painted opaque, and the mask then applies the opacity to
+   both, so that their overlap is not visible. */
+.library-news[data-docked] .library-news-card {
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 0.8px 0.75px light-dark(rgb(0 0 0 / 19%), rgb(0 0 0 / 22%)));
+  mask: linear-gradient(var(--yz-selected) 0 0) no-clip;
+}
+
+.library-news[data-docked] .library-news-card::before {
+  content: '';
+  background: rgb(from var(--yz-selected) r g b / 1);
+}
+
+.library-news-pointer {
+  position: absolute;
+  bottom: -7px;
+  left: 0;
+  width: 24px;
+  height: 14px;
+  color: rgb(from var(--yz-selected) r g b / 1);
+}
+
+.library-news-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+  gap: min(10px, 5%);
+  min-width: 0;
+  padding: 4px 6px 4px 4px;
+  border-radius: 10px;
+  text-align: left;
+}
+
+.library-news-open:hover {
+  background: var(--yz-hover);
+}
+
+.library-news-pictures {
+  position: relative;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+}
+
+/* Finder icons have a margin of their own. Thumbnails fill the box. */
+.library-news-picture {
+  position: absolute;
+  inset: 1px;
+  width: 34px;
+  height: 34px;
+  stroke-width: 1.4;
+}
+
+.library-news-picture[data-image] {
+  inset: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 7px;
+  outline: 1px solid var(--yz-element-hover);
+  outline-offset: -1px;
+  object-fit: cover;
+}
+
+/* Several files: the newest at the top right, behind the second newest. */
+.library-news-pictures[data-several] > .library-news-picture {
+  inset: auto auto 0 0;
+  width: 27px;
+  height: 27px;
+  border-radius: 6px;
+}
+
+/* The badge: an arrow for a download, an exclamation mark for a problem. */
+.library-news-mark {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--yz-accent);
+  color: white;
+}
+
+.library-news-mark[data-warns] {
+  background: light-dark(#b45309, #fbbf24);
+  color: light-dark(white, #241700);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* Cut a transparent gap around the badge and around the front picture. */
+.library-news-pictures:has(> .library-news-mark) > .library-news-picture {
+  mask: radial-gradient(circle 10px at calc(100% - 4px) calc(100% - 4px), transparent 97%, black);
+}
+
+.library-news-pictures:has(> .library-news-mark) > .library-news-picture[data-image] {
+  mask-image: radial-gradient(circle 10px at calc(100% - 5px) calc(100% - 5px), transparent 97%, black);
+}
+
+.library-news-pictures[data-several] > .library-news-picture,
+.library-news-pictures[data-several] > .library-news-picture[data-image] {
+  mask-image: radial-gradient(circle 10px at 31px 22px, transparent 97%, black);
+}
+
+.library-news-pictures[data-several] > .library-news-picture + .library-news-picture {
+  inset: 0 0 auto auto;
+  mask-image:
+    radial-gradient(circle 10px at 22px 31px, transparent 97%, black),
+    url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="27" height="27"><path d="M0 0h27v27h-7V15a8 8 0 0 0-8-8H0z"/></svg>');
+  mask-composite: intersect;
+}
+
+.library-news-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.library-news-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 17px;
+}
+
+/* The two parts are kept apart, so that no character in a name can make it
+   look as if it had another ending. */
+.library-news-file {
+  display: flex;
+  white-space: pre;
+}
+
+.library-news-file > span {
+  flex-shrink: 0;
+  unicode-bidi: isolate;
+}
+
+.library-news-file > span:first-child {
+  flex-shrink: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Usually one line. Longer translations and narrow sidebars need more. */
+.library-news-note {
+  display: -webkit-box;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--yz-text) 80%, transparent);
+  font-size: 11.5px;
+  line-height: 15px;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.library-news[data-docked] .library-news-note {
+  -webkit-line-clamp: 3;
+}
+
+.library-news-show {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 0;
+  height: 28px;
+  overflow: hidden;
+  border-radius: var(--yz-radius-control);
+  opacity: 0;
+}
+
+.library-news:hover .library-news-show,
+.library-news:has(:focus-visible) .library-news-show {
+  width: 28px;
+  opacity: 0.8;
+}
+
+/* Only the name gets shorter for the button. The note keeps its width and fades
+   out under the button, so that its line breaks stay the same. */
+.library-news:is(:hover, :has(:focus-visible)):has(.library-news-show) .library-news-note {
+  margin-right: -28px;
+  mask-image: linear-gradient(to left, transparent 28px, black calc(28px + 1.2em));
+}
+
+.library-news-show:hover {
+  background: var(--yz-active);
+}
+
+.library-news-show svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.8;
+}
+
+/* Transitions, so that a notice that is called back while leaving reverses from
+   its current size. */
+@media (prefers-reduced-motion: no-preference) {
+  .library-button > svg:last-child {
+    transition:
+      width var(--yz-medium) ease,
+      height var(--yz-medium) ease;
+  }
+
+  .library-told {
+    interpolate-size: allow-keywords;
+    transition: height 0.24s var(--yz-spring);
+  }
+
+  .library-told:not(:has(> .library-news:not([data-leaving]))) {
+    height: 0;
+    transition: height 0.15s ease-in-out;
+  }
+
+  /* Clicks in the first 0.2s were aimed at what was there before. This has to
+     end before the motion does, or a resting pointer does not count as hovering. */
+  .library-news {
+    transition:
+      scale 0.24s var(--yz-spring),
+      opacity 0.1s var(--yz-ease),
+      pointer-events 0s 0.2s allow-discrete;
+  }
+
+  .library-news[data-leaving] {
+    opacity: 0;
+    scale: 0.08;
+    transition:
+      scale 0.15s ease-in,
+      opacity 0.04s 0.11s linear;
+  }
+
+  .library-dot {
+    transition: scale 0.24s var(--yz-spring);
+  }
+
+  .library-dot[data-leaving] {
+    scale: 0;
+    transition: scale var(--yz-fast) ease-in;
+  }
+
+  /* The icon pulses once when the dot appears. */
+  .library-button:has(.library-dot[data-arriving]) > svg:last-child {
+    animation: library-nod 0.24s ease-out;
+  }
+
+  @starting-style {
+    .library-news:is([data-arriving], :not([data-docked])) {
+      opacity: 0;
+      scale: 0.5;
+      pointer-events: none;
+    }
+
+    .library-dot[data-arriving] {
+      scale: 0;
+    }
+  }
+}
+
+@keyframes library-nod {
+  40% {
+    scale: 1.2;
+  }
 }
 
 /* SpaceHeader */

@@ -52,6 +52,7 @@ class Workspace final : public TabStripModelObserver {
 
   void Select(std::string id, std::optional<GURL> url = std::nullopt);
   void OpenPage(std::string_view page, bool foreground = true);
+  void OpenWhiteboard(const std::string& id);
   // Opens What's New after an update, in front of what was open before it.
   void OpenChangelog();
   void OpenShortcut(const Shortcut& shortcut);

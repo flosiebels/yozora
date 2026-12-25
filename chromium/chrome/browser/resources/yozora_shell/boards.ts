@@ -357,6 +357,14 @@ export async function showBoards(handler: PageHandlerInterface, profile: string,
     if (current && current === active) refreshTabs();
     else open(current);
   });
+  // The Library opens a whiteboard by putting its id into the fragment. The
+  // board may be new, so the list is read again first.
+  window.addEventListener('hashchange', async () => {
+    const id = location.hash.slice(1);
+    await refresh();
+    const board = boards.get(id);
+    if (board) open(board);
+  });
   await refresh();
 
   /** Runs when the page is shown again: retries failed saves, then looks for changes. */

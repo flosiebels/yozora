@@ -1,19 +1,230 @@
 /* Copyright 2026 The Yozora Authors
  * SPDX-License-Identifier: GPL-3.0-only */
 
+/* Library */
+.own-page-column.library {
+  max-width: 800px;
+}
+
+.library [hidden] {
+  display: none;
+}
+
+.library-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.own-page .library-header h1 {
+  flex: 1 1 120px;
+  margin: 0;
+}
+
+.library-search {
+  display: flex;
+  flex: 0 1 200px;
+  align-items: center;
+  gap: 8px;
+  min-width: 90px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--yz-radius-control);
+  background: var(--yz-element);
+}
+
+.library-search:focus-within {
+  outline: 2px solid var(--yz-accent);
+}
+
+.library-search svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  opacity: 0.6;
+}
+
+.library-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.library-search input::placeholder {
+  color: var(--yz-text-muted);
+}
+
+.library-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-bottom: 28px;
+}
+
+.library-kind {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--yz-radius-control);
+  color: var(--yz-text-muted);
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.library-kind:hover {
+  background: var(--yz-hover);
+}
+
+.library-kind[aria-pressed='true'] {
+  background: var(--yz-element-hover);
+  color: var(--yz-text);
+}
+
+.library-body {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+}
+
+.own-page .library-body h2 {
+  margin: 0 0 10px;
+}
+
+.library-body .own-page-card {
+  overflow: clip;
+}
+
+.library-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.library-more:hover {
+  color: var(--yz-text);
+}
+
+.library-more svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.2;
+  opacity: 0.8;
+}
+
+[dir='rtl'] .library-more svg {
+  scale: -1 1;
+}
+
+.library-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 20px 16px;
+}
+
+.library-whiteboards {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+
+/* The hover area extends 8px beyond the visible tile. */
+.library-tile {
+  display: block;
+  width: calc(100% + 16px);
+  min-width: 0;
+  margin: -8px;
+  padding: 8px;
+  border-radius: var(--yz-radius-panel);
+}
+
+.library-tile:hover {
+  background: var(--yz-hover);
+}
+
+.library-picture {
+  display: block;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--yz-page);
+  box-shadow: 0 0 0 1px var(--yz-element-hover);
+}
+
+.library-whiteboards .library-picture {
+  aspect-ratio: 8 / 5;
+}
+
+.library-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+/* Chromium outlines an image that has no source. */
+.library-picture img:not([src]) {
+  visibility: hidden;
+}
+
+/* Fit the whole whiteboard, without enlarging it. */
+.library-whiteboards img {
+  object-fit: scale-down;
+  object-position: center;
+}
+
+.library-name,
+.library-note {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library-name {
+  margin-top: 9px;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 17px;
+}
+
+.library-note {
+  color: var(--yz-text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.library-empty {
+  max-width: 420px;
+  margin: 48px auto;
+  color: var(--yz-text-muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+@media (width < 520px) {
+  .library-search {
+    flex-grow: 1;
+  }
+}
+
 /* Archive */
 .archive-about {
-  margin: -16px 0 0;
+  margin: 0;
   color: var(--yz-text-muted);
   font-size: 13px;
   line-height: 1.5;
 }
 
-.archive-empty {
-  margin: 48px 0;
-  color: var(--yz-text-faint);
-  font-size: 13.5px;
-  text-align: center;
+.archive-foot {
+  margin: 0;
+  font-size: 12px;
 }
 
 .own-page button.archive-link {
@@ -50,18 +261,6 @@
   background: var(--yz-hover);
 }
 
-.archive-row:first-child {
-  border-radius: var(--yz-radius-panel) var(--yz-radius-panel) 0 0;
-}
-
-.archive-row:last-child {
-  border-radius: 0 0 var(--yz-radius-panel) var(--yz-radius-panel);
-}
-
-.archive-row:only-child {
-  border-radius: var(--yz-radius-panel);
-}
-
 .archive-title {
   overflow: hidden;
   font-size: 13.5px;
@@ -74,7 +273,7 @@
   max-width: 45%;
   margin-inline-start: auto;
   overflow: hidden;
-  color: var(--yz-text-faint);
+  color: var(--yz-text-muted);
   font-size: 12.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -101,57 +300,6 @@
 }
 
 /* Downloads */
-.downloads-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 32px;
-}
-
-.own-page .downloads-header h1 {
-  flex: 1;
-  margin: 0;
-}
-
-.downloads-search {
-  display: flex;
-  flex: 0 1 200px;
-  align-items: center;
-  gap: 8px;
-  min-width: 90px;
-  height: 30px;
-  padding: 0 10px;
-  border-radius: var(--yz-radius-control);
-  background: var(--yz-element);
-}
-
-.downloads-search:focus-within {
-  outline: 2px solid var(--yz-accent);
-}
-
-.downloads-search svg {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  opacity: 0.6;
-}
-
-.downloads-search input {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  border: none;
-  outline: none;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: 12.5px;
-}
-
-.downloads-search input::placeholder {
-  color: var(--yz-text-muted);
-}
-
 .downloads-row {
   display: flex;
   align-items: center;
@@ -167,10 +315,6 @@
 .downloads-row:hover,
 .downloads-row:has(:focus-visible) {
   background: var(--yz-hover);
-}
-
-.own-page-card:has(> .downloads-row) {
-  overflow: clip;
 }
 
 .own-page .downloads-open {
@@ -192,6 +336,14 @@
   flex: none;
   width: 26px;
   height: 26px;
+}
+
+/* Thumbnails fill the box. Finder icons have a margin of their own. */
+.downloads-icon[src$='&picture'] {
+  outline: 1px solid var(--yz-element-hover);
+  outline-offset: -1px;
+  border-radius: 5px;
+  object-fit: cover;
 }
 
 .downloads-copy {
@@ -304,35 +456,27 @@
   opacity: 0.8;
 }
 
-.downloads-unseen {
-  margin: 48px 0;
-  color: var(--yz-text-muted);
-  font-size: 13.5px;
-  text-align: center;
+/* New since the Library was last viewed. */
+.library [data-new] {
+  background: color-mix(in srgb, var(--yz-accent) 22%, transparent);
 }
 
-.downloads-unseen p {
-  margin: 0 0 14px;
+[data-new] :is(.downloads-size, .downloads-when, .library-note) {
+  color: color-mix(in srgb, var(--yz-text) 82%, transparent);
+}
+
+/* The file was deleted, moved or renamed. */
+[data-missing] :is(.downloads-icon, .downloads-name) {
+  opacity: 0.45;
 }
 
 @media (width < 520px) {
-  .downloads-header {
-    flex-wrap: wrap;
-  }
-
-  .own-page .downloads-header h1 {
-    flex-basis: 100%;
-  }
-
-  .downloads-search {
-    flex-grow: 1;
-  }
-
   .downloads-size {
     min-width: 0;
   }
 
-  .downloads-running .downloads-end {
+  /* Blocked and failed downloads have no time: give its space to the name. */
+  .downloads-end:has(> .downloads-when:empty) {
     width: 24px;
   }
 }

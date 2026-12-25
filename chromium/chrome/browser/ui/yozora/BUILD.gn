@@ -121,6 +121,7 @@ source_set("state") {
     "browser_update.h",
     "frame_controls.cc",
     "frame_controls.h",
+    "frame_library.cc",
     "frame_overlay.cc",
     "frame_sidebar.cc",
     "window_frame.cc",

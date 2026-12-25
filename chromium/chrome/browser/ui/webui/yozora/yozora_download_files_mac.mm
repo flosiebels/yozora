@@ -5,6 +5,8 @@
 
 #import <AppKit/AppKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#include <errno.h>
+#include <sys/stat.h>
 
 #include <algorithm>
 #include <array>
@@ -59,81 +61,24 @@ std::string In(int64_t bytes, size_t unit, bool with_unit) {
   return text;
 }
 
-bool IsDenied(NSError* error) {
-  for (; error; error = error.userInfo[NSUnderlyingErrorKey]) {
-    if (([error.domain isEqualToString:NSCocoaErrorDomain] &&
-         error.code == NSFileReadNoPermissionError) ||
-        ([error.domain isEqualToString:NSPOSIXErrorDomain] &&
-         (error.code == EPERM || error.code == EACCES))) {
-      return true;
-    }
-  }
-  return false;
-}
-
-NSArray<NSURL*>* Contents(NSURL* dir,
-                          NSArray<NSURLResourceKey>* keys,
-                          NSError** error) {
-  return [NSFileManager.defaultManager
-        contentsOfDirectoryAtURL:dir
-      includingPropertiesForKeys:keys
-                         options:NSDirectoryEnumerationSkipsHiddenFiles
-                           error:error];
-}
-
 }  // namespace
 
-DownloadListing ReadDownloadFiles(const base::FilePath& dir) {
-  DownloadListing listing;
-  @autoreleasepool {
-    NSArray<NSURLResourceKey>* keys = @[
-      NSURLIsDirectoryKey, NSURLIsPackageKey, NSURLFileSizeKey,
-      NSURLAddedToDirectoryDateKey, NSURLCreationDateKey
-    ];
-    NSError* error = nil;
-    NSURL* folder = base::apple::FilePathToNSURL(dir);
-    NSArray<NSURL*>* contents = folder ? Contents(folder, keys, &error) : nil;
-    if (!contents) {
-      listing.allowed = !IsDenied(error);
-      return listing;
+std::vector<DownloadFile> ReadDownloadFiles(
+    const std::vector<base::FilePath>& paths) {
+  std::vector<DownloadFile> files;
+  files.reserve(paths.size());
+  for (const auto& path : paths) {
+    DownloadFile file;
+    struct stat info;
+    if (stat(path.value().c_str(), &info) != 0) {
+      // Any other error does not mean that the file is gone.
+      file.missing = errno == ENOENT || errno == ENOTDIR;
+    } else if (S_ISREG(info.st_mode)) {
+      file.size = info.st_size;
     }
-    for (NSURL* url in contents) {
-      DownloadFile file;
-      // As it is on the disk. A path made from the URL has its accents apart.
-      file.name = base::SysNSStringToUTF8(url.lastPathComponent);
-      NSDictionary<NSURLResourceKey, id>* values =
-          [url resourceValuesForKeys:keys error:nil];
-      // Gone since the folder was read.
-      if (!values || !IsDownloadName(file.name)) {
-        continue;
-      }
-      file.directory = [values[NSURLIsDirectoryKey] boolValue];
-      if (!file.directory) {
-        file.size = [values[NSURLFileSizeKey] longLongValue];
-      } else if (![values[NSURLIsPackageKey] boolValue]) {
-        if (NSArray* inside = Contents(url, @[], nil)) {
-          file.items = static_cast<int>(inside.count);
-        }
-      }
-      // Not every kind of disk notes when a file was added.
-      NSDate* added =
-          values[NSURLAddedToDirectoryDateKey] ?: values[NSURLCreationDateKey];
-      if (added) {
-        file.added = base::Time::FromNSDate(added);
-      }
-      listing.files.push_back(std::move(file));
-    }
+    files.push_back(file);
   }
-  std::ranges::sort(listing.files, [](const auto& a, const auto& b) {
-    return a.added != b.added ? a.added > b.added : a.name < b.name;
-  });
-  return listing;
-}
-
-bool IsDownloadName(std::string_view name) {
-  return !name.empty() && name.size() <= 1024 && name.front() != '.' &&
-         name.find('/') == std::string_view::npos &&
-         name.find('\0') == std::string_view::npos;
+  return files;
 }
 
 std::optional<std::vector<uint8_t>> ReadDownloadIcon(
@@ -150,17 +95,17 @@ std::optional<std::vector<uint8_t>> ReadDownloadIcon(
           [UTType typeWithFilenameExtension:file.pathExtension] ?: UTTypeData;
       icon = [NSWorkspace.sharedWorkspace iconForContentType:type];
     }
-    NSBitmapImageRep* bitmap = [[NSBitmapImageRep alloc]
-        initWithBitmapDataPlanes:nullptr
-                      pixelsWide:kPixels
-                      pixelsHigh:kPixels
-                   bitsPerSample:8
-                 samplesPerPixel:4
-                        hasAlpha:YES
-                        isPlanar:NO
-                  colorSpaceName:NSDeviceRGBColorSpace
-                     bytesPerRow:0
-                    bitsPerPixel:0];
+    NSBitmapImageRep* bitmap =
+        [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:nullptr
+                                                pixelsWide:kPixels
+                                                pixelsHigh:kPixels
+                                             bitsPerSample:8
+                                           samplesPerPixel:4
+                                                  hasAlpha:YES
+                                                  isPlanar:NO
+                                            colorSpaceName:NSDeviceRGBColorSpace
+                                               bytesPerRow:0
+                                              bitsPerPixel:0];
     NSGraphicsContext* context =
         [NSGraphicsContext graphicsContextWithBitmapImageRep:bitmap];
     if (!icon || !context) {
@@ -184,15 +129,6 @@ std::optional<std::vector<uint8_t>> ReadDownloadIcon(
   }
 }
 
-bool MoveDownloadToTrash(const base::FilePath& path) {
-  @autoreleasepool {
-    NSURL* url = base::apple::FilePathToNSURL(path);
-    return url && [NSFileManager.defaultManager trashItemAtURL:url
-                                              resultingItemURL:nil
-                                                         error:nil];
-  }
-}
-
 std::string DownloadSize(int64_t bytes) {
   bytes = std::max<int64_t>(bytes, 0);
   return In(bytes, UnitOf(bytes), true);
@@ -203,11 +139,7 @@ std::string DownloadProgress(int64_t received, int64_t total) {
     return DownloadSize(received);
   }
   received = std::clamp<int64_t>(received, 0, total);
-  // Not done until the browser says so.
-  const int percent = static_cast<int>(
-      std::min(99.0, 100.0 * static_cast<double>(received) / total));
-  return Percent(percent) + " · " +
-         Say("{received} of {size}",
+  return Say("{received} of {size}",
              {{"received", In(received, UnitOf(total), false)},
               {"size", DownloadSize(total)}});
 }

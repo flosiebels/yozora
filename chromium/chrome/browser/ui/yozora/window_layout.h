@@ -30,6 +30,7 @@ struct WindowMetrics {
   bool modal = false;
   bool find = false;
   bool toast = false;
+  bool news = false;
   int notices = 0;
 };
 
@@ -62,6 +63,8 @@ struct WindowLayout {
   gfx::Rect find;
   gfx::Rect toasts;
   gfx::Rect notices;
+  // The floating Library notice, for when the sidebar is hidden.
+  gfx::Rect news;
   gfx::Rect overlay;
   gfx::Rect field;
 };

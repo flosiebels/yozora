@@ -50,7 +50,12 @@ class Control {
 };
 
 void AddFavicon(Control& parent, const FrameTab& tab);
+// The downloads button of private windows, which have no Library.
 void AddDownloads(Control& parent, const FrameState& state);
+void AddLibrary(Control& parent, const FrameState& state);
+// The notice for new Library items: above the Library button if `docked`, and
+// otherwise floating over the page.
+void AddLibraryNews(Control& parent, const FrameState& state, bool docked);
 void AddTabRow(Control& parent,
                const FrameState& state,
                const FrameTab& tab,

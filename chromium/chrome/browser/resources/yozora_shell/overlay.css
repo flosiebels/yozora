@@ -836,6 +836,15 @@
   pointer-events: none;
 }
 
+.overlay-stage > .library-told {
+  position: absolute;
+}
+
+/* Below the find bar or another notice: align to the top instead. */
+.overlay-stage > .library-told[data-below] {
+  justify-content: flex-start;
+}
+
 /* Scrim */
 .scrim {
   position: fixed;

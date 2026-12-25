@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/ui/webui/yozora/yozora_page.mojom.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -68,16 +69,23 @@ class PageHandler final : public mojom::PageHandler {
                      const std::string& id,
                      ActOnDownloadCallback callback) override;
   void RefreshDownloads() override;
+  void OpenWhiteboard(const std::string& id) override;
+  void GetCaptureTimes(GetCaptureTimesCallback callback) override;
+  void WatchLibrary(mojo::PendingRemote<mojom::LibraryClient> client) override;
+  void LookedAt(const std::vector<std::string>& names) override;
 
  private:
   Workspace* GetWorkspace() const;
   void SendDownloads();
+  void SendLibrary();
   const raw_ptr<content::WebContents> contents_;
   const raw_ptr<Profile> profile_;
   mojo::Receiver<mojom::PageHandler> receiver_;
   mojo::Remote<mojom::DownloadsClient> downloads_client_;
-  // Made when the downloads page asks for it.
+  // Created when a page asks for downloads.
   std::unique_ptr<Downloads> downloads_;
+  mojo::Remote<mojom::LibraryClient> library_client_;
+  base::CallbackListSubscription library_changed_;
 };
 
 }  // namespace yozora

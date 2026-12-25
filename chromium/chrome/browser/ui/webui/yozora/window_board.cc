@@ -9,6 +9,8 @@
 #include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/webui/yozora/yozora_library.h"
+#include "chrome/browser/ui/webui/yozora/yozora_pictures.h"
 #include "chrome/browser/ui/webui/yozora/yozora_whiteboards.h"
 #include "chrome/browser/ui/yozora/wording.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
@@ -19,12 +21,18 @@
 
 namespace yozora {
 namespace {
-std::string SaveCard(base::FilePath dir,
-                     std::string profile,
-                     GURL url,
-                     std::string title,
-                     gfx::Size size,
-                     SkBitmap bitmap) {
+// The result of saving a card, and a thumbnail of the capture as a data: URL.
+struct SavedCard {
+  WhiteboardCard card;
+  std::string picture;
+};
+
+SavedCard SaveCard(base::FilePath dir,
+                   std::string profile,
+                   GURL url,
+                   std::string title,
+                   gfx::Size size,
+                   SkBitmap bitmap) {
   std::vector<uint8_t> png;
   if (!size.IsEmpty()) {
     if (bitmap.drawsNothing())
@@ -34,8 +42,15 @@ std::string SaveCard(base::FilePath dir,
       return {};
     png = std::move(*bytes);
   }
-  return AddToWhiteboard(dir, profile, url.spec(), title, size.width(),
-                         size.height(), png);
+  SavedCard saved;
+  saved.card = AddToWhiteboard(dir, profile, url.spec(), title, size.width(),
+                               size.height(), png);
+  if (!saved.card.image.empty()) {
+    if (const auto small = SmallPicture(bitmap)) {
+      saved.picture = PictureUrl(*small);
+    }
+  }
+  return saved;
 }
 }  // namespace
 
@@ -77,21 +92,37 @@ void WindowController::SaveBoardCard(std::string id,
   if (workspace_.IsPrivate() || selected_ != id || !page ||
       !url.SchemeIsHTTPOrHTTPS() || page->GetLastCommittedURL() != url)
     return;
-  auto save = base::BindOnce(&SaveCard, WhiteboardsDir(browser_->GetProfile()),
-                             workspace_.state().profile(), url,
-                             base::UTF16ToUTF8(page->GetTitle()));
+  const std::string title = base::UTF16ToUTF8(page->GetTitle());
+  auto save =
+      base::BindOnce(&SaveCard, WhiteboardsDir(browser_->GetProfile()),
+                     workspace_.state().profile(), url, title);
   auto done = base::BindOnce(
-      [](base::WeakPtr<WindowController> self, bool capture,
-         std::string message) {
+      [](base::WeakPtr<WindowController> self, bool capture, std::string title,
+         SavedCard saved) {
         if (!self)
           return;
+        auto& [message, whiteboard, image] = saved.card;
+        Library* const library = Library::Of(self->browser_->GetProfile());
+        if (library && !image.empty()) {
+          library->AddCapture(image);
+          // Little windows have no Library button to show a notice at.
+          if (!IsLittleWindow(self->browser_)) {
+            self->AddNews({.kind = LibraryNews::Kind::kCapture,
+                           .id = std::move(image),
+                           .name = std::move(title),
+                           .place = std::move(whiteboard),
+                           .picture = std::move(saved.picture),
+                           .is_image = true});
+            return;
+          }
+        }
         if (message.empty())
           message = capture
                         ? Say("No picture could be taken of this page")
                         : Say("There is no page here to put on a whiteboard");
         self->Toast(std::move(message));
       },
-      weak_factory_.GetWeakPtr(), part.has_value());
+      weak_factory_.GetWeakPtr(), part.has_value(), title);
   if (!part) {
     WhiteboardFiles()->PostTaskAndReplyWithResult(
         FROM_HERE, base::BindOnce(std::move(save), gfx::Size(), SkBitmap()),
@@ -119,8 +150,8 @@ void WindowController::SaveBoardCard(std::string id,
           base::BindOnce(
               [](base::WeakPtr<content::WebContents> page, GURL url,
                  gfx::Size shown,
-                 base::OnceCallback<std::string(gfx::Size, SkBitmap)> save,
-                 base::OnceCallback<void(std::string)> done,
+                 base::OnceCallback<SavedCard(gfx::Size, SkBitmap)> save,
+                 base::OnceCallback<void(SavedCard)> done,
                  const content::CopyFromSurfaceResult& result) {
                 if (!page || page->GetLastCommittedURL() != url ||
                     !result.has_value()) {

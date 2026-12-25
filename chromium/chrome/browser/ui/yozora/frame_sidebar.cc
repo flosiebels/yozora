@@ -450,101 +450,9 @@ void UpdateCard(Control& sidebar, const BrowserUpdate& update) {
     dial.Icon("ArrowUp", "update-arrow").Key("arrow");
 }
 
-// A long name is shortened in front of its ending, which says what it is.
-void FileName(Control& parent, const std::string& name) {
-  const size_t dot = name.rfind('.');
-  const bool ending = dot != std::string::npos && dot > 0 &&
-                      name.size() - dot > 1 && name.size() - dot <= 10;
-  auto& label = parent.Span("downloads-name");
-  label.Span({}, std::string_view(name).substr(0, ending ? dot : name.size()));
-  if (ending)
-    label.Span({}, std::string_view(name).substr(dot));
-}
-
-void DownloadRow(Control& list, const FrameDownload& file, bool running) {
-  auto& row = list.Add("downloads-row").Key(file.id).Flag("data-running",
-                                                          running);
-  // Nothing opens before all of it is there.
-  auto& open = running && !file.blocked
-                   ? row.Add("downloads-open")
-                   : row.Button("downloads-open", {},
-                                running ? "review-download" : "download-open",
-                                {}, file.id);
-  open.Tooltip(file.name);
-  open.Span("downloads-icon")
-      .Add({}, "img")
-      .Attr("alt", "")
-      .Attr("draggable", "false")
-      .Attr("data-fallback", "File")
-      .Attr("src", file.icon);
-  auto& copy = open.Span("downloads-copy");
-  FileName(copy, file.name);
-  if (running && file.progress >= 0 && !file.blocked) {
-    const auto percent =
-        NumberToString(static_cast<int>(std::round(file.progress * 100)));
-    copy.Span("downloads-bar")
-        .Attr("role", "progressbar")
-        .Attr("aria-label", file.name)
-        .Attr("aria-valuenow", percent)
-        .Span({})
-        .Style("width", percent + "%");
-  }
-  if (!file.note.empty())
-    copy.Span("downloads-note", file.note);
-  const std::string label =
-      running ? Say("Cancel download") : Say("Show in Finder");
-  row.Button("downloads-act", label,
-             running ? "download-cancel" : "download-show",
-             running ? "X" : "Folder", file.id)
-      .Tooltip(label);
-}
-
-// What is in the Downloads folder, above the button that opens it. The tabs
-// have what is left of the height.
-void DownloadsCard(Control& sidebar, const FrameDownloads& downloads) {
-  auto& card = sidebar.Add("downloads-card squircle no-drag", "section")
-                   .Attr("aria-label", Say("Downloads"));
-  auto& header = card.Add("downloads-header");
-  header.Add({}, "h2").Text(Say("Downloads"));
-  header
-      .Button("icon-button", Say("Open Downloads folder in Finder"),
-              "download-folder", "Folder")
-      .Tooltip(Say("Open Downloads folder in Finder"));
-  header
-      .Button("icon-button", Say("Open as a page"), "downloads-page",
-              "Maximize2")
-      .Tooltip(Say("Open as a page"));
-  auto& list = card.Add("downloads-list").Flag("data-more", downloads.more);
-  if (!downloads.running.empty()) {
-    auto& group = list.Add("downloads-group").Key("running");
-    for (const auto& file : downloads.running)
-      DownloadRow(group, file, true);
-  }
-  if (!downloads.allowed) {
-    auto& note = list.Add("downloads-empty");
-    note.Add({}, "p").Text(Say("Yozora can’t see your Downloads folder."));
-    note.Button("downloads-access", {}, "download-access")
-        .Text(Say("Allow in System Settings"));
-    return;
-  }
-  Control* group = nullptr;
-  std::string_view title;
-  for (const auto& file : downloads.files) {
-    if (!group || title != file.group) {
-      title = file.group;
-      group = &list.Add("downloads-group").Key(title);
-      group->Add("downloads-title", "h2").Text(title);
-    }
-    DownloadRow(*group, file, false);
-  }
-  if (downloads.ready && downloads.files.empty() && downloads.running.empty())
-    list.Add("downloads-empty").Add({}, "p").Text(Say("No downloads."));
-}
-
 void Footer(Control& sidebar, const FrameState& s) {
   auto& bar = sidebar.Add("sidebar-footer no-drag");
-  auto& left = bar.Add("sidebar-footer-side");
-  AddDownloads(left, s);
+  AddLibrary(bar.Add("sidebar-footer-side"), s);
   auto& switcher = bar.Add("space-switcher")
                        .Attr("role", "tablist")
                        .Attr("aria-label", Say("Spaces"));
@@ -579,10 +487,7 @@ void AddDownloads(Control& parent, const FrameState& s) {
                         : Say("Downloads"),
                     "downloads")
             .Tooltip(Say("Downloads"))
-            .Flag("data-running", run)
-            .Flag("data-open", s.download_list.open);
-    if (s.metrics.kind == WindowKind::kNormal)
-      downloads.Aria("aria-expanded", s.download_list.open);
+            .Flag("data-running", run);
     if (run)
       downloads.Icon("Progress", "downloads-ring")
           .Attr("data-progress", NumberToString(s.download_progress));
@@ -592,6 +497,10 @@ void AddDownloads(Control& parent, const FrameState& s) {
 
 void AddFavicon(Control& parent, const FrameTab& tab) {
   auto& icon = parent.Span("favicon").Flag("data-dimmed", !tab.awake);
+  if (tab.url.starts_with("chrome://yozora-shell/tab.html?page=library")) {
+    icon.Icon("Library", "favicon-fallback");
+    return;
+  }
   if (tab.url.starts_with("chrome://yozora-shell/tab.html?page=downloads")) {
     icon.Icon("ArrowDownToLine", "favicon-fallback");
     return;
@@ -651,8 +560,12 @@ void AddSidebar(Control& root, const FrameState& s) {
     UpdateCard(sidebar, s.update);
   else if (s.built_at > 0)
     sidebar.Button("build-note no-drag", {}, "about").Flag("hidden", true);
-  if (s.download_list.open)
-    DownloadsCard(sidebar, s.download_list);
+  // Always present: screen readers only announce changes inside an existing
+  // live region.
+  AddLibraryNews(sidebar.Add("library-told")
+                     .Attr("aria-live", "polite")
+                     .Attr("aria-atomic", "true"),
+                 s, /*docked=*/true);
   Footer(sidebar, s);
 }
 }  // namespace yozora

@@ -399,6 +399,9 @@ void WindowController::Paint() {
     floating_ = false;
     instant_ = false;
   }
+  // The Library is visible and shows the item itself.
+  if (!news_.empty() && LibraryShows(news_.front().kind))
+    LeaveNews();
   auto frame = Snapshot();
   auto* active = browser_->GetTabStripModel()->GetActiveWebContents();
   if (first_frame_ && active) {
