@@ -11,7 +11,9 @@
 #include <utility>
 #include <vector>
 
+#include "base/base64.h"
 #include "base/containers/flat_set.h"
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
@@ -91,6 +93,15 @@ Shortcut MakeShortcut(const mojom::BookmarkEntry& entry) {
     }
   }
   return item;
+}
+
+// A large picture takes a while to decode, so that is done where it is written.
+bool WriteDecodedImage(const base::FilePath& dir,
+                       const std::string& id,
+                       const std::string& name,
+                       const std::string& png) {
+  const auto bytes = base::Base64Decode(png);
+  return bytes && yozora::WriteWhiteboardImage(dir, id, name, *bytes);
 }
 
 }  // namespace
@@ -256,6 +267,26 @@ void PageHandler::DeleteWhiteboard(const std::string& id,
       base::BindOnce(&yozora::DeleteWhiteboard, WhiteboardsDir(profile), id,
                      expected),
       mojo::WrapCallbackWithDefaultInvokeIfNotRun(std::move(callback), false));
+}
+
+void PageHandler::WriteWhiteboardImage(const std::string& id,
+                                       const std::string& name,
+                                       const std::string& png,
+                                       WriteWhiteboardImageCallback callback) {
+  Profile* const profile = profile_.get();
+  if (profile->IsOffTheRecord() || !IsWhiteboardId(id)) {
+    std::move(callback).Run(false);
+    return;
+  }
+  WhiteboardFiles()->PostTaskAndReplyWithResult(
+      FROM_HERE,
+      base::BindOnce(&WriteDecodedImage, WhiteboardsDir(profile), id, name,
+                     png),
+      mojo::WrapCallbackWithDefaultInvokeIfNotRun(std::move(callback), false));
+}
+
+void PageHandler::Paste() {
+  contents_->Paste();
 }
 
 void PageHandler::WatchDownloads(

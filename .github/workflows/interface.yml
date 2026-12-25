@@ -26,4 +26,5 @@ jobs:
           node-version: 24
       - run: node --import ./devutils/tests/webui-imports.mjs --test devutils/tests/*.test.ts
       - run: node devutils/tests/pages.mjs
+      - run: node devutils/tests/whiteboards.mjs
       - run: node devutils/tests/command_bar.mjs

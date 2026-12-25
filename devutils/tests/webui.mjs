@@ -68,10 +68,33 @@ const fixture = () => {
     },
     async writeWhiteboard(id, text, revision) {
       writes.push(['board', id, revision]);
-      if (globalThis.rejectWrite) return {done: false};
-      localStorage.setItem('boards', JSON.stringify([text]));
+      // A test may have it take a moment, and say what comes of it.
+      if (await globalThis.holdWrite === false) return {done: false};
+      const boards = JSON.parse(localStorage.getItem('boards') || '[]').map(one => JSON.parse(one));
+      // The browser never writes over a file that was changed since it was read,
+      // and takes none with half of a letter in it.
+      const kept = boards.find(one => one.id === id)?.updatedAt ?? 0;
+      let whole = true;
+      const {updatedAt} = JSON.parse(text, (_, value) => {
+        if (typeof value === 'string' && !value.isWellFormed()) whole = false;
+        return value;
+      });
+      if (globalThis.rejectWrite || !whole || kept !== revision || updatedAt <= revision) return {done: false};
+      const others = boards.filter(one => one.id !== id).map(one => JSON.stringify(one));
+      localStorage.setItem('boards', JSON.stringify([...others, text]));
       return {done: true};
     },
+    async deleteWhiteboard(id, revision) {
+      const boards = JSON.parse(localStorage.getItem('boards') || '[]').map(one => JSON.parse(one));
+      if ((boards.find(one => one.id === id)?.updatedAt ?? 0) !== revision) return {done: false};
+      localStorage.setItem('boards', JSON.stringify(boards.filter(one => one.id !== id).map(one => JSON.stringify(one))));
+      return {done: true};
+    },
+    async writeWhiteboardImage(id, name, png) {
+      writes.push(['picture', id, name]);
+      return {done: (await fetch('whiteboard-image/' + id + '/' + name, {method: 'PUT', body: png})).ok};
+    },
+    paste() {writes.push(['paste']);},
     watchDownloads(client) {
       const file = (name, group, when) => ({name, group, when, size: '2.4 MB', icon: 'file-icon/' + name});
       globalThis.testSend = value => client.listeners.forEach(run => run(value));
@@ -140,13 +163,22 @@ export function resource(name, language = 'en') {
 export async function browse(respond, check, flags = []) {
   const profile = mkdtempSync(join(tmpdir(), 'yozora-page-check-'));
   const errors = [];
-  const server = createServer((request, response) => {
+  const pictures = new Map();
+  const server = createServer(async (request, response) => {
     const {pathname, searchParams} = new URL(request.url, 'http://127.0.0.1');
     const path = pathname.slice(1);
     let item;
+    if (request.method === 'PUT') {
+      let png = '';
+      for await (const part of request) png += part;
+      pictures.set(path, Buffer.from(png, 'base64'));
+      response.writeHead(204).end();
+      return;
+    }
     try {
       item = path === 'ready.html'
           ? ['text/html', '<!doctype html><title>Test window</title>']
+          : pictures.has(path) ? ['image/png', pictures.get(path)]
           : respond(path, searchParams.get('lang') ?? undefined);
     } catch (error) {
       response.writeHead(500).end();

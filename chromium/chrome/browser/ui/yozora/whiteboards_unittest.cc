@@ -36,6 +36,41 @@ TEST(WhiteboardsTest, NativeCardsKeepPreviousContentAndChooseTheLatestBoard) {
   EXPECT_TRUE(
       AddToWhiteboard(path, "default", url, "Empty", 400, 300, {}).empty());
 }
+
+TEST(WhiteboardsTest, NativeCardsGoBelowWhatIsFarOut) {
+  struct {
+    std::string item;
+    double x, y;
+  } const cases[] = {
+      {R"({"kind":"note","x":-900,"y":-2000,"height":160})", -900, -1808},
+      {R"({"kind":"line","x1":9000,"y1":7000,"x2":9500,"y2":8000})", 9000,
+       8032},
+      {R"({"kind":"stroke","points":[10,20,-30,40]})", -30, 72},
+      {R"({"kind":"note","x":0,"y":52000,"height":160})", 0, 47000},
+  };
+  for (const auto& [item, x, y] : cases) {
+    SCOPED_TRACE(item);
+    base::ScopedTempDir dir;
+    ASSERT_TRUE(dir.CreateUniqueTempDir());
+    const auto& path = dir.GetPath();
+    ASSERT_TRUE(WriteWhiteboard(
+        path, "b",
+        R"({"id":"b","profileId":"default","updatedAt":1,"items":[)" + item +
+            "]}",
+        0));
+    ASSERT_FALSE(AddToWhiteboard(path, "default", "https://example.org/",
+                                 "Page", 0, 0, {})
+                     .empty());
+    const auto boards = ReadWhiteboards(path, false);
+    ASSERT_EQ(boards.size(), 1u);
+    const auto board =
+        base::JSONReader::ReadDict(boards.front(), base::JSON_PARSE_RFC);
+    const auto& card = board->FindList("items")->back().GetDict();
+    EXPECT_EQ(card.FindDouble("x"), x);
+    EXPECT_EQ(card.FindDouble("y"), y);
+  }
+}
+
 TEST(WhiteboardsTest, RejectsStaleWindowsAndCorruptUpdates) {
   base::ScopedTempDir dir;
   ASSERT_TRUE(dir.CreateUniqueTempDir());

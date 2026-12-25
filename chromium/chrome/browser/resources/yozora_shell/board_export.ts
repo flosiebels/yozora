@@ -1,29 +1,18 @@
 // Copyright 2026 The Yozora Authors
 // SPDX-License-Identifier: GPL-3.0-only
 
+import {linesOf, roomOf} from './board_text.js';
 import type {BoardItem} from './whiteboard.js';
 import type {SvgLook} from './whiteboard_svg.js';
-import {boardSvg, wrapLines} from './whiteboard_svg.js';
+import {boardSvg} from './whiteboard_svg.js';
 
 /**
  * A board, or a part of it, as a file or on the clipboard.
  *
  * The picture is worked out by `boardSvg`. What that needs of a page is done
- * here: reading the board's pictures, which are files the browser serves,
- * and measuring text, which only something that can draw letters can do.
+ * here and in board_text.ts: reading the board's pictures, which are files
+ * the browser serves, and finding where the lines of its text end.
  */
-
-const FONT = '-apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif';
-
-let ruler: CanvasRenderingContext2D | null = null;
-
-/** Breaks text into the lines it takes at a width, as the board breaks it: see `wrapLines`. */
-export function wrapText(text: string, width: number, fontSize: number, bold = false): string[] {
-  ruler ??= document.createElement('canvas').getContext('2d');
-  if (!ruler) return text.split('\n');
-  ruler.font = `${bold ? 600 : 400} ${fontSize}px ${FONT}`;
-  return wrapLines(text, width, (part) => ruler?.measureText(part).width ?? 0);
-}
 
 /** A picture the browser serves, as a `data:` address that a file can hold. */
 async function pictureData(address: string): Promise<string | null> {
@@ -93,7 +82,7 @@ export async function pictureOf(
     const data = await pictureData(`whiteboard-image/${boardId}/${item.image}`);
     if (data) images[item.image] = data;
   }
-  return boardSvg(items, { look, images, wrap: wrapText });
+  return boardSvg(items, { look, images, wrap: linesOf, room: roomOf });
 }
 
 /** The picture drawn as a PNG, twice as fine as the board so that it is sharp. */

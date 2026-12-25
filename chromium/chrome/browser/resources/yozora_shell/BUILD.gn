@@ -40,10 +40,12 @@ build_webui("build") {
   ]
   ts_files = [
     "blocker.ts",
-    "board_tools.ts",
-    "board_view.ts",
+    "board_clipboard.ts",
     "board_editor.ts",
     "board_export.ts",
+    "board_text.ts",
+    "board_tools.ts",
+    "board_view.ts",
     "boards.ts",
     "build.ts",
     "changelog.ts",
@@ -53,6 +55,8 @@ build_webui("build") {
     "theme.ts",
     "tab.ts",
     "whiteboard.ts",
+    "whiteboard_geometry.ts",
+    "whiteboard_ink.ts",
     "whiteboard_svg.ts",
     "winter.ts",
   ]

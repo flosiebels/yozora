@@ -566,6 +566,18 @@ try {
         report(await testing(url, '!!document.querySelector("[data-item=blocker] [role=switch]:enabled")'),
             page + ' enables its block list switch when uBlock is ready');
       }
+      if (loaded && page === 'whiteboards') {
+        await evaluate(url, `(async () => {
+          document.querySelector('.wb-tab-new').click();
+          const canvas = new OffscreenCanvas(40, 30);
+          canvas.getContext('2d').fillRect(0, 0, 40, 30);
+          const clip = new DataTransfer();
+          clip.items.add(new File([await canvas.convertToBlob()], 'one.png', {type: 'image/png'}));
+          document.body.dispatchEvent(new ClipboardEvent('paste', {clipboardData: clip, bubbles: true, cancelable: true}));
+        })()`);
+        report(await testing(url, 'document.querySelector(".wb-picture")?.naturalWidth === 40'),
+            'a picture pasted onto a whiteboard is kept in its folder, and shown from there');
+      }
       if (loaded) await capture(url, page);
       await control.send('Target.closeTarget', {targetId: opened.targetId});
     }

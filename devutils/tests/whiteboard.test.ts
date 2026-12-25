@@ -5,27 +5,35 @@ import assert from 'node:assert/strict';
 import {describe, it} from 'node:test';
 import {
   allowedMove,
-  BOARD,
   BOARD_COLORS,
   type BoardItem,
   boardName,
   boardUrl,
   boundsOf,
   boundsOfAll,
+  broughtIn,
   captureRect,
   copiesOf,
+  cut,
   dragHandle,
+  FARTHEST,
+  fontOf,
   handlesOf,
   MAX_ITEMS,
+  MAX_PLACES,
+  MIDDLE,
   moved,
   NOTE_COLOR,
   nextFreeSpot,
+  onBoard,
   overlaps,
   readItems,
   readWhiteboard,
   rectFrom,
   resized,
-  withAddedSince,
+  roomIn,
+  type ShapeItem,
+  scaled,
   zoomStep,
   zoomToFit,
 } from '../../chromium/chrome/browser/resources/yozora_shell/whiteboard.ts';
@@ -79,6 +87,10 @@ describe('items from a page or file', () => {
       line('a1'),
       line('l1', { arrow: false }),
       { id: 's1', kind: 'stroke', points: [1, 2, 30, 40], color: 'ink', size: 8 },
+      { id: 's2', kind: 'stroke', points: [1.25, 2.5, 30, 40], widths: [0.8, 1], color: 'ink', size: 8 },
+      text('t2', { hug: 600, font: 22.5 }),
+      rect('r2', { text: 'Label', scale: 's', font: 12 }),
+      line('a2', { from: { id: 'r1', x: 0.5, y: 0.246 }, to: { id: 'n1', x: 0, y: 1 } }),
       {
         id: 'n1',
         kind: 'note',
@@ -88,6 +100,18 @@ describe('items from a page or file', () => {
         height: 160,
         text: 'note',
         color: NOTE_COLOR,
+      },
+      {
+        id: 'n2',
+        kind: 'note',
+        x: 5,
+        y: 6,
+        width: 200,
+        height: 160,
+        text: 'note',
+        color: NOTE_COLOR,
+        scale: 'l',
+        font: 30,
       },
       { id: 'k1', kind: 'link', x: 5, y: 6, width: 280, url: 'https://example.com/', title: 'Ex' },
       {
@@ -101,6 +125,8 @@ describe('items from a page or file', () => {
         url: 'https://example.com/a',
         title: 'A',
       },
+      // One that was pasted is of no page.
+      { id: 'c2', kind: 'capture', x: 1, y: 2, width: 40, height: 30, image: 'c2.png', url: '', title: '' },
     ];
     assert.deepEqual(readItems(items), items);
   });
@@ -120,10 +146,30 @@ describe('items from a page or file', () => {
     assert.deepEqual(readItems('nothing'), []);
   });
 
+  it('drops what is wrong with an item and keeps the item', () => {
+    const stroke = { id: 's', kind: 'stroke', points: [1, 2, 3, 4], color: 'ink', size: 4 };
+    assert.deepEqual(readItems([{ ...stroke, widths: [1] }]), [stroke]);
+    assert.deepEqual(readItems([{ ...stroke, widths: 'thick' }]), [stroke]);
+    assert.deepEqual(readItems([{ ...stroke, widths: [1, 900] }]), [{ ...stroke, widths: [1, 3] }]);
+    for (const hold of [{ id: '../up', x: 0, y: 0 }, { id: 'r', x: 'left', y: 0 }, 'r', null]) {
+      assert.deepEqual(readItems([line('l', { from: hold })]), [line('l')]);
+    }
+    assert.deepEqual(readItems([line('l', { to: { id: 'r', x: 1.5, y: -1 } })]), [line('l', { to: { id: 'r', x: 1, y: 0 } })]);
+    assert.deepEqual(readItems([rect('r', { text: '', scale: 'l' })]), [rect('r')]);
+    assert.deepEqual(readItems([rect('r', { text: 7 })]), [rect('r')]);
+    assert.partialDeepStrictEqual(readItems([text('t', { font: 1e9 })])[0], { font: 400 });
+  });
+
+  it('makes texts from before 0.2.4 as wide as their words, unless they were given a width', () => {
+    assert.deepEqual(readItems([text('t', { width: 260 })]), [text('t', { width: 260, hug: 260 })]);
+    assert.deepEqual(readItems([text('t', { width: 180 })]), [text('t', { width: 180 })]);
+  });
+
   it('never keeps a card or image that links anywhere but a web page', () => {
     for (const url of ['javascript:alert(1)', 'file:///etc/passwd', 'chrome://settings', 'nope']) {
       assert.deepEqual(readItems([{ id: 'k', kind: 'link', x: 0, y: 0, width: 280, url, title: '' }]), []);
     }
+    assert.deepEqual(readItems([{ id: 'k', kind: 'link', x: 0, y: 0, width: 280, url: '', title: '' }]), []);
     assert.equal(boardUrl('https://example.com/a b'), 'https://example.com/a%20b');
   });
 
@@ -147,55 +193,49 @@ describe('items from a page or file', () => {
 
   it('moves out-of-bounds items back onto the board and resets unknown styles', () => {
     const [tidy] = readItems([
-      text('t1', { x: -50, y: 1e9, width: 5, color: 'url(evil)', scale: 'huge' }),
+      text('t1', { x: -1e9, y: 1e9, width: 1, color: 'url(evil)', scale: 'huge' }),
     ]);
-    assert.partialDeepStrictEqual(tidy, { x: 0, y: BOARD.height, width: 40, color: 'ink', scale: 'm' });
+    assert.partialDeepStrictEqual(tidy,
+        { x: MIDDLE.x - FARTHEST, y: MIDDLE.y + FARTHEST, width: 4, color: 'ink', scale: 'm' });
     const [shape] = readItems([rect('r', { fill: 'plaid', size: 900, width: 1 })]);
     assert.partialDeepStrictEqual(shape, { fill: 'none', size: 24, width: 4 });
     const [note] = readItems([{ id: 'n', kind: 'note', x: 0, y: 0, text: 'x', color: 'nope' }]);
     assert.partialDeepStrictEqual(note, { color: NOTE_COLOR, width: 200, height: 160 });
   });
 
-  it('keeps one item per id and no more than a board can hold', () => {
+  it('keeps one item per id, and no more than a board can come to have', () => {
     assert.equal(readItems([text('same'), text('same', { text: 'again' })]).length, 1);
-    const many = Array.from({ length: MAX_ITEMS + 50 }, (_, index) => text(`t${index}`));
-    assert.equal(readItems(many).length, MAX_ITEMS);
+    const many = Array.from({ length: 2 * MAX_ITEMS + 50 }, (_, index) => text(`t${index}`));
+    assert.equal(readItems(many).length, 2 * MAX_ITEMS);
   });
 });
 
-describe("merging a page's items with a board changed meanwhile", () => {
-  const [a, b, c, d] = readItems([text('a'), text('b'), text('c'), text('d')]) as [
-    BoardItem,
-    BoardItem,
-    BoardItem,
-    BoardItem,
-  ];
-
-  it("keeps items added elsewhere, after the page's items", () => {
-    // The page had a and b, and sends them with one more; a card came meanwhile.
-    assert.deepEqual(withAddedSince([a, b, d], [a, b, c], new Set(['a', 'b', 'd'])), [a, b, d, c]);
+describe('what a file cannot hold', () => {
+  it('is no half of a letter, wherever a text was cut', () => {
+    assert.equal(cut('ab😀', 3), 'ab');
+    assert.equal(cut('ab😀', 4), 'ab😀');
+    assert.equal(cut('a\uD83Db\uDE00c', 10), 'abc');
+    const [label] = readItems([rect('r', { text: 'x\uD83D' })]);
+    assert.partialDeepStrictEqual(label, { text: 'x' });
+    assert.equal(boardName('n'.repeat(79) + '😀'), 'n'.repeat(79));
   });
 
-  it('drops what the page removed', () => {
-    // The page had b and does not send it: it took it away, and that stays so.
-    assert.deepEqual(withAddedSince([a], [a, b, c], new Set(['a', 'b'])), [a, c]);
-    assert.equal(withAddedSince([a], [a, b], new Set(['a', 'b'])), null);
+  it('is no line of more places than are read', () => {
+    const points = Array.from({ length: 2 * MAX_PLACES + 20 }, (_, index) => index % 100);
+    const stroke = { id: 's', kind: 'stroke', color: 'ink', size: 4 };
+    const [long] = readItems([{ ...stroke, points, widths: points.slice(0, points.length / 2).map(() => 1) }]);
+    assert.partialDeepStrictEqual(long, { points: points.slice(0, 2 * MAX_PLACES) });
+    assert.equal(long?.kind === 'stroke' && long.widths?.length, MAX_PLACES);
   });
 
-  it("prefers the page's version of items both have", () => {
-    const moved = { ...a, x: 500 } as BoardItem;
-    assert.deepEqual(withAddedSince([moved], [a, c], new Set(['a'])), [moved, c]);
-  });
-
-  it('adds nothing when nothing was added meanwhile', () => {
-    assert.equal(withAddedSince([a, b], [a, b], new Set(['a', 'b'])), null);
-    assert.equal(withAddedSince([], [], new Set()), null);
-  });
-
-  it('holds no more than a board can', () => {
-    const full = readItems(Array.from({ length: MAX_ITEMS }, (_, index) => text(`i${index}`)));
-    assert.equal(withAddedSince(full, [c], new Set()), null);
-    assert.equal(withAddedSince(full.slice(1), [c, d], new Set()).length, MAX_ITEMS);
+  it('is nothing beyond the end of the board: that is brought in as it is', () => {
+    const [right, top] = [MIDDLE.x + FARTHEST, MIDDLE.y - FARTHEST];
+    assert.deepEqual(onBoard({ x: 1e6, y: -1e6 }), { x: right, y: top });
+    assert.deepEqual(onBoard({ x: 5, y: 6 }), { x: 5, y: 6 });
+    const inside = rect('i');
+    assert.equal(broughtIn(inside), inside);
+    assert.partialDeepStrictEqual(broughtIn(rect('o', { x: right - 50, y: top - 20 })),
+        { x: right - 200, y: top, width: 200, height: 100 });
   });
 });
 
@@ -274,10 +314,13 @@ describe('moving', () => {
         .points, [11, 22, 13, 24]);
   });
 
-  it('stops items moved together at the board edge, together', () => {
-    const pair = [rect('a', { x: 10, y: 10 }), rect('b', { x: 300, y: 10 })];
+  it('stops items moved together where a board ends, together', () => {
+    const [left, top] = [MIDDLE.x - FARTHEST, MIDDLE.y - FARTHEST];
+    const pair = [rect('a', { x: left + 10, y: top + 10 }), rect('b', { x: left + 300, y: top + 10 })];
     assert.deepEqual(allowedMove(pair, -50, -50), { dx: -10, dy: -10 });
-    assert.equal(allowedMove(pair, 1e9, 0).dx, BOARD.width - 500);
+    assert.equal(allowedMove(pair, 1e9, 0).dx, FARTHEST * 2 - 500);
+    // Where they were before 0.2.4, a board went no farther than this.
+    assert.deepEqual(allowedMove([rect('a', { x: 0, y: 0 })], -500, -500), { dx: -500, dy: -500 });
     assert.deepEqual(allowedMove([], 5, 5), { dx: 0, dy: 0 });
   });
 
@@ -287,6 +330,14 @@ describe('moving', () => {
     assert.deepEqual(copies.map((item) => item.id), ['new1', 'new2']);
     assert.partialDeepStrictEqual(copies[0], { x: 124, y: 124, width: 200 });
     assert.partialDeepStrictEqual(copies[1], { x1: 34, y1: 34 });
+  });
+
+  it('has copied arrows hold on to the copies, and to nothing that was not copied', () => {
+    const ids = ['new1', 'new2'];
+    const arrow = line('l', { from: { id: 'a', x: 1, y: 0.5 }, to: { id: 'b', x: 0, y: 0.5 } });
+    const copy = copiesOf([rect('a'), arrow], () => ids.shift() as string)[1];
+    assert.partialDeepStrictEqual(copy, { id: 'new2', from: { id: 'new1', x: 1, y: 0.5 } });
+    assert.equal('to' in (copy as object), false);
   });
 });
 
@@ -306,6 +357,12 @@ describe('resizing', () => {
     const to = dragHandle(from, 'se', 500, 110, true);
     assert.ok(Math.abs(to.width / to.height - 2) < 0.05);
     assert.partialDeepStrictEqual(to, { x: 100, y: 100, width: 400 });
+  });
+
+  it('goes both ways from the middle when asked to', () => {
+    assert.deepEqual(dragHandle(from, 'e', 350, 0, false, true), { x: 50, y: 100, width: 300, height: 100 });
+    assert.deepEqual(dragHandle(from, 'nw', 50, 50, false, true), { x: 50, y: 50, width: 300, height: 200 });
+    assert.deepEqual(dragHandle(from, 'se', 400, 200, true, true), { x: 0, y: 50, width: 400, height: 200 });
   });
 
   it('fits a shape, a line and a freehand line into the new rectangle', () => {
@@ -332,18 +389,74 @@ describe('resizing', () => {
       to,
     );
     assert.partialDeepStrictEqual(wide, { width: 400, height: 100 });
-    assert.deepEqual(handlesOf(wide), ['e', 'w']);
+    assert.deepEqual(handlesOf(wide), ['nw', 'ne', 'e', 'se', 'sw', 'w']);
     assert.equal(handlesOf(rect('r')).length, 8);
     assert.deepEqual(handlesOf(line('l')), []);
+  });
+
+  it('gives a text a width of its own, which it had none of while it was as wide as its words', () => {
+    const hugging = text('t', { x: 100, y: 100, width: 200, height: 100, hug: 600 }) as BoardItem;
+    assert.equal('hug' in resized(hugging, from, { ...from, width: 150 }), false);
+  });
+
+  it('makes things larger as a whole, letters and all', () => {
+    const to = { x: 100, y: 100, width: 300, height: 150 };
+    const note = readItems([{ id: 'n', kind: 'note', x: 200, y: 100, width: 100, height: 100, text: 'x' }])[0];
+    assert.partialDeepStrictEqual(scaled(note as BoardItem, from, to),
+        { x: 250, y: 100, width: 150, height: 150, font: 22.5 });
+    const words = text('t', { x: 100, y: 150, width: 100, height: 25, hug: 400 }) as BoardItem;
+    assert.partialDeepStrictEqual(scaled(words, from, to),
+        { x: 100, y: 175, width: 150, height: 37.5, hug: 600, font: 27 });
+    assert.equal(scaled(rect('r', { text: 'x', size: 8 }), from, to).size, 8);
+    assert.equal('font' in scaled(rect('r'), from, to), false);
+    // It is a size a text can have, however far a corner is dragged.
+    assert.equal(fontOf(scaled(words, from, { ...from, width: 1, height: 1 }) as ShapeItem), 6);
+  });
+
+  it('makes nothing smaller or larger than it is when it is read again', () => {
+    const items = readItems([
+      rect('r'), text('t', { hug: 400 }), { ...rect('n'), kind: 'note', text: 'x' },
+      { id: 'k', kind: 'link', x: 0, y: 0, width: 280, url: 'https://example.com/', title: 'x' },
+    ]);
+    assert.equal(items.length, 4);
+    for (const item of items) {
+      for (const change of [resized, scaled]) {
+        for (const side of [1, 77.777, 90_000]) {
+          const next = change(item, boundsOf(item), { x: 0, y: 0, width: side, height: side });
+          assert.deepEqual(readItems([next]), [next]);
+        }
+      }
+    }
+  });
+});
+
+describe('room for text in a shape', () => {
+  const shape = { x: 100, y: 100, width: 200, height: 100 };
+
+  it('is in its middle, and less in an ellipse and in a diamond the higher the text is', () => {
+    for (const kind of ['rect', 'ellipse', 'diamond']) {
+      const item = rect('r', { ...shape, kind }) as ShapeItem;
+      const [low, high] = [roomIn(item, 20), roomIn(item, 60)];
+      for (const room of [low, high]) {
+        assert.ok(Math.abs(room.x + room.width / 2 - 200) < 1e-9 && Math.abs(room.y + room.height / 2 - 150) < 1e-9);
+        // Its corners are within the shape.
+        const [dx, dy] = [room.width / shape.width, room.height / shape.height];
+        assert.ok(kind === 'rect' ? dx < 1 : kind === 'ellipse' ? dx * dx + dy * dy < 1 : dx + dy < 1);
+      }
+      assert.equal(high.width < low.width, kind !== 'rect');
+    }
+  });
+
+  it('is never less than nothing', () => {
+    assert.equal(roomIn(rect('r', { ...shape, kind: 'diamond' }) as ShapeItem, 500).width, 1);
   });
 });
 
 describe('where items added from outside go', () => {
   it('in the middle of an empty board, where an empty board is viewed', () => {
     const spot = nextFreeSpot([]);
-    assert.ok(spot.x > BOARD.width / 3);
-    assert.ok(spot.x < BOARD.width / 2);
-    assert.ok(spot.y < BOARD.height / 2);
+    assert.ok(spot.x < MIDDLE.x && spot.x > MIDDLE.x - 500);
+    assert.ok(spot.y < MIDDLE.y && spot.y > MIDDLE.y - 400);
   });
 
   it('below all existing items, at their left', () => {
@@ -351,7 +464,7 @@ describe('where items added from outside go', () => {
   });
 
   it('stays on the board however full it is', () => {
-    assert.ok(nextFreeSpot([rect('a', { y: BOARD.height - 100 })]).y <= BOARD.height - 200);
+    assert.equal(nextFreeSpot([rect('a', { y: MIDDLE.y + FARTHEST - 100 })]).y, MIDDLE.y + FARTHEST - 6000);
   });
 });
 

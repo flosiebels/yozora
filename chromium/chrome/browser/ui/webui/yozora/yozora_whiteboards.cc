@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -260,7 +261,11 @@ std::string AddToWhiteboard(const base::FilePath& dir,
   if (items->size() >= 2000)
     return Say("“{whiteboard}” is full. Nothing more fits on it.",
                {{"whiteboard", shown}});
-  double left = 8000, bottom = 0;
+  // Below everything that is on it, but not beyond where a board ends: see
+  // FARTHEST in whiteboard.ts. The highest picture still fits there.
+  constexpr double kLowest = 47000;
+  double left = std::numeric_limits<double>::infinity();
+  double bottom = -left;
   bool empty = true;
   auto include = [&](double x, double y) {
     left = std::min(left, x);
@@ -288,8 +293,8 @@ std::string AddToWhiteboard(const base::FilePath& dir,
   }
   base::DictValue item;
   item.Set("id", new_id());
-  item.Set("x", empty ? 3680.0 : std::max(left, 40.0));
-  item.Set("y", empty ? 2760.0 : std::min(bottom + 32.0, 5800.0));
+  item.Set("x", empty ? 3680.0 : left);
+  item.Set("y", empty ? 2760.0 : std::min(bottom + 32.0, kLowest));
   item.Set("url", url);
   std::string label;
   base::TruncateUTF8ToByteSize(title, 300, &label);
