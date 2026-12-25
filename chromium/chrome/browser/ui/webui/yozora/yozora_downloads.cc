@@ -157,12 +157,17 @@ void Downloads::Read() {
   reading_ = true;
   again_ = false;
   auto dir = DownloadsDir(profile_);
+  const Library* const library = Library::Of(profile_);
   files_->PostTaskAndReplyWithResult(
       FROM_HERE, base::BindOnce(&ReadDownloadFiles, dir),
-      base::BindOnce(&Downloads::OnRead, weak_factory_.GetWeakPtr(), dir));
+      base::BindOnce(
+          &Downloads::OnRead, weak_factory_.GetWeakPtr(), dir,
+          library ? library->UnseenFiles() : std::vector<std::string>()));
 }
 
-void Downloads::OnRead(base::FilePath dir, DownloadListing listing) {
+void Downloads::OnRead(base::FilePath dir,
+                       std::vector<std::string> unseen,
+                       DownloadListing listing) {
   reading_ = false;
   if (!shown_) {
     return;
@@ -187,6 +192,15 @@ void Downloads::OnRead(base::FilePath dir, DownloadListing listing) {
   }
   if (again_) {
     OnFolderChanged();
+  }
+  // Files in `unseen` were saved before this read. Those that are not listed
+  // have been deleted since, or macOS denies access to the folder. The Library
+  // cannot show them, so they must not keep the dot on its button.
+  std::erase_if(unseen, [&](const std::string& name) {
+    return std::ranges::contains(listing_.files, name, &DownloadFile::name);
+  });
+  if (!unseen.empty()) {
+    Library::Of(profile_)->LookedAt(unseen);
   }
   changed_.Run();
 }

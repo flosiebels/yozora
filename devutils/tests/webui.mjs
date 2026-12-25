@@ -105,7 +105,8 @@ const fixture = () => {
         {id: 'r1', name: 'Installer.dmg', note: '269 of 420 MB', icon: 'file-icon/r', progress: 0.64, blocked: false, failed: false},
         {id: 'r2', name: 'setup.exe', note: 'Blocked. Click to review', icon: 'file-icon/b', progress: -1, blocked: true, failed: false},
         {id: 'r3', name: 'guide.pdf', note: 'Failed. Click to try again', icon: 'file-icon/g', progress: -1, blocked: false, failed: true}]};
-      globalThis.testSend(globalThis.testFiles);
+      // With "reading" in the URL, the test sends the listing itself.
+      if (!params.has('reading')) globalThis.testSend(globalThis.testFiles);
     },
     async actOnDownload(action, id) {
       writes.push([action, id]);

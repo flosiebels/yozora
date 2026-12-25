@@ -61,6 +61,14 @@ bool Library::IsNew(const std::string& id) const {
          std::ranges::contains(captures_, id);
 }
 
+std::vector<std::string> Library::UnseenFiles() const {
+  std::vector<std::string> files = downloads_;
+  std::erase_if(files, [&](const std::string& id) {
+    return blocked_.contains(id) || failed_.contains(id);
+  });
+  return files;
+}
+
 void Library::LookedAt(const std::vector<std::string>& ids) {
   const auto seen = [&](const std::string& id) {
     return std::ranges::contains(ids, id);

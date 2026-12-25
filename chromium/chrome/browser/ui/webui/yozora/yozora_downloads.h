@@ -95,7 +95,9 @@ class Downloads final : public download::AllDownloadItemNotifier::Observer {
   class Watcher;
 
   void Read();
-  void OnRead(base::FilePath dir, DownloadListing listing);
+  void OnRead(base::FilePath dir,
+              std::vector<std::string> unseen,
+              DownloadListing listing);
   void OnFolderChanged();
   void Announce();
 

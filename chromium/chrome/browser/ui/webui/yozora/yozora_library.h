@@ -47,6 +47,8 @@ class Library final : public base::SupportsUserData::Data,
   const std::vector<std::string>& captures() const { return captures_; }
   bool HasNews() const { return !downloads_.empty() || !captures_.empty(); }
   bool IsNew(const std::string& id) const;
+  // The names of unseen files in the Downloads folder.
+  std::vector<std::string> UnseenFiles() const;
   // Marks items as seen.
   void LookedAt(const std::vector<std::string>& ids);
 

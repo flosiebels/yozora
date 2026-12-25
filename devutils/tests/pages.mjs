@@ -171,6 +171,17 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   assert.deepEqual([await tinted(), await seen()],
       [['Résumé.pdf', 'On “Trip to Málaga”'], [['one.png'], ['Résumé.pdf']]]);
   assert.deepEqual(await shown(), ['', 'All', 4, 4]);
+  // The overview shows every new item, even beyond its limit. A file is not
+  // marked as seen before it is listed, and a deleted capture does not stay new.
+  const added = () => text('.downloads-row[data-new] .downloads-name');
+  await evaluate('testAdd(["Photos", "later.txt", "<b>bold</b>.txt"], [])');
+  assert.deepEqual([await added(), (await seen()).at(-1)],
+      [['Résumé.pdf', 'Photos', '<b>bold</b>.txt'], ['Photos', '<b>bold</b>.txt']]);
+  await evaluate('testFiles.files.unshift({...testFiles.files[0], name: "later.txt"}); testSend(testFiles)');
+  assert.deepEqual([await added(), (await seen()).at(-1)],
+      [['later.txt', 'Résumé.pdf', 'Photos', '<b>bold</b>.txt'], ['later.txt']]);
+  await evaluate('testAdd([], ["gone.png"])');
+  await wait('JSON.stringify(testWrites.at(-1)) === \'["seen",["gone.png"]]\'');
   await evaluate('testAdd([], []); Object.defineProperty(document, "hidden", {value: true, configurable: true});' +
       'document.dispatchEvent(new Event("visibilitychange"))');
   assert.deepEqual(await tinted(), []);
@@ -178,6 +189,18 @@ await browse(resource, async ({tab, evaluate, wait, errors, origin}) => {
   await click('New Whiteboard');
   await wait('testWrites.at(-1)[0] === "whiteboard" && testWrites.at(-2)[0] === "board" &&' +
       ' testWrites.at(-1)[1] === testWrites.at(-2)[1]');
+  // Six new captures, and a new file in a folder that has not been read yet.
+  const items = ['1', '2', '3', '4', '5', '6'].map(id => ({kind: 'capture', id, image: id + '.png', title: id,
+    url: 'https://example.org/', x: 0, y: 0, width: 320, height: 200}));
+  const images = items.map(({image}) => image);
+  const board = {id: 'many', profileId: 'default', name: 'Many', items, createdAt: 1, updatedAt: 1};
+  await evaluate('localStorage.setItem("boards", ' + JSON.stringify(JSON.stringify([JSON.stringify(board)])) + ')');
+  await go('library&reading', '.library-tile');
+  assert.deepEqual([await shown(), await seen()], [['', 'All', 5, 0], []]);
+  await evaluate('testAdd(["Photos"], ' + JSON.stringify(images) + ')');
+  assert.deepEqual([await shown(), await seen()], [['', 'All', 7, 0], [images]]);
+  await evaluate('testSend(testFiles)');
+  assert.deepEqual([await shown(), (await seen()).at(-1)], [['', 'All', 7, 5], ['Photos']]);
   await evaluate('localStorage.clear()');
   // The fragment selects a whiteboard, also when the page is already open.
   await go('whiteboards&scene=boards#sample', '.wb-board');

@@ -652,8 +652,31 @@ try {
     for (const {targetId} of [quick, elsewhere]) {
       await control.send('Target.closeTarget', {targetId}).catch(() => {});
     }
-    const opened = await target(library);
-    if (opened) await control.send('Target.closeTarget', {targetId: opened.id});
+    const closeLibrary = async () => {
+      const open = await target(library);
+      if (open) await control.send('Target.closeTarget', {targetId: open.id});
+    };
+    await closeLibrary();
+    // Six new files, one of which is deleted before the Library is opened. A
+    // visible Library hides the dot, so another page is opened before checking.
+    const several = [];
+    for (let n = 0; n < 6; ++n) {
+      several.push(await control.send('Target.createTarget', {url: site + '/quick', background: true}));
+    }
+    const label = () => evaluate(SHELL, 'document.querySelector(".library-button").getAttribute("aria-label")');
+    const counted = await until(async () => await label() === say('Library, {count} new', {count: 6}));
+    rmSync(join(downloads, 'Arrived (1).txt'), {force: true});
+    await click(SHELL, '.library-button');
+    const highlighted = await testing(library, 'document.querySelectorAll(".downloads-row[data-new]").length === 5');
+    several.push(await control.send('Target.createTarget', {url: site + '/elsewhere'}));
+    await testing(library, 'document.hidden');
+    await wait(500);
+    report(Boolean(counted) && highlighted && await label() === say('Library'),
+        'the overview highlights all new files, and a deleted one does not keep the dot', await label());
+    for (const {targetId} of several) {
+      await control.send('Target.closeTarget', {targetId}).catch(() => {});
+    }
+    await closeLibrary();
     // The former Downloads and Archive URLs redirect to the Library.
     for (const part of ['archive', 'downloads']) {
       const {targetId: old} = await control.send('Target.createTarget', {url: YOZORA + 'tab.html?page=' + part});

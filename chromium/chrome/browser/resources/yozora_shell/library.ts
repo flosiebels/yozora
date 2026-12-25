@@ -16,7 +16,7 @@ import {DownloadsClientCallbackRouter, LibraryClientCallbackRouter} from './yozo
 
 type Kind = 'all'|'downloads'|'whiteboards'|'captures'|'archive';
 
-/** The number of items of each kind in the overview. */
+/** The overview shows this many items of each kind, and every new item. */
 const FEW = {downloads: 4, whiteboards: 3, captures: 4, archive: 3};
 /** The longest side of a capture in a whiteboard thumbnail, in pixels. */
 const SMALL = 480;
@@ -311,7 +311,8 @@ export async function showLibrary(
         ...files.map((file): [string, HTMLElement] => [file.group, tint(rows.finished(file), file.name)]),
       ])];
     }
-    const newest = searching ? files : files.slice(0, Math.max(0, FEW.downloads - running.length));
+    const newest = searching ? files :
+        files.filter(({name}, i) => i < FEW.downloads - running.length || fresh.has(name));
     const list = [...running, ...newest.map(file =>
         tint(rows.finished(file, file.group === yesterday ? yesterday : file.when), file.name)), ...blind];
     return list.length ? [overview('downloads', 'own-page-card', list)] : [];
@@ -326,8 +327,27 @@ export async function showLibrary(
     ];
   }
 
+  const shows = (id: Kind) => kind === id || kind === 'all';
+
+  /** Marks new items as seen if the current section lists them. */
+  function markSeen() {
+    const files = shows('downloads') ? downloads : null;
+    const listed = new Set([
+      ...(files?.running.map(({id}) => id) ?? []),
+      ...(files?.files.map(({name}) => name) ?? []),
+      ...(shows('captures') ? captures.map(({item}) => item.image) : []),
+    ]);
+    const seen = [...added.downloads, ...added.captures].filter(name => listed.has(name));
+    if (!seen.length) return;
+    for (const name of seen) fresh.add(name);
+    added = {
+      downloads: added.downloads.filter(name => !listed.has(name)),
+      captures: added.captures.filter(name => !listed.has(name)),
+    };
+    handler.lookedAt(seen);
+  }
+
   function update() {
-    const shows = (id: Kind) => kind === id || kind === 'all';
     for (const [id, pick] of picks) pick.setAttribute('aria-pressed', String(id === kind));
     create.hidden = isPrivate || !shows('whiteboards');
     folder.hidden = kind !== 'downloads';
@@ -335,18 +355,11 @@ export async function showLibrary(
     if (!ready) return;
 
     const searching = search.value.trim() !== '';
-    if (!document.hidden && !searching) {
-      const seen = [...(shows('downloads') ? added.downloads : []), ...(shows('captures') ? added.captures : [])]
-          .filter(name => !fresh.has(name));
-      if (seen.length) {
-        for (const name of seen) fresh.add(name);
-        handler.lookedAt(seen);
-      }
-    }
+    if (!document.hidden && !searching) markSeen();
 
     const found = finder(search.value);
-    const few = <T>(list: T[], id: keyof typeof FEW) =>
-        kind === 'all' && !searching ? list.slice(0, FEW[id]) : list;
+    const few = <T>(list: T[], id: keyof typeof FEW, isNew = (_: T) => false) =>
+        kind === 'all' && !searching ? list.filter((item, i) => i < FEW[id] || isNew(item)) : list;
     const parts: HTMLElement[] = [];
     if (shows('downloads')) parts.push(...shownDownloads(found, searching));
     if (shows('whiteboards')) {
@@ -358,7 +371,8 @@ export async function showLibrary(
     }
     if (shows('captures')) {
       const list = few(captures.filter(({board, item}) =>
-          found([item.title, siteOf(item.url), board.name].join(' '))), 'captures');
+          found([item.title, siteOf(item.url), board.name].join(' '))), 'captures',
+          ({item}) => fresh.has(item.image));
       parts.push(...tiles('captures', list.map(capture => {
         const {board, item} = capture;
         const el = keep('capture ' + board.id + '/' + item.image, board.name, () => captureTile(capture));
@@ -413,6 +427,7 @@ export async function showLibrary(
 
   async function refresh() {
     if (isPrivate) return;
+    const expected = added.captures;
     const [{texts}, {times}, page] = await Promise.all(
         [handler.readWhiteboards(), handler.getCaptureTimes(), handler.getPageState()]);
     state = page.state;
@@ -425,6 +440,10 @@ export async function showLibrary(
       }
     }).sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
     captures = capturesOf(boards, times);
+    // A capture is saved to a whiteboard before the Library adds it. Those on no
+    // whiteboard have been deleted, and must not keep the dot on the button.
+    const deleted = expected.filter(name => !captures.some(({item}) => item.image === name));
+    if (deleted.length) handler.lookedAt(deleted);
     update();
   }
 
