@@ -210,9 +210,8 @@ void AddBars(Control& shell, const FrameState& s, const WindowLayout& layout) {
                    .Px("height", layout.top_bar)
                    .Attr("data-layout", NameOf(tabs))
                    .Attr("data-context", "layout-menu");
-  auto& first = bars.Add("bar").Px(
-      "padding-left",
-      s.metrics.fullscreen ? 8 : WindowLayout::kPastWindowControls);
+  auto& first =
+      bars.Add("bar").Px("padding-left", WindowLayout::kPastWindowControls);
   AddNavigation(first.Add("bar-navigation"), s);
   if (tabs == TabLayout::kCompact)
     AddAddress(first.Add("bar-address"), s);
@@ -257,7 +256,7 @@ void AddBars(Control& shell, const FrameState& s, const WindowLayout& layout) {
 int SpaceButtonX(const FrameState& s) {
   // The navigation buttons and, in kCompact, the address field and the pinned
   // extensions, each with the gap after it. The sizes are those in shell.css.
-  int x = s.metrics.fullscreen ? 8 : WindowLayout::kPastWindowControls;
+  int x = WindowLayout::kPastWindowControls;
   x += 3 * 29 + 2 * 2 + 4 + 2;
   if (s.metrics.tabs == TabLayout::kCompact) {
     const int pinned =

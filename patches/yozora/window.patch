@@ -490,7 +490,7 @@ index 87b2cca2a3..80a8dcc64d 100644
  #include "chrome/browser/ui/views/infobars/infobar_container_view.h"
  #include "chrome/browser/ui/views/side_panel/side_panel.h"
  #include "chrome/browser/ui/views/side_panel/side_panel_animation_content_view.h"
-@@ -1428,9 +1430,188 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+@@ -1428,9 +1430,192 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
                      is_scrim_visible);
    }
  
@@ -505,7 +505,11 @@ index 87b2cca2a3..80a8dcc64d 100644
 +    ProposedLayout& layout,
 +    const BrowserLayoutParams& browser_params) const {
 +  YozoraShellView* const shell = views().yozora_shell;
-+  const gfx::Rect window = browser_params.visual_client_area;
++  gfx::Rect window = browser_params.visual_client_area;
++  // In full screen, the menu bar can cover the top of the window. Everything
++  // moves down then. The size stays the same, so that the page is not laid out
++  // again each time.
++  window.Offset(0, shell->menu_bar_height());
 +
 +  const auto place = [&layout](views::View* view, const gfx::Rect& bounds,
 +                               bool visible) {

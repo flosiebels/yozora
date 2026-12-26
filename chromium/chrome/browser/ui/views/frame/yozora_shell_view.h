@@ -108,6 +108,10 @@ class YozoraShellView : public YozoraPageView, public yozora::ShellHost {
   // front, so that the browser's own bar for it is not shown.
   bool ShowsNotices();
 
+  // How much of the top of the window the menu bar covers in full screen. The
+  // shell and the page are moved down by this much and keep their size.
+  int menu_bar_height() const { return menu_bar_height_; }
+
   // Whether the window has a horizontal tab layout. It has no sidebar then, so
   // link addresses are shown in Chromium's status bubble.
   bool HasBars();
@@ -213,8 +217,11 @@ class YozoraShellView : public YozoraPageView, public yozora::ShellHost {
   bool window_controls_visible_ = true;
   int window_controls_inset_ = 0;
   int window_controls_trailing_ = 0;
+  int menu_bar_height_ = 0;
   SkRegion draggable_region_;
   std::vector<gfx::Rect> press_drag_areas_;
+
+  void OnMenuBarMoved(int covered);
 
   // The shell's drawing has reached the screen: see `drawn_`.
   void OnDrawn(bool success);

@@ -502,16 +502,13 @@ void WindowController::Paint() {
   if (m.peek || host->IsPeeking())
     host->SetPeek(m.peek ? TabContents(peek_) : nullptr, layout.peek,
                   layout.radius);
-  // In full screen they are the menu bar's, on the left as in any window.
   const auto& bar = layout.floating.IsEmpty() ? layout.dock : layout.floating;
   const std::tuple controls(
       !m.page_fullscreen && (!m.compact || !layout.floating.IsEmpty()),
       layout.top_bar ? WindowLayout::kWindowControlsInBar
       : m.compact    ? WindowLayout::kSidebarInset
                      : 0,
-      layout.right && !m.fullscreen && !bar.IsEmpty()
-          ? layout.window.right() - bar.x()
-          : 0);
+      layout.right && !bar.IsEmpty() ? layout.window.right() - bar.x() : 0);
   if (last_controls_ != controls) {
     const bool were_hidden = last_controls_ && !std::get<0>(*last_controls_);
     last_controls_ = controls;

@@ -68,19 +68,7 @@ class YozoraShellView::Menu : public ui::SimpleMenuModel::Delegate {
 
   Menu(std::vector<yozora::mojom::MenuItemPtr> items, Chosen chosen)
       : items_(std::move(items)), chosen_(std::move(chosen)), model_(this) {
-    for (size_t index = 0; index < items_.size(); ++index) {
-      const yozora::mojom::MenuItem& item = *items_[index];
-      const int command = static_cast<int>(index);
-      if (item.id.empty() && item.label.empty()) {
-        model_.AddSeparator(ui::NORMAL_SEPARATOR);
-      } else if (item.id.empty()) {
-        model_.AddTitle(base::UTF8ToUTF16(item.label));
-      } else if (item.checked) {
-        model_.AddCheckItem(command, base::UTF8ToUTF16(item.label));
-      } else {
-        model_.AddItem(command, base::UTF8ToUTF16(item.label));
-      }
-    }
+    Fill(model_, items_);
   }
 
   Menu(const Menu&) = delete;
@@ -115,9 +103,34 @@ class YozoraShellView::Menu : public ui::SimpleMenuModel::Delegate {
   }
 
  private:
+  // Adds `items` to `model`. The command id of an item is its index in
+  // `commands_`, which also has the items of the submenus.
+  void Fill(ui::SimpleMenuModel& model,
+            const std::vector<yozora::mojom::MenuItemPtr>& items) {
+    for (const auto& item : items) {
+      const std::u16string label = base::UTF8ToUTF16(item->label);
+      const int command = static_cast<int>(commands_.size());
+      commands_.push_back(item.get());
+      if (!item->submenu.empty()) {
+        submenus_.push_back(std::make_unique<ui::SimpleMenuModel>(this));
+        ui::SimpleMenuModel& submenu = *submenus_.back();
+        Fill(submenu, item->submenu);
+        model.AddSubMenu(command, label, &submenu);
+      } else if (item->id.empty() && item->label.empty()) {
+        model.AddSeparator(ui::NORMAL_SEPARATOR);
+      } else if (item->id.empty()) {
+        model.AddTitle(label);
+      } else if (item->checked) {
+        model.AddCheckItem(command, label);
+      } else {
+        model.AddItem(command, label);
+      }
+    }
+  }
+
   const yozora::mojom::MenuItem* ItemAt(int command_id) const {
-    return command_id >= 0 && static_cast<size_t>(command_id) < items_.size()
-               ? items_[command_id].get()
+    return command_id >= 0 && static_cast<size_t>(command_id) < commands_.size()
+               ? commands_[command_id].get()
                : nullptr;
   }
 
@@ -135,8 +148,10 @@ class YozoraShellView::Menu : public ui::SimpleMenuModel::Delegate {
   }
 
   std::vector<yozora::mojom::MenuItemPtr> items_;
+  std::vector<raw_ptr<const yozora::mojom::MenuItem>> commands_;
   Chosen chosen_;
   std::optional<std::string> choice_;
+  std::vector<std::unique_ptr<ui::SimpleMenuModel>> submenus_;
   ui::SimpleMenuModel model_;
   std::unique_ptr<views::MenuRunner> runner_;
   base::WeakPtrFactory<Menu> weak_factory_{this};
@@ -672,6 +687,22 @@ void YozoraShellView::AddedToWidget() {
   SetWindowControls(window_controls_visible_, window_controls_inset_,
                     window_controls_trailing_);
   UpdatePageDragAreas();
+  yozora::WatchMenuBar(GetWidget()->GetNativeWindow(),
+                       base::BindRepeating(&YozoraShellView::OnMenuBarMoved,
+                                           weak_factory_.GetWeakPtr()));
+}
+
+void YozoraShellView::OnMenuBarMoved(int covered) {
+  if (menu_bar_height_ == covered) {
+    return;
+  }
+  menu_bar_height_ = covered;
+  browser_view()->InvalidateLayout();
+  // AppKit moves the menu bar in a nested run loop. Without this, the layout
+  // would only follow at the end.
+  if (GetWidget()) {
+    GetWidget()->LayoutRootViewIfNecessary();
+  }
 }
 
 void YozoraShellView::ShowMenu(

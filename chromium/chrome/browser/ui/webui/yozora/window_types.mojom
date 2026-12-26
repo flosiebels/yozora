@@ -20,6 +20,8 @@ struct MenuItem {
   string label;
   bool enabled = true;
   bool checked = false;
+  // If not empty, the item opens a submenu with these items.
+  array<MenuItem> submenu;
 };
 
 struct PageSuggestion {

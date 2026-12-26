@@ -23,8 +23,7 @@ void IconButton(Control& parent,
 }
 void TopBar(Control& sidebar, const FrameState& s) {
   auto& bar = sidebar.Add("topbar drag");
-  if (!s.metrics.fullscreen)
-    bar.Add("topbar-window-buttons");
+  bar.Add("topbar-window-buttons");
   IconButton(bar,
              s.metrics.compact ? Say("Keep sidebar open") : Say("Hide sidebar"),
              "sidebar", s.metrics.sidebar_right ? "PanelRight" : "PanelLeft");

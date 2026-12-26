@@ -63,8 +63,9 @@ void WindowController::PresentMenu(std::string name, std::string id) {
   std::vector<mojom::MenuItemPtr> items;
   auto row = [&](std::string key, std::string title, bool enabled = true,
                  bool checked = false) {
-    items.push_back(mojom::MenuItem::New(
-        std::move(key), Label(std::move(title)), enabled, checked));
+    items.push_back(
+        mojom::MenuItem::New(std::move(key), Label(std::move(title)), enabled,
+                             checked, std::vector<mojom::MenuItemPtr>()));
   };
   auto divider = [&] {
     if (!items.empty())
@@ -94,10 +95,11 @@ void WindowController::PresentMenu(std::string name, std::string id) {
     divider();
     row("delete-space", Say("Delete Space"), state.spaces().size() > 1);
   } else if (name == "layout-menu" && sidebar) {
-    row("", Say("Tab Layout"), false);
+    row("layouts", Say("Tab Layout"));
     auto layout = [&](TabLayout tabs, std::string title) {
-      row("layout " + std::string(NameOf(tabs)), std::move(title), true,
-          tabs == state.Layout());
+      items.front()->submenu.push_back(mojom::MenuItem::New(
+          "layout " + std::string(NameOf(tabs)), Label(std::move(title)), true,
+          tabs == state.Layout(), std::vector<mojom::MenuItemPtr>()));
     };
     layout(TabLayout::kVertical, Say("Vertical"));
     layout(TabLayout::kCompact, Say("Compact"));

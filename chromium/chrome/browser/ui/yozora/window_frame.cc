@@ -104,9 +104,7 @@ void LittleBar(Control& root,
       root.Add("little-bar drag", "header").Px("height", layout.top_bar);
   if (priv) {
     auto& strip = bar.Add("tab-strip")
-                      .Px("left", state.metrics.fullscreen
-                                      ? 8
-                                      : WindowLayout::kPastWindowControls)
+                      .Px("left", WindowLayout::kPastWindowControls)
                       .Px("right", 8)
                       .Px("height", WindowLayout::kTabStrip);
     auto& tabs = strip.Add("tab-strip-tabs")
