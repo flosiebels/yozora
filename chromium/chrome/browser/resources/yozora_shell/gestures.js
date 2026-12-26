@@ -468,14 +468,17 @@ export function gestures(root, send) {
         (list?.querySelector('.extension-menu') ?? list)?.focus();
       }
     }
-    // Scroll the selected tab into view when the selection or the width of its row
-    // changes. Otherwise keep the scroll position.
+    // Scroll the selected tab into view when the selection, its width or the width
+    // of its row changes. Otherwise keep the scroll position.
     const tab = root.querySelector(
-        ':is(.tab-strip-tab,.bar-tile)[data-selected]');
+        ':is(.tab-strip-tab,.bar-tile)[data-selected]:not([data-leaving])');
     if (tab !== front) {
       front = tab;
       room.disconnect();
-      if (tab) room.observe(tab.closest('.tab-strip-tabs, .bar-list'));
+      if (tab) {
+        room.observe(tab);
+        room.observe(tab.closest('.tab-strip-tabs, .bar-list'));
+      }
     }
   };
 }

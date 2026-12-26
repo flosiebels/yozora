@@ -119,8 +119,11 @@ void Shortcuts(Control& row, const FrameState& s, const FrameSpace& space) {
     pinned.Span("bar-empty").Icon("Pin");
 }
 
+// Each space has its own element, so that its tabs are not animated as opened
+// and closed when the space changes.
 Control& TabList(Control& row, const FrameState& s) {
   return row.Add("tab-strip-tabs")
+      .Key(s.current)
       .Attr("role", "tablist")
       .Attr("aria-orientation", "horizontal")
       .Attr("data-drop-list", "tabs")

@@ -326,6 +326,45 @@
   background: var(--yz-separator);
 }
 
+/* A tab that opens grows from no width, and one that closes shrinks to none. The
+   negative margin cancels the gap next to it. */
+@media (prefers-reduced-motion: no-preference) {
+  .tab-strip-tab:is([data-arriving], [data-leaving]) {
+    overflow: clip;
+  }
+
+  .tab-strip-tab[data-arriving] {
+    animation: tab-strip-open 0.26s var(--yz-ease);
+  }
+
+  .tab-strip-tab[data-leaving] {
+    width: 0;
+    min-width: 0 !important;
+    margin-right: -4px;
+    padding-inline: 0;
+    opacity: 0;
+    scale: 0.9;
+    transition:
+      width 0.2s var(--yz-ease),
+      min-width 0.2s var(--yz-ease),
+      margin-right 0.2s var(--yz-ease),
+      padding-inline 0.2s var(--yz-ease),
+      scale 0.2s var(--yz-ease),
+      opacity 0.1s ease-out;
+  }
+}
+
+@keyframes tab-strip-open {
+  from {
+    width: 0;
+    min-width: 0;
+    margin-right: -4px;
+    padding-inline: 0;
+    opacity: 0;
+    scale: 0.9;
+  }
+}
+
 /* The button that opens a tab, after the last one. */
 .tab-strip-new {
   display: grid;
@@ -667,7 +706,7 @@ html[data-dragging='true'] :is(.tab-strip, .bars, .bar-panel) * {
   flex-shrink: 100000000000;
 }
 
-.bar .tab-strip-tabs:not(:empty) {
+.bar .tab-strip-tabs:has(> :not([data-leaving])) {
   min-width: 44px;
 }
 
@@ -675,7 +714,7 @@ html[data-dragging='true'] :is(.tab-strip, .bars, .bar-panel) * {
   min-width: 36px;
 }
 
-.bar .tab-strip-tabs:has([data-selected]),
+.bar .tab-strip-tabs:has([data-selected]:not([data-leaving])),
 .bar-list:has(.tab-strip-tab) {
   min-width: 124px;
 }
@@ -970,7 +1009,7 @@ html[data-dragging='true'] .bar-empty {
     min-width: 90px;
   }
 
-  .bar .tab-strip-tabs:has([data-selected]),
+  .bar .tab-strip-tabs:has([data-selected]:not([data-leaving])),
   .bar-list:has(.tab-strip-tab) {
     min-width: 92px;
   }
@@ -1015,7 +1054,7 @@ html[data-dragging='true'] .bar-empty {
   }
 
   .bar:has(> :is(.update-card, .build-note:not([hidden]))) {
-    & .tab-strip-tabs:has([data-selected]),
+    & .tab-strip-tabs:has([data-selected]:not([data-leaving])),
     .bar-list:has(.tab-strip-tab) {
       min-width: 48px;
     }
