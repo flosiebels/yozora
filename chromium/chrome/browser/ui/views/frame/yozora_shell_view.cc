@@ -20,6 +20,7 @@
 #include "chrome/browser/ui/bubble_anchor_util.h"
 #include "chrome/browser/ui/content_settings/content_setting_bubble_model.h"
 #include "chrome/browser/ui/extensions/extensions_toolbar_view_model.h"
+#include "chrome/browser/ui/page_info/page_info_dialog.h"
 #include "chrome/browser/ui/toolbar/toolbar_action_view_model.h"
 #include "chrome/browser/ui/views/content_setting_bubble_contents.h"
 #include "chrome/browser/ui/views/extensions/extensions_toolbar_desktop.h"
@@ -67,17 +68,7 @@ class YozoraShellView::Menu : public ui::SimpleMenuModel::Delegate {
 
   Menu(std::vector<yozora::mojom::MenuItemPtr> items, Chosen chosen)
       : items_(std::move(items)), chosen_(std::move(chosen)), model_(this) {
-    for (size_t index = 0; index < items_.size(); ++index) {
-      const yozora::mojom::MenuItem& item = *items_[index];
-      const int command = static_cast<int>(index);
-      if (item.id.empty()) {
-        model_.AddSeparator(ui::NORMAL_SEPARATOR);
-      } else if (item.checked) {
-        model_.AddCheckItem(command, base::UTF8ToUTF16(item.label));
-      } else {
-        model_.AddItem(command, base::UTF8ToUTF16(item.label));
-      }
-    }
+    Fill(model_, items_);
   }
 
   Menu(const Menu&) = delete;
@@ -112,9 +103,34 @@ class YozoraShellView::Menu : public ui::SimpleMenuModel::Delegate {
   }
 
  private:
+  // Adds `items` to `model`. The command id of an item is its index in
+  // `commands_`, which also has the items of the submenus.
+  void Fill(ui::SimpleMenuModel& model,
+            const std::vector<yozora::mojom::MenuItemPtr>& items) {
+    for (const auto& item : items) {
+      const std::u16string label = base::UTF8ToUTF16(item->label);
+      const int command = static_cast<int>(commands_.size());
+      commands_.push_back(item.get());
+      if (!item->submenu.empty()) {
+        submenus_.push_back(std::make_unique<ui::SimpleMenuModel>(this));
+        ui::SimpleMenuModel& submenu = *submenus_.back();
+        Fill(submenu, item->submenu);
+        model.AddSubMenu(command, label, &submenu);
+      } else if (item->id.empty() && item->label.empty()) {
+        model.AddSeparator(ui::NORMAL_SEPARATOR);
+      } else if (item->id.empty()) {
+        model.AddTitle(label);
+      } else if (item->checked) {
+        model.AddCheckItem(command, label);
+      } else {
+        model.AddItem(command, label);
+      }
+    }
+  }
+
   const yozora::mojom::MenuItem* ItemAt(int command_id) const {
-    return command_id >= 0 && static_cast<size_t>(command_id) < items_.size()
-               ? items_[command_id].get()
+    return command_id >= 0 && static_cast<size_t>(command_id) < commands_.size()
+               ? commands_[command_id].get()
                : nullptr;
   }
 
@@ -132,8 +148,10 @@ class YozoraShellView::Menu : public ui::SimpleMenuModel::Delegate {
   }
 
   std::vector<yozora::mojom::MenuItemPtr> items_;
+  std::vector<raw_ptr<const yozora::mojom::MenuItem>> commands_;
   Chosen chosen_;
   std::optional<std::string> choice_;
+  std::vector<std::unique_ptr<ui::SimpleMenuModel>> submenus_;
   ui::SimpleMenuModel model_;
   std::unique_ptr<views::MenuRunner> runner_;
   base::WeakPtrFactory<Menu> weak_factory_{this};
@@ -586,15 +604,40 @@ void YozoraShellView::ExtensionPanelPutAwayByUse(const std::string& id) {
   closed_extension_at_ = base::TimeTicks::Now();
 }
 
-void YozoraShellView::ShowBlockedPopups(content::WebContents* contents) {
+std::optional<gfx::Rect> YozoraShellView::BubbleButton() const {
+  if (bubble_button_.IsEmpty()) {
+    return std::nullopt;
+  }
+  // Place the bubble below its button and inside the window, like the shell's
+  // own panels. The bubble is aligned to the left edge of this rectangle, or to
+  // the right edge in right-to-left languages.
+  constexpr int kGap = 4;
+  constexpr int kRoom = 320 + 8;  // Bubble width plus margin.
+  const int left = std::min(bubble_button_.x(), std::max(0, width() - kRoom));
+  const int right = std::max(bubble_button_.right(), std::min(width(), kRoom));
+  return gfx::Rect(left, bubble_button_.y(), right - left,
+                   bubble_button_.height() + kGap) +
+         GetBoundsInScreen().OffsetFromOrigin();
+}
+
+void YozoraShellView::ShowSiteInfo(content::WebContents* contents,
+                                   const gfx::Rect& button) {
+  base::AutoReset<gfx::Rect> hangs_from(&bubble_button_, button);
+  // GetPageInfoAnchorRect() anchors the dialog to BubbleButton().
+  ShowPageInfoDialog(contents, base::DoNothing(),
+                     bubble_anchor_util::Anchor::kLocationBar);
+}
+
+void YozoraShellView::ShowBlockedPopups(content::WebContents* contents,
+                                        const gfx::Rect& button) {
+  base::AutoReset<gfx::Rect> hangs_from(&bubble_button_, button);
   ContentSettingBubbleModelDelegate* const delegate =
       BrowserContentSettingBubbleModelDelegate::From(browser_view()->browser());
   if (!delegate || !GetWidget()) {
     return;
   }
-  // The bubble the browser hangs from the icon in its address bar. Here
-  // there is none to hang it from, so it hangs where the bubble about the
-  // site does: into the upper leading corner of the page.
+  // Chromium anchors this bubble to an icon in its location bar, which Yozora
+  // does not show. Use the anchor of the site information bubble instead.
   ContentSettingBubbleContents* const bubble = new ContentSettingBubbleContents(
       ContentSettingBubbleModel::CreateContentSettingBubbleModel(
           delegate, contents->GetPrimaryPage(), ContentSettingsType::POPUPS),
@@ -630,6 +673,10 @@ bool YozoraShellView::ShowsNotices() {
       browser_view()->browser(), browser_view()->GetActiveWebContents());
 }
 
+bool YozoraShellView::HasBars() {
+  return yozora::WindowController::HasBars(browser_view()->browser());
+}
+
 void YozoraShellView::LayoutChanged() {
   browser_view()->InvalidateLayout();
 }
@@ -640,6 +687,22 @@ void YozoraShellView::AddedToWidget() {
   SetWindowControls(window_controls_visible_, window_controls_inset_,
                     window_controls_trailing_);
   UpdatePageDragAreas();
+  yozora::WatchMenuBar(GetWidget()->GetNativeWindow(),
+                       base::BindRepeating(&YozoraShellView::OnMenuBarMoved,
+                                           weak_factory_.GetWeakPtr()));
+}
+
+void YozoraShellView::OnMenuBarMoved(int covered) {
+  if (menu_bar_height_ == covered) {
+    return;
+  }
+  menu_bar_height_ = covered;
+  browser_view()->InvalidateLayout();
+  // AppKit moves the menu bar in a nested run loop. Without this, the layout
+  // would only follow at the end.
+  if (GetWidget()) {
+    GetWidget()->LayoutRootViewIfNecessary();
+  }
 }
 
 void YozoraShellView::ShowMenu(

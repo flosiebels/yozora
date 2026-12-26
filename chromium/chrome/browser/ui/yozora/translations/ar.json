@@ -597,5 +597,17 @@
  "Go to Space {NUMBER}": "الانتقال إلى المساحة {NUMBER}",
  "Check for Updates...": "البحث عن تحديثات...",
  "uBlock Origin comes with Yozora and cannot be removed.": "تأتي إضافة uBlock Origin مع Yozora ولا يمكن إزالتها.",
- "Comes with Yozora": "تأتي مع Yozora"
+ "Comes with Yozora": "تأتي مع Yozora",
+ "Tab Layout": "تخطيط علامات التبويب",
+ "Tab layout": "تخطيط علامات التبويب",
+ "Vertical": "عمودي",
+ "Compact": "مضغوط",
+ "Dynamic": "ديناميكي",
+ "Classic": "كلاسيكي",
+ "This folder is empty": "هذا المجلد فارغ",
+ "Tabs in the sidebar": "علامات التبويب في الشريط الجانبي",
+ "Everything in one row": "كل شيء في صف واحد",
+ "Tab row only when needed": "صف علامات التبويب عند الحاجة فقط",
+ "Tabs above the address": "علامات التبويب فوق العنوان",
+ "Tabs above the page instead of the sidebar, in three layouts": "علامات التبويب فوق الصفحة بدلاً من الشريط الجانبي، بثلاثة تخطيطات"
 }

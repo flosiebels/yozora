@@ -547,5 +547,17 @@
  "Go to Space {NUMBER}": "스페이스 {NUMBER}(으)로 이동",
  "Check for Updates...": "업데이트 확인...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin은 Yozora에 포함되어 있으며 삭제할 수 없습니다.",
- "Comes with Yozora": "Yozora에 포함됨"
+ "Comes with Yozora": "Yozora에 포함됨",
+ "Tab Layout": "탭 레이아웃",
+ "Tab layout": "탭 레이아웃",
+ "Vertical": "세로",
+ "Compact": "컴팩트",
+ "Dynamic": "다이내믹",
+ "Classic": "클래식",
+ "This folder is empty": "이 폴더는 비어 있습니다",
+ "Tabs in the sidebar": "사이드바에 탭 표시",
+ "Everything in one row": "모든 항목을 한 줄에 표시",
+ "Tab row only when needed": "필요할 때만 탭 줄 표시",
+ "Tabs above the address": "주소 위에 탭 표시",
+ "Tabs above the page instead of the sidebar, in three layouts": "사이드바 대신 페이지 위에 탭을 표시하는 세 가지 레이아웃"
 }

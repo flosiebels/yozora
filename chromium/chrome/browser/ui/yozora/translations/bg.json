@@ -557,5 +557,17 @@
  "Go to Space {NUMBER}": "Към пространство {NUMBER}",
  "Check for Updates...": "Проверка за актуализации...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin е част от Yozora и не може да бъде премахнат.",
- "Comes with Yozora": "Част от Yozora"
+ "Comes with Yozora": "Част от Yozora",
+ "Tab Layout": "Оформление на разделите",
+ "Tab layout": "Оформление на разделите",
+ "Vertical": "Вертикално",
+ "Compact": "Компактно",
+ "Dynamic": "Динамично",
+ "Classic": "Класическо",
+ "This folder is empty": "Тази папка е празна",
+ "Tabs in the sidebar": "Раздели в страничната лента",
+ "Everything in one row": "Всичко на един ред",
+ "Tab row only when needed": "Ред с раздели само при нужда",
+ "Tabs above the address": "Раздели над адреса",
+ "Tabs above the page instead of the sidebar, in three layouts": "Раздели над страницата вместо в страничната лента, в три оформления"
 }

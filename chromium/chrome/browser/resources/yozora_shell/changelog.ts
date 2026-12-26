@@ -26,6 +26,7 @@ export const RELEASES: Release[] = [
     changes: [
       text('Library: your downloads, whiteboards, captures and archived tabs in one place'),
       text('A notice when a download is added to the Library'),
+      text('Tabs above the page instead of the sidebar, in three layouts'),
       text('Whiteboards: smoother pen'),
       text('Whiteboards: text inside shapes'),
       text('Whiteboards: arrows stay attached to what they point at'),

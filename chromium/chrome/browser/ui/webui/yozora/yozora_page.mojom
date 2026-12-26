@@ -47,6 +47,8 @@ struct SettingsState {
   string space_id;
   array<SpaceInfo> spaces;
   array<Route> routes;
+  // "vertical", "compact", "dynamic" or "classic".
+  string tab_layout;
   bool sidebar_right;
   uint32 archived_count;
   int32 archive_hours;
@@ -69,8 +71,12 @@ struct SettingsState {
 
 interface SettingsHandler {
   GetSettings() => (SettingsState state);
+  // Responds when the workspace has changed, also from outside this page: the
+  // tab layout, for example, can be changed from a menu of the window.
+  WaitForChange() => ();
   SetTheme(string name) => (bool done);
   SetLittleWindows(bool on) => (bool done);
+  SetTabLayout(string name) => (bool done);
   SetSidebarRight(bool right) => (bool done);
   SetArchiveHours(int32 hours) => (bool done);
   // An empty space id removes the rule.

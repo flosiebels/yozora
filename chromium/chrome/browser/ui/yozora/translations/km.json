@@ -547,5 +547,17 @@
  "Go to Space {NUMBER}": "ទៅលំហការងារ {NUMBER}",
  "Check for Updates...": "ពិនិត្យមើលការអាប់ដេត...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin ភ្ជាប់មកជាមួយ Yozora ហើយមិនអាចដកចេញបានទេ។",
- "Comes with Yozora": "ភ្ជាប់មកជាមួយ Yozora"
+ "Comes with Yozora": "ភ្ជាប់មកជាមួយ Yozora",
+ "Tab Layout": "ប្លង់ផ្ទាំង",
+ "Tab layout": "ប្លង់ផ្ទាំង",
+ "Vertical": "បញ្ឈរ",
+ "Compact": "បង្រួម",
+ "Dynamic": "ឌីណាមិក",
+ "Classic": "ក្លាស៊ិក",
+ "This folder is empty": "ថតឯកសារនេះទទេ",
+ "Tabs in the sidebar": "ផ្ទាំងក្នុងរបារចំហៀង",
+ "Everything in one row": "អ្វីៗទាំងអស់ក្នុងមួយជួរ",
+ "Tab row only when needed": "ជួរផ្ទាំងតែពេលចាំបាច់",
+ "Tabs above the address": "ផ្ទាំងនៅខាងលើអាសយដ្ឋាន",
+ "Tabs above the page instead of the sidebar, in three layouts": "ផ្ទាំងនៅខាងលើទំព័រជំនួសឱ្យរបារចំហៀង ជាប្លង់បីប្រភេទ"
 }

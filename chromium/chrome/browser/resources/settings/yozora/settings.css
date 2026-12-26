@@ -424,6 +424,184 @@ fieldset:enabled label:hover .icon {
   width: 5px;
 }
 
+/* Tab layout: a preview of a window for each layout. They differ only in the
+ * position of the address field and the tabs. */
+
+#layoutLabel {
+  padding: 15px 20px 0;
+}
+
+#layouts {
+  display: grid;
+  gap: 18px 16px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 12px 20px 18px;
+}
+
+#layouts label {
+  text-align: center;
+}
+
+#layouts input {
+  border-radius: 10px;
+}
+
+.layout {
+  --bar: light-dark(rgb(0 0 0 / .17), rgb(255 255 255 / .22));
+  --box: light-dark(rgb(0 0 0 / .07), rgb(255 255 255 / .11));
+  align-items: center;
+  background: var(--window);
+  border-radius: 9px;
+  box-shadow: 0 0 0 1px var(--yozora-line);
+  box-sizing: border-box;
+  display: grid;
+  forced-color-adjust: none;
+  gap: 5px;
+  height: 98px;
+  padding: 5px;
+}
+
+.vertical {
+  grid-template: 'lights page' auto 'address page' auto 'tabs page' 1fr / 36px 1fr;
+}
+
+.compact {
+  grid-template: 'lights address tabs' 8px 'page page page' 1fr / auto 34px 1fr;
+}
+
+.dynamic {
+  grid-template: 'lights address' 8px 'tabs tabs' 8px 'page page' 1fr / auto 1fr;
+}
+
+.classic {
+  grid-template: 'lights tabs' 8px 'address address' 8px 'page page' 1fr / auto 1fr;
+}
+
+fieldset:enabled label:hover .layout {
+  box-shadow: 0 0 0 1px var(--yozora-off);
+}
+
+#layouts :checked + .layout {
+  box-shadow: none;
+  outline: 2px solid var(--yozora-accent);
+  outline-offset: 2px;
+}
+
+.layout i {
+  background: var(--bar);
+  border-radius: 2px;
+  display: block;
+  height: 3px;
+}
+
+.layout .lights {
+  gap: 2px;
+  grid-area: lights;
+  height: auto;
+}
+
+.layout .lights i {
+  height: 3px;
+  width: 3px;
+}
+
+.layout .address,
+.layout .current {
+  border-radius: 3px;
+  box-sizing: border-box;
+  height: 8px;
+}
+
+.layout .address {
+  background: var(--box);
+  grid-area: address;
+}
+
+.classic .address {
+  justify-self: center;
+  width: 60%;
+}
+
+.layout .tabs {
+  align-items: center;
+  display: flex;
+  gap: 5px;
+  grid-area: tabs;
+}
+
+.vertical .tabs {
+  align-items: stretch;
+  align-self: start;
+  flex-direction: column;
+}
+
+.layout .current {
+  align-items: center;
+  background: light-dark(rgb(255 255 255 / .85), rgb(255 255 255 / .2));
+  display: flex;
+  margin: 0;
+  padding: 0 4px;
+}
+
+.layout .current i {
+  background: var(--accent);
+  width: 18px;
+}
+
+.layout .tab {
+  width: 20px;
+}
+
+.compact .tab {
+  width: 15px;
+}
+
+.vertical .tab {
+  margin: 0 4px;
+}
+
+.vertical .tab + .tab {
+  width: 15px;
+}
+
+.layout:not(.vertical) .tab:last-child {
+  display: none;
+}
+
+.layout .page {
+  align-self: stretch;
+  background: light-dark(#fff, #212225);
+  border-radius: 5px;
+  gap: 5px;
+  grid-area: page;
+  padding: 11px 10px;
+}
+
+.layout .page .heading {
+  background: light-dark(rgb(0 0 0 / .72), rgb(255 255 255 / .75));
+  border-radius: 3px;
+  height: 6px;
+  margin-bottom: 2px;
+  width: 56%;
+}
+
+.layout-name {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  margin-top: 11px;
+}
+
+#layouts :checked ~ .layout-name {
+  font-weight: 600;
+}
+
+#layouts .secondary {
+  font-size: 12px;
+  line-height: 16px;
+  margin-top: 1px;
+}
+
 /* Tabs, links and languages */
 
 #hours,
@@ -656,6 +834,10 @@ ul {
 
   #choice {
     flex: 1 1 100%;
+  }
+
+  #layouts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   :host(settings-yozora-icons) fieldset {

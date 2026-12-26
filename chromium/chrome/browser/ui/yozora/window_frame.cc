@@ -60,6 +60,10 @@ OverlayKeyboard::Turn OverlayKeyboard::Next(const FrameState& s,
     front = "command-" + base::NumberToString(s.edit_id);
   else if (!s.icon_space.empty())
     front = "icon-" + s.icon_space;
+  else if (layout.bars && !s.panel.empty())
+    front = "panel-" + s.panel + s.editing;
+  else if (layout.bars && s.extensions_open)
+    front = "extensions";
   else if (!s.editing.empty() && m.compact && !layout.overlay.IsEmpty())
     front = "edit-" + s.editing;
   const int find = m.find && !layout.overlay.IsEmpty() ? s.find_focus : 0;
@@ -100,9 +104,9 @@ void LittleBar(Control& root,
       root.Add("little-bar drag", "header").Px("height", layout.top_bar);
   if (priv) {
     auto& strip = bar.Add("tab-strip")
-                      .Px("left", state.metrics.fullscreen ? 8 : 84)
+                      .Px("left", WindowLayout::kPastWindowControls)
                       .Px("right", 8)
-                      .Px("height", 34);
+                      .Px("height", WindowLayout::kTabStrip);
     auto& tabs = strip.Add("tab-strip-tabs")
                      .Attr("role", "tablist")
                      .Attr("aria-orientation", "horizontal")
@@ -114,31 +118,7 @@ void LittleBar(Control& root,
       if (space.id != state.current)
         continue;
       badge = space.icon;
-      for (size_t i = 0; i < space.tabs.size();) {
-        const auto* tab = state.Find(space.tabs[i++]);
-        if (!tab)
-          continue;
-        empty = false;
-        if (tab->split.empty()) {
-          AddTabRow(tabs, state, *tab, true);
-          continue;
-        }
-        auto& group = tabs.Add("tab-strip-split").Key(tab->split);
-        const size_t start = i - 1;
-        bool selected = false;
-        for (;;) {
-          selected |= tab->id == state.selected;
-          AddTabRow(group, state, *tab, true);
-          const auto* next =
-              i < space.tabs.size() ? state.Find(space.tabs[i]) : nullptr;
-          if (!next || next->split != tab->split)
-            break;
-          tab = next;
-          ++i;
-        }
-        group.Flag("data-selected", selected)
-            .Style("--tab-strip-parts", base::NumberToString(i - start));
-      }
+      empty = !AddStripTabs(tabs, state, space);
     }
     if (empty) {
       auto& tab = tabs.Add("tab-strip-tab no-drag")
@@ -215,8 +195,9 @@ void Content(Control& root,
         .Px("border-radius", layout.radius)
         .Flag("data-active", split && (i == 1) == m.second_active);
   }
-  if (m.kind == WindowKind::kNormal && !m.fullscreen && !m.page_fullscreen &&
-      !m.peek) {
+  // In a horizontal tab layout, the rows above the page are draggable instead.
+  if (m.kind == WindowKind::kNormal && !layout.bars && !m.fullscreen &&
+      !m.page_fullscreen && !m.peek) {
     for (auto pane : layout.panes) {
       pane.set_height(std::min(pane.height(), WindowLayout::kTopBand));
       root.Add("content-drag drag").Bounds(pane);
@@ -242,7 +223,9 @@ void Frame(Control& root, const FrameState& state, const WindowLayout& layout) {
             .Px("width", layout.dock.width()),
         state);
   }
-  if (layout.top_bar)
+  if (layout.top_bar && layout.bars)
+    AddBars(shell, state, layout);
+  else if (layout.top_bar)
     LittleBar(shell, state, layout);
   Content(shell, state, layout);
   if (!layout.dock.IsEmpty()) {

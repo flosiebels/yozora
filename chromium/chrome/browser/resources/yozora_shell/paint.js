@@ -20,6 +20,10 @@ const moving = new Set(['update-card squircle no-drag', 'update-title',
   'update-note', 'update-size', 'update-cue', 'update-mark', 'build-note no-drag',
   'library-news no-drag', 'library-dot']);
 const leaving = new WeakSet();
+// The ids of the tabs in the previous and in the current frame. A tab in a row
+// is only animated when it opens or closes, not when it moves to another list.
+let before = new Set();
+let present = new Set();
 let covered = false;
 
 function background(box, theme) {
@@ -113,12 +117,40 @@ function update(el, c, prev) {
   if (!prev && c.classes === 'quit-button quit-main') queueMicrotask(() => el.focus());
 }
 
+function collectIds(controls, ids = new Set()) {
+  for (const c of controls || []) {
+    if (c.attrs?.['data-node-id']) ids.add(c.attrs['data-node-id']);
+    collectIds(c.children, ids);
+  }
+  return ids;
+}
+
+// `others` are the tabs of the frame in which this control is missing.
+function isTabChange(parent, control, others) {
+  const id = control?.attrs?.['data-node-id'];
+  return !!id && !others.has(id) && control.classes === 'tab-strip-tab no-drag' &&
+      parent.classList.contains('tab-strip-tabs');
+}
+
+function openTab(el) {
+  if (document.hidden) return;
+  el.dataset.arriving = '';
+  // Otherwise the animation would restart when the element is moved.
+  el.addEventListener('animationend', e => {
+    if (e.target === el) delete el.dataset.arriving;
+  });
+}
+
 function leave(el) {
   // Animations wait while the window is hidden, so there nothing should.
-  if (document.hidden || !moving.has(old.get(el)?.control.classes)) return el.remove();
+  const control = old.get(el)?.control;
+  if (document.hidden || !moving.has(control?.classes) &&
+      !isTabChange(el.parentNode, control, present)) return el.remove();
   leaving.add(el);
   el.inert = true;
   el.dataset.leaving = '';
+  // Dragging looks up tabs by this id.
+  delete el.dataset.nodeId;
   queueMicrotask(() => Promise.allSettled(el.getAnimations().map(a => a.finished))
       .then(() => el.remove()));
 }
@@ -149,17 +181,22 @@ function patch(parent, controls) {
   let next = staying(parent.firstChild);
   for (const [key, c] of wanted) {
     const el = live.get(key) || create(c);
-    const before = old.get(el)?.control;
+    const prev = old.get(el)?.control;
     if (el !== next) parent.insertBefore(el, next);
     next = staying(el.nextSibling);
-    if (c.tag !== 'img' || el instanceof HTMLImageElement) update(el, c, before);
-    if (shown && !before && moving.has(c.classes)) el.dataset.arriving = '';
+    if (c.tag !== 'img' || el instanceof HTMLImageElement) update(el, c, prev);
+    if (shown && !prev) {
+      if (moving.has(c.classes)) el.dataset.arriving = '';
+      else if (isTabChange(parent, c, before)) openTab(el);
+    }
     old.set(el, {key, control: c});
   }
 }
 
 export function paint(root, frame) {
   const theme = applyTheme(frame.theme, frame.accent);
+  before = present;
+  present = collectIds(frame.controls);
   patch(root, frame.controls);
   // What was open over the find bar had the focus, and nothing has it once
   // that is gone. The field takes it back, with the caret where it was.

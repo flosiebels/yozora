@@ -1052,6 +1052,15 @@
   transform-origin: 100% 100%;
 }
 
+/* In a horizontal tab layout the Library button is above the notice. */
+.library-told[data-top] {
+  justify-content: flex-start;
+}
+
+.library-told[data-top] .library-news {
+  transform-origin: 100% 0;
+}
+
 .library-news[data-docked] {
   margin: 2px 2px 8px;
   /* The center of the button's icon. */

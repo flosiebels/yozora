@@ -49,6 +49,36 @@ class Control {
   std::vector<std::unique_ptr<Control>> children_;
 };
 
+// The sidebar and the horizontal tab layouts share the following controls.
+//
+// Back, Forward and Reload.
+void AddNavigation(Control& parent, const FrameState& state);
+// The address field, followed by the pinned extensions.
+void AddAddress(Control& parent, const FrameState& state);
+// All extensions, each with a button to pin it.
+void AddExtensionTiles(Control& grid, const FrameState& state);
+Control& AddTab(Control& parent,
+                std::string_view classes,
+                const FrameState& state,
+                const FrameTab& tab,
+                bool segment = false);
+// A label that can be renamed in place.
+void AddLabel(Control& parent,
+              const FrameState& state,
+              std::string_view classes,
+              const std::string& id,
+              const std::string& title,
+              const std::string& label);
+void AddPins(Control& parent,
+             const FrameState& state,
+             const std::vector<Shortcut>& pinned,
+             int depth = 0,
+             bool collapsed = false);
+// The controls for media playing in another tab.
+void AddPlayer(Control& parent, const FrameState& state);
+// The update card or, if there is no update, the age of an outdated build.
+void AddUpdate(Control& parent, const FrameState& state);
+
 void AddFavicon(Control& parent, const FrameTab& tab);
 // The downloads button of private windows, which have no Library.
 void AddDownloads(Control& parent, const FrameState& state);
@@ -56,11 +86,30 @@ void AddLibrary(Control& parent, const FrameState& state);
 // The notice for new Library items: above the Library button if `docked`, and
 // otherwise floating over the page.
 void AddLibraryNews(Control& parent, const FrameState& state, bool docked);
-void AddTabRow(Control& parent,
-               const FrameState& state,
-               const FrameTab& tab,
-               bool horizontal = false);
+// A tab in a horizontal row.
+void AddStripTab(Control& parent,
+                 const FrameState& state,
+                 const FrameTab& tab,
+                 bool pinned = false);
+// All open tabs of a space in a horizontal row. Returns false if it has none.
+bool AddStripTabs(Control& strip,
+                  const FrameState& state,
+                  const FrameSpace& space);
 void AddSidebar(Control& root, const FrameState& state);
+// The rows above the page in a horizontal tab layout.
+void AddBars(Control& shell,
+             const FrameState& state,
+             const WindowLayout& layout);
+// The x position of the space button, provided that the window is wide enough
+// for the controls before it.
+int SpaceButtonX(const FrameState& state);
+// The y position of panels below the first row.
+inline constexpr int kBarPanelTop = 38;
+// The open panel below a button in these rows: the list of spaces, a folder or
+// the grid of all extensions.
+void AddBarPanel(Control& root,
+                 const FrameState& state,
+                 const WindowLayout& layout);
 void AddOverlay(Control& root,
                 const FrameState& state,
                 const WindowLayout& layout);

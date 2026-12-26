@@ -547,5 +547,17 @@
  "Go to Space {NUMBER}": "スペース {NUMBER} に移動",
  "Check for Updates...": "アップデートを確認...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin は Yozora に付属しており、削除できません。",
- "Comes with Yozora": "Yozora に付属"
+ "Comes with Yozora": "Yozora に付属",
+ "Tab Layout": "タブのレイアウト",
+ "Tab layout": "タブのレイアウト",
+ "Vertical": "垂直",
+ "Compact": "コンパクト",
+ "Dynamic": "ダイナミック",
+ "Classic": "クラシック",
+ "This folder is empty": "このフォルダは空です",
+ "Tabs in the sidebar": "サイドバーにタブを表示",
+ "Everything in one row": "すべてを1行に表示",
+ "Tab row only when needed": "タブの行は必要なときだけ表示",
+ "Tabs above the address": "アドレスの上にタブを表示",
+ "Tabs above the page instead of the sidebar, in three layouts": "サイドバーの代わりにページの上にタブを表示する3種類のレイアウト"
 }

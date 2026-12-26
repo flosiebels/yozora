@@ -73,6 +73,8 @@ void WindowController::Dismiss() {
     choosing_icon_.reset();
   else if (!editing_.empty())
     editing_.clear();
+  else if (!panel_.empty())
+    panel_.clear();
   else if (extensions_open_)
     extensions_open_ = false;
   else if (find_.open()) {
@@ -290,8 +292,10 @@ bool WindowController::Command(int code) {
   const bool sidebar = !window->little && !window->private_window;
   if (code >= IDC_YOZORA_SELECT_SPACE_1 && code <= IDC_YOZORA_SELECT_SPACE_9) {
     size_t i = static_cast<size_t>(code - IDC_YOZORA_SELECT_SPACE_1);
-    if (sidebar && i < spaces.size())
+    if (sidebar && i < spaces.size()) {
+      ClosePanel();
       workspace_.Select(spaces[i].id);
+    }
     return true;
   }
   if ((code >= IDC_SELECT_TAB_0 && code <= IDC_SELECT_TAB_7) ||
@@ -315,8 +319,10 @@ bool WindowController::Command(int code) {
       index = (at + list.size() - 1) % list.size();
     else
       index = code - IDC_SELECT_TAB_0;
-    if (index < list.size())
+    if (index < list.size()) {
+      ClosePanel();
       Select(list[index]);
+    }
     return true;
   }
   switch (code) {
@@ -354,7 +360,7 @@ bool WindowController::Command(int code) {
         return false;
       return true;
     case IDC_CLOSE_TAB:
-      if (!command_.empty() || choosing_icon_)
+      if (!command_.empty() || choosing_icon_ || !panel_.empty())
         Dismiss();
       else if (!peek_.empty())
         EndPeek(false, false);
@@ -386,7 +392,7 @@ bool WindowController::Command(int code) {
       break;
     case IDC_YOZORA_TOGGLE_SIDEBAR:
     case IDC_YOZORA_PEEK_SIDEBAR: {
-      if (!sidebar)
+      if (!sidebar || HasBars())
         break;
       bool hidden = state.data()
                         .FindBoolByDottedPath("settings.sidebarHidden")
@@ -476,6 +482,7 @@ bool WindowController::Command(int code) {
     default:
       return false;
   }
+  ClosePanel();
   Schedule();
   return true;
 }
@@ -519,6 +526,10 @@ void WindowController::Activate(mojom::GesturePtr e) {
     return;
   }
   revealed_for_update_ = false;
+  // The bounds of the pressed button, which anchor its menu or panel.
+  const gfx::Rect anchor(
+      std::clamp(e->x, 0, size_.width()), std::clamp(e->y, 0, size_.height()),
+      std::clamp(e->width, 1, 512), std::clamp(e->height, 1, 512));
   auto& saved = state.data();
   auto run = [this](int code) {
     if (chrome::IsCommandEnabled(browser_, code))
@@ -563,7 +574,7 @@ void WindowController::Activate(mojom::GesturePtr e) {
     }
   } else if (name == "focus-page") {
     if (command_.empty() && !choosing_icon_ && !quitting_ && editing_.empty() &&
-        extension_.empty())
+        panel_.empty() && extension_.empty())
       FocusPage();
     return;
   } else if (name == "escape" || name == "dismiss")
@@ -580,11 +591,13 @@ void WindowController::Activate(mojom::GesturePtr e) {
     run(IDC_STOP);
   else if (name == "zoom-reset")
     run(IDC_ZOOM_NORMAL);
-  else if (name == "site")
+  else if (name == "site") {
+    panel_anchor_ = anchor;
     PresentMenu("site", selected_);
-  else if (name == "popups")
+  } else if (name == "popups") {
+    panel_anchor_ = anchor;
     ShowBlockedPopups();
-  else if (name == "bookmark")
+  } else if (name == "bookmark")
     run(IDC_BOOKMARK_THIS_TAB);
   else if (name == "reader")
     Command(IDC_YOZORA_READER);
@@ -607,9 +620,10 @@ void WindowController::Activate(mojom::GesturePtr e) {
   else if (name == "accept" && !command_.empty()) {
     Accept(id, text, e->alternate);
     return;
-  } else if (name == "space")
+  } else if (name == "space") {
+    ClosePanel();
     workspace_.Select(id);
-  else if (name == "space-next")
+  } else if (name == "space-next")
     Command(IDC_YOZORA_NEXT_SPACE);
   else if (name == "space-previous")
     Command(IDC_YOZORA_PREVIOUS_SPACE);
@@ -677,8 +691,20 @@ void WindowController::Activate(mojom::GesturePtr e) {
   else if (name == "home" || name == "collapse")
     Choose(name, id);
   else if (name == "add" || name == "space-menu" || name == "tab-menu" ||
-           name == "folder-menu")
+           name == "folder-menu" || name == "layout-menu")
     PresentMenu(name, id);
+  else if (name == "spaces" || name == "folder") {
+    const std::string opened =
+        name == "spaces" ? std::string(kSpacesPanel) : id;
+    const bool open = panel_ != opened;
+    ClosePanel();
+    if (open)
+      panel_ = opened;
+    panel_anchor_ = anchor;
+  } else if (name == "close-panel")
+    ClosePanel();
+  else if (name == "new-space")
+    Command(IDC_YOZORA_NEW_SPACE);
   else if (name == "downloads")
     run(IDC_SHOW_DOWNLOADS);
   else if (name == "library") {
@@ -689,9 +715,11 @@ void WindowController::Activate(mojom::GesturePtr e) {
     OpenNews();
   else if (name == "library-show")
     ShowNewsInFinder();
-  else if (name == "extensions")
+  else if (name == "extensions") {
+    panel_.clear();
     extensions_open_ = !extensions_open_;
-  else if (name == "hide-extensions")
+    panel_anchor_ = anchor;
+  } else if (name == "hide-extensions")
     extensions_open_ = false;
   else if (name == "extension" || name == "extension-menu" ||
            name == "pin-extension") {
@@ -708,11 +736,7 @@ void WindowController::Activate(mojom::GesturePtr e) {
     else {
       if (!(*it)->has_panel || !(*it)->enabled)
         extensions_open_ = false;
-      gfx::Rect rect(std::clamp(e->x, 0, size_.width()),
-                     std::clamp(e->y, 0, size_.height()),
-                     std::clamp(e->width, 1, 512),
-                     std::clamp(e->height, 1, 512));
-      host->PressExtensionButton(id, rect);
+      host->PressExtensionButton(id, anchor);
     }
   } else if (name == "find" && find_.open()) {
     if (find_.Type(text, !workspace_.IsPrivate()))

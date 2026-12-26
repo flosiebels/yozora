@@ -44,6 +44,19 @@ function refreshVisible() {
 window.addEventListener('focus', refreshVisible);
 document.addEventListener('visibilitychange', refreshVisible);
 void refresh();
+void follow();
+
+/** Refreshes the page when settings change elsewhere, e.g. the tab layout in a menu. */
+async function follow() {
+  try {
+    for (;;) {
+      await handler.waitForChange();
+      refreshVisible();
+    }
+  } catch {
+    // The page is being closed.
+  }
+}
 
 export abstract class YozoraSectionElement extends CrLitElement {
   static override get styles() {

@@ -154,7 +154,7 @@ index 3b1a5b6ea0..477ddbfe09 100644
        CheckSupervisedUserURLFilterAndSaveLinkAs();
        break;
 diff --git a/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc b/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
-index 4a8fc85cff..a5d53260b6 100644
+index 4a8fc85cff..8ab143776a 100644
 --- a/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
 +++ b/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
 @@ -57,6 +57,9 @@
@@ -202,7 +202,7 @@ index 4a8fc85cff..a5d53260b6 100644
  void BrowserWebContentsDelegate::UpdateTargetURL(content::WebContents* source,
                                                   const GURL& url) {
 +  // Yozora: where the link under the pointer leads is shown at the foot of
-+  // Yozora's sidebar, by its shell, and not in a bubble over the page.
++  // Yozora's sidebar, by its shell. Without a sidebar, the bubble shows it.
 +  if (yozora::WindowController::TakeTargetURL(&*browser_, url)) {
 +    return;
 +  }

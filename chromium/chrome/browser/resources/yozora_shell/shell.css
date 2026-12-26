@@ -326,6 +326,45 @@
   background: var(--yz-separator);
 }
 
+/* A tab that opens grows from no width, and one that closes shrinks to none. The
+   negative margin cancels the gap next to it. */
+@media (prefers-reduced-motion: no-preference) {
+  .tab-strip-tab:is([data-arriving], [data-leaving]) {
+    overflow: clip;
+  }
+
+  .tab-strip-tab[data-arriving] {
+    animation: tab-strip-open 0.26s var(--yz-ease);
+  }
+
+  .tab-strip-tab[data-leaving] {
+    width: 0;
+    min-width: 0 !important;
+    margin-right: -4px;
+    padding-inline: 0;
+    opacity: 0;
+    scale: 0.9;
+    transition:
+      width 0.2s var(--yz-ease),
+      min-width 0.2s var(--yz-ease),
+      margin-right 0.2s var(--yz-ease),
+      padding-inline 0.2s var(--yz-ease),
+      scale 0.2s var(--yz-ease),
+      opacity 0.1s ease-out;
+  }
+}
+
+@keyframes tab-strip-open {
+  from {
+    width: 0;
+    min-width: 0;
+    margin-right: -4px;
+    padding-inline: 0;
+    opacity: 0;
+    scale: 0.9;
+  }
+}
+
 /* The button that opens a tab, after the last one. */
 .tab-strip-new {
   display: grid;
@@ -370,16 +409,16 @@
   align-self: stretch;
 }
 
-/* The way to the downloads, at the end of the row: the sidebar's button, no
-   taller than a tab. */
-.tab-strip .downloads-button {
+/* The Downloads or Library button at the end of the row: the sidebar's button
+   at the height of a tab. */
+:is(.tab-strip, .bar) .downloads-button {
   width: 28px;
   height: 28px;
   flex-shrink: 0;
 }
 
 /* A tab being dragged along the row: as in the sidebar (`sidebar/drag.css`). */
-.tab-strip [data-dragging='true'] {
+:is(.tab-strip, .bars) [data-dragging='true'] {
   opacity: 0.3;
 }
 
@@ -391,8 +430,670 @@ html[data-dragging='true'] .tab-strip-tab:hover .tab-strip-close {
   display: none;
 }
 
-html[data-dragging='true'] .tab-strip * {
+html[data-dragging='true'] :is(.tab-strip, .bars, .bar-panel) * {
   cursor: grabbing;
+}
+
+/* Bars */
+/* The rows above the page in a horizontal tab layout. Their controls are as tall
+   as a tab. In the first row they are aligned with the window's own buttons. */
+.bars {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  overflow-x: clip;
+  font-size: 13px;
+}
+
+/* What the rows hide or reduce in narrow windows. --short: names, which are also
+   in the tooltips. --narrow: spacing. --tiny: controls that can also be reached
+   in another way. */
+.bars[data-layout='compact'] {
+  --short: 1;
+}
+
+@media (max-width: 1000px) {
+  .bars[data-layout='dynamic'] {
+    --short: 1;
+  }
+}
+
+@media (max-width: 870px) {
+  .bars:not([data-layout='classic']) {
+    --narrow: 1;
+  }
+}
+
+@media (max-width: 740px) {
+  .bars[data-layout='classic'] {
+    --short: 1;
+  }
+}
+
+@media (max-width: 690px) {
+  .bars:not([data-layout='classic']) {
+    --tiny: 1;
+  }
+}
+
+@media (max-width: 640px) {
+  .bars[data-layout='classic'] {
+    --narrow: 1;
+    --tiny: 1;
+  }
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 8px;
+}
+
+/* No padding below the first row, because the second row has padding above. */
+.bars[data-layout='classic'] > .bar:first-child {
+  height: 34px;
+  padding-top: 6px;
+}
+
+.bar-tabs {
+  height: 34px;
+  padding-bottom: 6px;
+}
+
+.bar-navigation {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+}
+
+/* A line between favorites, pinned tabs and open tabs. */
+.bar-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  flex-shrink: 0;
+  background: var(--yz-separator);
+}
+
+/* The address field, followed by the pinned extensions. In the first row, both
+   are flex items of the row itself. */
+.bar-address {
+  display: contents;
+}
+
+.bar-second .bar-address {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.bars[data-layout='dynamic'] .address-field {
+  min-width: 130px;
+  margin-left: 4px;
+}
+
+.bars[data-layout='dynamic'] .bar-address > :last-child {
+  margin-right: 4px;
+}
+
+.bar-address .address-field {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  padding-right: 2px;
+  border-radius: var(--yz-radius-control);
+  corner-shape: round;
+}
+
+.bars[data-layout='compact'] .address-field {
+  flex: 0 50000000 auto;
+  width: 220px;
+  min-width: 130px;
+}
+
+.bar-address .address-field-text {
+  padding-left: 10px;
+  font-size: 13px;
+}
+
+.bar-address .address-field-lock {
+  margin-left: 2px;
+}
+
+.bar-address .address-field-lock + .address-field-text {
+  padding-left: 4px;
+}
+
+.bar-address .address-field-star,
+.bar-address .address-field > .extension-button {
+  height: 24px;
+  border-radius: var(--yz-radius-button);
+}
+
+.bar-address .address-field > .extension-button {
+  width: 24px;
+}
+
+/* Extensions that do not fit wrap to a second line, which is clipped. They are
+   still in the grid of all extensions. */
+.bar-address .extension-bar {
+  flex: 0 100000000 auto;
+  row-gap: 8px;
+  min-width: 0;
+  height: 34px;
+  margin: -3px -5px -3px -3px;
+  padding: 3px;
+  overflow: hidden;
+}
+
+/* The row shrinks all its items by fractions of a pixel. The gap before this
+   empty item absorbs them, so that the last button does not wrap. */
+.bar-address .extension-bar::after {
+  content: '';
+}
+
+/* An empty first item, so that the first button can wrap as well. */
+.bar-address .extension-bar::before {
+  content: '';
+  height: 28px;
+  margin-right: -2px;
+}
+
+.bar-address .extension-button {
+  width: 28px;
+  height: 28px;
+}
+
+/* The button for the current space, which opens the list of spaces. The accent
+   colour sets it apart from the tabs. */
+.bar-space {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 200px;
+  height: 28px;
+  min-width: 62px;
+  margin: 0 5px 0 2px;
+  padding: 0 7px 0 8px;
+  border-radius: var(--yz-radius-control);
+  background: light-dark(
+    color-mix(in srgb, var(--yz-accent) 24%, transparent),
+    color-mix(in srgb, var(--yz-accent) 44%, transparent)
+  );
+  color: light-dark(
+    color-mix(in srgb, var(--yz-accent) 62%, black),
+    color-mix(in srgb, var(--yz-accent) 25%, white)
+  );
+  font-weight: 600;
+  transition: scale var(--yz-fast) ease;
+}
+
+.bar-space:hover,
+.bar-space[aria-expanded='true'] {
+  background: light-dark(
+    color-mix(in srgb, var(--yz-accent) 36%, transparent),
+    color-mix(in srgb, var(--yz-accent) 58%, transparent)
+  );
+}
+
+.bar-space:active:not([data-editing]) {
+  scale: 0.985;
+}
+
+.bar-space-icon {
+  flex-shrink: 0;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.bar-space-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar-space svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  stroke-width: 2.4;
+}
+
+.bar-space .inline-edit {
+  width: 120px;
+  margin: 0;
+}
+
+@container style(--short: 1) {
+  .bar-space {
+    gap: 4px;
+    min-width: 0;
+    flex-shrink: 0;
+  }
+
+  .bar-space-name {
+    display: none;
+  }
+
+  .bar-space .inline-edit {
+    width: 90px;
+  }
+}
+
+/* The favorites, and the pinned tabs and folders. The padding keeps the shadow
+   of a tab from being clipped, as in .tab-strip-tabs. */
+.bar-list {
+  display: flex;
+  flex: 0 20000 auto;
+  gap: 4px;
+  min-width: 0;
+  margin: -3px -2px;
+  padding: 3px 2px;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+
+/* The order in which a row shrinks: open tabs, pinned extensions, address field
+   and media player, favorites and pinned tabs, and the name of the space last.
+   The flex-shrink values are far apart, so that each keeps its full width until
+   the ones before it are at their minimum. The selected tab stays visible. */
+.bar .tab-strip-tabs {
+  flex-shrink: 100000000000;
+}
+
+.bar .tab-strip-tabs:has(> :not([data-leaving])) {
+  min-width: 44px;
+}
+
+.bar-list:not(:has(> .bar-empty)) {
+  min-width: 36px;
+}
+
+.bar .tab-strip-tabs:has([data-selected]:not([data-leaving])),
+.bar-list:has(.tab-strip-tab) {
+  min-width: 124px;
+}
+
+/* An empty list takes no space unless a tab is dragged. The negative margin
+   cancels the gap after it. */
+.bar-list:has(> .bar-empty) {
+  margin-right: -6px;
+}
+
+.bar-empty {
+  display: none;
+}
+
+html[data-dragging='true'] .bar-list:has(> .bar-empty) {
+  margin-right: -2px;
+}
+
+html[data-dragging='true'] .bar-empty {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 28px;
+  border-radius: var(--yz-radius-control);
+  outline: 1px dashed color-mix(in srgb, currentColor 45%, transparent);
+  outline-offset: -1px;
+}
+
+.bar-empty svg {
+  width: 13px;
+  height: 13px;
+  opacity: 0.6;
+}
+
+.bar-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: var(--yz-radius-control);
+  transition: scale var(--yz-fast) ease;
+}
+
+.bar-list[data-drop-list='favorites'] .bar-tile {
+  background: var(--yz-element);
+}
+
+.bar-list .bar-tile:hover {
+  background: var(--yz-hover);
+}
+
+.bar-list[data-drop-list='favorites'] .bar-tile:hover {
+  background: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 20%));
+}
+
+.bar-list .bar-tile[data-selected] {
+  background: var(--yz-selected);
+  box-shadow: var(--yz-selected-shadow);
+}
+
+.bar-tile:active:not(:has(input)) {
+  scale: 0.97;
+}
+
+.bar-tile[data-loading] .favicon {
+  animation: tab-row-loading 1s ease-in-out infinite alternate;
+}
+
+.bar-tile .favorite-badge {
+  top: 1px;
+  right: 2px;
+  width: 12px;
+  height: 12px;
+}
+
+.bar-tile .favorite-badge svg {
+  width: 8px;
+  height: 8px;
+}
+
+/* Wide enough for the text field while the tab is renamed. */
+.bar-tile:has(.inline-edit) {
+  display: flex;
+  gap: 12px;
+  width: 170px;
+  padding: 0 8px;
+}
+
+.bar-list > .folder {
+  flex-direction: row;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.bar-folder {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 170px;
+  height: 28px;
+  padding: 0 9px 0 8px;
+  border-radius: var(--yz-radius-control);
+  font-weight: 600;
+  transition: scale var(--yz-fast) ease;
+}
+
+.bar-folder:hover {
+  background: var(--yz-hover);
+}
+
+.bar-folder[aria-expanded='true'] {
+  background: var(--yz-active);
+}
+
+.bar-folder:active:not(:has(input)) {
+  scale: 0.985;
+}
+
+.bar-folder-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar-folder .inline-edit {
+  width: 110px;
+  margin: 0;
+}
+
+/* The selected tab next to the folder that contains it. */
+.bar-list .tab-strip-tab {
+  width: 150px;
+  flex-shrink: 0;
+}
+
+@container style(--short: 1) {
+  .bar-list .tab-strip-tab {
+    width: 120px;
+  }
+}
+
+.bar .tab-strip-tab .inline-edit {
+  margin: 0;
+}
+
+/* The outer columns are equally wide, which centers the address field. */
+.bar-second {
+  display: grid;
+  grid-template-columns: minmax(66px, 1fr) minmax(0, 520px) minmax(66px, 1fr);
+  gap: 10px;
+}
+
+.bar-side {
+  display: flex;
+  min-width: 0;
+}
+
+.bar-side:last-child {
+  justify-content: flex-end;
+}
+
+/* The media player. */
+.bar .media-bar {
+  width: 210px;
+  height: 28px;
+  min-width: 90px;
+  margin: 0;
+  padding: 0 2px 0 0;
+  flex: 0 50000000 auto;
+  border-radius: var(--yz-radius-control);
+  corner-shape: round;
+  animation: none;
+}
+
+.bar .media-bar-tab {
+  padding: 0 4px 0 8px;
+}
+
+.bar .media-bar-tab .favicon {
+  margin-right: 8px;
+}
+
+.bar .media-bar-button {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--yz-radius-button);
+}
+
+.bar .media-bar-dismiss {
+  width: 0;
+}
+
+.bar .media-bar:hover .media-bar-dismiss,
+.bar .media-bar-dismiss:focus-visible {
+  width: 24px;
+}
+
+/* Only the icon of the tab and the play/pause button are left. */
+@container style(--short: 1) {
+  .bar .media-bar {
+    width: auto;
+    min-width: 0;
+    flex-shrink: 0;
+  }
+
+  .bar :is(.media-bar-title, .media-bar-mute, .media-bar-dismiss) {
+    display: none;
+  }
+
+  .bar .media-bar-tab .favicon {
+    margin-right: 0;
+  }
+}
+
+/* The update card, reduced to the progress ring and the title. */
+.update-card[data-in-row] {
+  container-type: normal;
+  height: 28px;
+  min-width: 32px;
+  margin: 0;
+  flex: 0 1 auto;
+  translate: none;
+  border-radius: var(--yz-radius-control);
+  corner-shape: round;
+}
+
+.update-card[data-in-row]::before {
+  top: -146px;
+  left: -144px;
+}
+
+.update-card[data-in-row] .update-action,
+.update-card[data-in-row] .update-action:enabled {
+  padding: 0 10px 0 32px;
+  border-radius: var(--yz-radius-control);
+  corner-shape: round;
+}
+
+.update-card[data-in-row] .update-dial {
+  top: 5px;
+  left: 7px;
+  zoom: 0.8333;
+}
+
+@container style(--short: 1) {
+  .update-card[data-in-row] .update-action,
+  .update-card[data-in-row] .update-action:enabled {
+    width: 32px;
+    padding: 0;
+  }
+
+  .update-card[data-in-row] .update-copy {
+    display: none;
+  }
+}
+
+.bar .build-note {
+  flex-shrink: 0;
+  height: 28px;
+  margin: 0;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+/* A symbol instead of the text, which is also in the tooltip. */
+@media (max-width: 1100px) {
+  .bar .build-note {
+    width: 28px;
+    padding: 0;
+    font-size: 0;
+    text-align: center;
+  }
+
+  .bar .build-note::before {
+    content: '!' / '';
+    font-size: 14px;
+  }
+}
+
+@container style(--narrow: 1) {
+  .bar {
+    gap: 2px;
+  }
+
+  .bar-divider {
+    margin: 0 2px;
+  }
+
+  .bar:not(.bar-second) .address-field {
+    min-width: 90px;
+  }
+
+  .bar .tab-strip-tabs:has([data-selected]:not([data-leaving])),
+  .bar-list:has(.tab-strip-tab) {
+    min-width: 92px;
+  }
+
+  .bar .tab-strip-tabs > [data-selected],
+  .bar-list .tab-strip-tab {
+    min-width: 88px;
+  }
+
+  .bar-list .tab-strip-tab {
+    width: 88px;
+  }
+
+  .bar:has(.bar-space .inline-edit) > :is(.bar-list, .bar-divider) {
+    display: none;
+  }
+}
+
+/* The extensions can also be opened from the address field, and a tab that plays
+   media has an icon for it. */
+@container style(--tiny: 1) {
+  .bar:not(.bar-second) :is(.media-bar, .extension-bar, [data-action='bookmark']),
+  .bar-navigation > [data-action='forward'],
+  .bar-space svg {
+    display: none;
+  }
+
+  .bar-space {
+    margin: 0 3px 0 0;
+  }
+
+  .bar-divider {
+    margin: 0 1px;
+  }
+
+  .bar:not(.bar-second) .address-field {
+    min-width: 64px;
+  }
+
+  .bar .tab-strip-room {
+    min-width: 4px;
+  }
+
+  .bar:has(> :is(.update-card, .build-note:not([hidden]))) {
+    & .tab-strip-tabs:has([data-selected]:not([data-leaving])),
+    .bar-list:has(.tab-strip-tab) {
+      min-width: 48px;
+    }
+
+    & .tab-strip-tabs > [data-selected],
+    .bar-list .tab-strip-tab {
+      min-width: 44px;
+    }
+
+    .bar-list .tab-strip-tab {
+      width: 44px;
+    }
+  }
+
+  .bar-space .inline-edit {
+    width: 70px;
+  }
+}
+
+/* The folder or empty list that a dragged tab would be dropped into. */
+html[data-dragging='true'] :is(.bar-folder, .bar-panel .folder-row)[data-drop-into='true'],
+html[data-dragging='true'] [data-drop-into='true'] > .bar-empty {
+  background: color-mix(in srgb, var(--yz-primary) 35%, transparent);
+}
+
+body > .drag-ghost:is(.tab-strip-tab, .bar-tile, .bar-folder) {
+  border-radius: var(--yz-radius-control);
+}
+
+html[data-dragging='true'] .bar-tile:not([data-selected]):hover {
+  background: none;
+}
+
+html[data-dragging='true'] .bar-list[data-drop-list='favorites'] .bar-tile:not([data-selected]):hover {
+  background: var(--yz-element);
+}
+
+html[data-dragging='true'] .bar-folder:not([aria-expanded='true'], [data-drop-into='true']):hover {
+  background: none;
 }
 
 /* SidebarResizer */

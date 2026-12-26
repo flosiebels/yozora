@@ -557,5 +557,17 @@
  "Go to Space {NUMBER}": "Nenda kwenye Nafasi ya {NUMBER}",
  "Check for Updates...": "Angalia Masasisho...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin huja pamoja na Yozora na haiwezi kuondolewa.",
- "Comes with Yozora": "Huja pamoja na Yozora"
+ "Comes with Yozora": "Huja pamoja na Yozora",
+ "Tab Layout": "Mpangilio wa Vichupo",
+ "Tab layout": "Mpangilio wa vichupo",
+ "Vertical": "Wima",
+ "Compact": "Uliobanwa",
+ "Dynamic": "Unaobadilika",
+ "Classic": "Klasiki",
+ "This folder is empty": "Folda hii haina chochote",
+ "Tabs in the sidebar": "Vichupo katika utepe wa pembeni",
+ "Everything in one row": "Kila kitu katika safu moja",
+ "Tab row only when needed": "Safu ya vichupo inapohitajika tu",
+ "Tabs above the address": "Vichupo juu ya anwani",
+ "Tabs above the page instead of the sidebar, in three layouts": "Vichupo juu ya ukurasa badala ya utepe wa pembeni, katika mipangilio mitatu"
 }

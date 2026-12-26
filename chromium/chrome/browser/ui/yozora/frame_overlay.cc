@@ -186,6 +186,12 @@ void IconPicker(Control& root,
   const auto space = std::ranges::find(s.spaces, s.icon_space, &FrameSpace::id);
   if (space == s.spaces.end())
     return;
+  constexpr int kWidth = 284;
+  const int x =
+      layout.bars ? std::clamp(SpaceButtonX(s), 0,
+                               std::max(0, layout.window.width() - kWidth - 8))
+      : layout.dock.IsEmpty() ? 14
+                              : layout.dock.width() + 10;
   auto& panel =
       root.Add("icon-picker-backdrop")
           .Action("dismiss")
@@ -194,8 +200,9 @@ void IconPicker(Control& root,
           .Attr("role", "dialog")
           .Attr("aria-label", Say("Icon for {space}", {{"space", space->name}}))
           .Flag("data-right", layout.right)
-          .Px(layout.right ? "right" : "left",
-              layout.dock.IsEmpty() ? 14 : layout.dock.width() + 10);
+          .Px(layout.right ? "right" : "left", x);
+  if (layout.bars)
+    panel.Px("top", kBarPanelTop);
   for (const std::string icon :
        {"🌙", "⭐️", "🪐", "☄️", "🌌", "🔭", "🌊", "🌿", "🔥", "🍊", "🌸", "💼",
         "🏠", "🎧", "📚", "🧪"}) {
@@ -264,6 +271,7 @@ void AddOverlay(Control& root,
     return;
   if (!s.command.empty())
     CommandBar(root, s, layout);
+  AddBarPanel(root, s, layout);
   if (!s.icon_space.empty())
     IconPicker(root, s, layout);
   if (s.quitting)
@@ -330,7 +338,8 @@ void AddOverlay(Control& root,
     AddLibraryNews(stage.Add("library-told")
                        .Attr("aria-live", "polite")
                        .Attr("aria-atomic", "true")
-                       .Flag("data-right", layout.right)
+                       .Flag("data-right", layout.right || layout.bars)
+                       .Flag("data-top", layout.bars)
                        .Flag("data-below", !layout.notices.IsEmpty() ||
                                                !layout.find.IsEmpty())
                        .Bounds(layout.news),

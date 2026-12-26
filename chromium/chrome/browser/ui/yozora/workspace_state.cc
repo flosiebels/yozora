@@ -805,6 +805,19 @@ bool WorkspaceState::SetSidebarRight(bool right) {
   return true;
 }
 
+TabLayout WorkspaceState::Layout() const {
+  const auto* name = data_.FindStringByDottedPath("settings.tabLayout");
+  return TabLayoutNamed(name ? *name : std::string())
+      .value_or(TabLayout::kVertical);
+}
+
+bool WorkspaceState::SetLayout(TabLayout layout) {
+  if (!writable_)
+    return false;
+  data_.EnsureDict("settings")->Set("tabLayout", NameOf(layout));
+  return true;
+}
+
 bool WorkspaceState::SetArchiveHours(int hours) {
   if (hours != 0 && hours != 12 && hours != 24 && hours != 168 &&
       hours != 720) {

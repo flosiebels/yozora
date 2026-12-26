@@ -557,5 +557,17 @@
  "Go to Space {NUMBER}": "Siirry työtilaan {NUMBER}",
  "Check for Updates...": "Tarkista päivitykset...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin kuuluu Yozoraan, eikä sitä voi poistaa.",
- "Comes with Yozora": "Sisältyy Yozoraan"
+ "Comes with Yozora": "Sisältyy Yozoraan",
+ "Tab Layout": "Välilehtien asettelu",
+ "Tab layout": "Välilehtien asettelu",
+ "Vertical": "Pystysuora",
+ "Compact": "Tiivis",
+ "Dynamic": "Dynaaminen",
+ "Classic": "Klassinen",
+ "This folder is empty": "Tämä kansio on tyhjä",
+ "Tabs in the sidebar": "Välilehdet sivupalkissa",
+ "Everything in one row": "Kaikki yhdellä rivillä",
+ "Tab row only when needed": "Välilehtirivi vain tarvittaessa",
+ "Tabs above the address": "Välilehdet osoitteen yläpuolella",
+ "Tabs above the page instead of the sidebar, in three layouts": "Välilehdet sivun yläpuolella sivupalkin sijaan, kolmena asetteluna"
 }

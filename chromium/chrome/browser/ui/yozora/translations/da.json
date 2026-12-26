@@ -557,5 +557,17 @@
  "Go to Space {NUMBER}": "Gå til arbejdsområde {NUMBER}",
  "Check for Updates...": "Søg efter opdateringer...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin følger med Yozora og kan ikke fjernes.",
- "Comes with Yozora": "Følger med Yozora"
+ "Comes with Yozora": "Følger med Yozora",
+ "Tab Layout": "Fanelayout",
+ "Tab layout": "Fanelayout",
+ "Vertical": "Lodret",
+ "Compact": "Kompakt",
+ "Dynamic": "Dynamisk",
+ "Classic": "Klassisk",
+ "This folder is empty": "Denne mappe er tom",
+ "Tabs in the sidebar": "Faner i sidebjælken",
+ "Everything in one row": "Alt på én række",
+ "Tab row only when needed": "Fanerække kun ved behov",
+ "Tabs above the address": "Faner over adressen",
+ "Tabs above the page instead of the sidebar, in three layouts": "Faner over siden i stedet for i sidebjælken, i tre layouts"
 }

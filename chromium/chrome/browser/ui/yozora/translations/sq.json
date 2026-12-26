@@ -557,5 +557,17 @@
  "Go to Space {NUMBER}": "Shko te hapësira e punës {NUMBER}",
  "Check for Updates...": "Kontrollo për përditësime...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin vjen me Yozora-n dhe nuk mund të hiqet.",
- "Comes with Yozora": "Vjen me Yozora-n"
+ "Comes with Yozora": "Vjen me Yozora-n",
+ "Tab Layout": "Paraqitja e skedave",
+ "Tab layout": "Paraqitja e skedave",
+ "Vertical": "Vertikale",
+ "Compact": "Kompakte",
+ "Dynamic": "Dinamike",
+ "Classic": "Klasike",
+ "This folder is empty": "Kjo dosje është bosh",
+ "Tabs in the sidebar": "Skedat në shiritin anësor",
+ "Everything in one row": "Gjithçka në një rresht",
+ "Tab row only when needed": "Rreshti i skedave vetëm kur duhet",
+ "Tabs above the address": "Skedat mbi adresën",
+ "Tabs above the page instead of the sidebar, in three layouts": "Skedat mbi faqen në vend të shiritit anësor, në tri paraqitje"
 }

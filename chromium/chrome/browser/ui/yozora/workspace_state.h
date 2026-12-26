@@ -12,6 +12,7 @@
 
 #include "base/time/time.h"
 #include "base/values.h"
+#include "chrome/browser/ui/yozora/window_layout.h"
 #include "url/gurl.h"
 
 namespace yozora {
@@ -122,6 +123,9 @@ class WorkspaceState {
   // Which side of its windows the sidebar is on. The left, until chosen.
   bool SidebarRight() const;
   bool SetSidebarRight(bool right);
+  // The tab layout of normal windows. It is shared by all profiles.
+  TabLayout Layout() const;
+  bool SetLayout(TabLayout layout);
   bool SetArchiveHours(int hours);
   int ArchiveHours() const;
   bool needs_initial_space() const { return needs_initial_space_; }

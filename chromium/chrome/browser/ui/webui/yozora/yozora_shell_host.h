@@ -65,9 +65,10 @@ class ShellHost {
   virtual std::string GetAccentColor() const = 0;
 
   // Shows or hides the window's own buttons (close, minimise, zoom), and
-  // moves them `inset` further in from the window's corner. On a sidebar at
-  // the right, `trailing` is how far from the window's right edge it starts,
-  // and they keep to that as the window is resized. Otherwise 0.
+  // moves them `inset` further in from the window's corner, or out if it is
+  // negative. On a sidebar at the right, `trailing` is how far from the
+  // window's right edge it starts, and they keep to that as the window is
+  // resized. Otherwise 0.
   virtual void SetWindowControls(bool visible, int inset, int trailing) = 0;
   // Moves them with the floating sidebar: yozora::SlideWindowControls.
   virtual void SlideWindowControls(int from,
@@ -90,9 +91,13 @@ class ShellHost {
                                     const std::optional<gfx::Rect>& button) = 0;
   // Shows the menu of the button of the extension `id` where the pointer is.
   virtual void ShowExtensionButtonMenu(const std::string& id) = 0;
-  // Shows the browser's bubble for the windows the page in `contents` tried
-  // to open and was not let: see mojom::WindowController::ShowBlockedPopups.
-  virtual void ShowBlockedPopups(content::WebContents* contents) = 0;
+  // Show Chromium's bubbles for the site information and the blocked pop-ups of
+  // `contents`. They are anchored to `button`, in the shell's own coordinates,
+  // or open in the page's corner if `button` is empty.
+  virtual void ShowSiteInfo(content::WebContents* contents,
+                            const gfx::Rect& button) = 0;
+  virtual void ShowBlockedPopups(content::WebContents* contents,
+                                 const gfx::Rect& button) = 0;
 
   // What the window's layout goes by has changed: it is laid out again.
   virtual void LayoutChanged() = 0;

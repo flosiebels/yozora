@@ -9,6 +9,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/ui/webui/yozora/yozora_page.mojom.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 
 class Profile;
@@ -32,8 +33,11 @@ class SettingsHandler final : public mojom::SettingsHandler {
   static bool HasExperiments(Profile* profile);
 
   void GetSettings(GetSettingsCallback callback) override;
+  void WaitForChange(WaitForChangeCallback callback) override;
   void SetTheme(const std::string& name, SetThemeCallback callback) override;
   void SetLittleWindows(bool on, SetLittleWindowsCallback callback) override;
+  void SetTabLayout(const std::string& name,
+                    SetTabLayoutCallback callback) override;
   void SetSidebarRight(bool right, SetSidebarRightCallback callback) override;
   void SetArchiveHours(int32_t hours,
                        SetArchiveHoursCallback callback) override;
@@ -52,8 +56,13 @@ class SettingsHandler final : public mojom::SettingsHandler {
 
  private:
   Workspace* GetWorkspace() const;
+  void OnWorkspaceChanged();
   const raw_ptr<content::WebContents> contents_;
   const raw_ptr<Profile> profile_;
+  PrefChangeRegistrar workspace_changes_;
+  // Declared before `receiver_`, so that the receiver is destroyed first. Mojo
+  // does not allow a pending callback to be dropped while it is connected.
+  WaitForChangeCallback waiting_;
   mojo::Receiver<mojom::SettingsHandler> receiver_;
 };
 

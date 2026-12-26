@@ -557,5 +557,17 @@
  "Go to Space {NUMBER}": "Ava tööruum {NUMBER}",
  "Check for Updates...": "Otsi värskendusi...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin on Yozoraga kaasas ja seda ei saa eemaldada.",
- "Comes with Yozora": "Yozoraga kaasas"
+ "Comes with Yozora": "Yozoraga kaasas",
+ "Tab Layout": "Vahelehtede paigutus",
+ "Tab layout": "Vahelehtede paigutus",
+ "Vertical": "Vertikaalne",
+ "Compact": "Kompaktne",
+ "Dynamic": "Dünaamiline",
+ "Classic": "Klassikaline",
+ "This folder is empty": "See kaust on tühi",
+ "Tabs in the sidebar": "Vahelehed külgribal",
+ "Everything in one row": "Kõik ühel real",
+ "Tab row only when needed": "Vahelehtede rida ainult vajadusel",
+ "Tabs above the address": "Vahelehed aadressi kohal",
+ "Tabs above the page instead of the sidebar, in three layouts": "Vahelehed külgriba asemel lehe kohal, kolmes paigutuses"
 }

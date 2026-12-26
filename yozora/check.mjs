@@ -792,6 +792,30 @@ try {
               'Settings moves the sidebar to the ' + side);
           await capture(SHELL, 'sidebar-' + side);
         }
+        // The horizontal layouts have the sidebar's controls, all inside the window.
+        for (const layout of ['classic', 'compact', 'dynamic', 'vertical']) {
+          await run(`tabs.querySelector('input[value=${layout}]').click()`);
+          const placed = `(() => {
+            const bars = document.querySelector('.bars');
+            if (${layout === 'vertical'}) return !bars && !!document.querySelector('.shell-sidebar');
+            return bars?.dataset.layout === '${layout}' && !document.querySelector('.shell-sidebar') &&
+                ['.address-field', '.bar-space', '.tab-strip-new', '.library-button'].every(part => {
+                  const box = bars.querySelector(part)?.getBoundingClientRect();
+                  return box?.width > 0 && box.left >= 0 && box.right <= innerWidth;
+                });
+          })()`;
+          report(await testing(SHELL, placed) &&
+              await check(`tabs?.querySelector('[name=layout]:checked')?.value === '${layout}' &&
+                  !!tabs.querySelector('#sides') === ${layout === 'vertical'}`),
+              'Settings changes the tab layout to ' + layout);
+          await capture(SHELL, 'layout-' + layout);
+          if (layout === 'vertical') continue;
+          await click(SHELL, '.bar-space');
+          report(await testing(OVERLAY, "!!document.querySelector('.bar-panel [aria-checked=true]')"),
+              'the space button lists the spaces in the ' + layout + ' layout');
+          await click(OVERLAY, '.bar-panel [aria-checked=true]');
+          await testing(OVERLAY, "!document.querySelector('.bar-panel')");
+        }
         const original = await run("icons.querySelector(':checked').value");
         const hours = await run("tabs.querySelector('#hours').value");
         const nextHours = hours === '168' ? '24' : '168';

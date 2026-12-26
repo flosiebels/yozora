@@ -149,6 +149,10 @@ function entriesOf(list, draggedId) {
     return entries;
 }
 function findDrop(drag, x, y) {
+    const bars = drag.source.closest('.bars');
+    if (bars) return dropInBars(drag, bars, x, y);
+    const panel = drag.source.closest('.bar-panel');
+    if (panel && isBeside(panel, x, y)) return dropBesideFolder(panel);
     const row = drag.source.closest('[data-drop-axis="x"]');
     if (row) {
         const bounds = row.getBoundingClientRect();
@@ -192,6 +196,81 @@ function findDrop(drag, x, y) {
         }
     }
     return dropInList(drag, list, kind === 'tabs' ? 'tabs' : 'pinned', y);
+}
+// Finds the drop position in a horizontal tab layout. Favorites, pinned tabs and
+// open tabs are separate lists, and the one nearest to the pointer is used.
+function dropInBars(drag, bars, x, y) {
+    drag.list = null;
+    const below = bars.getBoundingClientRect().bottom;
+    if (y > below + ROW_REACH) return null;
+    const draggingFolder = isFolderId(drag.nodeId);
+    const lists = [...bars.querySelectorAll('[data-drop-list]')]
+        .filter((list)=>!draggingFolder || list.dataset.dropList === 'pinned');
+    if (!draggingFolder && y > below && !lists.some((list)=>list.dataset.dropList === 'tabs')) {
+        // The dynamic layout has hidden its tab row. A tab that is dropped where
+        // the row would be becomes an open tab, which shows the row again.
+        return {
+            target: {
+                list: 'tabs',
+                spaceId: spaceOfList(lists[0]),
+                index: 1
+            },
+            line: {
+                x: 8,
+                y: below - 2,
+                length: window.innerWidth - 16,
+                vertical: false
+            },
+            into: null
+        };
+    }
+    const rows = [...new Set(lists.map((list)=>list.closest('.bar')))];
+    const row = rows.findLast((row)=>y >= row.getBoundingClientRect().top) ?? rows[0];
+    let best = Number.POSITIVE_INFINITY;
+    for (const list of lists){
+        if (list.closest('.bar') !== row) continue;
+        const rect = list.getBoundingClientRect();
+        const distance = Math.max(rect.left - x, x - rect.right, 0);
+        if (distance < best) {
+            best = distance;
+            drag.list = list;
+        }
+    }
+    if (!drag.list) return null;
+    const folder = document.elementFromPoint(x, y)?.closest('.bar-folder');
+    if (folder && folder !== drag.source) {
+        const rect = folder.getBoundingClientRect();
+        if (x > rect.left + rect.width * 0.25 && x < rect.right - rect.width * 0.25) {
+            return {
+                target: {
+                    list: 'pinned',
+                    spaceId: spaceOfList(folder),
+                    folderId: folder.dataset.nodeId
+                },
+                line: null,
+                into: folder
+            };
+        }
+    }
+    return dropInRow(drag, drag.list, x);
+}
+function isBeside(panel, x, y) {
+    const rect = panel.getBoundingClientRect();
+    return x < rect.left || x > rect.right || y < rect.top || y > rect.bottom;
+}
+// Moves a tab out of the open folder, to the position after the folder.
+function dropBesideFolder(panel) {
+    const spaceId = panel.querySelector('[data-space-id]')?.dataset.spaceId;
+    return spaceId ? {
+        target: {
+            list: 'pinned',
+            spaceId,
+            folderId: null,
+            index: Number(panel.dataset.after)
+        },
+        line: null,
+        into: null
+    } : null;
 }
 function spaceOfList(list) {
     return list.closest('[data-space-id]')?.dataset.spaceId;
@@ -256,19 +335,23 @@ function dropInRow(drag, row, x) {
     const top = first ? first.top : bounds.top;
     const height = first ? first.height : bounds.height;
     lineX = Math.min(Math.max(lineX, bounds.left), bounds.right - 2);
+    const kind = row.dataset.dropList;
     return {
-        target: {
-            list: 'tabs',
+        target: kind === 'favorites' ? {
+            list: kind,
+            index
+        } : {
+            list: kind,
             spaceId,
             index
         },
-        line: {
+        line: entries.length === 0 && kind !== 'tabs' ? null : {
             x: lineX,
             y: top + 2,
             length: height - 4,
             vertical: true
         },
-        into: null
+        into: entries.length === 0 && kind !== 'tabs' ? row : null
     };
 }
 function dropInGrid(drag, grid, x, y) {
@@ -348,8 +431,8 @@ function showDrop(drop) {
 }
 function autoScroll(drag, x, y) {
     cancelAnimationFrame(drag.scrollFrame);
-    const row = drag.source.closest('[data-drop-axis="x"]');
-    const scroller = row ?? document.elementFromPoint(x, y)?.closest('.tab-list');
+    const row = drag.source.closest('.bars') ? drag.list : drag.source.closest('[data-drop-axis="x"]');
+    const scroller = row ?? document.elementFromPoint(x, y)?.closest('.tab-list,.bar-panel');
     if (!scroller) return;
     const rect = scroller.getBoundingClientRect();
     if (row && y >= rect.bottom + ROW_REACH) return;

@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "base/functional/callback_forward.h"
 #include "base/time/time.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
@@ -18,10 +19,15 @@ namespace yozora {
 
 // Shows or hides the buttons a window has of its own: close, minimise, zoom.
 // They are the system's, and lie over whatever the window draws in its upper
-// leading corner. In a Yozora window that is the sidebar; when the sidebar is
-// not shown it would be the web page, and the buttons are hidden instead.
-// `offset` moves them in from the window's corner, for a sidebar that floats
-// a little way in from the window's edge, or is at its other side.
+// leading corner. In a Yozora window that is the sidebar or the first row above
+// the page. With neither it would be the web page, and the buttons are hidden
+// instead. `offset` moves them from the window's corner, for a sidebar that
+// floats or is on the right, and to center them in the first row.
+//
+// In full screen, macOS moves the buttons to a strip below the menu bar, which
+// is hidden until the pointer touches the top of the screen. This shows other
+// buttons in their place and makes the strip invisible. While `visible` is
+// false, the strip appears as in other apps.
 void SetWindowControls(gfx::NativeWindow window,
                        bool visible,
                        gfx::Point offset);
@@ -37,6 +43,13 @@ void SlideWindowControls(gfx::NativeWindow window,
                          base::TimeDelta duration,
                          base::TimeDelta elapsed,
                          bool spring);
+
+// Runs `moved` with the height by which the menu bar covers the top of the
+// window in full screen, each time it changes. It is 0 on a display with a
+// notch, where the window begins below the menu bar, and while the buttons are
+// not visible.
+void WatchMenuBar(gfx::NativeWindow window,
+                  base::RepeatingCallback<void(int)> moved);
 
 // Sets where a drag on a page moves the window while a click still goes to
 // the page. In coordinates of the window's content, from its top left.

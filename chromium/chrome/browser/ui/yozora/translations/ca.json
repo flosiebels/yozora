@@ -557,5 +557,17 @@
  "Go to Space {NUMBER}": "Ves a l’espai {NUMBER}",
  "Check for Updates...": "Cerca actualitzacions...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin s’inclou amb Yozora i no es pot suprimir.",
- "Comes with Yozora": "S’inclou amb Yozora"
+ "Comes with Yozora": "S’inclou amb Yozora",
+ "Tab Layout": "Disposició de les pestanyes",
+ "Tab layout": "Disposició de les pestanyes",
+ "Vertical": "Vertical",
+ "Compact": "Compacta",
+ "Dynamic": "Dinàmica",
+ "Classic": "Clàssica",
+ "This folder is empty": "Aquesta carpeta és buida",
+ "Tabs in the sidebar": "Pestanyes a la barra lateral",
+ "Everything in one row": "Tot en una fila",
+ "Tab row only when needed": "Fila de pestanyes només quan cal",
+ "Tabs above the address": "Pestanyes sobre l’adreça",
+ "Tabs above the page instead of the sidebar, in three layouts": "Pestanyes sobre la pàgina en lloc de la barra lateral, en tres disposicions"
 }

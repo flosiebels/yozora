@@ -567,5 +567,17 @@
  "Go to Space {NUMBER}": "Accesează spațiul {NUMBER}",
  "Check for Updates...": "Caută actualizări...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin este inclus în Yozora și nu poate fi eliminat.",
- "Comes with Yozora": "Inclus în Yozora"
+ "Comes with Yozora": "Inclus în Yozora",
+ "Tab Layout": "Aspectul filelor",
+ "Tab layout": "Aspectul filelor",
+ "Vertical": "Vertical",
+ "Compact": "Compact",
+ "Dynamic": "Dinamic",
+ "Classic": "Clasic",
+ "This folder is empty": "Acest dosar este gol",
+ "Tabs in the sidebar": "File în bara laterală",
+ "Everything in one row": "Totul pe un rând",
+ "Tab row only when needed": "Rând de file doar când e nevoie",
+ "Tabs above the address": "File deasupra adresei",
+ "Tabs above the page instead of the sidebar, in three layouts": "File deasupra paginii în loc de bara laterală, în trei variante"
 }

@@ -281,7 +281,7 @@ export class Winter {
         keepClear(sidebar.querySelector(name), 20, 20);
       }
     }
-    keepClear(around.querySelector('.little-bar'), 1, 30, 0);
+    keepClear(around.querySelector('.little-bar, .bars'), 1, 30, 0);
     keepClear(empty?.firstElementChild ?? null, 60, 28);
 
     const all = floating || !!empty;

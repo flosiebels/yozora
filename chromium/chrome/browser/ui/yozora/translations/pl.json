@@ -567,5 +567,17 @@
  "Go to Space {NUMBER}": "Przejdź do przestrzeni {NUMBER}",
  "Check for Updates...": "Sprawdź dostępność aktualizacji...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin jest częścią Yozory i nie można go usunąć.",
- "Comes with Yozora": "Część Yozory"
+ "Comes with Yozora": "Część Yozory",
+ "Tab Layout": "Układ kart",
+ "Tab layout": "Układ kart",
+ "Vertical": "Pionowy",
+ "Compact": "Kompaktowy",
+ "Dynamic": "Dynamiczny",
+ "Classic": "Klasyczny",
+ "This folder is empty": "Ten folder jest pusty",
+ "Tabs in the sidebar": "Karty na pasku bocznym",
+ "Everything in one row": "Wszystko w jednym rzędzie",
+ "Tab row only when needed": "Rząd kart tylko w razie potrzeby",
+ "Tabs above the address": "Karty nad adresem",
+ "Tabs above the page instead of the sidebar, in three layouts": "Karty nad stroną zamiast na pasku bocznym, w trzech układach"
 }

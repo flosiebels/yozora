@@ -38,6 +38,13 @@ export const labels = {
   },
   iconHint: text('Shown in the Dock while Yozora is open.'),
   tabs: text('Sidebar and tabs'),
+  layout: text('Tab layout'),
+  layouts: {
+    'vertical': [text('Vertical'), text('Tabs in the sidebar')],
+    'compact': [text('Compact'), text('Everything in one row')],
+    'dynamic': [text('Dynamic'), text('Tab row only when needed')],
+    'classic': [text('Classic'), text('Tabs above the address')],
+  },
   sidebar: text('Sidebar position'),
   sides: {
     'left': text('Left'),

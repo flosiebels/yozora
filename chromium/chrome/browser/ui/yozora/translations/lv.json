@@ -567,5 +567,17 @@
  "Go to Space {NUMBER}": "Pāriet uz darbvietu {NUMBER}",
  "Check for Updates...": "Meklēt atjauninājumus...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin ir iekļauts pārlūkā Yozora, un to nevar noņemt.",
- "Comes with Yozora": "Iekļauts pārlūkā Yozora"
+ "Comes with Yozora": "Iekļauts pārlūkā Yozora",
+ "Tab Layout": "Ciļņu izkārtojums",
+ "Tab layout": "Ciļņu izkārtojums",
+ "Vertical": "Vertikāls",
+ "Compact": "Kompakts",
+ "Dynamic": "Dinamisks",
+ "Classic": "Klasisks",
+ "This folder is empty": "Šī mape ir tukša",
+ "Tabs in the sidebar": "Cilnes sānjoslā",
+ "Everything in one row": "Viss vienā rindā",
+ "Tab row only when needed": "Ciļņu rinda tikai pēc vajadzības",
+ "Tabs above the address": "Cilnes virs adreses",
+ "Tabs above the page instead of the sidebar, in three layouts": "Cilnes virs lapas, nevis sānjoslā, trīs izkārtojumos"
 }

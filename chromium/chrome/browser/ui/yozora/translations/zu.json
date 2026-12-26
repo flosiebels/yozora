@@ -557,5 +557,17 @@
  "Go to Space {NUMBER}": "Iya Esikhaleni {NUMBER}",
  "Check for Updates...": "Hlola Izibuyekezo...",
  "uBlock Origin comes with Yozora and cannot be removed.": "I-uBlock Origin iza ne-Yozora futhi ayikwazi ukususwa.",
- "Comes with Yozora": "Iza ne-Yozora"
+ "Comes with Yozora": "Iza ne-Yozora",
+ "Tab Layout": "Isakhiwo Samathebhu",
+ "Tab layout": "Isakhiwo samathebhu",
+ "Vertical": "Mpo",
+ "Compact": "Esicindezelwe",
+ "Dynamic": "Esiguquguqukayo",
+ "Classic": "Esakudala",
+ "This folder is empty": "Le folda ayinalutho",
+ "Tabs in the sidebar": "Amathebhu kubha eseceleni",
+ "Everything in one row": "Konke emugqeni owodwa",
+ "Tab row only when needed": "Umugqa wamathebhu kuphela uma udingeka",
+ "Tabs above the address": "Amathebhu ngaphezu kwekheli",
+ "Tabs above the page instead of the sidebar, in three layouts": "Amathebhu ngaphezu kwekhasi esikhundleni sebha eseceleni, ngezakhiwo ezintathu"
 }

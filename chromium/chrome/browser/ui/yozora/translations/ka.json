@@ -557,5 +557,17 @@
  "Go to Space {NUMBER}": "სივრცეზე {NUMBER} გადასვლა",
  "Check for Updates...": "განახლებების შემოწმება...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin Yozora-ს მოჰყვება და მისი ამოშლა შეუძლებელია.",
- "Comes with Yozora": "მოჰყვება Yozora-ს"
+ "Comes with Yozora": "მოჰყვება Yozora-ს",
+ "Tab Layout": "ჩანართების განლაგება",
+ "Tab layout": "ჩანართების განლაგება",
+ "Vertical": "ვერტიკალური",
+ "Compact": "კომპაქტური",
+ "Dynamic": "დინამიკური",
+ "Classic": "კლასიკური",
+ "This folder is empty": "ეს საქაღალდე ცარიელია",
+ "Tabs in the sidebar": "ჩანართები გვერდით ზოლში",
+ "Everything in one row": "ყველაფერი ერთ რიგში",
+ "Tab row only when needed": "ჩანართების რიგი მხოლოდ საჭიროებისას",
+ "Tabs above the address": "ჩანართები მისამართის ზემოთ",
+ "Tabs above the page instead of the sidebar, in three layouts": "ჩანართები გვერდის ზემოთ გვერდითი ზოლის ნაცვლად, სამი განლაგებით"
 }

@@ -557,5 +557,17 @@
  "Go to Space {NUMBER}": "رفتن به فضای کاری {NUMBER}",
  "Check for Updates...": "بررسی به‌روزرسانی‌ها...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin همراه Yozora ارائه می‌شود و نمی‌توان آن را برداشت.",
- "Comes with Yozora": "همراه Yozora"
+ "Comes with Yozora": "همراه Yozora",
+ "Tab Layout": "چیدمان برگه‌ها",
+ "Tab layout": "چیدمان برگه‌ها",
+ "Vertical": "عمودی",
+ "Compact": "فشرده",
+ "Dynamic": "پویا",
+ "Classic": "کلاسیک",
+ "This folder is empty": "این پوشه خالی است",
+ "Tabs in the sidebar": "برگه‌ها در نوار کناری",
+ "Everything in one row": "همه‌چیز در یک ردیف",
+ "Tab row only when needed": "ردیف برگه‌ها فقط هنگام نیاز",
+ "Tabs above the address": "برگه‌ها بالای نشانی",
+ "Tabs above the page instead of the sidebar, in three layouts": "برگه‌ها بالای صفحه به‌جای نوار کناری، در سه چیدمان"
 }

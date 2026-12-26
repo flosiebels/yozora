@@ -52,12 +52,10 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
-#include "chrome/browser/ui/bubble_anchor_util.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
 #include "chrome/browser/ui/exclusive_access/fullscreen_controller.h"
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
-#include "chrome/browser/ui/page_info/page_info_dialog.h"
 #include "chrome/browser/ui/simple_message_box.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/tab_muted_utils.h"
@@ -693,16 +691,16 @@ void WindowController::OnShuttingDown() {
   blocker_button_.Reset();
 }
 
+// With a sidebar, both bubbles open in the page's corner, next to the address
+// field. In a horizontal tab layout the address field can be far from that
+// corner, so the bubbles are anchored to the pressed button.
 void WindowController::ShowSiteInfo() {
   content::WebContents* const contents =
       browser_->GetTabStripModel()->GetActiveWebContents();
-  if (!contents) {
-    return;
+  ShellHost* const host = ShellHost::FromWebContents(shell_contents_);
+  if (contents && host) {
+    host->ShowSiteInfo(contents, HasBars() ? panel_anchor_ : gfx::Rect());
   }
-  // Where the browser hangs it in a window without an address bar is the
-  // window's to say: see bubble_anchor_util::GetPageInfoAnchorRect().
-  ShowPageInfoDialog(contents, base::DoNothing(),
-                     bubble_anchor_util::Anchor::kLocationBar);
 }
 
 void WindowController::ShowBlockedPopups() {
@@ -710,7 +708,7 @@ void WindowController::ShowBlockedPopups() {
       browser_->GetTabStripModel()->GetActiveWebContents();
   ShellHost* const host = ShellHost::FromWebContents(shell_contents_);
   if (contents && host) {
-    host->ShowBlockedPopups(contents);
+    host->ShowBlockedPopups(contents, HasBars() ? panel_anchor_ : gfx::Rect());
   }
 }
 void WindowController::BookmarkModelChanged() {
@@ -729,11 +727,31 @@ bool WindowController::TakeTargetURL(BrowserWindowInterface* browser,
     return false;
   }
   auto* window = found->second;
+  if (window->HasBars()) {
+    window->hovered_.clear();
+    return false;
+  }
   auto text = LinkPreview(url);
   if (text != window->hovered_) {
     window->hovered_ = std::move(text);
     window->Schedule();
   }
+  return true;
+}
+
+// static
+bool WindowController::HasBars(BrowserWindowInterface* browser) {
+  const auto found = Handlers().find(browser);
+  return found != Handlers().end() && found->second->HasBars();
+}
+
+// static
+bool WindowController::ShowLayoutMenu(BrowserWindowInterface* browser) {
+  const auto found = Handlers().find(browser);
+  if (found == Handlers().end() || !HasSidebar(browser)) {
+    return false;
+  }
+  found->second->PresentMenu("layout-menu", std::string());
   return true;
 }
 
@@ -1155,7 +1173,7 @@ void WindowController::KeepLittleTabIn(const std::string& tab_id,
     const auto origin = WindowState()->origin_space;
     info.space =
         destination->state().Owns(origin) ? origin : destination->current();
-    info.at = destination->FirstPosition();
+    info.at = destination->NewPosition();
     workspace_.Remember(tab->GetContents(), info);
   }
   // Answered first: this window, and this handler with it, may be gone once

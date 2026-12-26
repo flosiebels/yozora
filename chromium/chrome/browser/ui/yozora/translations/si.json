@@ -557,5 +557,17 @@
  "Go to Space {NUMBER}": "අවකාශය {NUMBER} වෙත යන්න",
  "Check for Updates...": "යාවත්කාලීන සඳහා පරීක්ෂා කරන්න...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin පැමිණෙන්නේ Yozora සමග වන අතර එය ඉවත් කළ නොහැක.",
- "Comes with Yozora": "Yozora සමග පැමිණේ"
+ "Comes with Yozora": "Yozora සමග පැමිණේ",
+ "Tab Layout": "ටැබ පිරිසැලසුම",
+ "Tab layout": "ටැබ පිරිසැලසුම",
+ "Vertical": "සිරස්",
+ "Compact": "සංයුක්ත",
+ "Dynamic": "ගතික",
+ "Classic": "සම්භාව්‍ය",
+ "This folder is empty": "මෙම ෆෝල්ඩරය හිස් ය",
+ "Tabs in the sidebar": "පැති තීරුවේ ටැබ",
+ "Everything in one row": "සියල්ල එක පේළියක",
+ "Tab row only when needed": "අවශ්‍ය විට පමණක් ටැබ පේළිය",
+ "Tabs above the address": "ලිපිනයට ඉහළින් ටැබ",
+ "Tabs above the page instead of the sidebar, in three layouts": "පැති තීරුව වෙනුවට පිටුවට ඉහළින් ටැබ, පිරිසැලසුම් තුනකින්"
 }

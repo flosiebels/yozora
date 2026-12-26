@@ -14,10 +14,14 @@
 #include "chrome/browser/ui/yozora/browser_update.h"
 #include "chrome/browser/ui/yozora/window_layout.h"
 #include "chrome/browser/ui/yozora/workspace_state.h"
+#include "ui/gfx/geometry/rect.h"
 
 namespace yozora {
 
 enum class Surface { kFrame, kOverlay, kScrim };
+
+// The value of `FrameState::panel` while the list of spaces is open.
+inline constexpr std::string_view kSpacesPanel = "spaces";
 
 // Opening the Mac find bar selects its text. Stepping advances the search.
 // Typing the same text over a selection is neither of those operations.
@@ -179,6 +183,10 @@ struct FrameState {
   int unseen = 0;
   bool instant = false;
   bool extensions_open = false;
+  // The open panel in a horizontal tab layout, which is kSpacesPanel or the id
+  // of a folder, and the bounds of its button in the window.
+  std::string panel;
+  gfx::Rect panel_anchor;
   bool panel_closed_by_window = false;
   int zoom = 0;
   int matches = 0;

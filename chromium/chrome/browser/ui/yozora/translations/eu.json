@@ -557,5 +557,17 @@
  "Go to Space {NUMBER}": "Joan {NUMBER}. espaziora",
  "Check for Updates...": "Bilatu eguneratzeak...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin Yozorarekin batera dator, eta ezin da kendu.",
- "Comes with Yozora": "Yozorarekin batera dator"
+ "Comes with Yozora": "Yozorarekin batera dator",
+ "Tab Layout": "Fitxen diseinua",
+ "Tab layout": "Fitxen diseinua",
+ "Vertical": "Bertikala",
+ "Compact": "Trinkoa",
+ "Dynamic": "Dinamikoa",
+ "Classic": "Klasikoa",
+ "This folder is empty": "Karpeta hau hutsik dago",
+ "Tabs in the sidebar": "Fitxak alboko barran",
+ "Everything in one row": "Dena errenkada batean",
+ "Tab row only when needed": "Fitxen errenkada behar denean soilik",
+ "Tabs above the address": "Fitxak helbidearen gainean",
+ "Tabs above the page instead of the sidebar, in three layouts": "Fitxak orriaren gainean alboko barran izan ordez, hiru diseinutan"
 }

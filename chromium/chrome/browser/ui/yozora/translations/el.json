@@ -557,5 +557,17 @@
  "Go to Space {NUMBER}": "Μετάβαση στον χώρο {NUMBER}",
  "Check for Updates...": "Έλεγχος για ενημερώσεις...",
  "uBlock Origin comes with Yozora and cannot be removed.": "Το uBlock Origin περιλαμβάνεται στο Yozora και δεν μπορεί να καταργηθεί.",
- "Comes with Yozora": "Περιλαμβάνεται στο Yozora"
+ "Comes with Yozora": "Περιλαμβάνεται στο Yozora",
+ "Tab Layout": "Διάταξη καρτελών",
+ "Tab layout": "Διάταξη καρτελών",
+ "Vertical": "Κατακόρυφη",
+ "Compact": "Συμπαγής",
+ "Dynamic": "Δυναμική",
+ "Classic": "Κλασική",
+ "This folder is empty": "Αυτός ο φάκελος είναι κενός",
+ "Tabs in the sidebar": "Καρτέλες στην πλαϊνή στήλη",
+ "Everything in one row": "Όλα σε μία σειρά",
+ "Tab row only when needed": "Σειρά καρτελών μόνο όταν χρειάζεται",
+ "Tabs above the address": "Καρτέλες πάνω από τη διεύθυνση",
+ "Tabs above the page instead of the sidebar, in three layouts": "Καρτέλες πάνω από τη σελίδα αντί για την πλαϊνή στήλη, σε τρεις διατάξεις"
 }

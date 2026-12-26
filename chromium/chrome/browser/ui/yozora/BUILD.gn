@@ -119,6 +119,7 @@ source_set("state") {
     "address.cc",
     "address.h",
     "browser_update.h",
+    "frame_bars.cc",
     "frame_controls.cc",
     "frame_controls.h",
     "frame_library.cc",

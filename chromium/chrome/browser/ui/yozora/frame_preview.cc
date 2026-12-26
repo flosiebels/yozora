@@ -298,6 +298,80 @@ FrameState Scene(std::string_view scene, int width, int height) {
   }
   if (scene == "capture")
     state.capture = m.modal = true;
+  // Scenes of the tab layouts are named "tabs", then the layout, then the
+  // state, for example "tabsclassicspaces".
+  for (const TabLayout tabs : kTabLayouts) {
+    const std::string name = "tabs" + std::string(NameOf(tabs));
+    if (!scene.starts_with(name))
+      continue;
+    const std::string_view what = scene.substr(name.size());
+    m.tabs = tabs;
+    m.tab_row = what != "single";
+    state.downloads = true;
+    auto& space = state.spaces.front();
+    for (const char* id : {"a", "t_p", "t_b", "t_f0", "t_f2"}) {
+      if (auto found = state.tabs.find(id); found != state.tabs.end())
+        found->second.icon = kPixel;
+    }
+    if (what == "single") {
+      space.tabs = {"t_a"};
+    } else if (what == "empty") {
+      state.favorites.clear();
+      space.pinned.clear();
+      space.tabs.clear();
+      state.selected.clear();
+      m.page_visible = false;
+    } else if (what == "spaces") {
+      m.modal = true;
+      state.panel = kSpacesPanel;
+      state.panel_anchor =
+          gfx::Rect(tabs == TabLayout::kCompact ? 405 : 181, 6, 110, 28);
+    } else if (what == "rename") {
+      state.editing = space.id;
+    } else if (what == "extensions") {
+      state.extensions.push_back({"a", "Ad blocker", "", true, false, true});
+      state.extensions.push_back({"b", "Notes", "", true, true, false});
+      state.extensions_open = m.modal = true;
+      state.panel_anchor = gfx::Rect(700, 8, 24, 24);
+    } else if (what == "folder" || what == "folderopen") {
+      Shortcut folder{"f_test", "Design", GURL(), std::move(space.pinned),
+                      true,     false};
+      space.pinned = {std::move(folder)};
+      state.selected = "t_p";
+      if (what == "folderopen") {
+        m.modal = true;
+        state.panel = "f_test";
+        state.panel_anchor =
+            gfx::Rect(tabs == TabLayout::kCompact ? 660 : 480, 6, 90, 28);
+      }
+    } else if (what == "busy") {
+      state.media = "t_b";
+      state.tabs["t_b"].playing = true;
+      state.selected = "t_f0";
+      state.update = {.version = "0.2.2",
+                      .stage = BrowserUpdate::Stage::kAvailable,
+                      .can_act = true};
+      state.camera = state.bookmarked = true;
+      state.extensions.push_back({"a", "Ad blocker", "", true, false, true});
+      state.extensions.push_back({"b", "Notes", "", true, true, false});
+    } else if (what == "old") {
+      state.built_at =
+          (base::Time::Now() - base::Days(100)).InMillisecondsFSinceUnixEpoch();
+    } else if (what == "many") {
+      for (int i = 0; i < 18; ++i) {
+        const auto id = "t_m" + base::NumberToString(i);
+        auto& tab = state.tabs[id];
+        tab.id = id;
+        tab.title = "Another open tab, number " + base::NumberToString(i);
+        tab.icon = kPixel;
+        space.tabs.push_back(id);
+      }
+      state.selected = "t_m12";
+    } else if (what == "split") {
+      a.split = state.tabs["t_b"].split = "pair";
+      m.split = 0.5;
+    }
+  }
   if (scene == "splitcommand") {
     state.command = "split";
     m.modal = true;
@@ -402,7 +476,30 @@ int main(int argc, char** argv) {
                                 "librarytoldsaved",
                                 "librarytoldleaving",
                                 "librarytoldfloating",
-                                "librarytoldfloatingright"}) {
+                                "librarytoldfloatingright",
+                                "tabsclassic",
+                                "tabsclassicspaces",
+                                "tabsclassicrename",
+                                "tabsclassicfolder",
+                                "tabsclassicfolderopen",
+                                "tabsclassicextensions",
+                                "tabsclassicbusy",
+                                "tabsclassicold",
+                                "tabsclassicmany",
+                                "tabsclassicsplit",
+                                "tabsclassicempty",
+                                "tabscompact",
+                                "tabscompactspaces",
+                                "tabscompactfolderopen",
+                                "tabscompactbusy",
+                                "tabscompactold",
+                                "tabscompactmany",
+                                "tabsdynamic",
+                                "tabsdynamicsingle",
+                                "tabsdynamicfolder",
+                                "tabsdynamicbusy",
+                                "tabsdynamicold",
+                                "tabsdynamicmany"}) {
     auto state = yozora::Scene(name, width, height);
     const yozora::WindowLayout layout(state.metrics);
     auto* entry = output.EnsureDict(name);

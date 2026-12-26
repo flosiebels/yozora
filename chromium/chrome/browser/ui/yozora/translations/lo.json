@@ -547,5 +547,17 @@
  "Go to Space {NUMBER}": "ໄປພື້ນທີ່ເຮັດວຽກ {NUMBER}",
  "Check for Updates...": "ກວດເບິ່ງການອັບເດດ...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin ມາພ້ອມກັບ Yozora ແລະ ລຶບອອກບໍ່ໄດ້.",
- "Comes with Yozora": "ມາພ້ອມກັບ Yozora"
+ "Comes with Yozora": "ມາພ້ອມກັບ Yozora",
+ "Tab Layout": "ໂຄງຮ່າງແຖບ",
+ "Tab layout": "ໂຄງຮ່າງແຖບ",
+ "Vertical": "ແນວຕັ້ງ",
+ "Compact": "ກະທັດຮັດ",
+ "Dynamic": "ໄດນາມິກ",
+ "Classic": "ຄລາສສິກ",
+ "This folder is empty": "ໂຟລເດີນີ້ຫວ່າງເປົ່າ",
+ "Tabs in the sidebar": "ແຖບໃນແຖບດ້ານຂ້າງ",
+ "Everything in one row": "ທຸກຢ່າງໃນແຖວດຽວ",
+ "Tab row only when needed": "ແຖວແຖບສະເພາະເມື່ອຈຳເປັນ",
+ "Tabs above the address": "ແຖບຢູ່ເໜືອທີ່ຢູ່",
+ "Tabs above the page instead of the sidebar, in three layouts": "ແຖບຢູ່ເໜືອໜ້າເວັບແທນແຖບດ້ານຂ້າງ ໃນສາມໂຄງຮ່າງ"
 }
