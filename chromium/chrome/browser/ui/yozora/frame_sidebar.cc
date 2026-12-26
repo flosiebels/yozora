@@ -12,25 +12,24 @@
 namespace yozora {
 namespace {
 using base::NumberToString;
-void TopBar(Control& sidebar, const FrameState& s, const FrameTab* tab) {
+void IconButton(Control& parent,
+                const std::string& label,
+                std::string_view action,
+                std::string_view glyph,
+                bool disabled = false) {
+  parent.Button("icon-button no-drag", label, action, glyph)
+      .Tooltip(label)
+      .Flag("disabled", disabled);
+}
+void TopBar(Control& sidebar, const FrameState& s) {
   auto& bar = sidebar.Add("topbar drag");
   if (!s.metrics.fullscreen)
     bar.Add("topbar-window-buttons");
-  auto icon = [&](const std::string& label, const char* action,
-                  const char* glyph, bool disabled = false) {
-    bar.Button("icon-button no-drag", label, action, glyph)
-        .Tooltip(label)
-        .Flag("disabled", disabled);
-  };
-  icon(s.metrics.compact ? Say("Keep sidebar open") : Say("Hide sidebar"),
-       "sidebar", s.metrics.sidebar_right ? "PanelRight" : "PanelLeft");
+  IconButton(bar,
+             s.metrics.compact ? Say("Keep sidebar open") : Say("Hide sidebar"),
+             "sidebar", s.metrics.sidebar_right ? "PanelRight" : "PanelLeft");
   bar.Add("topbar-space");
-  icon(Say("Back"), "back", "ArrowLeft", !tab || !s.back);
-  icon(Say("Forward"), "forward", "ArrowRight", !tab || !s.forward);
-  if (tab && tab->loading)
-    icon(Say("Stop"), "stop", "X");
-  else
-    icon(Say("Reload"), "reload", "RotateCw", !tab);
+  AddNavigation(bar, s);
 }
 void ExtensionButton(Control& parent, const Extension& e, bool menu) {
   const std::string title = e.title.empty() ? Say("Extension") : e.title;
@@ -59,7 +58,7 @@ std::string PinLabel(const Extension& e) {
   return e.pinned ? Say("Unpin {extension}", {{"extension", title}})
                   : Say("Pin {extension}", {{"extension", title}});
 }
-void Extensions(Control& sidebar, Control& field, const FrameState& s) {
+void Extensions(Control& parent, Control& field, const FrameState& s) {
   if (s.extensions.empty())
     return;
   if (s.extensions.size() == 1) {
@@ -73,37 +72,55 @@ void Extensions(Control& sidebar, Control& field, const FrameState& s) {
       .Attr("aria-haspopup", "menu")
       .Aria("aria-expanded", s.extensions_open)
       .Tooltip(Say("Extensions"));
-  if (s.extensions_open) {
-    auto& grid = extensions.Add("extension-menu")
-                     .Attr("role", "menu")
-                     .Attr("aria-label", Say("Extensions"));
-    for (const auto& item : s.extensions) {
-      auto& tile = grid.Add("extension-menu-tile")
-                       .Key(item.id)
-                       .Flag("data-open", item.open);
-      ExtensionButton(tile, item, true);
-      tile.Button("extension-menu-pin", PinLabel(item), "pin-extension", "Pin",
-                  item.id)
-          .Aria("aria-pressed", item.pinned)
-          .Tooltip(item.pinned ? Say("Unpin")
-                               : Say("Pin under the address field"));
-    }
-  }
+  // In a horizontal tab layout the grid is a panel: see AddBarPanel().
+  if (s.extensions_open && !s.metrics.HasBars())
+    AddExtensionTiles(extensions.Add("extension-menu"), s);
   Control* bar = nullptr;
   for (const auto& item : s.extensions) {
     if (!item.pinned)
       continue;
     if (!bar)
-      bar = &sidebar.Add("extension-bar no-drag")
+      bar = &parent.Add("extension-bar no-drag")
                  .Attr("role", "toolbar")
                  .Attr("aria-label", Say("Pinned extensions"));
     ExtensionButton(*bar, item, false);
   }
 }
-void Address(Control& sidebar, const FrameState& s, const FrameTab* tab) {
+}  // namespace
+
+void AddNavigation(Control& parent, const FrameState& s) {
+  const auto* tab = s.Find(s.selected);
+  IconButton(parent, Say("Back"), "back", "ArrowLeft", !tab || !s.back);
+  IconButton(parent, Say("Forward"), "forward", "ArrowRight",
+             !tab || !s.forward);
+  if (tab && tab->loading)
+    IconButton(parent, Say("Stop"), "stop", "X");
+  else
+    IconButton(parent, Say("Reload"), "reload", "RotateCw", !tab);
+}
+
+void AddExtensionTiles(Control& grid, const FrameState& s) {
+  grid.Attr("role", "menu").Attr("aria-label", Say("Extensions"));
+  for (const auto& item : s.extensions) {
+    auto& tile = grid.Add("extension-menu-tile")
+                     .Key(item.id)
+                     .Flag("data-open", item.open);
+    ExtensionButton(tile, item, true);
+    // Pinned extensions are below the address field only in the sidebar.
+    tile.Button("extension-menu-pin", PinLabel(item), "pin-extension", "Pin",
+                item.id)
+        .Aria("aria-pressed", item.pinned)
+        .Tooltip(item.pinned           ? Say("Unpin")
+                 : s.metrics.HasBars() ? PinLabel(item)
+                                       : Say("Pin under the address field"));
+  }
+}
+
+void AddAddress(Control& parent, const FrameState& s) {
+  const auto* tab = s.Find(s.selected);
   const bool secure = tab && tab->url.starts_with("https://");
   const bool web = secure || (tab && tab->url.starts_with("http://"));
-  auto& field = sidebar.Add("address-field squircle no-drag")
+  auto& field = parent.Add("address-field squircle no-drag")
                     .Flag("data-editing", s.command == "edit-url");
   if (web)
     field
@@ -159,16 +176,16 @@ void Address(Control& sidebar, const FrameState& s, const FrameTab* tab) {
         .Aria("aria-pressed", s.bookmarked)
         .Tooltip(s.bookmarked ? Say("Remove bookmark (⇧⌘D)")
                               : Say("Bookmark this page (⇧⌘D)"));
-  Extensions(sidebar, field, s);
+  Extensions(parent, field, s);
 }
 
-Control& Tab(Control& parent,
-             const char* cls,
-             const FrameState& s,
-             const FrameTab& tab,
-             bool segment = false) {
+Control& AddTab(Control& parent,
+                std::string_view classes,
+                const FrameState& s,
+                const FrameTab& tab,
+                bool segment) {
   const bool active = s.selected == tab.id;
-  auto& row = parent.Add(cls)
+  auto& row = parent.Add(classes)
                   .Key(tab.id)
                   .Attr("role", "tab")
                   .Attr("tabindex", active ? "0" : "-1")
@@ -182,6 +199,8 @@ Control& Tab(Control& parent,
   AddFavicon(row, tab);
   return row;
 }
+
+namespace {
 void Favorites(Control& sidebar, const FrameState& s) {
   if (s.favorites.empty())
     return;
@@ -192,17 +211,19 @@ void Favorites(Control& sidebar, const FrameState& s) {
     if (!t)
       continue;
     auto& tile =
-        Tab(grid, "favorite squircle", s, *t).Attr("aria-label", t->title);
+        AddTab(grid, "favorite squircle", s, *t).Attr("aria-label", t->title);
     if (t->muted)
       tile.Span("favorite-badge").Icon("VolumeX");
   }
 }
-void Label(Control& parent,
-           const FrameState& s,
-           std::string_view cls,
-           const std::string& id,
-           const std::string& title,
-           const std::string& label) {
+}  // namespace
+
+void AddLabel(Control& parent,
+              const FrameState& s,
+              std::string_view classes,
+              const std::string& id,
+              const std::string& title,
+              const std::string& label) {
   if (s.editing == id) {
     parent.Add("inline-edit", "input")
         .Key("edit-" + id)
@@ -211,19 +232,21 @@ void Label(Control& parent,
         .Attr("spellcheck", "false")
         .Action("rename", id);
   } else {
-    parent.Span(cls, title)
+    parent.Span(classes, title)
         .Attr("dir", "auto")
         .Attr("data-double", "edit")
         .Attr("data-target", id);
   }
 }
+
+namespace {
 void Row(Control& parent,
          const FrameState& s,
          const FrameTab& t,
          bool horizontal,
          bool pinned,
          int depth) {
-  auto& row = Tab(
+  auto& row = AddTab(
       parent, horizontal ? "tab-strip-tab no-drag" : "tab-row squircle no-drag",
       s, t);
   if (depth)
@@ -233,25 +256,28 @@ void Row(Control& parent,
                           : "tab-row-button tab-row-audio",
                t.muted ? Say("Unmute tab") : Say("Mute tab"), "mute",
                t.muted ? "VolumeX" : "Volume2", t.id);
-  if (horizontal)
+  if (horizontal && !pinned)
     row.Span("tab-strip-title", t.title).Attr("dir", "auto");
   else
-    Label(row, s, "tab-row-title", t.id, t.title, Say("Tab name"));
+    AddLabel(row, s, horizontal ? "tab-strip-title" : "tab-row-title", t.id,
+             t.title, Say("Tab name"));
+  const std::string_view button = horizontal
+                                      ? "tab-strip-button tab-strip-close"
+                                      : "tab-row-button tab-row-hover";
   if (pinned && t.away)
-    row.Button("tab-row-button tab-row-hover", Say("Back to pinned page"),
-               "home", "CornerUpLeft", t.id)
+    row.Button(button, Say("Back to pinned page"), "home", "CornerUpLeft", t.id)
         .Tooltip(Say("Back to pinned page"));
   if (!pinned || t.awake)
-    row.Button(horizontal ? "tab-strip-button tab-strip-close"
-                          : "tab-row-button tab-row-hover",
-               pinned ? Say("Close and reset tab") : Say("Close tab"), "close",
-               pinned ? "Minus" : "X", t.id);
+    row.Button(button, pinned ? Say("Close and reset tab") : Say("Close tab"),
+               "close", pinned ? "Minus" : "X", t.id);
 }
-void Pins(Control& parent,
-          const FrameState& s,
-          const std::vector<Shortcut>& pinned,
-          int depth = 0,
-          bool collapsed = false) {
+}  // namespace
+
+void AddPins(Control& parent,
+             const FrameState& s,
+             const std::vector<Shortcut>& pinned,
+             int depth,
+             bool collapsed) {
   for (const auto& item : pinned) {
     if (collapsed && item.id != s.selected)
       continue;
@@ -272,14 +298,16 @@ void Pins(Control& parent,
     if (depth)
       row.Px("margin-left", 2 + depth * 14);
     row.Span("folder-icon").Icon(item.collapsed ? "Folder" : "FolderOpen");
-    Label(row, s, "folder-name", item.id, item.title, Say("Folder name"));
+    AddLabel(row, s, "folder-name", item.id, item.title, Say("Folder name"));
     row.Icon("ChevronRight", "folder-chevron");
     auto& children = folder.Add("folder-children")
                          .Attr("data-drop-list", "pinned")
                          .Attr("data-folder-id", item.id);
-    Pins(children, s, item.children, depth + 1, item.collapsed);
+    AddPins(children, s, item.children, depth + 1, item.collapsed);
   }
 }
+
+namespace {
 void SpacePane(Control& strip,
                const FrameState& s,
                const FrameSpace& space,
@@ -293,15 +321,15 @@ void SpacePane(Control& strip,
                      .Attr("data-context", "space-menu")
                      .Attr("data-target", space.id);
   header.Span("space-header-icon", space.icon);
-  Label(header, s, "space-header-name", space.id, space.name,
-        Say("Space name"));
+  AddLabel(header, s, "space-header-name", space.id, space.name,
+           Say("Space name"));
   header.Button("space-header-more", Say("Space options"), "space-menu",
                 "Ellipsis", space.id);
   auto& list = pane.Add("tab-list");
-  Pins(list.Add("tab-list-section")
-           .Attr("data-drop-list", "pinned")
-           .Attr("data-space-id", space.id),
-       s, space.pinned);
+  AddPins(list.Add("tab-list-section")
+              .Attr("data-drop-list", "pinned")
+              .Attr("data-space-id", space.id),
+          s, space.pinned);
   auto& divider = list.Add("tab-list-divider");
   divider.Span({});
   if (!space.tabs.empty())
@@ -338,7 +366,7 @@ void SpacePane(Control& strip,
       split = &rows.Add("split-row squircle no-drag").Key(group);
     }
     split->Flag("data-selected", s.selected == id);
-    auto& segment = Tab(*split, "split-segment", s, *t, true);
+    auto& segment = AddTab(*split, "split-segment", s, *t, true);
     segment.Span("split-segment-title", t->title).Attr("dir", "auto");
     segment.Button({}, Say("Close tab"), "close", "X", id);
   }
@@ -379,7 +407,9 @@ UpdateStep DescribeUpdate(BrowserUpdate::Stage stage) {
 }
 
 // The whole of an update happens on this card: it opens no window or dialog.
-void UpdateCard(Control& sidebar, const BrowserUpdate& update) {
+// In a horizontal tab layout it is as tall as a tab and shows only the progress
+// ring and the title. The rest is in the tooltip.
+void UpdateCard(Control& parent, const BrowserUpdate& update, bool in_row) {
   using Stage = BrowserUpdate::Stage;
   const auto step = DescribeUpdate(update.stage);
   const bool busy = step.working > 0;
@@ -413,24 +443,30 @@ void UpdateCard(Control& sidebar, const BrowserUpdate& update) {
     tooltip = Say("Download {version} and get it ready to install",
                   {{"version", release}});
   }
+  if (in_row)
+    tooltip = tooltip.empty() || tooltip == note ? note : tooltip + "\n" + note;
   // The dial is a button while it holds colour, and a ring otherwise.
-  auto& card = sidebar.Add("update-card squircle no-drag")
+  auto& card = parent.Add("update-card squircle no-drag")
+                   .Flag("data-in-row", in_row)
                    .Attr("aria-live", "polite")
                    .Attr("aria-atomic", "true")
                    .Attr("data-stage", step.stage)
                    .Flag("data-busy", busy)
                    .Flag("data-ring", busy || failed || current);
-  auto& action = card.Button("update-action squircle", {}, action_name)
+  auto& action = card.Button("update-action squircle",
+                             in_row ? title : std::string(), action_name)
                      .Flag("disabled", !update.can_act)
                      .Tooltip(tooltip);
   // Keyed by what they say, so that new words can take over from the old.
   auto& copy = action.Span("update-copy");
   copy.Span("update-title", title).Key(title);
-  copy.Span("update-note", note).Key(note);
-  if (update.stage == Stage::kDownloading && !update.download_size.empty())
-    copy.Span("update-size", update.download_size);
-  if (update.can_act)
-    action.Icon(cue, "update-cue").Key(cue);
+  if (!in_row) {
+    copy.Span("update-note", note).Key(note);
+    if (update.stage == Stage::kDownloading && !update.download_size.empty())
+      copy.Span("update-size", update.download_size);
+    if (update.can_act)
+      action.Icon(cue, "update-cue").Key(cue);
+  }
 
   // Beside the button, which would hide its progress from a screen reader.
   auto& dial = card.Span("update-dial");
@@ -519,17 +555,46 @@ void AddFavicon(Control& parent, const FrameTab& tab) {
     icon.Icon(fallback, "favicon-fallback");
   }
 }
-void AddTabRow(Control& parent,
-               const FrameState& state,
-               const FrameTab& tab,
-               bool horizontal) {
-  Row(parent, state, tab, horizontal, false, 0);
+void AddStripTab(Control& parent,
+                 const FrameState& state,
+                 const FrameTab& tab,
+                 bool pinned) {
+  Row(parent, state, tab, /*horizontal=*/true, pinned, 0);
 }
+
+void AddPlayer(Control& parent, const FrameState& s) {
+  const auto* media = s.Find(s.media);
+  if (!media)
+    return;
+  auto& player = parent.Add("media-bar squircle no-drag", "section")
+                     .Attr("aria-label", Say("Playing in another tab"))
+                     .Flag("data-playing", media->playing);
+  const std::string go_to = Say("Go to {tab}", {{"tab", media->title}});
+  auto& go = player.Button("media-bar-tab", go_to, "activate", {}, media->id)
+                 .Tooltip(go_to);
+  AddFavicon(go, *media);
+  go.Span("media-bar-title", media->title).Attr("dir", "auto");
+  player.Button("media-bar-button", media->playing ? Say("Pause") : Say("Play"),
+                "play", media->playing ? "Pause" : "Play", media->id);
+  player.Button("media-bar-button media-bar-mute",
+                media->muted ? Say("Unmute") : Say("Mute"), "mute",
+                media->muted ? "VolumeX" : "Volume2", media->id);
+  player.Button("media-bar-button media-bar-dismiss", Say("Hide player"),
+                "dismiss-media", "X", media->id);
+}
+
+void AddUpdate(Control& parent, const FrameState& s) {
+  if (s.update.stage != BrowserUpdate::Stage::kNone)
+    UpdateCard(parent, s.update, s.metrics.HasBars());
+  else if (s.built_at > 0)
+    parent.Button("build-note no-drag", {}, "about").Flag("hidden", true);
+}
+
 void AddSidebar(Control& root, const FrameState& s) {
-  auto& sidebar = root.Add("sidebar", "nav");
-  const auto* tab = s.Find(s.selected);
-  TopBar(sidebar, s, tab);
-  Address(sidebar, s, tab);
+  auto& sidebar =
+      root.Add("sidebar", "nav").Attr("data-context", "layout-menu");
+  TopBar(sidebar, s);
+  AddAddress(sidebar, s);
   Favorites(sidebar, s);
   auto& strip = sidebar.Add("space-strip");
   auto found = std::ranges::find(s.spaces, s.current, &FrameSpace::id);
@@ -539,27 +604,8 @@ void AddSidebar(Control& root, const FrameState& s) {
     SpacePane(strip, s, space, offset++);
   if (!s.hovered.empty())
     strip.Add("hovered-link").Attr("aria-hidden", "true").Text(s.hovered);
-  if (auto* media = s.Find(s.media)) {
-    auto& player = sidebar.Add("media-bar squircle no-drag", "section")
-                       .Attr("aria-label", Say("Playing in another tab"));
-    const std::string go_to = Say("Go to {tab}", {{"tab", media->title}});
-    auto& go = player.Button("media-bar-tab", go_to, "activate", {}, media->id)
-                   .Tooltip(go_to);
-    AddFavicon(go, *media);
-    go.Span("media-bar-title", media->title).Attr("dir", "auto");
-    player.Button("media-bar-button",
-                  media->playing ? Say("Pause") : Say("Play"), "play",
-                  media->playing ? "Pause" : "Play", media->id);
-    player.Button("media-bar-button",
-                  media->muted ? Say("Unmute") : Say("Mute"), "mute",
-                  media->muted ? "VolumeX" : "Volume2", media->id);
-    player.Button("media-bar-button media-bar-dismiss", Say("Hide player"),
-                  "dismiss-media", "X", media->id);
-  }
-  if (s.update.stage != BrowserUpdate::Stage::kNone)
-    UpdateCard(sidebar, s.update);
-  else if (s.built_at > 0)
-    sidebar.Button("build-note no-drag", {}, "about").Flag("hidden", true);
+  AddPlayer(sidebar, s);
+  AddUpdate(sidebar, s);
   // Always present: screen readers only announce changes inside an existing
   // live region.
   AddLibraryNews(sidebar.Add("library-told")

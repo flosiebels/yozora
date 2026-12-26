@@ -144,6 +144,28 @@ TEST(WorkspaceStateTest, SidebarIsOnTheLeftUntilMoved) {
   EXPECT_FALSE(state.SetSidebarRight(true));
 }
 
+TEST(WorkspaceStateTest, TabsAreVerticalUntilAnotherLayoutIsChosen) {
+  WorkspaceState state("default");
+  state.Load(kSaved);
+  EXPECT_EQ(TabLayout::kVertical, state.Layout());
+  for (const TabLayout layout : kTabLayouts) {
+    EXPECT_TRUE(state.SetLayout(layout));
+    const auto saved = state.Serialize();
+    ASSERT_TRUE(saved);
+    WorkspaceState other("Profile 1");
+    other.Load(*saved);
+    EXPECT_EQ(layout, other.Layout());
+  }
+  // Unknown names, as from a later version, and invalid types.
+  state.data().EnsureDict("settings")->Set("tabLayout", "diagonal");
+  EXPECT_EQ(TabLayout::kVertical, state.Layout());
+  state.data().EnsureDict("settings")->Set("tabLayout", 3);
+  EXPECT_EQ(TabLayout::kVertical, state.Layout());
+  // Saved data that cannot be read is never overwritten.
+  state.Load(R"({"version":3,"spaces":[]})");
+  EXPECT_FALSE(state.SetLayout(TabLayout::kClassic));
+}
+
 TEST(WorkspaceStateTest, ChangingAnotherSpaceLeavesProfilesAndTabsAlone) {
   WorkspaceState state("default");
   state.Load(kSaved);

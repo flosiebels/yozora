@@ -567,5 +567,17 @@
  "Go to Space {NUMBER}": "Eiti į darbo sritį {NUMBER}",
  "Check for Updates...": "Tikrinti, ar yra naujinių...",
  "uBlock Origin comes with Yozora and cannot be removed.": "„uBlock Origin“ yra „Yozora“ dalis ir jo pašalinti negalima.",
- "Comes with Yozora": "„Yozora“ dalis"
+ "Comes with Yozora": "„Yozora“ dalis",
+ "Tab Layout": "Skirtukų išdėstymas",
+ "Tab layout": "Skirtukų išdėstymas",
+ "Vertical": "Vertikalus",
+ "Compact": "Kompaktiškas",
+ "Dynamic": "Dinaminis",
+ "Classic": "Klasikinis",
+ "This folder is empty": "Šis aplankas tuščias",
+ "Tabs in the sidebar": "Skirtukai šoninėje juostoje",
+ "Everything in one row": "Viskas vienoje eilutėje",
+ "Tab row only when needed": "Skirtukų eilutė tik prireikus",
+ "Tabs above the address": "Skirtukai virš adreso",
+ "Tabs above the page instead of the sidebar, in three layouts": "Skirtukai virš puslapio, o ne šoninėje juostoje: trys išdėstymai"
 }

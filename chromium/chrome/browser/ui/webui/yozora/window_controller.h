@@ -44,6 +44,7 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 
 class BrowserWindowInterface;
@@ -92,7 +93,14 @@ class WindowController final
   static bool TakePeek(BrowserWindowInterface* browser,
                        content::WebContents* source,
                        const GURL& url);
+  // Shows the address of the hovered link at the bottom of the sidebar. Returns
+  // false if there is no sidebar, so that Chromium's status bubble shows it.
   static bool TakeTargetURL(BrowserWindowInterface* browser, const GURL& url);
+  // Whether `browser` has a horizontal tab layout.
+  static bool HasBars(BrowserWindowInterface* browser);
+  // Shows the tab layout menu at the pointer, for right-clicks on draggable
+  // parts of the frame. Returns false in windows without this menu.
+  static bool ShowLayoutMenu(BrowserWindowInterface* browser);
   static bool TakeEscape(BrowserWindowInterface* browser);
   static void LocationBarUpdated(content::WebContents* contents);
   static void ExtensionPanelChanged(BrowserWindowInterface* browser,
@@ -123,6 +131,9 @@ class WindowController final
   void Close(const std::string& id);
   void Select(const std::string& id);
   void Dismiss();
+  bool HasBars() const;
+  // Closes the panel below a button in a horizontal tab layout.
+  void ClosePanel();
   void Find(bool forward, bool refocus = false);
   void SearchPage(bool forward);
   void Peek(const GURL& url);
@@ -395,6 +406,9 @@ class WindowController final
     std::string opened_in;
   };
   std::optional<IconTarget> choosing_icon_;
+  // See FrameState. The extension grid uses the same anchor.
+  std::string panel_;
+  gfx::Rect panel_anchor_;
   bool extensions_open_ = false;
   bool panel_closed_by_window_ = false;
   bool quitting_ = false;

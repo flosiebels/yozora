@@ -557,5 +557,17 @@
  "Go to Space {NUMBER}": "Ga naar werkruimte {NUMBER}",
  "Check for Updates...": "Controleren op updates...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin wordt met Yozora meegeleverd en kan niet worden verwijderd.",
- "Comes with Yozora": "Meegeleverd met Yozora"
+ "Comes with Yozora": "Meegeleverd met Yozora",
+ "Tab Layout": "Tabbladindeling",
+ "Tab layout": "Tabbladindeling",
+ "Vertical": "Verticaal",
+ "Compact": "Compact",
+ "Dynamic": "Dynamisch",
+ "Classic": "Klassiek",
+ "This folder is empty": "Deze map is leeg",
+ "Tabs in the sidebar": "Tabbladen in de zijbalk",
+ "Everything in one row": "Alles op één rij",
+ "Tab row only when needed": "Tabbladrij alleen als dat nodig is",
+ "Tabs above the address": "Tabbladen boven het adres",
+ "Tabs above the page instead of the sidebar, in three layouts": "Tabbladen boven de pagina in plaats van in de zijbalk, in drie indelingen"
 }

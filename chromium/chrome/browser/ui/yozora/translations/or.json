@@ -557,5 +557,17 @@
  "Go to Space {NUMBER}": "ସ୍ପେସ {NUMBER}କୁ ଯାଆନ୍ତୁ",
  "Check for Updates...": "ଅପଡେଟ ପାଇଁ ଯାଞ୍ଚ କରନ୍ତୁ...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin Yozora ସହିତ ଆସେ ଏବଂ ଏହାକୁ କାଢ଼ାଯାଇପାରିବ ନାହିଁ।",
- "Comes with Yozora": "Yozora ସହିତ ଆସେ"
+ "Comes with Yozora": "Yozora ସହିତ ଆସେ",
+ "Tab Layout": "ଟାବ ଲେଆଉଟ",
+ "Tab layout": "ଟାବ ଲେଆଉଟ",
+ "Vertical": "ଭୂଲମ୍ବ",
+ "Compact": "କମ୍ପାକ୍ଟ",
+ "Dynamic": "ଡାଇନାମିକ୍",
+ "Classic": "କ୍ଲାସିକ୍",
+ "This folder is empty": "ଏହି ଫୋଲ୍ଡରଟି ଖାଲି ଅଛି",
+ "Tabs in the sidebar": "ସାଇଡବାରରେ ଟାବ",
+ "Everything in one row": "ସବୁକିଛି ଗୋଟିଏ ଧାଡ଼ିରେ",
+ "Tab row only when needed": "କେବଳ ଆବଶ୍ୟକ ହେଲେ ଟାବ ଧାଡ଼ି",
+ "Tabs above the address": "ଠିକଣା ଉପରେ ଟାବ",
+ "Tabs above the page instead of the sidebar, in three layouts": "ସାଇଡବାର ବଦଳରେ ପୃଷ୍ଠା ଉପରେ ଟାବ, ତିନୋଟି ଲେଆଉଟରେ"
 }

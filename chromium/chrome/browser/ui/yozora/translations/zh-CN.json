@@ -547,5 +547,17 @@
  "Go to Space {NUMBER}": "前往空间 {NUMBER}",
  "Check for Updates...": "检查更新...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin 随 Yozora 提供，无法移除。",
- "Comes with Yozora": "随 Yozora 提供"
+ "Comes with Yozora": "随 Yozora 提供",
+ "Tab Layout": "标签页布局",
+ "Tab layout": "标签页布局",
+ "Vertical": "垂直",
+ "Compact": "紧凑",
+ "Dynamic": "动态",
+ "Classic": "经典",
+ "This folder is empty": "此文件夹为空",
+ "Tabs in the sidebar": "标签页位于边栏中",
+ "Everything in one row": "全部放在一行",
+ "Tab row only when needed": "仅在需要时显示标签页行",
+ "Tabs above the address": "标签页位于网址上方",
+ "Tabs above the page instead of the sidebar, in three layouts": "标签页可显示在页面上方而非边栏中，有三种布局"
 }

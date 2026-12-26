@@ -168,7 +168,7 @@ index 261d990252..2da23436cc 100644
      return;
    }
 diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
-index abfefb902f..e30d2cb2ae 100644
+index abfefb902f..23031f225d 100644
 --- a/chrome/browser/ui/views/frame/browser_view.cc
 +++ b/chrome/browser/ui/views/frame/browser_view.cc
 @@ -187,6 +187,10 @@
@@ -230,20 +230,24 @@ index abfefb902f..e30d2cb2ae 100644
    top_container_ = nullptr;
    web_app_frame_toolbar_ = nullptr;
    web_app_window_title_ = nullptr;
-@@ -1921,6 +1952,12 @@ void BrowserView::SetTopControlsGestureScrollInProgress(bool in_progress) {
+@@ -1921,8 +1952,15 @@ void BrowserView::SetTopControlsGestureScrollInProgress(bool in_progress) {
  
  std::vector<StatusBubble*> BrowserView::GetStatusBubbles() {
    std::vector<StatusBubble*> status_bubbles;
-+  // Yozora: nothing is said in a bubble over the page. Where a link leads
-+  // is shown at the foot of the sidebar, by the shell; that a page is
-+  // loading, by its tab.
-+  if (yozora_shell_view_) {
++  // Yozora: the sidebar shows link addresses. Only the horizontal tab layouts,
++  // which have no sidebar, use the status bubble for them. Whether a page is
++  // loading is shown by its tab, never by the bubble.
++  if (yozora_shell_view_ && !yozora_shell_view_->HasBars()) {
 +    return status_bubbles;
 +  }
    for (auto* contents_web_view : GetAllVisibleContentsWebViews()) {
-     if (StatusBubble* bubble = contents_web_view->GetStatusBubble()) {
+-    if (StatusBubble* bubble = contents_web_view->GetStatusBubble()) {
++    if (StatusBubbleViews* bubble = contents_web_view->GetStatusBubble()) {
++      bubble->set_links_only(!!yozora_shell_view_);
        status_bubbles.push_back(bubble);
-@@ -2028,6 +2065,11 @@ void BrowserView::OnActiveTabChanged(content::WebContents* old_contents,
+     }
+   }
+@@ -2028,6 +2066,11 @@ void BrowserView::OnActiveTabChanged(content::WebContents* old_contents,
                                       int reason) {
    CHECK(new_contents, base::NotFatalUntil::M162);
    TRACE_EVENT0("ui", "BrowserView::OnActiveTabChanged");
@@ -255,7 +259,7 @@ index abfefb902f..e30d2cb2ae 100644
    views::WebView* active_contents_view = GetActiveContentsWebView();
    bool tab_change_in_split_view =
        IsTabChangeInSplitView(old_contents, new_contents);
-@@ -4604,9 +4646,36 @@ void BrowserView::GetAccessiblePanes(std::vector<views::View*>* panes) {
+@@ -4604,9 +4647,36 @@ void BrowserView::GetAccessiblePanes(std::vector<views::View*>* panes) {
    }
  }
  
@@ -292,7 +296,7 @@ index abfefb902f..e30d2cb2ae 100644
    // Window for PWAs with window-controls-overlay display override should claim
    // mouse events that fall within the draggable region.
    web_app::AppBrowserController* controller =
-@@ -4764,6 +4833,18 @@ int BrowserView::NonClientHitTest(const gfx::Point& point) {
+@@ -4764,6 +4834,18 @@ int BrowserView::NonClientHitTest(const gfx::Point& point) {
    views::View::ConvertPointToTarget(parent(), this,
                                      &point_in_browser_view_coords);
  
@@ -311,7 +315,7 @@ index abfefb902f..e30d2cb2ae 100644
    // Check if the point is in the web_app_frame_toolbar_. Because this toolbar
    // can entirely be within the window controls overlay area, this check needs
    // to be done before the window controls overlay area check below.
-@@ -5206,6 +5287,10 @@ void BrowserView::AddedToWidget() {
+@@ -5206,6 +5288,10 @@ void BrowserView::AddedToWidget() {
        side_panel_content_transition_scrim_view_;
    layout_views.main_shadow_overlay = main_shadow_overlay_;
    layout_views.main_background_region = main_background_region_;
@@ -375,6 +379,31 @@ index 39f1b1c431..45e43eb998 100644
    // The view that contains the primary UI (Toolbar, BookmarksBar, InfoBar,
    // WebContents, and Side panel).
    raw_ptr<ShadowOverlayView> main_shadow_overlay_ = nullptr;
+diff --git a/chrome/browser/ui/views/frame/browser_widget.cc b/chrome/browser/ui/views/frame/browser_widget.cc
+index af8b336f22..67572fc86a 100644
+--- a/chrome/browser/ui/views/frame/browser_widget.cc
++++ b/chrome/browser/ui/views/frame/browser_widget.cc
+@@ -34,6 +34,7 @@
+ #include "chrome/browser/ui/views/frame/system_menu_model_builder.h"
+ #include "chrome/browser/ui/views/frame/top_container_view.h"
+ #include "chrome/browser/ui/web_applications/app_browser_controller.h"
++#include "chrome/browser/ui/webui/yozora/window_controller.h"
+ #include "chrome/common/chrome_switches.h"
+ #include "ui/base/hit_test.h"
+ #include "ui/base/mojom/menu_source_type.mojom-shared.h"
+@@ -444,6 +445,12 @@ void BrowserWidget::ShowContextMenuForViewImpl(
+   gfx::Point point_in_view_coords(p);
+   views::View::ConvertPointFromScreen(non_client_view(), &point_in_view_coords);
+   int hit_test = non_client_view()->NonClientHitTest(point_in_view_coords);
++  // Yozora: a right-click on a draggable part of the sidebar or the tab rows
++  // does not reach the shell page, so its menu is opened from here.
++  if (hit_test == HTCAPTION &&
++      yozora::WindowController::ShowLayoutMenu(browser_view_->browser())) {
++    return;
++  }
+   if (source_type == ui::mojom::MenuSourceType::kKeyboard ||
+       hit_test == HTCAPTION || hit_test == HTNOWHERE) {
+     menu_runner_ = std::make_unique<views::MenuRunner>(
 diff --git a/chrome/browser/ui/views/frame/contents_container_view.cc b/chrome/browser/ui/views/frame/contents_container_view.cc
 index a478082322..381aa68bad 100644
 --- a/chrome/browser/ui/views/frame/contents_container_view.cc
@@ -808,6 +837,45 @@ index 74d9015811..f719fb6342 100644
  
    bool can_show_nudge =
        drag_type == MultiContentsDropTargetView::DragType::kLink &&
+diff --git a/chrome/browser/ui/views/status_bubble_views.cc b/chrome/browser/ui/views/status_bubble_views.cc
+index 27bc4635e1..79ce0e5b0f 100644
+--- a/chrome/browser/ui/views/status_bubble_views.cc
++++ b/chrome/browser/ui/views/status_bubble_views.cc
+@@ -834,6 +834,10 @@ int StatusBubbleViews::GetWidthForURL(const std::u16string& url_string) {
+ }
+ 
+ void StatusBubbleViews::SetStatus(const std::u16string& status_text) {
++  if (links_only_ && !status_text.empty()) {
++    return;
++  }
++
+   if (size_.IsEmpty()) {
+     return;  // We have no bounds, don't attempt to show the popup.
+   }
+diff --git a/chrome/browser/ui/views/status_bubble_views.h b/chrome/browser/ui/views/status_bubble_views.h
+index 5168c91126..d1f5d3880b 100644
+--- a/chrome/browser/ui/views/status_bubble_views.h
++++ b/chrome/browser/ui/views/status_bubble_views.h
+@@ -50,6 +50,10 @@ class StatusBubbleViews : public StatusBubble {
+ 
+   views::View* base_view() { return base_view_; }
+ 
++  // Yozora: whether the bubble only shows link addresses, and not that a page
++  // is loading.
++  void set_links_only(bool links_only) { links_only_ = links_only; }
++
+   // Reposition the bubble's popup - as we are using a WS_POPUP for the bubble,
+   // we have to manually position it when the browser window moves.
+   void RepositionPopup();
+@@ -160,6 +164,8 @@ class StatusBubbleViews : public StatusBubble {
+   // change size immediately, with no hover.
+   bool is_expanded_ = false;
+ 
++  bool links_only_ = false;
++
+   // Used for posting tasks. This is typically
+   // base::SingleThreadTaskRunner::GetCurrentDefault(), but may be set to
+   // something else for tests.
 diff --git a/chrome/browser/ui/window_feature_controller/window_feature_controller.cc b/chrome/browser/ui/window_feature_controller/window_feature_controller.cc
 index 4380222265..f5bdac8353 100644
 --- a/chrome/browser/ui/window_feature_controller/window_feature_controller.cc

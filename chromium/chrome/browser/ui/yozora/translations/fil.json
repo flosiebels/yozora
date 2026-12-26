@@ -557,5 +557,17 @@
  "Go to Space {NUMBER}": "Pumunta sa Space {NUMBER}",
  "Check for Updates...": "Tumingin ng Mga Update...",
  "uBlock Origin comes with Yozora and cannot be removed.": "Kasama ng Yozora ang uBlock Origin at hindi ito maaalis.",
- "Comes with Yozora": "Kasama ng Yozora"
+ "Comes with Yozora": "Kasama ng Yozora",
+ "Tab Layout": "Layout ng Tab",
+ "Tab layout": "Layout ng tab",
+ "Vertical": "Vertical",
+ "Compact": "Compact",
+ "Dynamic": "Dynamic",
+ "Classic": "Classic",
+ "This folder is empty": "Walang laman ang folder na ito",
+ "Tabs in the sidebar": "Mga tab sa sidebar",
+ "Everything in one row": "Lahat sa isang row",
+ "Tab row only when needed": "Row ng tab kapag kailangan lang",
+ "Tabs above the address": "Mga tab sa itaas ng address",
+ "Tabs above the page instead of the sidebar, in three layouts": "Mga tab sa itaas ng page sa halip na sa sidebar, sa tatlong layout"
 }

@@ -514,6 +514,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.welcome-key[hidden] {
+  display: none;
+}
+
 [dir='rtl'] .welcome-key kbd {
   text-align: right;
 }

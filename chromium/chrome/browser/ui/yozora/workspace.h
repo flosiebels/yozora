@@ -68,6 +68,7 @@ class Workspace final : public TabStripModelObserver {
   bool SetTheme(std::string_view name);
   bool SetLittleWindows(bool on);
   bool SetSidebarRight(bool right);
+  bool SetLayout(TabLayout layout);
   bool SetArchiveHours(int hours);
   bool SetRoute(std::string pattern, std::string space);
   void ForgetArchived(std::string id);
@@ -133,7 +134,8 @@ class Workspace final : public TabStripModelObserver {
   void ShowEmpty();
   static void AddSpare(BrowserWindowInterface* browser);
   void RetireSpare(base::WeakPtr<content::WebContents> page);
-  double FirstPosition() const;
+  // The position of a new tab: first in the sidebar, last in a horizontal row.
+  double NewPosition() const;
   void SwitchProfile(const Space& space, std::optional<GURL> url);
   static bool ReceivingSpace(const std::string& profile);
   static void PrepareProfile(

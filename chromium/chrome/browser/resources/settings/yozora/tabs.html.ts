@@ -9,22 +9,50 @@ import type {SettingsYozoraTabsElement} from './tabs.js';
 export function getHtml(this: SettingsYozoraTabsElement) {
   return html`<!--_html_template_start_-->
 <settings-section .pageTitle="${labels.tabs}">
-  <div class="cr-row first">
-    <div class="flex cr-padded-text" aria-hidden="true">${labels.sidebar}</div>
-    <fieldset id="sides" class="segments" aria-label="${labels.sidebar}"
-        ?disabled="${!this.state?.canEditWorkspace}"
-        style="--place: ${this.sides.indexOf(this.getSide())}">
-      ${this.sides.map(side => html`
-        <label>
-          <input type="radio" name="side" value="${side}"
-              .checked="${!!this.state && this.getSide() === side}"
-              @change="${this.onSideChange}">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="${this.sideIcons[side]}"></path></svg>
-          <span>${labels.sides[side]}</span>
-        </label>
-      `)}
-    </fieldset>
-  </div>
+  <div id="layoutLabel" aria-hidden="true">${labels.layout}</div>
+  <fieldset id="layouts" aria-label="${labels.layout}"
+      ?disabled="${!this.state?.canEditWorkspace}" style="${this.getColors()}">
+    ${this.layouts.map(layout => html`
+      <label>
+        <input type="radio" name="layout" value="${layout}"
+            aria-label="${labels.layouts[layout][0]}"
+            aria-describedby="${layout}Hint"
+            .checked="${!!this.state && this.getLayout() === layout}"
+            @change="${this.onLayoutChange}">
+        <div class="layout ${layout}" aria-hidden="true">
+          <div class="lights"><i></i><i></i><i></i></div>
+          <i class="address"></i>
+          <div class="tabs">
+            <div class="current"><i></i></div>
+            <i class="tab"></i>
+            <i class="tab"></i>
+            <i class="tab"></i>
+          </div>
+          <div class="page"><i class="heading"></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="layout-name">${labels.layouts[layout][0]}</div>
+        <div class="secondary" id="${layout}Hint">${labels.layouts[layout][1]}</div>
+      </label>
+    `)}
+  </fieldset>
+  ${this.getLayout() === 'vertical' ? html`
+    <div class="cr-row">
+      <div class="flex cr-padded-text" aria-hidden="true">${labels.sidebar}</div>
+      <fieldset id="sides" class="segments" aria-label="${labels.sidebar}"
+          ?disabled="${!this.state?.canEditWorkspace}"
+          style="--place: ${this.sides.indexOf(this.getSide())}">
+        ${this.sides.map(side => html`
+          <label>
+            <input type="radio" name="side" value="${side}"
+                .checked="${!!this.state && this.getSide() === side}"
+                @change="${this.onSideChange}">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="${this.sideIcons[side]}"></path></svg>
+            <span>${labels.sides[side]}</span>
+          </label>
+        `)}
+      </fieldset>
+    </div>
+  ` : ''}
   <div class="cr-row">
     <div class="flex cr-padded-text">
       <label for="hours">${labels.archive}</label>

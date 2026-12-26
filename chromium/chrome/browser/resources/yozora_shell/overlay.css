@@ -788,6 +788,113 @@
   box-shadow: inset 0 0 0 1.5px var(--yz-accent);
 }
 
+/* BarPanel */
+/* The panel below a button in a horizontal tab layout: the list of spaces, a
+   folder or the extension grid. A press outside the panel closes it. */
+.bar-panel-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
+.bar-panel {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  border-radius: var(--yz-radius-panel);
+  background: var(--yz-panel);
+  outline: 0.5px solid var(--yz-panel-outline);
+  outline-offset: -0.5px;
+  box-shadow:
+    0 18px 60px -8px rgb(0 0 0 / 45%),
+    0 2px 6px rgb(0 0 0 / 14%);
+  transform-origin: 18px 0;
+  animation: extension-menu-in 0.14s var(--yz-ease);
+}
+
+.bar-panel-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 36px;
+  padding: 0 11px;
+  flex-shrink: 0;
+  border-radius: var(--yz-radius-control);
+}
+
+.bar-panel-row:hover {
+  background: var(--yz-hover);
+}
+
+.bar-panel-row:active:not(:has(input)) {
+  background: var(--yz-active);
+}
+
+.bar-panel-icon {
+  display: grid;
+  place-items: center;
+  width: var(--yz-icon);
+  height: var(--yz-icon);
+  flex-shrink: 0;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.bar-panel-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar-panel-row svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.8;
+  opacity: 0.7;
+}
+
+.bar-panel-divider {
+  height: 1px;
+  margin: 5px 11px;
+  flex-shrink: 0;
+  background: var(--yz-separator);
+}
+
+/* The background of a selected tab in the sidebar is too close to the panel's. */
+.bar-panel .tab-row[data-selected] {
+  background: var(--yz-element);
+  box-shadow: none;
+}
+
+.bar-panel-empty {
+  margin: 0;
+  padding: 9px 11px;
+  color: var(--yz-text-muted);
+}
+
+/* The extension grid has its own panel styles. It is aligned to the right edge
+   of its button. */
+.bar-panel:has(> .extensions) {
+  align-items: flex-end;
+  padding: 0;
+  overflow: visible;
+  background: none;
+  outline: none;
+  box-shadow: none;
+  animation: none;
+}
+
+.bar-panel .extension-menu {
+  position: static;
+  max-width: calc(4 * var(--tile) + 3 * 2px + 2 * 5px);
+}
+
 /* Toasts */
 .toasts {
   position: absolute;

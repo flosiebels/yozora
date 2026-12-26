@@ -567,5 +567,17 @@
  "Go to Space {NUMBER}": "Prejsť do priestoru {NUMBER}",
  "Check for Updates...": "Skontrolovať aktualizácie...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin je súčasťou Yozory a nedá sa odstrániť.",
- "Comes with Yozora": "Súčasť Yozory"
+ "Comes with Yozora": "Súčasť Yozory",
+ "Tab Layout": "Rozloženie kariet",
+ "Tab layout": "Rozloženie kariet",
+ "Vertical": "Zvislé",
+ "Compact": "Kompaktné",
+ "Dynamic": "Dynamické",
+ "Classic": "Klasické",
+ "This folder is empty": "Tento priečinok je prázdny",
+ "Tabs in the sidebar": "Karty v postrannom paneli",
+ "Everything in one row": "Všetko v jednom riadku",
+ "Tab row only when needed": "Riadok kariet, len keď treba",
+ "Tabs above the address": "Karty nad adresou",
+ "Tabs above the page instead of the sidebar, in three layouts": "Karty nad stránkou namiesto postranného panela, v troch rozloženiach"
 }

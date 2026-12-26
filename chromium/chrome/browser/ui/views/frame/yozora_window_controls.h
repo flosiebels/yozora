@@ -18,10 +18,10 @@ namespace yozora {
 
 // Shows or hides the buttons a window has of its own: close, minimise, zoom.
 // They are the system's, and lie over whatever the window draws in its upper
-// leading corner. In a Yozora window that is the sidebar; when the sidebar is
-// not shown it would be the web page, and the buttons are hidden instead.
-// `offset` moves them in from the window's corner, for a sidebar that floats
-// a little way in from the window's edge, or is at its other side.
+// leading corner. In a Yozora window that is the sidebar or the first row above
+// the page. With neither it would be the web page, and the buttons are hidden
+// instead. `offset` moves them from the window's corner, for a sidebar that
+// floats or is on the right, and to center them in the first row.
 void SetWindowControls(gfx::NativeWindow window,
                        bool visible,
                        gfx::Point offset);

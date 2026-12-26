@@ -76,6 +76,10 @@ export function gestures(root, send) {
   let returnFocus;
   let notice;
   let noticed = false;
+  let list;
+  let front;
+  const room = new ResizeObserver(
+      () => front.scrollIntoView({block: 'nearest', inline: 'nearest'}));
   const rows = () => [...root.querySelectorAll('.command-bar-row')];
   const active = () => rows()[choice];
   const alternate = e => e.metaKey || e.ctrlKey;
@@ -224,7 +228,7 @@ export function gestures(root, send) {
   root.addEventListener('pointercancel', release);
   root.addEventListener('pointerup', e => {
     release(e);
-    if (!e.target.closest('.sidebar,.tab-strip,.library-news') ||
+    if (!e.target.closest('.sidebar,.tab-strip,.bars,.bar-panel,.library-news') ||
         e.target.closest('.extension-button,.extensions,.inline-edit,.update-card')) return;
     clearTimeout(returnFocus);
     returnFocus = setTimeout(() => {
@@ -232,7 +236,7 @@ export function gestures(root, send) {
     });
   });
   root.addEventListener('wheel', e => {
-    const strip = e.target.closest('.tab-strip-tabs');
+    const strip = e.target.closest('.tab-strip-tabs,.bar-list');
     if (strip && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
       strip.scrollLeft += e.deltaY;
       return;
@@ -256,19 +260,24 @@ export function gestures(root, send) {
     if (!el || el.disabled || el.matches('input')) return;
     const {action, target} = el.dataset;
     if (!action || ['resize', 'resize-split'].includes(action)) return;
-    if (action === 'activate' && el.dataset.nodeId && e.detail !== 0) return;
+    if (action === 'activate' && el.dataset.nodeId && e.detail !== 0) {
+      // The press has already selected the tab, so close the panel it was in.
+      if (el.closest('.bar-panel')) send('close-panel');
+      return;
+    }
     if (el.matches('.scrim,[class$="-backdrop"],.little-field-bar')) return;
     let rect;
-    if (action === 'extension') {
-      // The window can lose focus before the toolbar notifies us that
-      // its popup opened. Keep the menu under the pressed extension.
-      panelOpen = true;
+    // The window can lose focus before the toolbar notifies us that its popup
+    // opened. Keep the menu under the pressed extension.
+    if (action === 'extension') panelOpen = true;
+    if (['extension', 'extensions', 'spaces', 'folder', 'site', 'popups'].includes(action)) {
       const r = el.getBoundingClientRect();
       const stage = el.closest('.overlay-stage')?.getBoundingClientRect();
       rect = {x: r.x - (stage?.x || 0), y: r.y - (stage?.y || 0), width: r.width, height: r.height};
     }
     if (action === 'accept') composed = null;
     send(action, target, action === 'accept' ? query : '', alternate(e), rect);
+    if (action === 'activate' && el.closest('.bar-panel')) send('close-panel');
   }
 
   root.addEventListener('click', e => invoke(e.target.closest('[data-action]'), e));
@@ -283,7 +292,11 @@ export function gestures(root, send) {
   root.addEventListener('contextmenu', e => {
     const el = e.target.closest('[data-context]');
     e.preventDefault();
-    if (el) send(el.dataset.context, el.dataset.target);
+    if (!el) return;
+    // The tab layout menu opens on empty space only, not on controls.
+    if (el.dataset.context === 'layout-menu' && e.target.closest(
+        'button,input,.address-field,.update-card,.media-bar,.library-news')) return;
+    send(el.dataset.context, el.dataset.target);
   });
 
   function rename(el, cancel = false) {
@@ -391,6 +404,15 @@ export function gestures(root, send) {
       const at = options.indexOf(el);
       options[at < 0 ? 0 : at + delta]?.focus();
       e.preventDefault();
+    } else if (list && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(key)) {
+      e.preventDefault();
+      const options = [...list.querySelectorAll('button.bar-panel-row,[data-node-id]')];
+      const at = options.indexOf(document.activeElement);
+      const last = options.length - 1;
+      const to = key === 'Home' || key === 'ArrowDown' && at === last ? 0 :
+        key === 'End' || key === 'ArrowUp' && at <= 0 ? last :
+        at + (key === 'ArrowDown' ? 1 : -1);
+      options[to]?.focus();
     }
   });
   return data => {
@@ -438,8 +460,23 @@ export function gestures(root, send) {
     }
     if (zone && (pinned || panelOpen)) stay();
     if (zone && (wasPinned || hadPanel) && !pinned && !panelOpen && !zone.matches(':hover')) leave();
-    const tab = root.querySelector('.tab-strip-tab[data-selected]');
-    tab?.scrollIntoView({block: 'nearest', inline: 'nearest'});
+    // Focus a panel when it opens, so that the arrow keys move through its items.
+    const opened = root.querySelector('.bar-panel');
+    if (list !== opened) {
+      list = opened;
+      if (!list?.contains(document.activeElement)) {
+        (list?.querySelector('.extension-menu') ?? list)?.focus();
+      }
+    }
+    // Scroll the selected tab into view when the selection or the width of its row
+    // changes. Otherwise keep the scroll position.
+    const tab = root.querySelector(
+        ':is(.tab-strip-tab,.bar-tile)[data-selected]');
+    if (tab !== front) {
+      front = tab;
+      room.disconnect();
+      if (tab) room.observe(tab.closest('.tab-strip-tabs, .bar-list'));
+    }
   };
 }
 

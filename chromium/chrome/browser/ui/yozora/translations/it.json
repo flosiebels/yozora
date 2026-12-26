@@ -557,5 +557,17 @@
  "Go to Space {NUMBER}": "Vai allo spazio {NUMBER}",
  "Check for Updates...": "Verifica disponibilità di aggiornamenti...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin è incluso in Yozora e non può essere rimosso.",
- "Comes with Yozora": "Incluso in Yozora"
+ "Comes with Yozora": "Incluso in Yozora",
+ "Tab Layout": "Layout delle schede",
+ "Tab layout": "Layout delle schede",
+ "Vertical": "Verticale",
+ "Compact": "Compatto",
+ "Dynamic": "Dinamico",
+ "Classic": "Classico",
+ "This folder is empty": "Questa cartella è vuota",
+ "Tabs in the sidebar": "Schede nella barra laterale",
+ "Everything in one row": "Tutto su una riga",
+ "Tab row only when needed": "Riga delle schede solo se serve",
+ "Tabs above the address": "Schede sopra l’indirizzo",
+ "Tabs above the page instead of the sidebar, in three layouts": "Schede sopra la pagina anziché nella barra laterale, in tre layout"
 }

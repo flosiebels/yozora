@@ -547,5 +547,17 @@
  "Go to Space {NUMBER}": "Chuyển đến không gian {NUMBER}",
  "Check for Updates...": "Kiểm tra bản cập nhật...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin đi kèm với Yozora và không thể xoá.",
- "Comes with Yozora": "Đi kèm với Yozora"
+ "Comes with Yozora": "Đi kèm với Yozora",
+ "Tab Layout": "Bố cục thẻ",
+ "Tab layout": "Bố cục thẻ",
+ "Vertical": "Dọc",
+ "Compact": "Thu gọn",
+ "Dynamic": "Linh động",
+ "Classic": "Cổ điển",
+ "This folder is empty": "Thư mục này trống",
+ "Tabs in the sidebar": "Thẻ trong thanh bên",
+ "Everything in one row": "Tất cả trên một hàng",
+ "Tab row only when needed": "Hàng thẻ chỉ khi cần",
+ "Tabs above the address": "Thẻ phía trên địa chỉ",
+ "Tabs above the page instead of the sidebar, in three layouts": "Thẻ phía trên trang thay vì trong thanh bên, với ba bố cục"
 }

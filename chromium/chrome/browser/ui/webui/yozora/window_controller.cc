@@ -179,6 +179,21 @@ void WindowController::Resize(const gfx::Size& size) {
   if (size_ == size)
     return;
   size_ = size;
+  // The panel is anchored to a button, which resizing may have moved.
+  ClosePanel();
+  Schedule();
+}
+bool WindowController::HasBars() const {
+  return !workspace_.IsPrivate() && !IsLittleWindow(browser_) &&
+         workspace_.state().Layout() != TabLayout::kVertical;
+}
+void WindowController::ClosePanel() {
+  if (panel_.empty() && !extensions_open_)
+    return;
+  panel_.clear();
+  // In the sidebar, the extension grid is not a panel and stays open.
+  if (HasBars())
+    extensions_open_ = false;
   Schedule();
 }
 void WindowController::Schedule() {
@@ -207,9 +222,10 @@ FrameState WindowController::Snapshot() {
       saved.FindIntByDottedPath("settings.sidebarWidth").value_or(230), 169,
       500);
   metrics.sidebar_right = state.SidebarRight();
+  metrics.tabs = state.Layout();
   metrics.compact =
       saved.FindBoolByDottedPath("settings.sidebarHidden").value_or(false) &&
-      metrics.kind == WindowKind::kNormal;
+      metrics.kind == WindowKind::kNormal && !metrics.HasBars();
   metrics.floating = floating_;
   if (choosing_icon_ && (choosing_icon_->opened_in != workspace_.current() ||
                          !state.Find(choosing_icon_->space)))
@@ -309,6 +325,22 @@ FrameState WindowController::Snapshot() {
   Populate(frame, frame.favorites);
   for (const auto& space : frame.spaces)
     Populate(frame, space.pinned);
+  const auto here =
+      std::ranges::find(frame.spaces, frame.current, &FrameSpace::id);
+  const bool in_space = here != frame.spaces.end();
+  // kDynamic hides its tab row while the only open tab is selected. If another
+  // tab is selected, the row is the only way to switch back to the open tab.
+  metrics.tab_row =
+      in_space && !here->tabs.empty() &&
+      (here->tabs.size() > 1 || here->tabs.front() != frame.selected);
+  // Close a folder's panel if the folder was deleted or the space has changed.
+  if (!metrics.HasBars() ||
+      (panel_ != kSpacesPanel &&
+       (!in_space || std::ranges::none_of(here->pinned, [&](const auto& item) {
+         return item.is_folder && item.id == panel_;
+       })))) {
+    panel_.clear();
+  }
   if (frame.selected != selected_) {
     if (find_.open() && !selected_.empty())
       StopFinding(selected_, true);
@@ -351,6 +383,8 @@ FrameState WindowController::Snapshot() {
   frame.ask_to_quit = g_browser_process->local_state()->GetBoolean(
       ::prefs::kConfirmToQuitEnabled);
   frame.extensions_open = extensions_open_;
+  frame.panel = panel_;
+  frame.panel_anchor = panel_anchor_;
   frame.panel_closed_by_window = panel_closed_by_window_;
   frame.instant = instant_;
   frame.editing = editing_;
@@ -368,7 +402,8 @@ FrameState WindowController::Snapshot() {
       capture_url_ != active->GetLastCommittedURL())
     capture_tab_.clear();
   frame.capture = !capture_tab_.empty();
-  metrics.modal |= frame.capture;
+  metrics.modal |= frame.capture || !panel_.empty() ||
+                   (metrics.HasBars() && extensions_open_);
   frame.matches = matches_;
   frame.match = match_;
   frame.suggestions = suggestions_;
@@ -471,7 +506,9 @@ void WindowController::Paint() {
   const auto& bar = layout.floating.IsEmpty() ? layout.dock : layout.floating;
   const std::tuple controls(
       !m.page_fullscreen && (!m.compact || !layout.floating.IsEmpty()),
-      m.compact ? WindowLayout::kSidebarInset : 0,
+      layout.top_bar ? WindowLayout::kWindowControlsInBar
+      : m.compact    ? WindowLayout::kSidebarInset
+                     : 0,
       layout.right && !m.fullscreen && !bar.IsEmpty()
           ? layout.window.right() - bar.x()
           : 0);

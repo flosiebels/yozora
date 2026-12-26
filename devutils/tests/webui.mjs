@@ -35,7 +35,7 @@ const fixture = () => {
       spaceId: 's_a', archivedAt: 1712345678901}],
   };
   const writes = [];
-  const prefs = {updates: !local, automaticUpdates: true};
+  const prefs = {updates: !local, automaticUpdates: true, tabLayout: params.get('layout') ?? 'vertical'};
   const stored = () => JSON.parse(localStorage.getItem('boards') || '[]').map(one => JSON.parse(one));
   globalThis.testState = state;
   globalThis.testWrites = writes;

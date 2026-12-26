@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 #include "ui/gfx/geometry/insets.h"
 
@@ -15,10 +16,29 @@ int Half(int size) {
 }
 }  // namespace
 
+std::string_view NameOf(TabLayout layout) {
+  switch (layout) {
+    case TabLayout::kVertical:
+      return "vertical";
+    case TabLayout::kCompact:
+      return "compact";
+    case TabLayout::kDynamic:
+      return "dynamic";
+    case TabLayout::kClassic:
+      return "classic";
+  }
+}
+
+std::optional<TabLayout> TabLayoutNamed(std::string_view name) {
+  const auto* const found = std::ranges::find(kTabLayouts, name, &NameOf);
+  return found == std::end(kTabLayouts) ? std::nullopt : std::optional(*found);
+}
+
 WindowLayout::WindowLayout(const WindowMetrics& m)
-    : right(m.sidebar_right && m.kind == WindowKind::kNormal),
+    : bars(m.HasBars()),
+      right(m.sidebar_right && m.kind == WindowKind::kNormal && !bars),
       window(std::max(0, m.width), std::max(0, m.height)) {
-  const bool normal = m.kind == WindowKind::kNormal;
+  const bool side = m.kind == WindowKind::kNormal && !bars;
   const bool priv = m.kind == WindowKind::kPrivate;
   const int width = window.width(), height = window.height();
   const int sidebar =
@@ -27,23 +47,27 @@ WindowLayout::WindowLayout(const WindowMetrics& m)
     content = window;
     radius = 0;
   } else {
-    if (normal && !m.compact)
-      dock = gfx::Rect(right ? width - sidebar : 0, 0, sidebar, height);
-    if (normal && m.compact) {
+    if (bars) {
+      const bool two_rows = m.tabs == TabLayout::kClassic ||
+                            (m.tabs == TabLayout::kDynamic && m.tab_row);
+      top_bar = kBar + (two_rows ? kTabStrip : 0);
+    } else if (side && m.compact) {
       hidden = gfx::Rect(
           right ? width - kSidebarInset - sidebar : kSidebarInset,
           kSidebarInset, sidebar, std::max(0, height - 2 * kSidebarInset));
       if (m.floating || !m.page_visible)
         floating = hidden;
-    }
-    if (!normal) {
-      top_bar = kBar + (priv ? kPrivateStrip : 0);
+    } else if (side) {
+      dock = gfx::Rect(right ? width - sidebar : 0, 0, sidebar, height);
+    } else {
+      top_bar = kBar + (priv ? kTabStrip : 0);
       const int aside = priv ? 92 : (m.page_visible ? 200 : 0);
       const int end = width - 8 - (aside > 0 ? aside + 10 : 0);
-      const int field_width = std::clamp(end - 84, 0, 520);
-      field.SetRect(std::max(84, std::min(Half(width - field_width),
-                                          end - field_width)),
-                    top_bar - kBar + 6, field_width, 28);
+      const int field_width = std::clamp(end - kPastWindowControls, 0, 520);
+      field.SetRect(
+          std::max(kPastWindowControls,
+                   std::min(Half(width - field_width), end - field_width)),
+          top_bar - kBar + 6, field_width, 28);
     }
     content = window;
     const int beside = dock.IsEmpty() ? kGap : sidebar;
@@ -83,6 +107,12 @@ WindowLayout::WindowLayout(const WindowMetrics& m)
                     m.find ? find.bottom() + 8 : content.y() + 12, w,
                     m.notices <= 3 ? m.notices * 72 - 8 : 248);
   }
+  // The same width as in a sidebar of default width. The height fits two lines
+  // of text, which longer translations need.
+  const bool show_news = m.news && !m.page_fullscreen &&
+                         (bars || (side && m.compact && floating.IsEmpty()));
+  const gfx::Size news_size(std::min(214, std::max(0, content.width() - 24)),
+                            63);
   if (m.toast) {
     const int w =
         std::min(440, notices.IsEmpty() ? content.width() : notices.width());
@@ -92,21 +122,21 @@ WindowLayout::WindowLayout(const WindowMetrics& m)
     } else if (m.find) {
       toasts.SetRect(right && m.compact ? find.x() : find.right() - w,
                      find.bottom() + 10, w, 48);
+    } else if (show_news && bars) {
+      toasts.SetRect(std::max(content.x(), content.right() - 12 - w),
+                     content.y() + 12 + news_size.height() + 10, w, 48);
     } else {
       toasts.SetRect(content.x() + Half(content.width() - w),
                      content.bottom() - 76, w, 48);
     }
   }
-  if (m.news && normal && m.compact && floating.IsEmpty() &&
-      !m.page_fullscreen) {
-    // In the corner on the sidebar's side, as wide as in a sidebar of default
-    // width. The height fits a note of two lines, which longer translations
-    // need.
-    news.set_size(gfx::Size(std::min(214, std::max(0, content.width() - 24)),
-                            63));
-    news.set_origin(
-        gfx::Point(right ? content.right() - 12 - news.width() : content.x() + 12,
-                   content.bottom() - 12 - news.height()));
+  if (show_news) {
+    // In the corner nearest to the Library button: at the bottom on the
+    // sidebar's side, or at the top right below the rows.
+    news.set_size(news_size);
+    news.set_origin(gfx::Point(
+        right || bars ? content.right() - 12 - news.width() : content.x() + 12,
+        bars ? content.y() + 12 : content.bottom() - 12 - news.height()));
     // The overlay is a single rectangle that blocks clicks on the page. The
     // notice joins the find bar and other notices at the top, so that the
     // overlay does not span the whole page.

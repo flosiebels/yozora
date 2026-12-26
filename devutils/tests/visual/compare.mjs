@@ -240,6 +240,38 @@ async function capture(browser, test, legacy) {
   return {motion, image: Buffer.from(data, 'base64')};
 }
 
+/** Finds controls in the horizontal tab layouts that are cut off or overlap. */
+function crowded() {
+  const parts = bar => [...bar.children].flatMap(part =>
+    part.matches('.bar-address, .bar-side') ? parts(part) : part);
+  const faults = [];
+  for (const bar of document.querySelectorAll('.bars > .bar')) {
+    // Skip empty lists, which take no space, and the bar of pinned extensions,
+    // which clips those that do not fit.
+    const unseen = '.extension-bar, .bar-list:has(> .bar-empty), .tab-strip-tabs:empty';
+    const boxes = parts(bar).filter(part => part.offsetWidth && !part.matches(unseen))
+      .map(part => [part.className, part.getBoundingClientRect()])
+      .sort(([, a], [, b]) => a.left - b.left);
+    boxes.forEach(([name, box], i) => {
+      if (box.left < 0 || box.right > innerWidth) faults.push(name + ' is cut off');
+      if (i && box.left < boxes[i - 1][1].right - 1) faults.push(name + ' is on ' + boxes[i - 1][0]);
+    });
+  }
+  const front = document.querySelector('.bars [data-selected]');
+  const list = front?.closest('[data-drop-list]').getBoundingClientRect();
+  const {left, right} = front?.getBoundingClientRect() ?? {};
+  if (left < list?.left - 1 || right > list?.right + 1) faults.push('the tab in front is out of sight');
+  // A pinned extension may only be clipped once the tabs are at their minimum
+  // width or, in a row without tabs, the address field is.
+  const pinned = document.querySelector('.bars .extension-bar .extension-button:last-child');
+  const bar = pinned?.offsetWidth && pinned.closest('.bar');
+  if (bar && pinned.getBoundingClientRect().bottom > bar.getBoundingClientRect().bottom) {
+    const first = bar.querySelector('.tab-strip-tabs:not(:empty)') ?? bar.querySelector('.address-field');
+    if (first.offsetWidth > parseFloat(getComputedStyle(first).minWidth) + 1) faults.push('a pinned extension is out of sight');
+  }
+  return faults;
+}
+
 const sets = process.argv.length > 3 ? [[1200, 800, 1, process.argv.slice(3)]] :
   [[1200, 800, 1, standard], [1200, 800, 2, retina], [884, 612, 1, small]];
 const failed = [];
@@ -284,5 +316,25 @@ await browse((path, language) => Object.hasOwn(files, path) ? files[path] : reso
     }
     console.log(checked + ' comparisons, ' + failed.length + ' differences');
   }
+  if (process.argv.length > 3) return;
+  // The archived shell has no horizontal tab layouts to compare with. Instead,
+  // check that their rows fit just above and below each breakpoint.
+  const widths = [500, 560, 640, 641, 690, 691, 740, 741, 870, 871, 1000, 1001, 1100, 1101, 1600];
+  for (const width of widths) {
+    const data = execFileSync(preview, [String(width), '800'], {maxBuffer: 8 * 1024 * 1024});
+    files['data.json'] = ['application/json', data];
+    await browser.tab('Emulation.setDeviceMetricsOverride',
+      {width, height: 800, deviceScaleFactor: 1, mobile: false});
+    for (const scene of Object.keys(JSON.parse(data))) {
+      if (!/^tabs(classic|compact|dynamic)/.test(scene)) continue;
+      const url = browser.origin + '/shell.html?scene=' + scene + '&view=frame';
+      await browser.tab('Page.navigate', {url});
+      await browser.wait('location.href === ' + JSON.stringify(url) + ' && document.querySelector(".bars") !== null');
+      await browser.settle();
+      const faults = await browser.evaluate('(' + crowded.toString() + ')()');
+      for (const fault of faults) failed.push([width, scene, fault].join(' '));
+    }
+  }
+  console.log('Rows of tabs at ' + widths.length + ' widths');
 }, flags);
-assert.equal(failed.length, 0, 'See the before and after frames in ' + comparisons);
+assert.equal(failed.length, 0, failed.join('\n') + '\nSee the before and after frames in ' + comparisons);

@@ -93,12 +93,16 @@ std::string PageKey(const GURL& url) {
   return key;
 }
 
-std::vector<CommandRow> MatchingCommands(
-    const std::vector<std::string>& words) {
+std::vector<CommandRow> MatchingCommands(const std::vector<std::string>& words,
+                                         bool sidebar) {
   std::vector<CommandRow> matches;
   if (words.empty() || (words.size() == 1 && words[0].size() < 2))
     return matches;
   for (const auto& action : kCommands) {
+    if (!sidebar && (action.command == IDC_YOZORA_TOGGLE_SIDEBAR ||
+                     action.command == IDC_YOZORA_PEEK_SIDEBAR)) {
+      continue;
+    }
     // Its English name finds a command in every language.
     if (MatchesWords(action.title() + " " + std::string(action.english), words))
       matches.push_back(action);
@@ -346,7 +350,7 @@ void WindowController::Matches(int version,
     if (--room == 0)
       break;
   }
-  for (const auto& command : MatchingCommands(words)) {
+  for (const auto& command : MatchingCommands(words, !HasBars())) {
     const std::string id =
         "action-" + NumberToString(i) + "-" + NumberToString(version);
     actions_[id] = NumberToString(command.command);

@@ -557,5 +557,17 @@
  "Go to Space {NUMBER}": "{NUMBER}. Alana Git",
  "Check for Updates...": "Güncellemeleri Denetle...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin, Yozora ile birlikte gelir ve kaldırılamaz.",
- "Comes with Yozora": "Yozora ile birlikte gelir"
+ "Comes with Yozora": "Yozora ile birlikte gelir",
+ "Tab Layout": "Sekme Düzeni",
+ "Tab layout": "Sekme düzeni",
+ "Vertical": "Dikey",
+ "Compact": "Kompakt",
+ "Dynamic": "Dinamik",
+ "Classic": "Klasik",
+ "This folder is empty": "Bu klasör boş",
+ "Tabs in the sidebar": "Sekmeler kenar çubuğunda",
+ "Everything in one row": "Her şey tek satırda",
+ "Tab row only when needed": "Sekme satırı yalnızca gerektiğinde",
+ "Tabs above the address": "Sekmeler adresin üstünde",
+ "Tabs above the page instead of the sidebar, in three layouts": "Kenar çubuğu yerine sayfanın üstünde sekmeler, üç farklı düzende"
 }

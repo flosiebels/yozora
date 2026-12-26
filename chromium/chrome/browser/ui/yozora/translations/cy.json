@@ -597,5 +597,17 @@
  "Go to Space {NUMBER}": "Mynd i Fan Gwaith {NUMBER}",
  "Check for Updates...": "Gwirio am Ddiweddariadau...",
  "uBlock Origin comes with Yozora and cannot be removed.": "Mae uBlock Origin yn dod gyda Yozora ac nid oes modd ei dynnu.",
- "Comes with Yozora": "Yn dod gyda Yozora"
+ "Comes with Yozora": "Yn dod gyda Yozora",
+ "Tab Layout": "Cynllun Tabiau",
+ "Tab layout": "Cynllun tabiau",
+ "Vertical": "Fertigol",
+ "Compact": "Cryno",
+ "Dynamic": "Dynamig",
+ "Classic": "Clasurol",
+ "This folder is empty": "Mae'r ffolder hwn yn wag",
+ "Tabs in the sidebar": "Tabiau yn y bar ochr",
+ "Everything in one row": "Popeth mewn un rhes",
+ "Tab row only when needed": "Rhes tabiau dim ond pan fo angen",
+ "Tabs above the address": "Tabiau uwchben y cyfeiriad",
+ "Tabs above the page instead of the sidebar, in three layouts": "Tabiau uwchben y dudalen yn lle'r bar ochr, mewn tri chynllun"
 }

@@ -93,6 +93,16 @@ void WindowController::PresentMenu(std::string name, std::string id) {
     row("new-space", Say("New Space"));
     divider();
     row("delete-space", Say("Delete Space"), state.spaces().size() > 1);
+  } else if (name == "layout-menu" && sidebar) {
+    row("", Say("Tab Layout"), false);
+    auto layout = [&](TabLayout tabs, std::string title) {
+      row("layout " + std::string(NameOf(tabs)), std::move(title), true,
+          tabs == state.Layout());
+    };
+    layout(TabLayout::kVertical, Say("Vertical"));
+    layout(TabLayout::kCompact, Say("Compact"));
+    layout(TabLayout::kDynamic, Say("Dynamic"));
+    layout(TabLayout::kClassic, Say("Classic"));
   } else if (name == "folder-menu" && sidebar) {
     if (!state.Owns(state.SpaceForShortcut(id)))
       return;
@@ -146,7 +156,8 @@ void WindowController::PresentMenu(std::string name, std::string id) {
     if (at != list.end()) {
       row("close-others", Say("Close Other Tabs"), list.size() > 1);
       row("close-below",
-          sidebar ? Say("Close Tabs Below") : Say("Close Tabs to the Right"),
+          sidebar && !HasBars() ? Say("Close Tabs Below")
+                                : Say("Close Tabs to the Right"),
           at + 1 != list.end());
     }
   } else if (name == "site") {
@@ -200,13 +211,20 @@ void WindowController::Choose(std::string action, std::string id) {
     Command(IDC_YOZORA_NEW_SPACE);
   else if (action == "rename")
     editing_ = id;
-  else if (action == "icon" && space) {
+  else if (action.starts_with("layout ")) {
+    extensions_open_ = false;
+    if (const auto layout = TabLayoutNamed(action.substr(7)))
+      workspace_.SetLayout(*layout);
+  } else if (action == "icon" && space) {
+    ClosePanel();
     command_.clear();
     choosing_icon_ = IconTarget{id, workspace_.current()};
   } else if (action == "delete-space" && space) {
+    ClosePanel();
     RequestSpaceChange(id, std::nullopt);
     return;
   } else if (action.starts_with("profile ") && space) {
+    ClosePanel();
     RequestSpaceChange(id, ProfileId(action.substr(8)));
     return;
   } else if (action == "ungroup") {

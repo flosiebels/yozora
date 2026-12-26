@@ -3,6 +3,9 @@
 
 #include "chrome/browser/ui/yozora/window_frame.h"
 
+#include <optional>
+#include <utility>
+
 #include "base/json/json_writer.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -121,6 +124,79 @@ TEST(WindowLayoutTest, SidebarOnTheRight) {
   EXPECT_EQ(little.content.ToString(), left.content.ToString());
   EXPECT_EQ(little.field.ToString(), left.field.ToString());
 }
+TEST(WindowLayoutTest, TabLayoutsHaveNames) {
+  for (const TabLayout layout : kTabLayouts) {
+    EXPECT_EQ(layout, TabLayoutNamed(NameOf(layout)));
+  }
+  EXPECT_EQ(std::nullopt, TabLayoutNamed("diagonal"));
+  EXPECT_EQ(std::nullopt, TabLayoutNamed(""));
+}
+
+TEST(WindowLayoutTest, RowsOfTabsReplaceTheSidebar) {
+  WindowMetrics m;
+  m.width = 1200;
+  m.height = 800;
+  // Saved sidebar settings have no effect in a horizontal tab layout.
+  m.sidebar_right = m.compact = m.floating = true;
+  const std::pair<TabLayout, int> rows[] = {{TabLayout::kCompact, 40},
+                                            {TabLayout::kDynamic, 40},
+                                            {TabLayout::kClassic, 74}};
+  for (const auto& [tabs, height] : rows) {
+    SCOPED_TRACE(NameOf(tabs));
+    m.tabs = tabs;
+    const WindowLayout layout(m);
+    EXPECT_TRUE(layout.bars);
+    EXPECT_FALSE(layout.right);
+    EXPECT_TRUE(layout.dock.IsEmpty());
+    EXPECT_TRUE(layout.hidden.IsEmpty());
+    EXPECT_TRUE(layout.floating.IsEmpty());
+    EXPECT_TRUE(layout.overlay.IsEmpty());
+    EXPECT_TRUE(layout.field.IsEmpty());
+    EXPECT_EQ(height, layout.top_bar);
+    EXPECT_EQ(gfx::Rect(8, height, 1184, 800 - height - 8).ToString(),
+              layout.content.ToString());
+  }
+  m.tabs = TabLayout::kDynamic;
+  m.tab_row = true;
+  EXPECT_EQ(74, WindowLayout(m).top_bar);
+  m.page_fullscreen = true;
+  EXPECT_EQ(0, WindowLayout(m).top_bar);
+  EXPECT_EQ(gfx::Rect(1200, 800).ToString(),
+            WindowLayout(m).content.ToString());
+  m.page_fullscreen = false;
+  // The setting has no effect in private and little windows.
+  m.kind = WindowKind::kPrivate;
+  EXPECT_FALSE(WindowLayout(m).bars);
+  EXPECT_EQ(74, WindowLayout(m).top_bar);
+  EXPECT_FALSE(WindowLayout(m).field.IsEmpty());
+  m.kind = WindowKind::kLittle;
+  EXPECT_FALSE(WindowLayout(m).bars);
+  EXPECT_EQ(40, WindowLayout(m).top_bar);
+}
+
+TEST(WindowLayoutTest, LibraryNoticeIsBelowTheLibraryButtonInRowsOfTabs) {
+  WindowMetrics m;
+  m.width = 1200;
+  m.height = 800;
+  m.tabs = TabLayout::kClassic;
+  m.news = true;
+  const gfx::Rect corner(1200 - 8 - 12 - 214, 74 + 12, 214, 63);
+  EXPECT_EQ(corner.ToString(), WindowLayout(m).news.ToString());
+  // The overlay does not cover the page below the notice, even with a toast.
+  m.toast = true;
+  EXPECT_EQ(corner.ToString(), WindowLayout(m).news.ToString());
+  EXPECT_EQ(gfx::Rect(740, corner.bottom() + 10, 440, 48).ToString(),
+            WindowLayout(m).toasts.ToString());
+  EXPECT_LT(WindowLayout(m).overlay.bottom(), 260);
+  m.toast = false;
+  m.find = true;
+  const WindowLayout finding(m);
+  EXPECT_EQ(finding.find.bottom() + 10, finding.news.y());
+  EXPECT_EQ(finding.find.right(), finding.news.right());
+  m.page_fullscreen = true;
+  EXPECT_TRUE(WindowLayout(m).news.IsEmpty());
+}
+
 TEST(WindowLayoutTest, SplitRoundingAndPeek) {
   WindowMetrics m;
   m.width = 1201;

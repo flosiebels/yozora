@@ -373,11 +373,14 @@ void Workspace::Remember(content::WebContents* contents, const TabInfo& info) {
   }
 }
 
-double Workspace::FirstPosition() const {
-  double at = 0;
-  for (const auto& entry : tabs_)
-    at = std::min(at, entry.second.at);
-  return at - 1;
+double Workspace::NewPosition() const {
+  double first = 0;
+  double last = 0;
+  for (const auto& entry : tabs_) {
+    first = std::min(first, entry.second.at);
+    last = std::max(last, entry.second.at);
+  }
+  return state_.Layout() == TabLayout::kVertical ? first - 1 : last + 1;
 }
 
 void Workspace::Attach(content::WebContents* contents) {
@@ -386,7 +389,7 @@ void Workspace::Attach(content::WebContents* contents) {
   }
   auto stored =
       base::JSONReader::ReadDict(GetTabData(contents), base::JSON_PARSE_RFC);
-  TabInfo info{NewId("t_"), current_, Now(), FirstPosition()};
+  TabInfo info{NewId("t_"), current_, Now(), NewPosition()};
   if (stored) {
     info.restored = true;
     if (auto at = stored->FindDouble("at"); at && *at > -1e12 && *at < 1e12)
@@ -940,6 +943,10 @@ bool Workspace::SetTheme(std::string_view name) {
 
 bool Workspace::SetSidebarRight(bool right) {
   return !IsPrivate() && state_.SetSidebarRight(right) && Commit();
+}
+
+bool Workspace::SetLayout(TabLayout layout) {
+  return !IsPrivate() && state_.SetLayout(layout) && Commit();
 }
 
 bool Workspace::SetArchiveHours(int hours) {

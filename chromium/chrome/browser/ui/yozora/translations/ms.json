@@ -547,5 +547,17 @@
  "Go to Space {NUMBER}": "Pergi ke Ruang {NUMBER}",
  "Check for Updates...": "Semak Kemas Kini...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin disertakan dengan Yozora dan tidak boleh dialih keluar.",
- "Comes with Yozora": "Disertakan dengan Yozora"
+ "Comes with Yozora": "Disertakan dengan Yozora",
+ "Tab Layout": "Reka Letak Tab",
+ "Tab layout": "Reka letak tab",
+ "Vertical": "Menegak",
+ "Compact": "Padat",
+ "Dynamic": "Dinamik",
+ "Classic": "Klasik",
+ "This folder is empty": "Folder ini kosong",
+ "Tabs in the sidebar": "Tab dalam bar sisi",
+ "Everything in one row": "Semuanya dalam satu baris",
+ "Tab row only when needed": "Baris tab hanya apabila perlu",
+ "Tabs above the address": "Tab di atas alamat",
+ "Tabs above the page instead of the sidebar, in three layouts": "Tab di atas halaman dan bukannya dalam bar sisi, dalam tiga reka letak"
 }

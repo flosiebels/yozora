@@ -557,5 +557,17 @@
  "Go to Space {NUMBER}": "Ugrás a munkaterületre: {NUMBER}",
  "Check for Updates...": "Frissítések keresése...",
  "uBlock Origin comes with Yozora and cannot be removed.": "A uBlock Origin a Yozora része, és nem távolítható el.",
- "Comes with Yozora": "A Yozora része"
+ "Comes with Yozora": "A Yozora része",
+ "Tab Layout": "Lapok elrendezése",
+ "Tab layout": "Lapok elrendezése",
+ "Vertical": "Függőleges",
+ "Compact": "Kompakt",
+ "Dynamic": "Dinamikus",
+ "Classic": "Klasszikus",
+ "This folder is empty": "Ez a mappa üres",
+ "Tabs in the sidebar": "Lapok az oldalsávon",
+ "Everything in one row": "Minden egy sorban",
+ "Tab row only when needed": "Lapsor csak szükség esetén",
+ "Tabs above the address": "Lapok a cím fölött",
+ "Tabs above the page instead of the sidebar, in three layouts": "Lapok az oldal fölött az oldalsáv helyett, három elrendezésben"
 }

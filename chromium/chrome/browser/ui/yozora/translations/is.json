@@ -557,5 +557,17 @@
  "Go to Space {NUMBER}": "Fara á vinnusvæði {NUMBER}",
  "Check for Updates...": "Leita að uppfærslum...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin fylgir Yozora og ekki er hægt að fjarlægja það.",
- "Comes with Yozora": "Fylgir Yozora"
+ "Comes with Yozora": "Fylgir Yozora",
+ "Tab Layout": "Skipulag flipa",
+ "Tab layout": "Skipulag flipa",
+ "Vertical": "Lóðrétt",
+ "Compact": "Þétt",
+ "Dynamic": "Breytilegt",
+ "Classic": "Sígilt",
+ "This folder is empty": "Þessi mappa er tóm",
+ "Tabs in the sidebar": "Flipar í hliðarstikunni",
+ "Everything in one row": "Allt í einni röð",
+ "Tab row only when needed": "Röð flipa aðeins þegar þarf",
+ "Tabs above the address": "Flipar fyrir ofan veffangið",
+ "Tabs above the page instead of the sidebar, in three layouts": "Flipar fyrir ofan síðuna í stað hliðarstikunnar, í þremur útfærslum"
 }

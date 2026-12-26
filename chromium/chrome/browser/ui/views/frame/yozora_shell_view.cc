@@ -20,6 +20,7 @@
 #include "chrome/browser/ui/bubble_anchor_util.h"
 #include "chrome/browser/ui/content_settings/content_setting_bubble_model.h"
 #include "chrome/browser/ui/extensions/extensions_toolbar_view_model.h"
+#include "chrome/browser/ui/page_info/page_info_dialog.h"
 #include "chrome/browser/ui/toolbar/toolbar_action_view_model.h"
 #include "chrome/browser/ui/views/content_setting_bubble_contents.h"
 #include "chrome/browser/ui/views/extensions/extensions_toolbar_desktop.h"
@@ -70,8 +71,10 @@ class YozoraShellView::Menu : public ui::SimpleMenuModel::Delegate {
     for (size_t index = 0; index < items_.size(); ++index) {
       const yozora::mojom::MenuItem& item = *items_[index];
       const int command = static_cast<int>(index);
-      if (item.id.empty()) {
+      if (item.id.empty() && item.label.empty()) {
         model_.AddSeparator(ui::NORMAL_SEPARATOR);
+      } else if (item.id.empty()) {
+        model_.AddTitle(base::UTF8ToUTF16(item.label));
       } else if (item.checked) {
         model_.AddCheckItem(command, base::UTF8ToUTF16(item.label));
       } else {
@@ -586,15 +589,40 @@ void YozoraShellView::ExtensionPanelPutAwayByUse(const std::string& id) {
   closed_extension_at_ = base::TimeTicks::Now();
 }
 
-void YozoraShellView::ShowBlockedPopups(content::WebContents* contents) {
+std::optional<gfx::Rect> YozoraShellView::BubbleButton() const {
+  if (bubble_button_.IsEmpty()) {
+    return std::nullopt;
+  }
+  // Place the bubble below its button and inside the window, like the shell's
+  // own panels. The bubble is aligned to the left edge of this rectangle, or to
+  // the right edge in right-to-left languages.
+  constexpr int kGap = 4;
+  constexpr int kRoom = 320 + 8;  // Bubble width plus margin.
+  const int left = std::min(bubble_button_.x(), std::max(0, width() - kRoom));
+  const int right = std::max(bubble_button_.right(), std::min(width(), kRoom));
+  return gfx::Rect(left, bubble_button_.y(), right - left,
+                   bubble_button_.height() + kGap) +
+         GetBoundsInScreen().OffsetFromOrigin();
+}
+
+void YozoraShellView::ShowSiteInfo(content::WebContents* contents,
+                                   const gfx::Rect& button) {
+  base::AutoReset<gfx::Rect> hangs_from(&bubble_button_, button);
+  // GetPageInfoAnchorRect() anchors the dialog to BubbleButton().
+  ShowPageInfoDialog(contents, base::DoNothing(),
+                     bubble_anchor_util::Anchor::kLocationBar);
+}
+
+void YozoraShellView::ShowBlockedPopups(content::WebContents* contents,
+                                        const gfx::Rect& button) {
+  base::AutoReset<gfx::Rect> hangs_from(&bubble_button_, button);
   ContentSettingBubbleModelDelegate* const delegate =
       BrowserContentSettingBubbleModelDelegate::From(browser_view()->browser());
   if (!delegate || !GetWidget()) {
     return;
   }
-  // The bubble the browser hangs from the icon in its address bar. Here
-  // there is none to hang it from, so it hangs where the bubble about the
-  // site does: into the upper leading corner of the page.
+  // Chromium anchors this bubble to an icon in its location bar, which Yozora
+  // does not show. Use the anchor of the site information bubble instead.
   ContentSettingBubbleContents* const bubble = new ContentSettingBubbleContents(
       ContentSettingBubbleModel::CreateContentSettingBubbleModel(
           delegate, contents->GetPrimaryPage(), ContentSettingsType::POPUPS),
@@ -628,6 +656,10 @@ void YozoraShellView::ShowExtensionButtonMenu(const std::string& id) {
 bool YozoraShellView::ShowsNotices() {
   return yozora::WindowController::ShowsNotices(
       browser_view()->browser(), browser_view()->GetActiveWebContents());
+}
+
+bool YozoraShellView::HasBars() {
+  return yozora::WindowController::HasBars(browser_view()->browser());
 }
 
 void YozoraShellView::LayoutChanged() {

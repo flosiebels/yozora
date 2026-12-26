@@ -557,5 +557,17 @@
  "Go to Space {NUMBER}": "Gå till arbetsyta {NUMBER}",
  "Check for Updates...": "Sök efter uppdateringar...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin ingår i Yozora och kan inte tas bort.",
- "Comes with Yozora": "Ingår i Yozora"
+ "Comes with Yozora": "Ingår i Yozora",
+ "Tab Layout": "Fliklayout",
+ "Tab layout": "Fliklayout",
+ "Vertical": "Vertikal",
+ "Compact": "Kompakt",
+ "Dynamic": "Dynamisk",
+ "Classic": "Klassisk",
+ "This folder is empty": "Den här mappen är tom",
+ "Tabs in the sidebar": "Flikar i sidofältet",
+ "Everything in one row": "Allt på en rad",
+ "Tab row only when needed": "Flikrad bara när den behövs",
+ "Tabs above the address": "Flikar ovanför adressen",
+ "Tabs above the page instead of the sidebar, in three layouts": "Flikar ovanför sidan i stället för i sidofältet, i tre layouter"
 }

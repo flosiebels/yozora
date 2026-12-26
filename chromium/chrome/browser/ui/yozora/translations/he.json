@@ -567,5 +567,17 @@
  "Go to Space {NUMBER}": "מעבר למרחב {NUMBER}",
  "Check for Updates...": "חיפוש עדכונים...",
  "uBlock Origin comes with Yozora and cannot be removed.": "uBlock Origin מגיע עם Yozora ואי אפשר להסיר אותו.",
- "Comes with Yozora": "מגיע עם Yozora"
+ "Comes with Yozora": "מגיע עם Yozora",
+ "Tab Layout": "פריסת הכרטיסיות",
+ "Tab layout": "פריסת הכרטיסיות",
+ "Vertical": "אנכית",
+ "Compact": "קומפקטית",
+ "Dynamic": "דינמית",
+ "Classic": "קלאסית",
+ "This folder is empty": "התיקייה הזו ריקה",
+ "Tabs in the sidebar": "כרטיסיות בסרגל הצד",
+ "Everything in one row": "הכול בשורה אחת",
+ "Tab row only when needed": "שורת כרטיסיות רק כשצריך",
+ "Tabs above the address": "כרטיסיות מעל הכתובת",
+ "Tabs above the page instead of the sidebar, in three layouts": "כרטיסיות מעל הדף במקום בסרגל הצד, בשלוש פריסות"
 }

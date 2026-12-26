@@ -112,7 +112,9 @@ async function welcome(state: PageState) {
   button('import').onclick = () => handler.openDestination('import');
   button('settings').onclick = () => handler.openDestination('settings');
   const refresh = async () => {
-    const {isDefault} = await handler.isDefaultBrowser();
+    const [{isDefault}, {state: {tabLayout}}] =
+        await Promise.all([handler.isDefaultBrowser(), settings.getSettings()]);
+    main.querySelector<HTMLElement>('[data-sidebar]')!.hidden = tabLayout !== 'vertical';
     const row = item('default');
     about('default').textContent = isDefault ?
         text('Yozora is your default browser. Links from other apps open here.') :

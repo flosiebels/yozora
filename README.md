@@ -28,7 +28,7 @@ You can open it again from **Settings → About Yozora** or at `yozora://changel
 
 Press **⌘,** or open `yozora://settings` to search Yozora and Chromium
 settings together. **Appearance and tabs** includes the theme, the Dock icon,
-tab archiving and rules for opening links in specific spaces.
+the tab layout, tab archiving and rules for opening links in specific spaces.
 Find search suggestions under **Search engine** and uBlock Origin list
 updates under **Privacy and security**. **Experimental** has features that
 are still being tested, such as 3D sound on headphones on macOS 27 or later.

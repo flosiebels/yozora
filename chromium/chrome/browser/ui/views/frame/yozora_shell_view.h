@@ -108,6 +108,10 @@ class YozoraShellView : public YozoraPageView, public yozora::ShellHost {
   // front, so that the browser's own bar for it is not shown.
   bool ShowsNotices();
 
+  // Whether the window has a horizontal tab layout. It has no sidebar then, so
+  // link addresses are shown in Chromium's status bubble.
+  bool HasBars();
+
   // yozora::ShellHost:
   void SetContentBounds(const gfx::Rect& bounds,
                         float corner_radius,
@@ -133,7 +137,10 @@ class YozoraShellView : public YozoraPageView, public yozora::ShellHost {
   void PressExtensionButton(const std::string& id,
                             const std::optional<gfx::Rect>& button) override;
   void ShowExtensionButtonMenu(const std::string& id) override;
-  void ShowBlockedPopups(content::WebContents* contents) override;
+  void ShowSiteInfo(content::WebContents* contents,
+                    const gfx::Rect& button) override;
+  void ShowBlockedPopups(content::WebContents* contents,
+                         const gfx::Rect& button) override;
   void LayoutChanged() override;
   void ShowMenu(std::vector<yozora::mojom::MenuItemPtr> items,
                 base::OnceCallback<void(const std::optional<std::string>&)>
@@ -171,6 +178,9 @@ class YozoraShellView : public YozoraPageView, public yozora::ShellHost {
   // The panel of the extension `id` is being put away because its window
   // was used. Told before the toolbar says that no panel is open.
   void ExtensionPanelPutAwayByUse(const std::string& id);
+  // The anchor, in screen coordinates, of the bubble that is being created: the
+  // button that was pressed. Null if the bubble opens in the page's corner.
+  std::optional<gfx::Rect> BubbleButton() const;
 
  private:
   // What the browser's toolbar goes by for the buttons of extensions. The
@@ -230,6 +240,9 @@ class YozoraShellView : public YozoraPageView, public yozora::ShellHost {
   // panel follows the window when it is moved.
   std::string panel_extension_;
   gfx::Rect panel_button_;
+  // The bounds, in this view, of the button whose bubble is being created. Only
+  // set during that call, and empty if the bubble opens in the page's corner.
+  gfx::Rect bubble_button_;
   // The extension whose panel was put away last because the window was
   // used, and when. Pressing the button of an open panel is such a use: the
   // panel has gone before the press is heard of here, so a press that
